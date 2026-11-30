@@ -89,23 +89,10 @@ APP="$EXPORT_DIR/$PRODUCT_NAME.app"
 codesign --verify --deep --strict --verbose=2 "$APP" 2>&1 | tail -5
 
 echo "==> Building DMG"
-# Only the app goes into the image. The export folder also holds xcodebuild's
-# own by-products (DistributionSummary.plist, ExportOptions.plist,
-# Packaging.log), which describe the build and are no part of the product.
-DMG_ROOT="$BUILD_DIR/dmg-root"
-rm -rf "$DMG_ROOT"
-mkdir -p "$DMG_ROOT"
-ditto "$APP" "$DMG_ROOT/$PRODUCT_NAME.app"
-rm -f "$DMG_PATH"
-hdiutil create \
-  -volname "$PRODUCT_NAME" \
-  -srcfolder "$DMG_ROOT" \
-  -ov \
-  -format UDZO \
-  "$DMG_PATH"
-
-# Note: signing the DMG itself is optional. The .app inside is already signed +
-# hardened-runtime via exportArchive, and notarization staples the ticket to the DMG.
+# The image holds the app alone; make_dmg.sh says why. It is not notarized yet:
+# notarize_dmg.sh does that, and by its default route replaces this image with
+# one made from the notarized app.
+"$ROOT/scripts/make_dmg.sh" "$APP" "$DMG_PATH"
 
 echo "==> Done"
 echo "App:  $APP"
