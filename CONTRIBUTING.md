@@ -25,8 +25,7 @@ Production releases are notarized DMGs distributed via GitHub Releases, with Spa
 ### One-time setup
 
 1. **Developer ID Application certificate** — Xcode → Settings → Accounts → select your team → Manage Certificates → + → Developer ID Application
-2. **App-specific password** — [appleid.apple.com/account/manage](https://appleid.apple.com/account/manage) → Sign-In and Security → App-Specific Passwords → label "Usage Checker notarize"
-3. **Sparkle EdDSA keys** — already generated; the public key lives in
+2. **Sparkle EdDSA keys** — already generated; the public key lives in
    `project.yml` (`info.properties.SUPublicEDKey`) and the private key in the
    release Mac's login keychain ("Private key for signing Sparkle updates").
    **Back it up** (`generate_keys -x <file>`, tools ship inside the Sparkle
@@ -34,12 +33,20 @@ Production releases are notarized DMGs distributed via GitHub Releases, with Spa
    losing it breaks the update chain for every installed copy. Note: the SU*
    keys must stay in the `info:` block, NOT `INFOPLIST_KEY_*` build settings —
    Xcode silently drops custom keys passed that way.
-4. Store notarization credentials once:
+3. **Notarization** — nothing to set up. `notarize_dmg.sh` uploads the archive
+   through the account Xcode is signed in to and makes the DMG again from the
+   notarized app; the ticket is stapled to the app, the image carries none.
+   To submit and staple the DMG itself with `notarytool` instead, make an
+   app-specific password
+   ([appleid.apple.com/account/manage](https://appleid.apple.com/account/manage)
+   → Sign-In and Security → App-Specific Passwords), store a profile once and
+   name it on each run:
    ```bash
    xcrun notarytool store-credentials "UsageChecker-Notary" \
      --apple-id "you@example.com" \
      --team-id "XXXXXXXXXX" \
      --password "xxxx-xxxx-xxxx-xxxx"
+   NOTARY_PROFILE="UsageChecker-Notary" ./scripts/notarize_dmg.sh
    ```
 
 ### Local release
@@ -49,8 +56,8 @@ Bump `MARKETING_VERSION` + `CURRENT_PROJECT_VERSION` in `project.yml` and
 CHANGELOG section (the appcast release notes are generated from it), then:
 
 ```bash
-./scripts/build_dmg.sh
-./scripts/notarize_dmg.sh
+./scripts/build_dmg.sh       # archive, Developer ID export, build/Brioche.dmg
+./scripts/notarize_dmg.sh    # notarizes; build/Brioche.dmg then holds the notarized app
 git tag vX.Y.Z && git push origin main vX.Y.Z
 gh release create vX.Y.Z build/Brioche.dmg --title "Brioche vX.Y.Z" --notes "..."
 ./scripts/update_appcast.sh X.Y.Z <build>   # signs the DMG, prepends the appcast item
