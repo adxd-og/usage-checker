@@ -6,6 +6,56 @@
     <description>Omelette release feed</description>
     <language>en</language>
     <item>
+      <title>Brioche v4.4.0</title>
+      <pubDate>Mon, 30 Nov 2026 22:52:51 +0200</pubDate>
+      <sparkle:version>61</sparkle:version>
+      <sparkle:shortVersionString>4.4.0</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[
+<h3>Providers</h3>
+<ul>
+<li>Mistral: a model models.dev lists is named as it names it ("Mistral Large 4", "GLM-5.3") in the Overview and History; it was spelled from the id ("Mistral Large 4 0 3"). A model it does not list keeps the id's spelling.</li>
+<li>A price models.dev lists that nobody would charge (a rate that is negative, not a number or above $10,000 per million tokens) is ignored, when fetched and when read from the copy on disk: the model shows tokens without dollars, and a Claude model is priced from the built-in table.</li>
+<li>A rate-limit wait (<code>Retry-After</code>) counts as at most a day, and its date form is measured against the clock; an infinite or oversized one no longer crashes the app where a provider's 429 is put into words.</li>
+</ul>
+<h3>Dashboard</h3>
+<ul>
+<li>Limits: a provider without limit analytics says the tab is available for Claude and Codex only; it said analytics needs a chat-level cost log, which Mistral has.</li>
+</ul>
+<h3>Widgets</h3>
+<ul>
+<li>All providers with five listed: a provider's one row is its window nearest the limit; it was always the session window when there was one. A promotional pool takes that row only when the provider has nothing else.</li>
+</ul>
+<h3>Agents</h3>
+<ul>
+<li>What each live session in a terminal costs the Mac: CPU (100% is one core, as in Activity Monitor) and memory of its processes, its tools' builds and tests included. The island's row ends with "212% · 3.4 GB" from 50% of one core or 4 GB up, except on a row that needs you; the Agents tab shows both for every such session. A session in an IDE panel, or one read from its CLI's log, shows nothing; of two sessions in one tab, only the newer one does, and a closed tab's session shows nothing once a new tab reuses its terminal. A figure never reads above every core busy.</li>
+<li>The "finished" banner no longer says "0 turns" for a session that was already at work when the app started.</li>
+</ul>
+<h3>Settings</h3>
+<ul>
+<li>Settings → Menu bar → Agents: <b>CPU figures</b> per core or for the whole Mac (100% is every core busy). The island's 50% threshold stays half of one core on either scale.</li>
+</ul>
+<h3>Command line and MCP</h3>
+<ul>
+<li><code>status.json</code>, <code>brioche status --json</code> and MCP <code>get_agents</code> give each live session's <code>cpuPercent</code> (per core, to one decimal) and <code>memoryBytes</code>, absent until measured.</li>
+<li><code>brioche statusline</code>: the model name Claude Code sends loses every character a terminal would not show, besides control characters: bidi overrides, zero-width spaces, the byte-order mark, the soft hyphen, line and paragraph separators. The joiners that shape Persian, the Indic scripts and emoji stay. The name is cut to 64 characters, and one with nothing to show reads "Claude".</li>
+<li><code>brioche status</code>, <code>brioche status --json</code> and the MCP tools drop the same characters from every string they read from the app before printing it, in text and in JSON: a project's name, what a session is doing, a chat's title, a plan, a window's label, an id. A line break or a tab between two words leaves a space, spaces at a string's ends go, and a string with nothing left to show reads "?". A hook's payload or a folder's name could put an escape sequence in a terminal through these before. A <code>status.json</code> that starts with a byte-order mark or is not UTF-8 now reads as "Brioche is not running"; Brioche writes neither.</li>
+</ul>
+<h3>Keep awake</h3>
+<ul>
+<li>A heat guard, off until you turn it on: Settings → General → Keep awake → <b>End when the Mac overheats with the lid closed</b>. With it on, the mode ends by itself within a minute of the lid closing when macOS rates its thermal state critical, within two at serious. The Mac then goes to sleep and the island's card says "Ended 14:02 · the Mac was overheating". With the lid open nothing ends. macOS gives a level, not degrees.</li>
+<li>While the mode is on and the Mac is that hot, the card says "The Mac is running hot" under the countdown, whichever way the switch is.</li>
+<li>Every Apply turns the helper's guard on and Brioche then sets it to the switch at once. Reset keep awake turns the switch back off. With the switch on, a mode already on when Brioche updates runs under the previous helper, without the guard, until it ends; the card says "The heat guard starts after this mode ends."</li>
+</ul>
+<p><a href="https://github.com/adxd-og/usage-checker/releases/tag/v4.4.0">Full release on GitHub</a></p>
+      ]]></description>
+      <enclosure
+        url="https://github.com/adxd-og/usage-checker/releases/download/v4.4.0/Brioche.dmg"
+        type="application/octet-stream"
+        sparkle:edSignature="Q3XLbKihfvov9zx9XvoSN6lkbjGwQfzPKYtp8IRfBamTJ8MF+whsFJjzgV8hvoVpCvggSDrorMW/95Tqg8zWBQ=="
+        length="25872836"/>
+    </item>
+    <item>
       <title>Brioche v4.3.0</title>
       <pubDate>Wed, 11 Nov 2026 12:40:33 +0200</pubDate>
       <sparkle:version>60</sparkle:version>
