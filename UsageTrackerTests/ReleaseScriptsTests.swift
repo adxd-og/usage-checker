@@ -47,8 +47,13 @@ final class ReleaseScriptsTests: XCTestCase {
         for folder in ["scripts", "bin", "build", "tmp"] {
             try fileManager.createDirectory(at: directory.appendingPathComponent(folder), withIntermediateDirectories: true)
         }
-        for script in ["scripts/build_dmg.sh", "scripts/make_dmg.sh"] {
-            try fileManager.copyItem(at: repo.appendingPathComponent(script), to: directory.appendingPathComponent(script))
+        // All of them: they call each other.
+        for script in try fileManager.contentsOfDirectory(atPath: repo.appendingPathComponent("scripts").path)
+        where script.hasSuffix(".sh") {
+            try fileManager.copyItem(
+                at: repo.appendingPathComponent("scripts/\(script)"),
+                to: directory.appendingPathComponent("scripts/\(script)")
+            )
         }
         try "DEVELOPMENT_TEAM = TESTTEAM00\n"
             .write(to: directory.appendingPathComponent("signing.xcconfig"), atomically: true, encoding: .utf8)
@@ -140,6 +145,90 @@ final class ReleaseScriptsTests: XCTestCase {
         XCTAssertEqual(written("build/DerivedData/SourcePackages/checkouts/CodexBar/Package.swift"), "debug")
     }
 
+    // MARK: - make_dmg.sh: what may go into an image
+
+    /// Any file counts: the executable, a helper, and a framework's binary behind its links. The
+    /// strings sit between bytes that are no text, as in any binary.
+    func testAnAppWithAUsersPathInAFileIsRefusedAndTheFilesAreNamed() throws {
+        let literal = Self.compiled("/Users/someone/project/Source.swift")
+        let app = try fakeApp([
+            "Contents/Info.plist": Data("<plist/>".utf8),
+            "Contents/MacOS/Omelette": literal,
+            "Contents/Helpers/omelette-hook": literal,
+            "Contents/Frameworks/Sparkle.framework/Versions/B/Sparkle": literal,
+        ])
+        let framework = app.appendingPathComponent("Contents/Frameworks/Sparkle.framework").path
+        try FileManager.default.createSymbolicLink(atPath: framework + "/Versions/Current", withDestinationPath: "B")
+        try FileManager.default.createSymbolicLink(atPath: framework + "/Sparkle", withDestinationPath: "Versions/Current/Sparkle")
+
+        let run = try makeImage(of: app.path)
+
+        XCTAssertEqual(run.status, 1, run.output)
+        for file in ["MacOS/Omelette", "Helpers/omelette-hook", "Frameworks/Sparkle.framework/Versions/B/Sparkle"] {
+            XCTAssertTrue(run.output.contains("\(app.path)/Contents/\(file)\n"), "\(file) is named: \(run.output)")
+        }
+        XCTAssertFalse(run.output.contains("Info.plist"), "a clean file is not named")
+        XCTAssertTrue(run.output.contains("hold an absolute /Users/ path"), run.output)
+        XCTAssertNil(written("build/Brioche.dmg"))
+    }
+
+    /// The next steps of a release take whatever lies at the image's path.
+    func testARefusalLeavesNoEarlierImageBehind() throws {
+        try Data("earlier".utf8).write(to: directory.appendingPathComponent("build/Brioche.dmg"))
+        let app = try fakeApp(["Contents/MacOS/Omelette": Self.compiled("/Users/someone/x")])
+
+        let run = try makeImage(of: app.path)
+
+        XCTAssertEqual(run.status, 1, run.output)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: directory.appendingPathComponent("build/Brioche.dmg").path))
+    }
+
+    /// Only "searched everything, found nothing" passes: with a file nobody could read the
+    /// search has no answer, whatever it found in the others.
+    func testAnAppWithAFileThatCannotBeReadIsRefused() throws {
+        for executable in ["clean", "/Users/someone/x"] {
+            let app = try fakeApp([
+                "Contents/MacOS/Omelette": Self.compiled(executable),
+                "Contents/Resources/locked": Data("clean".utf8),
+            ])
+            let locked = app.appendingPathComponent("Contents/Resources/locked").path
+            try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: locked)
+
+            let run = try makeImage(of: app.path)
+
+            XCTAssertEqual(run.status, 1, run.output)
+            XCTAssertTrue(run.output.contains("could not read every file of \(app.path)\n"), run.output)
+            XCTAssertNil(written("build/Brioche.dmg"))
+            try FileManager.default.removeItem(at: app)
+        }
+    }
+
+    /// Without its own flag, grep does not look behind a link it is given, and says "none found".
+    func testALinkToAnAppIsSearchedToo() throws {
+        let app = try fakeApp(["Contents/MacOS/Omelette": Self.compiled("/Users/someone/x")])
+        let link = directory.appendingPathComponent("Latest.app").path
+        try FileManager.default.createSymbolicLink(atPath: link, withDestinationPath: app.path)
+
+        let run = try makeImage(of: link)
+
+        XCTAssertEqual(run.status, 1, run.output)
+        XCTAssertTrue(run.output.contains("hold an absolute /Users/ path"), run.output)
+        XCTAssertNil(written("build/Brioche.dmg"))
+    }
+
+    /// Other absolute paths are no reason to refuse.
+    func testAnAppWithoutAUsersPathBecomesAnImage() throws {
+        let app = try fakeApp([
+            "Contents/MacOS/Omelette": Self.compiled("/private/tmp/project/Source.swift"),
+            "Contents/Helpers/omelette-hook": Self.compiled("~/Library/Application Support/UsageTracker"),
+        ])
+
+        let run = try makeImage(of: app.path)
+
+        XCTAssertEqual(run.status, 0, run.output)
+        XCTAssertEqual(written("build/Brioche.dmg"), "image")
+    }
+
     // MARK: - Helpers
 
     private struct Run {
@@ -170,6 +259,11 @@ final class ReleaseScriptsTests: XCTestCase {
         return Run(status: process.terminationStatus, output: String(decoding: data, as: UTF8.self))
     }
 
+    /// `make_dmg.sh` on an app, for the image the other scripts make.
+    private func makeImage(of app: String) throws -> Run {
+        try runScript("make_dmg.sh", app, directory.appendingPathComponent("build/Brioche.dmg").path)
+    }
+
     /// Puts a shell script in the place of `tool` for the scripts under test.
     private func standIn(_ tool: String, _ body: String) throws {
         let url = directory.appendingPathComponent("bin/\(tool)")
@@ -181,6 +275,22 @@ final class ReleaseScriptsTests: XCTestCase {
     private func written(_ name: String) -> String? {
         try? String(contentsOf: directory.appendingPathComponent(name), encoding: .utf8)
             .trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// A `Brioche.app` in `build/export/`, one file per entry (path inside the app, contents).
+    private func fakeApp(_ files: [String: Data]) throws -> URL {
+        let app = directory.appendingPathComponent("build/export/Brioche.app")
+        for (path, contents) in files {
+            let file = app.appendingPathComponent(path)
+            try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try contents.write(to: file)
+        }
+        return app
+    }
+
+    /// A string as it lies in a binary: after a Mach-O's first bytes, a NUL on each side.
+    private static func compiled(_ literal: String) -> Data {
+        Data([0xCF, 0xFA, 0xED, 0xFE, 0x00]) + Data(literal.utf8) + Data([0x00])
     }
 
     /// A folder shaped like xcodebuild's `SourcePackages`, each of its files holding `mark`.

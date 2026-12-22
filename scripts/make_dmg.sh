@@ -8,12 +8,20 @@
 # holds its own by-products (DistributionSummary.plist, ExportOptions.plist,
 # Packaging.log), which describe the build and are no part of the product, so
 # the image is made from a folder of its own, beside the DMG.
+#
+# An app in which any file holds an absolute /Users/ path is refused
+# (check_app_paths.sh).
 set -euo pipefail
 
 APP="${1:?usage: make_dmg.sh <app> <dmg>}"
 DMG="${2:?usage: make_dmg.sh <app> <dmg>}"
 
+# Before anything can fail: the next steps of a release take the file under this
+# name, so an image of another app must not be left there.
+rm -f "$DMG"
+
 [ -d "$APP" ] || { echo "ERROR: app not found: $APP"; exit 1; }
+"$(dirname "$0")/check_app_paths.sh" "$APP" || { echo "ERROR: the image was not made."; exit 1; }
 
 NAME="$(basename "$APP" .app)"
 STAGE="$(dirname "$DMG")/dmg-root"
@@ -21,7 +29,6 @@ STAGE="$(dirname "$DMG")/dmg-root"
 rm -rf "$STAGE"
 mkdir -p "$STAGE"
 ditto "$APP" "$STAGE/$NAME.app"
-rm -f "$DMG"
 hdiutil create \
   -volname "$NAME" \
   -srcfolder "$STAGE" \
