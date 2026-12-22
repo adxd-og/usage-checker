@@ -19,6 +19,18 @@ if [ ! -f signing.xcconfig ]; then
   exit 1
 fi
 
+# Where the archive step makes its packages folder. A place below /Users/ is
+# refused, through a link too: a release image should not depend on the machine
+# it was built on.
+TEMP_ROOT="${TMPDIR:-/private/tmp}"
+case "$TEMP_ROOT/$(cd "$TEMP_ROOT" 2>/dev/null && pwd -P)/" in
+  */Users/*)
+    echo "ERROR: the temporary folder lies below /Users/: $TEMP_ROOT"
+    echo "Set TMPDIR to a folder outside it, such as /private/tmp."
+    exit 1
+    ;;
+esac
+
 # CI cloud signing: an App Store Connect API key lets xcodebuild create/fetch
 # the Developer ID provisioning profiles (required by the app-group
 # entitlement) without a logged-in Xcode. Locally these vars are unset and the
@@ -41,11 +53,17 @@ echo "==> Archiving Release build"
 # shared one left the Release omelette-hook inside the Debug test bundle, and a
 # Release helper ignores OMELETTE_AGENT_SOCKET, so the hook end-to-end tests
 # then talked to the live app and their fixtures showed up in its Agents panel.
+#
+# The packages are checked out in a folder made for this build. mktemp makes one
+# only this user can open; it goes when this script ends, however it ends.
+PACKAGES_DIR="$(mktemp -d "${TEMP_ROOT%/}/brioche-packages.XXXXXX")"
+trap 'rm -rf "$PACKAGES_DIR"' EXIT
 xcodebuild \
   -project "$PROJECT_NAME.xcodeproj" \
   -scheme "$SCHEME" \
   -configuration "$CONFIG" \
   -derivedDataPath "$BUILD_DIR/DerivedData-release" \
+  -clonedSourcePackagesDirPath "$PACKAGES_DIR" \
   -archivePath "$ARCHIVE_PATH" \
   -allowProvisioningUpdates \
   ${AUTH_ARGS[@]+"${AUTH_ARGS[@]}"} \
