@@ -46,11 +46,9 @@ enum StatusText {
            let stamp = ResetCopy.absolute(resetsAt: at, now: now, calendar: calendar, locale: locale) {
             parts.append("(last known \(stamp))")
         }
-        // `padding(toLength:)` truncates when the string is longer than the length,
-        // which would eat a name; `max` makes that impossible.
-        let name = service.name.padding(
-            toLength: max(width, service.name.count), withPad: " ", startingAt: 0
-        )
+        // In characters, as `nameWidth` counts them. Foundation's `padding(toLength:)`
+        // counts UTF-16 units and cuts a name whose characters take more than one.
+        let name = service.name + String(repeating: " ", count: max(0, width - service.name.count))
         return name + columnGap + parts.joined(separator: " · ")
     }
 
