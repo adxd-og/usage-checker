@@ -7,7 +7,7 @@
 #
 # Exit 0 when every file was read and none holds such a path. Exit 1 otherwise,
 # after the names of the files that hold one or could not be read. make_dmg.sh
-# asks before it makes an image.
+# asks before it makes an image, notarize_dmg.sh before it uploads.
 set -euo pipefail
 
 APP="${1:?usage: check_app_paths.sh <app>}"

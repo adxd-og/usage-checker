@@ -3,9 +3,10 @@ import XCTest
 
 /// The scripts that make a release image (spec 2026-12-23-backlog-closure § P6). Each test
 /// copies the real scripts into a temp directory of its own and runs them with stand-ins for
-/// `xcodegen`, `xcodebuild`, `codesign` and `hdiutil` first on PATH and with TMPDIR inside that
-/// directory: nothing is built, signed or imaged, the checkout's `build/` is never touched, and
-/// nothing is written anywhere else. The directory's name holds a space, as a checkout's may.
+/// `xcodegen`, `xcodebuild`, `xcrun`, `codesign`, `spctl`, `curl` and `hdiutil` first on PATH and
+/// with TMPDIR inside that directory: nothing is built, signed, imaged or sent anywhere, the
+/// checkout's `build/` is never touched, and nothing is written anywhere else. The directory's
+/// name holds a space, as a checkout's may.
 final class ReleaseScriptsTests: XCTestCase {
     private var directory: URL!
 
@@ -58,7 +59,12 @@ final class ReleaseScriptsTests: XCTestCase {
         try "DEVELOPMENT_TEAM = TESTTEAM00\n"
             .write(to: directory.appendingPathComponent("signing.xcconfig"), atomically: true, encoding: .utf8)
         try standIn("xcodegen", "echo call >> xcodegen.calls")
-        try standIn("codesign", "exit 0")
+        // One hash for every app, so a notarized app is the exported one to `notarize_dmg.sh`.
+        try standIn("codesign", "echo CDHash=0123456789abcdef")
+        try standIn("spctl", "exit 0")
+        try standIn("curl", "exit 0")
+        // A line per call; the id is what `notarytool submit` answers with.
+        try standIn("xcrun", "echo \"$*\" >> xcrun.calls; echo '  id: 00000000-0000-0000-0000-000000000000'")
         try standIn("hdiutil", "for last; do :; done; echo image > \"$last\"")
         try standIn("xcodebuild", Self.xcodebuild)
     }
@@ -229,6 +235,51 @@ final class ReleaseScriptsTests: XCTestCase {
         XCTAssertEqual(written("build/Brioche.dmg"), "image")
     }
 
+    // MARK: - notarize_dmg.sh: what may be uploaded
+
+    /// The exported app is what the uploaded archive and the image were made for, so it is asked
+    /// about before either route talks to Apple.
+    func testNothingIsUploadedForAnExportedAppWithAUsersPath() throws {
+        try releaseBuild(archived: "clean", exported: "/Users/someone/x")
+
+        for route in [[:], ["NOTARY_PROFILE": "test"]] {
+            let run = try runScript("notarize_dmg.sh", environment: route)
+
+            XCTAssertEqual(run.status, 1, run.output)
+            XCTAssertTrue(run.output.contains("build/export/Brioche.app/Contents/MacOS/Omelette\n"), run.output)
+            XCTAssertTrue(run.output.contains("nothing was uploaded"), run.output)
+            XCTAssertNil(written("xcodebuild.calls"), run.output)
+            XCTAssertNil(written("xcrun.calls"), run.output)
+        }
+    }
+
+    /// The default route uploads the archive, which can be newer than the export beside it.
+    func testNothingIsUploadedForAnArchivedAppWithAUsersPath() throws {
+        try releaseBuild(archived: "/Users/someone/x", exported: "clean")
+
+        let run = try runScript("notarize_dmg.sh")
+
+        XCTAssertEqual(run.status, 1, run.output)
+        XCTAssertTrue(run.output.contains("Products/Applications/Brioche.app/Contents/MacOS/Omelette\n"), run.output)
+        XCTAssertTrue(run.output.contains("nothing was uploaded"), run.output)
+        XCTAssertNil(written("xcodebuild.calls"), run.output)
+        XCTAssertNil(written("xcrun.calls"), run.output)
+    }
+
+    /// The same build without such a path goes to Apple on both routes.
+    func testABuildWithoutAUsersPathIsNotarizedOnBothRoutes() throws {
+        try releaseBuild(archived: "clean", exported: "clean")
+
+        let throughXcode = try runScript("notarize_dmg.sh")
+        XCTAssertEqual(throughXcode.status, 0, throughXcode.output)
+        XCTAssertEqual(written("xcodebuild.calls")?.hasPrefix("-exportNotarizedApp"), true)
+        XCTAssertEqual(written("build/Brioche.dmg"), "image")
+
+        let throughAProfile = try runScript("notarize_dmg.sh", environment: ["NOTARY_PROFILE": "test"])
+        XCTAssertEqual(throughAProfile.status, 0, throughAProfile.output)
+        XCTAssertEqual(written("xcrun.calls")?.contains("notarytool submit"), true)
+    }
+
     // MARK: - Helpers
 
     private struct Run {
@@ -277,9 +328,21 @@ final class ReleaseScriptsTests: XCTestCase {
             .trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    /// A `Brioche.app` in `build/export/`, one file per entry (path inside the app, contents).
-    private func fakeApp(_ files: [String: Data]) throws -> URL {
-        let app = directory.appendingPathComponent("build/export/Brioche.app")
+    /// What `build_dmg.sh` leaves for `notarize_dmg.sh`: the archive, the export, the options it
+    /// exported with and the image. Each app's executable holds the string it is given.
+    private func releaseBuild(archived: String, exported: String) throws {
+        let archive = "build/UsageTracker.xcarchive/Products/Applications/Brioche.app"
+        try fakeApp(["Contents/MacOS/Omelette": Self.compiled(archived)], at: archive)
+        try fakeApp(["Contents/MacOS/Omelette": Self.compiled(exported)])
+        try "<plist/>".write(to: directory.appendingPathComponent("scripts/exportOptions.plist"), atomically: true, encoding: .utf8)
+        try "image".write(to: directory.appendingPathComponent("build/Brioche.dmg"), atomically: true, encoding: .utf8)
+    }
+
+    /// A `Brioche.app`, by default the exported one, with one file per entry (path inside the
+    /// app, contents).
+    @discardableResult
+    private func fakeApp(_ files: [String: Data], at place: String = "build/export/Brioche.app") throws -> URL {
+        let app = directory.appendingPathComponent(place)
         for (path, contents) in files {
             let file = app.appendingPathComponent(path)
             try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
