@@ -19,11 +19,13 @@ final class AgyCommandVerificationTests: XCTestCase {
         try? FileManager.default.removeItem(at: directory)
     }
 
+    /// The grace is a minute, so a child that is gone inside a test's wait was ended by the
+    /// SIGTERM and not by the SIGKILL after it.
     private func sh(
         _ script: String,
         environment: [String: String] = ["PATH": "/usr/bin:/bin"],
         deadline: TimeInterval = 10,
-        killGrace: TimeInterval = 0.3,
+        killGrace: TimeInterval = 60,
         registry: ChildProcessRegistry = ChildProcessRegistry()
     ) async throws -> Data {
         try await AgyCommand.run(

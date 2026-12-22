@@ -20,8 +20,10 @@ final class AgyCommandRunTests: XCTestCase {
         try? FileManager.default.removeItem(at: directory)
     }
 
-    /// `script` under `/bin/sh -c`, in this test's folder.
-    private func sh(_ script: String, deadline: TimeInterval = 10, killGrace: TimeInterval = 0.3) async throws -> Data {
+    /// `script` under `/bin/sh -c`, in this test's folder. A test that names no grace gets a
+    /// minute, so inside its wait only the SIGTERM can end the child; with a short grace the
+    /// SIGKILL would end it there too, and the test would pass with no SIGTERM at all.
+    private func sh(_ script: String, deadline: TimeInterval = 10, killGrace: TimeInterval = 60) async throws -> Data {
         try await AgyCommand.run(
             executable: "/bin/sh",
             arguments: ["-c", script],
@@ -118,10 +120,19 @@ final class AgyCommandRunTests: XCTestCase {
         XCTAssertTrue(gone, "SIGTERM at the deadline ends the child")
     }
 
+    /// SIGTERM first, SIGKILL after the grace. The child marks the SIGTERM it got and runs on,
+    /// so only the SIGKILL can end it inside the wait. It loops instead of an `exec`, which
+    /// would leave a sleep and no trap. The shell runs its trap between two sleeps, 0.05 s, a
+    /// sixth of the grace. After half a minute the loop ends by itself, so a run whose SIGKILL
+    /// is missing leaves nothing behind.
     func testAChildThatIgnoresSIGTERMIsKilledAfterTheGrace() async throws {
+        let script = """
+        trap 'echo TERM > signal' TERM; echo $$ > child.pid
+        i=0; while [ $i -lt 600 ]; do /bin/sleep 0.05; i=$((i + 1)); done
+        """
         let started = Date()
         do {
-            _ = try await sh("trap '' TERM; echo $$ > child.pid; exec /bin/sleep 30", deadline: 2, killGrace: 0.3)
+            _ = try await sh(script, deadline: 2, killGrace: 0.3)
             XCTFail("a child that outlives the deadline is no reading")
         } catch {
             XCTAssertEqual(error as? AgyUsageError, .timedOut)
@@ -134,6 +145,8 @@ final class AgyCommandRunTests: XCTestCase {
         }
         let gone = await isGone(child, within: 3)
         XCTAssertTrue(gone, "SIGKILL follows when SIGTERM did not end it")
+        let mark = await contents(of: "signal", within: 1)
+        XCTAssertEqual(mark, "TERM", "SIGTERM came first, and the child outlived it")
     }
 
     func testAGrandchildHoldingStdoutDoesNotHoldTheCaller() async throws {
