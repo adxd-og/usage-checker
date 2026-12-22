@@ -143,7 +143,16 @@ struct HTTPClient: Sendable {
         }
     }
 
-    /// Parses a `Retry-After` header (delta-seconds, or an HTTP date in its IMF-fixdate form, the one in use) into seconds after `now`:
+    /// The spellings of an HTTP date a recipient has to accept (RFC 9110 § 5.6.7), the one in
+    /// use first: IMF-fixdate, RFC 850 with its two-digit year, asctime with no zone (it is GMT).
+    private static let retryAfterDateFormats = [
+        "EEE, dd MMM yyyy HH:mm:ss 'GMT'",
+        "EEEE, dd-MMM-yy HH:mm:ss 'GMT'",
+        "EEE MMM d HH:mm:ss yyyy",
+    ]
+
+    /// Parses a `Retry-After` header (delta-seconds, or an HTTP date in one of its three
+    /// spellings, `retryAfterDateFormats`) into seconds after `now`:
     /// the date form is measured against the clock the caller gives, the real one unless a
     /// test pins it (spec 2026-11-20 small backlog 2 § E). Clamped (`clampedWait`): a date
     /// already past or a negative number is no wait, and infinity or a date years ahead is a
@@ -156,8 +165,17 @@ struct HTTPClient: Sendable {
         let fmt = DateFormatter()
         fmt.locale = Locale(identifier: "en_US_POSIX")
         fmt.timeZone = TimeZone(identifier: "GMT")
-        fmt.dateFormat = "EEE, dd MMM yyyy HH:mm:ss 'GMT'"
-        if let date = fmt.date(from: raw) { return clampedWait(date.timeIntervalSince(now)) }
+        // A two-digit year that would be more than 50 years ahead is the past year with the
+        // same digits (RFC 9110 § 5.6.7): it is read as the first such year from here on.
+        // Exactly 50 years ahead is still the future, so the window opens one millisecond,
+        // the formatter's own step, after the moment 50 years ago.
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = fmt.timeZone
+        fmt.twoDigitStartDate = calendar.date(byAdding: .year, value: -50, to: now)?.addingTimeInterval(0.001)
+        for format in retryAfterDateFormats {
+            fmt.dateFormat = format
+            if let date = fmt.date(from: raw) { return clampedWait(date.timeIntervalSince(now)) }
+        }
         return nil
     }
 
