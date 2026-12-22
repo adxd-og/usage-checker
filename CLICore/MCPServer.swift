@@ -114,7 +114,7 @@ enum MCPServer {
         case "tools/call":
             return toolCall(id: id, params: object["params"] as? [String: Any], snapshot: snapshot, now: now)
         default:
-            return error(id: id, code: -32601, message: "Method not found: \(method)")
+            return error(id: id, code: -32601, message: "Method not found: \(TerminalString.echo(method))")
         }
     }
 
@@ -191,7 +191,7 @@ enum MCPServer {
                 data: sessionsData(snapshot, provider: provider, limit: limit)
             ))
         default:
-            return error(id: id, code: -32602, message: "Unknown tool: \(name)")
+            return error(id: id, code: -32602, message: "Unknown tool: \(TerminalString.echo(name))")
         }
     }
 

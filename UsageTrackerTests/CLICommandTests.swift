@@ -65,6 +65,34 @@ final class CLICommandTests: XCTestCase {
         XCTAssertEqual(CLICommand.parse(["statusline", "-p", "codex"]), .usageError("Unknown option for `statusline`: -p"))
     }
 
+    /// The four messages that repeat an argument: an escape, a C1 control and a bidi override
+    /// in it do not reach the terminal, the rest does, and the message says so
+    /// (spec 2026-12-23 backlog closure § P4, item 5).
+    func testAnErrorThatRepeatsAnArgumentIsSafeToPrint() {
+        let argument = "--x\u{1B}[2J\u{9B}31m\u{202E}y"
+        let shown = "--x[2J31my (invisible characters removed)"
+
+        XCTAssertEqual(CLICommand.parse([argument]), .usageError("Unknown command: \(shown)"))
+        XCTAssertEqual(CLICommand.parse(["mcp", argument]), .usageError("`mcp` takes no options: \(shown)"))
+        XCTAssertEqual(CLICommand.parse(["status", argument]), .usageError("Unknown option for `status`: \(shown)"))
+        XCTAssertEqual(CLICommand.parse(["statusline", argument]), .usageError("Unknown option for `statusline`: \(shown)"))
+    }
+
+    /// An argument that shows nothing is a question mark; an empty one stays empty, as it was.
+    func testAnArgumentWithNothingVisibleReadsAsAQuestionMark() {
+        XCTAssertEqual(
+            CLICommand.parse(["\u{202E}\u{200B}"]), .usageError("Unknown command: ? (invisible characters removed)")
+        )
+        XCTAssertEqual(CLICommand.parse(["status", ""]), .usageError("Unknown option for `status`: "))
+    }
+
+    /// `brioche "status "` is not `status`, and the message must not name the word it knows.
+    func testACommandOffByASpaceSaysSo() {
+        XCTAssertEqual(
+            CLICommand.parse(["status "]), .usageError("Unknown command: status (invisible characters removed)")
+        )
+    }
+
     func testTheUsageTextNamesEveryCommand() {
         for command in ["status", "statusline", "mcp", "--version", "--help", "--no-color"] {
             XCTAssertTrue(CLIText.usage.contains(command), "usage text forgot \(command)")
