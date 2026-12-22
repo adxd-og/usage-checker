@@ -63,9 +63,7 @@ final class UpdateAppcastScriptTests: XCTestCase {
         let repo = try Self.repoRoot()
         directory = fileManager.temporaryDirectory
             .appendingPathComponent("UpdateAppcastScriptTests-\(UUID().uuidString)", isDirectory: true)
-        // Both artifact folders the script searches must exist: it runs `find` over the two
-        // of them under `set -euo pipefail`, and a missing one makes `find` exit 1 and
-        // aborts the script.
+        // Both artifact folders the script searches, as on a Mac that released before 4.5.
         for folder in [
             "scripts",
             "docs",
@@ -163,6 +161,29 @@ final class UpdateAppcastScriptTests: XCTestCase {
         XCTAssertEqual(run.status, 0, run.output)
         let item = try XCTUnwrap(Self.item("3.0.0", in: try String(contentsOf: feedURL, encoding: .utf8)))
         XCTAssertTrue(item.contains("<sparkle:minimumSystemVersion>27.0</sparkle:minimumSystemVersion>"), item)
+    }
+
+    /// The release build checks its packages out in a folder that is gone when it ends, so on a
+    /// fresh checkout only the Debug build's folder is there.
+    func testAReleaseBuildThatLeftNoPackagesDoesNotStopTheScript() throws {
+        try FileManager.default.removeItem(at: directory.appendingPathComponent("build/DerivedData-release"))
+
+        let run = try runScript()
+
+        XCTAssertEqual(run.status, 0, run.output)
+        XCTAssertNotNil(Self.item("3.0.0", in: try String(contentsOf: feedURL, encoding: .utf8)))
+    }
+
+    func testWithoutSparklesToolTheScriptSaysWhatIsMissing() throws {
+        for folder in ["build/DerivedData-release", "build/DerivedData"] {
+            try FileManager.default.removeItem(at: directory.appendingPathComponent(folder))
+        }
+
+        let run = try runScript()
+
+        XCTAssertEqual(run.status, 1, run.output)
+        XCTAssertTrue(run.output.contains("sign_update not found"), run.output)
+        XCTAssertEqual(try Data(contentsOf: feedURL), Data(Self.fixtureFeed.utf8), "the feed is not written")
     }
 
     // MARK: - Helpers

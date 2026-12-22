@@ -26,9 +26,11 @@ FLOORS="$(sed -nE 's/^ +(macOS|MACOSX_DEPLOYMENT_TARGET|deploymentTarget): "([0-
 [ -n "$FLOORS" ] && [ "$(printf '%s\n' "$FLOORS" | wc -l | tr -d ' ')" = 1 ] || { echo "ERROR: project.yml must carry one deployment floor, found: ${FLOORS:-none}"; exit 1; }
 MIN_SYSTEM="$FLOORS"
 
-# Sparkle's tool comes with the package checkout; the release build has its own
-# DerivedData (see build_dmg.sh), the test suite's is the fallback.
-SIGN_UPDATE="$(find "$ROOT/build/DerivedData-release/SourcePackages/artifacts" "$ROOT/build/DerivedData/SourcePackages/artifacts" -type f -name sign_update -not -path "*old_dsa*" 2>/dev/null | head -1)"
+# Sparkle's tool comes with a package checkout: the Debug build's or the test
+# suite's, or one a release build before 4.5 left (build_dmg.sh's own is gone when
+# it ends). `find` answers 1 for a folder that is not there, which under pipefail
+# ended this script without a word; the line below it says what is missing.
+SIGN_UPDATE="$( { find "$ROOT/build/DerivedData-release/SourcePackages/artifacts" "$ROOT/build/DerivedData/SourcePackages/artifacts" -type f -name sign_update -not -path "*old_dsa*" 2>/dev/null || true; } | head -1)"
 [ -n "$SIGN_UPDATE" ] || { echo "ERROR: sign_update not found — build the project once first."; exit 1; }
 [ -f "$DMG" ] || { echo "ERROR: DMG not found: $DMG"; exit 1; }
 [ -f "$APPCAST" ] || { echo "ERROR: appcast not found: $APPCAST"; exit 1; }
