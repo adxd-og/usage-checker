@@ -58,6 +58,13 @@ echo "==> Archiving Release build"
 # only this user can open; it goes when this script ends, however it ends.
 PACKAGES_DIR="$(mktemp -d "${TEMP_ROOT%/}/brioche-packages.XXXXXX")"
 trap 'rm -rf "$PACKAGES_DIR"' EXIT
+# It starts as a copy of what an earlier build checked out, when there is one, so
+# that is not fetched again. -c clones the files where the volume can.
+for packages in "$BUILD_DIR/DerivedData-release/SourcePackages" "$BUILD_DIR/DerivedData/SourcePackages"; do
+  [ -d "$packages" ] || continue
+  cp -Rc "$packages/." "$PACKAGES_DIR"
+  break
+done
 xcodebuild \
   -project "$PROJECT_NAME.xcodeproj" \
   -scheme "$SCHEME" \

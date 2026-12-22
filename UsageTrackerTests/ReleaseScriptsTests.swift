@@ -13,8 +13,9 @@ final class ReleaseScriptsTests: XCTestCase {
     private var temporary: URL { directory.appendingPathComponent("tmp", isDirectory: true) }
 
     /// Leaves in the working directory (the scripts' root) what a test asks about: a line per
-    /// call, the packages folder it was given, and whether that folder was there and empty. An
-    /// export makes a clean app. The archive fails when the test left `archive.fails`.
+    /// call, the packages folder it was given, whether that folder was there and empty, and a
+    /// copy of it as it was then (`packages.seen`). It writes into the folder, as a checkout
+    /// does. An export makes a clean app. The archive fails when the test left `archive.fails`.
     private static let xcodebuild = #"""
     echo "$*" >> xcodebuild.calls
     while [ $# -gt 0 ]; do
@@ -22,7 +23,9 @@ final class ReleaseScriptsTests: XCTestCase {
         -clonedSourcePackagesDirPath)
           echo "$2" > packages.path
           [ -d "$2" ] && [ -z "$(ls -A "$2")" ] && echo yes > packages.fresh
+          cp -R "$2" packages.seen
           mkdir -p "$2/checkouts/CodexBar"
+          echo archive > "$2/checkouts/CodexBar/Package.swift"
           ;;
         -exportPath)
           mkdir -p "$2/Brioche.app/Contents/MacOS"
@@ -112,6 +115,31 @@ final class ReleaseScriptsTests: XCTestCase {
         }
     }
 
+    /// What an earlier build checked out is copied in, so it is not fetched again. The folder
+    /// under `build/` is only read.
+    func testTheArchiveStartsFromTheReleaseBuildsPackagesWhenTheyAreThere() throws {
+        try packages(in: "build/DerivedData-release/SourcePackages", reading: "release")
+        try packages(in: "build/DerivedData/SourcePackages", reading: "debug")
+
+        let run = try runScript("build_dmg.sh")
+
+        XCTAssertEqual(run.status, 0, run.output)
+        XCTAssertEqual(written("packages.seen/checkouts/CodexBar/Package.swift"), "release")
+        XCTAssertEqual(written("packages.seen/workspace-state.json"), "release")
+        XCTAssertEqual(written("build/DerivedData-release/SourcePackages/checkouts/CodexBar/Package.swift"), "release")
+    }
+
+    func testTheArchiveStartsFromTheDebugBuildsPackagesOtherwise() throws {
+        try packages(in: "build/DerivedData/SourcePackages", reading: "debug")
+
+        let run = try runScript("build_dmg.sh")
+
+        XCTAssertEqual(run.status, 0, run.output)
+        XCTAssertEqual(written("packages.seen/checkouts/CodexBar/Package.swift"), "debug")
+        XCTAssertEqual(written("packages.seen/workspace-state.json"), "debug")
+        XCTAssertEqual(written("build/DerivedData/SourcePackages/checkouts/CodexBar/Package.swift"), "debug")
+    }
+
     // MARK: - Helpers
 
     private struct Run {
@@ -153,6 +181,15 @@ final class ReleaseScriptsTests: XCTestCase {
     private func written(_ name: String) -> String? {
         try? String(contentsOf: directory.appendingPathComponent(name), encoding: .utf8)
             .trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// A folder shaped like xcodebuild's `SourcePackages`, each of its files holding `mark`.
+    private func packages(in folder: String, reading mark: String) throws {
+        let root = directory.appendingPathComponent(folder)
+        try FileManager.default.createDirectory(at: root.appendingPathComponent("checkouts/CodexBar"), withIntermediateDirectories: true)
+        for file in ["workspace-state.json", "checkouts/CodexBar/Package.swift"] {
+            try mark.write(to: root.appendingPathComponent(file), atomically: true, encoding: .utf8)
+        }
     }
 
     /// The checkout this bundle was built in, found by walking up from the bundle, as
