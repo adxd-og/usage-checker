@@ -53,16 +53,27 @@ Production releases are notarized DMGs distributed via GitHub Releases, with Spa
 
 Bump `MARKETING_VERSION` + `CURRENT_PROJECT_VERSION` in `project.yml` and
 `CLIText.version` in `CLICore/CLIText.swift`, add the
-CHANGELOG section (the appcast release notes are generated from it), then:
+CHANGELOG section (the appcast release notes are generated from it) and commit.
+Then, with the version for `X.Y.Z` and `CURRENT_PROJECT_VERSION` for `BUILD`:
 
 ```bash
-./scripts/build_dmg.sh       # archive, Developer ID export, build/Brioche.dmg
-./scripts/notarize_dmg.sh    # notarizes; build/Brioche.dmg then holds the notarized app
-git tag vX.Y.Z && git push origin main vX.Y.Z
-gh release create vX.Y.Z build/Brioche.dmg --title "Brioche vX.Y.Z" --notes "..."
-./scripts/update_appcast.sh X.Y.Z <build>   # signs the DMG, prepends the appcast item
+git push origin main &&
+./scripts/build_dmg.sh &&
+./scripts/notarize_dmg.sh &&
+gh release create vX.Y.Z build/Brioche.dmg --title "Brioche vX.Y.Z" --notes "..." &&
+./scripts/update_appcast.sh X.Y.Z BUILD &&
 git add docs/appcast.xml && git commit -m "Appcast: vX.Y.Z" && git push
 ```
+
+The order matters, and `&&` keeps it: a step that fails stops the ones after it.
+
+1. `main` is pushed first, because GitHub puts the tag on the pushed head when
+   the release is created.
+2. `build_dmg.sh` archives, exports with Developer ID and makes `build/Brioche.dmg`.
+3. `notarize_dmg.sh` notarizes; `build/Brioche.dmg` then holds the notarized app.
+4. `gh release create` publishes that image and creates the tag.
+5. `update_appcast.sh` signs the image and prepends the appcast item. The update
+   is offered once the feed is pushed.
 
 The appcast lives in `docs/appcast.xml`, served by GitHub Pages (`main`,
 `/docs`) at the `SUFeedURL`. Installed apps see the update within a day, or
