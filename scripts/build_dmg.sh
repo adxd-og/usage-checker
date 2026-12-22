@@ -31,10 +31,10 @@ case "$TEMP_ROOT/$(cd "$TEMP_ROOT" 2>/dev/null && pwd -P)/" in
     ;;
 esac
 
-# CI cloud signing: an App Store Connect API key lets xcodebuild create/fetch
-# the Developer ID provisioning profiles (required by the app-group
-# entitlement) without a logged-in Xcode. Locally these vars are unset and the
-# behavior is unchanged (your Xcode session manages profiles).
+# For a Mac whose Xcode is not signed in to the team: an App Store Connect API
+# key lets xcodebuild create/fetch the Developer ID provisioning profiles
+# (required by the app-group entitlement). With these vars unset the account
+# Xcode is signed in to manages the profiles.
 AUTH_ARGS=()
 if [ -n "${ASC_KEY_PATH:-}" ] && [ -n "${ASC_KEY_ID:-}" ] && [ -n "${ASC_ISSUER_ID:-}" ]; then
   echo "==> Using App Store Connect API key for provisioning"

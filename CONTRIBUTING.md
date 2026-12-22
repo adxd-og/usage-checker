@@ -81,33 +81,11 @@ immediately via **Check now** in Settings → General.
 
 ### GitHub Actions
 
-Every push to `main` runs an **unsigned build check** (`build-check` job) —
-no secrets needed; it catches toolchain/package breakage.
-
-Pushing a tag like `v1.0.0` additionally runs the **release** job: build,
-notarize, publish the DMG to a GitHub Release. Without the ASC secrets below
-it skips with a warning (release locally instead); the appcast update stays a
-local step either way because the Sparkle private key never leaves the
-release Mac.
-
-Required secrets in repo Settings → Secrets and variables → Actions:
-
-| Secret | Value |
-|--------|-------|
-| `APPLE_ID` | Your Apple ID email |
-| `APPLE_ID_PASSWORD` | App-specific password (xxxx-xxxx-xxxx-xxxx) |
-| `APPLE_TEAM_ID` | Team ID from developer.apple.com |
-| `DEVELOPER_ID_CERT_BASE64` | Developer ID Application cert exported as .p12, base64-encoded |
-| `DEVELOPER_ID_CERT_PASSWORD` | Password you set when exporting the .p12 |
-| `KEYCHAIN_PASSWORD` | Any random string — used for the temporary CI keychain |
-| `ASC_KEY_ID` | App Store Connect API key ID (role: Admin) — cloud signing needs it for the app-group provisioning profiles |
-| `ASC_ISSUER_ID` | Issuer ID from the same App Store Connect API page |
-| `ASC_KEY_P8_BASE64` | The `.p8` key file, base64-encoded |
-
-To export the .p12:
-1. Keychain Access → My Certificates → right-click "Developer ID Application: …" → Export → save as `cert.p12` with a password
-2. `base64 -i cert.p12 | pbcopy`
-3. Paste the contents into the `DEVELOPER_ID_CERT_BASE64` GitHub secret
+Every push to `main` runs an **unsigned build check** (`build-check` in
+`.github/workflows/release.yml`; it can also be started by hand). It needs no
+secrets and catches toolchain/package breakage. It makes no release: releases
+are built locally, in the order of [Local release](#local-release), and the
+Sparkle private key stays off CI.
 
 ### Sparkle appcast
 
