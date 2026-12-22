@@ -71,7 +71,10 @@ final class OmeletteCLIEndToEndTests: XCTestCase {
         process.standardInput = stdin
         let started = Date()
         try process.run()
-        if let input { stdin.fileHandleForWriting.write(Data(input.utf8)) }
+        // A tool that left its stdin unread is a test that fails here with EPIPE, not a
+        // SIGPIPE that ends the test host.
+        _ = fcntl(stdin.fileHandleForWriting.fileDescriptor, F_SETNOSIGPIPE, 1)
+        if let input { try stdin.fileHandleForWriting.write(contentsOf: Data(input.utf8)) }
         try stdin.fileHandleForWriting.close()
         // Both pipes are drained before waiting: the tool writes far less than a pipe
         // buffer, but a `waitUntilExit` before a read is the classic way to deadlock.

@@ -63,7 +63,10 @@ final class CLIProcessVerificationTests: XCTestCase {
         process.standardInput = stdin
         let started = Date()
         try process.run()
-        if let input { stdin.fileHandleForWriting.write(input) }
+        // A tool that left its stdin unread is a test that fails here with EPIPE, not a
+        // SIGPIPE that ends the test host.
+        _ = fcntl(stdin.fileHandleForWriting.fileDescriptor, F_SETNOSIGPIPE, 1)
+        if let input { try stdin.fileHandleForWriting.write(contentsOf: input) }
         try stdin.fileHandleForWriting.close()
         let outData = stdout.fileHandleForReading.readDataToEndOfFile()
         let errData = stderr.fileHandleForReading.readDataToEndOfFile()
