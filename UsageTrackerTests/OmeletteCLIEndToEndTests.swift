@@ -296,6 +296,48 @@ final class OmeletteCLIEndToEndTests: XCTestCase {
         XCTAssertEqual(run.stdout, "⚑ 1\n", "no Codex in the file; the flag is not Codex's")
     }
 
+    /// The fixture's payload with a filler key that makes it exactly `bytes` long, still one
+    /// JSON object with the model, the context window and both rate limits.
+    private func paddedPayload(bytes: Int) -> String {
+        let payload = StatusLineFixture.payload()
+        let filler = String(repeating: "x", count: bytes - payload.utf8.count - #","filler":"""#.utf8.count)
+        return String(payload.dropLast()) + #","filler":""# + filler + #""}"#
+    }
+
+    /// The bound is far above anything Claude Code sends, and a payload that just fits is
+    /// read whole (spec 2026-12-23 backlog closure § P4, item 2).
+    func testAPayloadOfExactlyOneMebibyteIsStillRead() throws {
+        try publish(sample())
+        let payload = paddedPayload(bytes: BoundedInput.statusLinePayloadLimit)
+        XCTAssertEqual(payload.utf8.count, 1_048_576)
+
+        let run = try runCLI(["statusline", "--no-color"], stdin: payload)
+
+        XCTAssertEqual(run.status, 0)
+        XCTAssertTrue(run.stdout.hasPrefix("Opus [####------] 42% · ◐ 42% · resets in "), run.stdout)
+    }
+
+    /// One byte over, and a megabyte over, which no pipe buffer holds: the payload counts as
+    /// absent, the line is the account's alone, no reading is left for the app, and the
+    /// writer gets every byte out (`runCLI` throws on EPIPE).
+    func testAPayloadPastOneMebibyteCountsAsAbsentAndIsReadToItsEnd() throws {
+        try publish(sample())
+
+        for bytes in [BoundedInput.statusLinePayloadLimit + 1, 2 * BoundedInput.statusLinePayloadLimit] {
+            let payload = paddedPayload(bytes: bytes)
+            XCTAssertEqual(payload.utf8.count, bytes)
+
+            let run = try runCLI(["statusline"], stdin: payload)
+
+            XCTAssertEqual(run.status, 0, "\(bytes)")
+            XCTAssertTrue(run.stdout.hasPrefix("◐ 42% · resets in "), run.stdout)
+            XCTAssertTrue(run.stdout.hasSuffix("· ≈$4.20 today · ⚑ 1\n"), run.stdout)
+            XCTAssertEqual(run.stdout.filter { $0 == "\n" }.count, 1, "\(bytes)")
+            XCTAssertTrue(run.stderr.isEmpty, run.stderr)
+            XCTAssertFalse(FileManager.default.fileExists(atPath: dropURL.path), "\(bytes)")
+        }
+    }
+
     // MARK: - The reading drop (spec 2026-11-02 Claude limits from the status line, § Design › Wire)
 
     /// Claude Code 2.1.316's payload carries both windows: the line prints as it always

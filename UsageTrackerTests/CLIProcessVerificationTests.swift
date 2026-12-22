@@ -188,10 +188,10 @@ final class CLIProcessVerificationTests: XCTestCase {
 
     // MARK: - statusline must drain a big blob and never hang
 
-    /// Claude Code's real payload is a small JSON object, but nothing in the contract
-    /// bounds it, and `drainStandardInput` must not block forever on a slow or large
-    /// write. 8 MB comfortably exceeds any pipe buffer, forcing an interleaved
-    /// read/write if the tool did not drain properly.
+    /// Claude Code's real payload is a small JSON object. One past 1 MiB counts as absent
+    /// (`BoundedInput`) and is still read to its end, so `readPipedStandardInput` must not
+    /// block forever on a slow or large write. 8 MB comfortably exceeds any pipe buffer,
+    /// forcing an interleaved read/write if the tool did not drain properly.
     func testStatusLineDrainsALargeStdinBlobWithoutHanging() throws {
         try publish(sample())
         let blob = Data(repeating: 0x41, count: 8 * 1024 * 1024)

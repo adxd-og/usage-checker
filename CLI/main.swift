@@ -137,12 +137,21 @@ enum CLIMain {
     /// on their side — and `StatusLineInput` takes the model, the context window, the
     /// prompt cache, the rate limits and the session's counters out of it.
     ///
+    /// To the end, but not into memory: past `BoundedInput.statusLinePayloadLimit` the
+    /// payload counts as one with nothing in it, and the line prints without the session's
+    /// half. The end is the writer's, or `BoundedInput.drainLimit` for a writer that has
+    /// none. A failed read ends the input as its end does. The pool is emptied per chunk
+    /// because nothing else in this tool would empty it before the last one.
+    ///
     /// Only when stdin is a pipe: run by hand in a terminal there is nothing to read
-    /// and `readToEnd` would sit there until the user pressed ^D. nil is "nobody piped
+    /// and the read would sit there until the user pressed ^D. nil is "nobody piped
     /// anything in", which is also how the caller knows not to colour the line.
     static func readPipedStandardInput() -> Data? {
         guard isatty(FileHandle.standardInput.fileDescriptor) == 0 else { return nil }
-        return (try? FileHandle.standardInput.readToEnd()) ?? Data()
+        let payload = BoundedInput.read(limit: BoundedInput.statusLinePayloadLimit, next: {
+            autoreleasepool { (try? FileHandle.standardInput.read(upToCount: 64 * 1024)) ?? Data() }
+        })
+        return payload ?? Data()
     }
 }
 
