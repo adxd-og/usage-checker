@@ -21,11 +21,12 @@ fi
 
 # Where the archive step makes its packages folder: under /private/tmp, or under
 # the folder BRIOCHE_PACKAGES_ROOT names. TMPDIR is not read for it. The path is
-# resolved once, so the place checked here is the place mktemp gets. One below
-# /Users/ is refused, through a link too: a release image should not depend on the
-# machine it was built on.
+# resolved once, by /bin/pwd, which spells it as the volume does (the shell's
+# own keeps a case as it was typed), so the place checked here is the place
+# mktemp gets. One below /Users/ is refused, through a link too: a release
+# image should not depend on the machine it was built on.
 CHOSEN_ROOT="${BRIOCHE_PACKAGES_ROOT:-/private/tmp}"
-PACKAGES_ROOT="$(cd "$CHOSEN_ROOT" 2>/dev/null && pwd -P)" \
+PACKAGES_ROOT="$(cd "$CHOSEN_ROOT" 2>/dev/null && /bin/pwd -P)" \
   || { echo "ERROR: cannot enter the folder BRIOCHE_PACKAGES_ROOT names: $CHOSEN_ROOT"; exit 1; }
 case "$PACKAGES_ROOT/" in
   */Users/*)

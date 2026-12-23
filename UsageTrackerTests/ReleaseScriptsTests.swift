@@ -158,6 +158,27 @@ final class ReleaseScriptsTests: XCTestCase {
         }
     }
 
+    /// On a volume that ignores case a root can be typed in another case than the folder has.
+    /// It is judged as the volume spells it; where the volume tells the two apart there is no
+    /// such folder, and the script stops all the same.
+    func testAPackagesRootBelowUsersIsRefusedInWhateverCaseItIsTyped() throws {
+        let below = directory.appendingPathComponent("Users/someone/tmp")
+        try FileManager.default.createDirectory(at: below, withIntermediateDirectories: true)
+        let typed = directory.appendingPathComponent("users/someone/tmp").path
+        let ignoresCase = FileManager.default.fileExists(atPath: typed)
+
+        let run = try runScript("build_dmg.sh", environment: ["BRIOCHE_PACKAGES_ROOT": typed])
+
+        XCTAssertEqual(run.status, 1, run.output)
+        let expected = ignoresCase
+            ? "the packages folder would lie below /Users/: \(typed)\n"
+            : "cannot enter the folder BRIOCHE_PACKAGES_ROOT names: \(typed)\n"
+        XCTAssertTrue(run.output.contains(expected), run.output)
+        XCTAssertNil(written("xcodegen.calls"))
+        XCTAssertNil(written("xcodebuild.calls"))
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: below.path), [])
+    }
+
     /// What an earlier build checked out is copied in, so it is not fetched again. The folder
     /// under `build/` is only read.
     func testTheArchiveStartsFromTheReleaseBuildsPackagesWhenTheyAreThere() throws {
