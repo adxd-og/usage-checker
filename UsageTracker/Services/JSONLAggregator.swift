@@ -969,19 +969,19 @@ actor JSONLAggregator: CostLogAggregating {
             let tokens = t.totalTokens
             if t.timestamp >= startOfDay {
                 todayCost += c
-                todayTokens += tokens
+                todayTokens = TokenBreakdown.saturating(todayTokens, tokens)
                 todayTokenBreakdown += t.tokens
                 todayTurns += 1
                 if let modelDisplay = ModelPricing.displayName(for: t.model) {
                     let p = byModelToday[modelDisplay] ?? (0, 0, .zero)
-                    byModelToday[modelDisplay] = (p.cost + c, p.tokens + tokens, p.breakdown + t.tokens)
+                    byModelToday[modelDisplay] = (p.cost + c, TokenBreakdown.saturating(p.tokens, tokens), p.breakdown + t.tokens)
                 }
             }
             if t.timestamp >= weekAgo {
                 weekCost += c
                 var pw = projectsWeekAcc[t.projectSlug] ?? (0, 0, 0, t.timestamp)
                 pw.cost += c
-                pw.tokens += tokens
+                pw.tokens = TokenBreakdown.saturating(pw.tokens, tokens)
                 pw.turns += 1
                 pw.lastActivity = max(pw.lastActivity, t.timestamp)
                 projectsWeekAcc[t.projectSlug] = pw
@@ -990,7 +990,7 @@ actor JSONLAggregator: CostLogAggregating {
                 monthCost += c
                 var pm = projectsMonthAcc[t.projectSlug] ?? (0, 0, 0, t.timestamp)
                 pm.cost += c
-                pm.tokens += tokens
+                pm.tokens = TokenBreakdown.saturating(pm.tokens, tokens)
                 pm.turns += 1
                 pm.lastActivity = max(pm.lastActivity, t.timestamp)
                 projectsMonthAcc[t.projectSlug] = pm
@@ -999,7 +999,7 @@ actor JSONLAggregator: CostLogAggregating {
             let day = dayStart(for: t.timestamp)
             var bucket = dailyAcc[day] ?? DayAgg()
             bucket.cost += c
-            bucket.tokens += tokens
+            bucket.tokens = TokenBreakdown.saturating(bucket.tokens, tokens)
             bucket.breakdown += t.tokens
             bucket.turns += 1
             bucket.byFamily[ModelPricing.family(for: t.model), default: 0] += c
@@ -1070,20 +1070,20 @@ actor JSONLAggregator: CostLogAggregating {
             let c = t.cost
             let tok = t.totalTokens
             cost += c
-            tokens += tok
+            tokens = TokenBreakdown.saturating(tokens, tok)
             windowBreakdown += t.tokens
             turns += 1
 
             var p = byProject[t.projectSlug] ?? (0, 0, 0, t.timestamp)
             p.cost += c
-            p.tokens += tok
+            p.tokens = TokenBreakdown.saturating(p.tokens, tok)
             p.turns += 1
             p.lastActivity = max(p.lastActivity, t.timestamp)
             byProject[t.projectSlug] = p
 
             if let modelDisplay = ModelPricing.displayName(for: t.model) {
                 let m = byModel[modelDisplay] ?? (0, 0, .zero)
-                byModel[modelDisplay] = (m.cost + c, m.tokens + tok, m.breakdown + t.tokens)
+                byModel[modelDisplay] = (m.cost + c, TokenBreakdown.saturating(m.tokens, tok), m.breakdown + t.tokens)
             }
         }
 
@@ -1356,6 +1356,10 @@ actor JSONLAggregator: CostLogAggregating {
                 }
                 continue
             case .turn(let turn):
+                // Skipped like a line that cannot be read, and before its id is remembered or a
+                // calendar sees it: the other records of its response count as if it were not
+                // there.
+                guard LogTimeRules.isRealTime(turn.timestamp, now: now) else { continue }
                 let hash = Self.stableHash(turn.id)
                 // A repeat of an id we already hold is the same response told again, with
                 // better numbers; anything else about it (time, model, project) is settled
@@ -1469,7 +1473,7 @@ actor JSONLAggregator: CostLogAggregating {
         if rebuiltDays?.insert(day).inserted == true { oldDays[day] = nil }
         var agg = oldDays[day] ?? DayAgg()
         agg.cost += t.cost
-        agg.tokens += t.totalTokens
+        agg.tokens = TokenBreakdown.saturating(agg.tokens, t.totalTokens)
         agg.breakdown += t.tokens
         agg.turns += 1
         agg.byFamily[ModelPricing.family(for: t.model), default: 0] += t.cost
@@ -1625,9 +1629,7 @@ actor JSONLAggregator: CostLogAggregating {
     }
 
     private static func subtracting(_ lhs: Int, _ rhs: Int) -> Int {
-        let (difference, overflowed) = lhs.subtractingReportingOverflow(rhs)
-        guard overflowed else { return difference }
-        return rhs > 0 ? .min : .max
+        TokenBreakdown.saturatingDifference(lhs, rhs)
     }
 
     /// Which project a transcript belongs to: the log root's own child directory.
@@ -2008,7 +2010,7 @@ actor JSONLAggregator: CostLogAggregating {
             let key = DayRekey.midpoint(entry.day, calendar: calendar)
             var agg = days[key] ?? DayAgg()
             agg.cost += entry.cost
-            agg.tokens += entry.tokens
+            agg.tokens = TokenBreakdown.saturating(agg.tokens, entry.tokens)
             agg.breakdown += entry.breakdown
             agg.turns += entry.turns
             for (family, cost) in entry.byFamily { agg.byFamily[family, default: 0] += cost }
@@ -2129,6 +2131,12 @@ actor JSONLAggregator: CostLogAggregating {
         return iso.date(from: text) ?? isoNoFraction.date(from: text)
     }
 
+    /// A turn's counter: 0 when it is absent, is no whole number, or is below zero. A negative
+    /// count is a damaged line's, and it would price negative dollars.
+    private static func tokenCount(_ value: Any?) -> Int {
+        max(0, (value as? Int) ?? 0)
+    }
+
     private static func parseTurn(
         _ any: [String: Any],
         projectSlug: String,
@@ -2141,28 +2149,27 @@ actor JSONLAggregator: CostLogAggregating {
 
         let model = (message["model"] as? String) ?? "unknown"
         let msgID = (message["id"] as? String) ?? ""
-        let input = (usage["input_tokens"] as? Int) ?? 0
-        let output = (usage["output_tokens"] as? Int) ?? 0
-        let cacheRead = (usage["cache_read_input_tokens"] as? Int) ?? 0
+        let input = tokenCount(usage["input_tokens"])
+        let output = tokenCount(usage["output_tokens"])
+        let cacheRead = tokenCount(usage["cache_read_input_tokens"])
         var c5: Int = 0
         var c1h: Int = 0
         if let cc = usage["cache_creation"] as? [String: Any] {
             // The TTL object is the authoritative split, and the aggregate beside it in
             // the same line restates the sum — reading both would double the write.
-            c5 = (cc["ephemeral_5m_input_tokens"] as? Int) ?? 0
-            c1h = (cc["ephemeral_1h_input_tokens"] as? Int) ?? 0
-        } else if let aggregate = usage["cache_creation_input_tokens"] as? Int, aggregate > 0 {
+            c5 = tokenCount(cc["ephemeral_5m_input_tokens"])
+            c1h = tokenCount(cc["ephemeral_1h_input_tokens"])
+        } else {
             // No TTL object: the tokens were written and charged, but nothing says at
             // which tier. Billing them as 5-minute writes is the conservative reading —
             // it is the tier Claude Code uses unless a caller opts into the 1-hour cache,
             // and the cheaper of the two rates, so an unknown TTL never inflates the
             // bill. Dropping them, which is what this did, lost real spend outright.
-            c5 = aggregate
+            c5 = tokenCount(usage["cache_creation_input_tokens"])
         }
 
         // New in the logs; absent in everything written before it, hence the default.
-        let thinking = (usage["output_tokens_details"] as? [String: Any])
-            .flatMap { $0["thinking_tokens"] as? Int } ?? 0
+        let thinking = tokenCount((usage["output_tokens_details"] as? [String: Any])?["thinking_tokens"])
 
         let tsStr = (any["timestamp"] as? String) ?? ""
         // A line we can't date must be dropped, not billed as "now": the old

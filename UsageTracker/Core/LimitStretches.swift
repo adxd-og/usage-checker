@@ -55,7 +55,7 @@ extension LimitShareRules {
     nonisolated static func isColdStart(_ turn: TurnCost, serviceID: String) -> Bool {
         guard turn.isMainThread else { return false }
         let tokens = turn.tokens
-        let prompt = tokens.input + tokens.cacheRead + tokens.cacheWrite
+        let prompt = [tokens.cacheRead, tokens.cacheWrite].reduce(tokens.input, TokenBreakdown.saturating)
         guard prompt > 0, Double(tokens.cacheRead) < coldReadShare * Double(prompt) else { return false }
         if serviceID == "codex" { return prompt >= coldContextTokens }
         return tokens.cacheWrite >= coldContextTokens
@@ -220,8 +220,9 @@ extension LimitShareRules {
         guard !use.isEmpty else { return [:] }
         let dollars = use.values.reduce(0) { $0 + $1.cost }
         if dollars > 0 { return use.mapValues { points * $0.cost / dollars } }
-        let tokens = use.values.reduce(0) { $0 + $1.tokens }
-        if tokens > 0 { return use.mapValues { points * Double($0.tokens) / Double(tokens) } }
+        // As a `Double`: a sum stopped at `Int.max` would hand out more than `points`.
+        let tokens = use.values.reduce(0.0) { $0 + Double($1.tokens) }
+        if tokens > 0 { return use.mapValues { points * Double($0.tokens) / tokens } }
         return use.mapValues { _ in points / Double(use.count) }
     }
 }

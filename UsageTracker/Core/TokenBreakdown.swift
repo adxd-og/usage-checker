@@ -37,10 +37,17 @@ struct TokenBreakdown: Sendable, Codable, Equatable {
         return rhs > 0 ? .max : .min
     }
 
+    /// `lhs − rhs`, clamped the same way.
+    static func saturatingDifference(_ lhs: Int, _ rhs: Int) -> Int {
+        let (difference, overflowed) = lhs.subtractingReportingOverflow(rhs)
+        guard overflowed else { return difference }
+        return rhs > 0 ? .min : .max
+    }
+
     /// Context tokens that came from cache, as a share of all input-side tokens (input +
     /// cacheRead + cacheWrite). nil when there is no input at all.
     var cacheHitShare: Double? {
-        let contextTokens = input + cacheRead + cacheWrite
+        let contextTokens = [cacheRead, cacheWrite].reduce(input, saturating)
         guard contextTokens > 0 else { return nil }
         return Double(cacheRead) / Double(contextTokens)
     }

@@ -101,7 +101,10 @@ actor VibeUsageAggregator: CostLogAggregating {
             case .unknownStore:
                 skipped[id] = mark
                 skippedNow += 1
-            case .session(let meta, let points):
+            case .session(let meta, let read):
+                // Before the ledger, the days and the last activity see it: a damaged step counts
+                // nothing and moves no mark, so the next real one carries its totals.
+                let points = read.filter { LogTimeRules.isRealTime($0.at, now: now) }
                 var session = ledger.sessions[id] ?? VibeLedger.Session()
                 let attributed = VibeLedger.attribute(points, after: session.counted)
                 session.steps += attributed.steps

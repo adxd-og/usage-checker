@@ -348,13 +348,13 @@ actor CodexUsageAggregator: CostLogAggregating {
         for t in recentTurns {
             if t.timestamp >= startOfDay {
                 todayCost += t.cost
-                todayTokens += t.tokens.total
+                todayTokens = TokenBreakdown.saturating(todayTokens, t.tokens.total)
                 todayTurns += 1
                 todayBreakdown += t.tokens
                 if let display = ModelPricing.displayName(for: t.model) {
                     var m = byModelToday[display] ?? (0, 0, .zero)
                     m.cost += t.cost
-                    m.tokens += t.tokens.total
+                    m.tokens = TokenBreakdown.saturating(m.tokens, t.tokens.total)
                     m.breakdown += t.tokens
                     byModelToday[display] = m
                 }
@@ -363,7 +363,7 @@ actor CodexUsageAggregator: CostLogAggregating {
                 weekCost += t.cost
                 var pw = projectsWeekAcc[t.projectSlug] ?? (0, 0, 0, t.timestamp)
                 pw.cost += t.cost
-                pw.tokens += t.tokens.total
+                pw.tokens = TokenBreakdown.saturating(pw.tokens, t.tokens.total)
                 pw.turns += 1
                 pw.lastActivity = max(pw.lastActivity, t.timestamp)
                 projectsWeekAcc[t.projectSlug] = pw
@@ -372,7 +372,7 @@ actor CodexUsageAggregator: CostLogAggregating {
                 monthCost += t.cost
                 var pm = projectsMonthAcc[t.projectSlug] ?? (0, 0, 0, t.timestamp)
                 pm.cost += t.cost
-                pm.tokens += t.tokens.total
+                pm.tokens = TokenBreakdown.saturating(pm.tokens, t.tokens.total)
                 pm.turns += 1
                 pm.lastActivity = max(pm.lastActivity, t.timestamp)
                 projectsMonthAcc[t.projectSlug] = pm
@@ -381,7 +381,7 @@ actor CodexUsageAggregator: CostLogAggregating {
             let day = dayStart(for: t.timestamp)
             var bucket = dailyAcc[day] ?? DayAgg()
             bucket.cost += t.cost
-            bucket.tokens += t.tokens.total
+            bucket.tokens = TokenBreakdown.saturating(bucket.tokens, t.tokens.total)
             bucket.turns += 1
             bucket.breakdown += t.tokens
             bucket.byFamily[ModelPricing.family(for: t.model), default: 0] += t.cost
@@ -426,13 +426,13 @@ actor CodexUsageAggregator: CostLogAggregating {
 
         for t in recentTurns where t.timestamp >= start && t.timestamp <= end {
             cost += t.cost
-            tokens += t.tokens.total
+            tokens = TokenBreakdown.saturating(tokens, t.tokens.total)
             turns += 1
             windowBreakdown += t.tokens
 
             var p = byProject[t.projectSlug] ?? (0, 0, 0, t.timestamp)
             p.cost += t.cost
-            p.tokens += t.tokens.total
+            p.tokens = TokenBreakdown.saturating(p.tokens, t.tokens.total)
             p.turns += 1
             p.lastActivity = max(p.lastActivity, t.timestamp)
             byProject[t.projectSlug] = p
@@ -440,7 +440,7 @@ actor CodexUsageAggregator: CostLogAggregating {
             if let display = ModelPricing.displayName(for: t.model) {
                 var m = byModel[display] ?? (0, 0, .zero)
                 m.cost += t.cost
-                m.tokens += t.tokens.total
+                m.tokens = TokenBreakdown.saturating(m.tokens, t.tokens.total)
                 m.breakdown += t.tokens
                 byModel[display] = m
             }
@@ -941,7 +941,7 @@ actor CodexUsageAggregator: CostLogAggregating {
         let day = dayStart(for: t.timestamp)
         var agg = oldDays[day] ?? DayAgg()
         agg.cost += t.cost
-        agg.tokens += t.tokens.total
+        agg.tokens = TokenBreakdown.saturating(agg.tokens, t.tokens.total)
         agg.turns += 1
         agg.breakdown += t.tokens
         agg.byFamily[ModelPricing.family(for: t.model), default: 0] += t.cost
@@ -1085,7 +1085,8 @@ actor CodexUsageAggregator: CostLogAggregating {
         return s.allSatisfy { $0 == "-" || $0.isHexDigit }
     }
 
-    private func parseTail(at url: URL, key: String, state: inout FileState) {
+    /// `now` is the moment the file's lines are dated against (`billedAt`).
+    private func parseTail(at url: URL, key: String, state: inout FileState, now: Date = Date()) {
         guard let handle = try? FileHandle(forReadingFrom: url) else { return }
         defer { try? handle.close() }
         do { try handle.seek(toOffset: state.consumed) } catch { return }
@@ -1105,7 +1106,9 @@ actor CodexUsageAggregator: CostLogAggregating {
                 let i = UnsafeRawPointer(nl) - base
                 if i > lineStart {
                     let line = Data(bytes: base.advanced(by: lineStart), count: i - lineStart)
-                    if let turn = parseLine(line, state: &state, fallbackSlug: fallbackSlug, fileKey: key) {
+                    if let turn = parseLine(
+                        line, state: &state, fallbackSlug: fallbackSlug, fileKey: key, now: now
+                    ) {
                         turns.append(turn)
                     }
                 }
@@ -1124,7 +1127,7 @@ actor CodexUsageAggregator: CostLogAggregating {
     /// the turn a `token_count` delta completes, if any — or, at a `turn_context`, the
     /// turn that names deltas which arrived before the file had a model.
     private func parseLine(
-        _ data: Data, state: inout FileState, fallbackSlug: String, fileKey: String
+        _ data: Data, state: inout FileState, fallbackSlug: String, fileKey: String, now: Date
     ) -> Turn? {
         guard let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let type = obj["type"] as? String else { return nil }
@@ -1190,7 +1193,7 @@ actor CodexUsageAggregator: CostLogAggregating {
 
         // The authoritative per-response bill, when the file writes one.
         if type == "token_usage_record" {
-            return recordTurn(obj, state: &state, fallbackSlug: fallbackSlug, fileKey: fileKey)
+            return recordTurn(obj, state: &state, fallbackSlug: fallbackSlug, fileKey: fileKey, now: now)
         }
 
         if type == "response_item" {
@@ -1204,13 +1207,17 @@ actor CodexUsageAggregator: CostLogAggregating {
               let info = payload["info"] as? [String: Any],
               let total = info["total_token_usage"] as? [String: Any]
         else { return nil }
+        // Before the baseline moves: the next reading is measured from the last one that counted.
+        guard let ts = billedAt(obj, now: now) else { return nil }
 
+        // Clamped at zero, as a record's counters are: a total below it is damage, and two
+        // counters at or above it cannot be too far apart for an `Int`.
         let reading = Counters(
-            input: Self.intValue(total["input_tokens"]),
-            cached: Self.intValue(total["cached_input_tokens"]),
-            cacheWrite: Self.intValue(total["cache_write_input_tokens"]),
-            output: Self.intValue(total["output_tokens"]),
-            reasoning: Self.intValue(total["reasoning_output_tokens"])
+            input: max(0, Self.intValue(total["input_tokens"])),
+            cached: max(0, Self.intValue(total["cached_input_tokens"])),
+            cacheWrite: max(0, Self.intValue(total["cache_write_input_tokens"])),
+            output: max(0, Self.intValue(total["output_tokens"])),
+            reasoning: max(0, Self.intValue(total["reasoning_output_tokens"]))
         )
         let previous = state.prev
         state.prev = reading
@@ -1239,14 +1246,13 @@ actor CodexUsageAggregator: CostLogAggregating {
             // three counters live inside `input_tokens`, so leaving the writes in would
             // bill them twice — once at the input rate, once at the write rate — and add
             // them to the turn's total a second time.
-            input: max(0, delta.input - cacheRead - cacheWrite),
+            input: max(0, [cacheRead, cacheWrite].reduce(delta.input, TokenBreakdown.saturatingDifference)),
             output: max(0, delta.output),
             cacheRead: cacheRead,
             cacheWrite5m: cacheWrite,
             cacheWrite1h: 0,
             thinking: max(0, delta.reasoning)
         )
-        let ts = (obj["timestamp"] as? String).flatMap { isoFormatter.date(from: $0) } ?? Date()
 
         // Every real rollout writes `turn_context` before its first `token_count`; when
         // one doesn't, the tokens are real but nameless, so they wait in the file's state
@@ -1266,10 +1272,13 @@ actor CodexUsageAggregator: CostLogAggregating {
     /// Unlike the cumulative counter it covers compaction calls, which is the spend
     /// `token_count` silently omits.
     private func recordTurn(
-        _ obj: [String: Any], state: inout FileState, fallbackSlug: String, fileKey: String
+        _ obj: [String: Any], state: inout FileState, fallbackSlug: String, fileKey: String, now: Date
     ) -> Turn? {
         guard let payload = obj["payload"] as? [String: Any],
               let usage = payload["usage"] as? [String: Any] else { return nil }
+        // Before the file's state hears of it: a skipped record neither stops the counters from
+        // billing nor marks its response as seen.
+        guard let ts = billedAt(obj, now: now) else { return nil }
         // Set before the dedupe returns: a file that writes records bills from records
         // even when this particular line is one it has already seen.
         state.sawRecord = true
@@ -1293,14 +1302,13 @@ actor CodexUsageAggregator: CostLogAggregating {
         // three counters live inside `input_tokens`, so leaving the writes in would
         // bill them twice and add them to the turn's total a second time.
         let tokens = TokenBreakdown(
-            input: max(0, input - cacheRead - cacheWrite),
+            input: max(0, [cacheRead, cacheWrite].reduce(input, TokenBreakdown.saturatingDifference)),
             output: output,
             cacheRead: cacheRead,
             cacheWrite5m: cacheWrite,
             cacheWrite1h: 0,
             thinking: reasoning
         )
-        let ts = (obj["timestamp"] as? String).flatMap { isoFormatter.date(from: $0) } ?? Date()
         let ctx = Self.context(
             forTurn: payload["turn_id"] as? String, in: state.contexts, latest: state.latestContext
         )
@@ -1313,6 +1321,13 @@ actor CodexUsageAggregator: CostLogAggregating {
         }
         return turn(tokens: tokens, model: model, effort: ctx?.effort ?? state.currentEffort,
                     at: ts, state: state, fallbackSlug: fallbackSlug, fileKey: fileKey)
+    }
+
+    /// When a line that bills tokens was written: `now` for one whose date cannot be read, nil for
+    /// one dated outside real time, which counts nothing.
+    private func billedAt(_ obj: [String: Any], now: Date) -> Date? {
+        let written = (obj["timestamp"] as? String).flatMap { isoFormatter.date(from: $0) } ?? now
+        return LogTimeRules.isRealTime(written, now: now) ? written : nil
     }
 
     /// The `turn_context` a record belongs to: the one that opened its `turn_id`, and
