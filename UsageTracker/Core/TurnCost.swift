@@ -7,8 +7,8 @@ import Foundation
 /// Spec: docs/superpowers/specs/2026-10-16-limit-analytics.md § Design, Turns.
 ///
 /// The whole priced `TokenBreakdown` is carried: cache reads, both cache-write TTLs and
-/// their dollars. So a chat's stretches (a cold start is a main-thread turn whose cache
-/// read is under 5 % of its prompt) need no field this record does not already have.
+/// their dollars. With the sub-agent's id that is all a cold start is told by: a turn that
+/// wrote its context to the cache again after a break (`TokenUseRules.idleRebuilds`).
 /// A compaction or a human prompt is an event of the log, not a part of a turn: each is
 /// a property of `TurnCostLog` of its own (spec 2026-10-16 limit analytics § The tab,
 /// item 5).

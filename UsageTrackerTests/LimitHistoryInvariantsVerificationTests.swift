@@ -176,7 +176,7 @@ final class LimitHistoryInvariantsVerificationTests: XCTestCase {
             }
             let log = TurnCostLog(turns: turns.sorted { $0.timestamp < $1.timestamp }, compactions: compactions)
             let share = LimitShareRules.share(window: window, series: readings, log: log)
-            let all = LimitShareRules.stretches(of: share, log: log, serviceID: "claude")
+            let all = LimitShareRules.stretches(of: share, log: log)
             for chat in share.chats {
                 let cut = try XCTUnwrap(all[chat.id], "seed \(seed) \(chat.id)")
                 XCTAssertEqual(cut.reduce(0) { $0 + $1.points }, chat.points, accuracy: 1e-8, "seed \(seed) \(chat.id): points")

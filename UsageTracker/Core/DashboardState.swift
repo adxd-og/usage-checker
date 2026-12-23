@@ -620,8 +620,8 @@ final class DashboardState: ObservableObject {
     /// `LimitsRules.published`, which always answers the query, period included.
     ///
     /// The turns come from the cost log's actor, back to the turn horizon for every period:
-    /// the change signal prices the usual weeks with them, and the stretches find each
-    /// chat's first turn among them (`LimitShareRules.turnSpan`). The readings come from
+    /// the change signal prices the usual weeks with them, and the stretches find the
+    /// turn before a break among them (`LimitShareRules.turnSpan`). The readings come from
     /// `HistoryStore`'s, for the turn horizon, so the past windows are found from them
     /// too. The worktree links come from `WorktreeStore`'s, so a worktree's chats count
     /// under its repository. The rule runs on a detached task, and only the result comes

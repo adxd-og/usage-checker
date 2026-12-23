@@ -6,7 +6,8 @@ enum StretchOpening: Equatable, Sendable {
     case firstTurn
     /// A compaction of the chat's context.
     case compaction
-    /// A cold start: the context rebuilt from nothing because the cache had expired.
+    /// A cold start: the context written to the cache again after a break longer than the cache
+    /// lasts (`TokenUseRules.idleRebuilds`).
     case coldStart
 }
 
@@ -33,11 +34,6 @@ struct ChatStretch: Equatable, Sendable {
 }
 
 extension LimitShareRules {
-    /// A cold start reads under this share of its prompt from cache.
-    static let coldReadShare = 0.05
-    /// A cold start rebuilds at least this many tokens: Claude's cache write, Codex's
-    /// whole prompt.
-    static let coldContextTokens = 10_000
     /// A stretch shorter than this, from its beginning to the next one's, merges into the
     /// next, so a 5-minute cache does not cut a task at every pause.
     static let shortestStretch: TimeInterval = 10 * 60
@@ -45,21 +41,6 @@ extension LimitShareRules {
     /// typed, when the log holds no earlier main-thread turn of the chat to bound it: a
     /// first answer can take many minutes.
     static let promptLead: TimeInterval = 60 * 60
-
-    /// Whether `turn` rebuilt its chat's context from nothing (spec § The tab, item 5): a
-    /// main-thread turn reading under 5 % of its prompt (fresh input, cache read and cache
-    /// write) from cache, and
-    /// - on Claude, writing at least 10,000 tokens of cache: the cache the chat chose (5
-    ///   minutes or an hour) had expired;
-    /// - on Codex, which logs no cache write, on a prompt of at least 10,000 tokens.
-    nonisolated static func isColdStart(_ turn: TurnCost, serviceID: String) -> Bool {
-        guard turn.isMainThread else { return false }
-        let tokens = turn.tokens
-        let prompt = [tokens.cacheRead, tokens.cacheWrite].reduce(tokens.input, TokenBreakdown.saturating)
-        guard prompt > 0, Double(tokens.cacheRead) < coldReadShare * Double(prompt) else { return false }
-        if serviceID == "codex" { return prompt >= coldContextTokens }
-        return tokens.cacheWrite >= coldContextTokens
-    }
 
     /// What `turn`'s rebuild cost: its fresh input and its cache write, in dollars.
     nonisolated static func rebuildCost(_ turn: TurnCost) -> Double {
@@ -70,10 +51,12 @@ extension LimitShareRules {
     /// by chat id (spec § The tab, item 5).
     ///
     /// A stretch begins at the chat's first turn in the window, at a compaction of its
-    /// context, or at a cold start (`isColdStart`). One shorter than `shortestStretch` up
+    /// context, or at a cold start: a main-thread turn that rebuilt the cache after a break
+    /// (`TokenUseRules.idleRebuilds`, the rule Insights counts by; a sub-agent's rebuild is not
+    /// its chat's). One shorter than `shortestStretch` up
     /// to the next beginning merges into the next one. A turn belongs to the stretch it ran
     /// in, sub-agents' turns included. Its cold-start cost is `rebuildCost` of its cold-start
-    /// turns, except the chat's first main-thread turn in the log, which builds the context.
+    /// turns. The chat's first main-thread turn in the log is never one: it builds the context.
     /// The log reaches back to the turn horizon for every window (`turnSpan`), so a chat
     /// resumed cold in a later window is charged its rebuild there too.
     ///
@@ -88,49 +71,57 @@ extension LimitShareRules {
     /// main-thread turn in the log, a sub-agent's turns aside, or, with no such turn, the
     /// first within `promptLead` before the stretch's first main-thread turn. Never one
     /// typed after the stretch's last turn.
-    nonisolated static func stretches(
-        of share: LimitShare, log: TurnCostLog, serviceID: String
-    ) -> [String: [ChatStretch]] {
-        var turnsByChat: [String: [TurnCost]] = [:]
+    nonisolated static func stretches(of share: LimitShare, log: TurnCostLog) -> [String: [ChatStretch]] {
+        // Found in the whole log: the turn before a break can lie before the window.
+        let rebuilds = Set(TokenUseRules.idleRebuilds(turns: log.turns, compactions: log.compactions))
+        var turnsByChat: [String: [ChatTurn]] = [:]
         var mainTimesByChat: [String: [Date]] = [:]
-        for turn in log.turns {
+        for (index, turn) in log.turns.enumerated() {
             if turn.isMainThread { mainTimesByChat[turn.chatID, default: []].append(turn.timestamp) }
-            if share.window.containsTurn(at: turn.timestamp) { turnsByChat[turn.chatID, default: []].append(turn) }
+            if share.window.containsTurn(at: turn.timestamp) {
+                turnsByChat[turn.chatID, default: []].append(
+                    ChatTurn(turn: turn, isColdStart: turn.isMainThread && rebuilds.contains(index))
+                )
+            }
         }
         var out: [String: [ChatStretch]] = [:]
         for chat in share.chats {
             guard let turns = turnsByChat[chat.id], !turns.isEmpty else { continue }
             out[chat.id] = stretches(
                 chatID: chat.id,
-                turns: turns.sorted { $0.timestamp < $1.timestamp },
+                turns: turns.sorted { $0.turn.timestamp < $1.turn.timestamp },
                 share: share,
                 compactions: log.compactions[chat.id] ?? [],
                 prompts: log.prompts[chat.id] ?? [],
-                mainTimes: (mainTimesByChat[chat.id] ?? []).sorted(),
-                serviceID: serviceID
+                mainTimes: (mainTimesByChat[chat.id] ?? []).sorted()
             )
         }
         return out
     }
 
+    /// A turn of a chat in the window, and whether it is a cold start.
+    private struct ChatTurn {
+        let turn: TurnCost
+        let isColdStart: Bool
+    }
+
     /// One chat's stretches from its turns in the share's window, which are in time order.
     private static func stretches(
         chatID: String,
-        turns: [TurnCost],
+        turns: [ChatTurn],
         share: LimitShare,
         compactions: [Date],
         prompts: [ChatPrompt],
-        mainTimes: [Date],
-        serviceID: String
+        mainTimes: [Date]
     ) -> [ChatStretch] {
         let window = share.window
-        let firstAt = turns[0].timestamp
+        let firstAt = turns[0].turn.timestamp
         var candidates: [(at: Date, opening: StretchOpening)] = compactions
             .filter { $0 > firstAt && $0 < window.end }
             .map { (at: $0, opening: StretchOpening.compaction) }
         candidates += turns
-            .filter { $0.timestamp > firstAt && isColdStart($0, serviceID: serviceID) }
-            .map { (at: $0.timestamp, opening: StretchOpening.coldStart) }
+            .filter { $0.isColdStart && $0.turn.timestamp > firstAt }
+            .map { (at: $0.turn.timestamp, opening: StretchOpening.coldStart) }
         candidates.sort { $0.at < $1.at }
 
         // A stretch shorter than `shortestStretch` merges into the next one: the next
@@ -142,18 +133,15 @@ extension LimitShareRules {
         }
 
         // A turn belongs to the stretch it ran in: from that stretch's beginning up to, not
-        // including, the next one's. Its cold-start cost goes with it, except the chat's
-        // first main-thread turn's: that turn builds the context, it does not rebuild it.
-        let buildingTurn = turns.firstIndex { $0.isMainThread && $0.timestamp == mainTimes.first }
+        // including, the next one's. Its cold-start cost goes with it.
         var groups = [[TurnCost]](repeating: [], count: starts.count)
         var coldStartCosts = [Double](repeating: 0, count: starts.count)
         var current = 0
-        for (index, turn) in turns.enumerated() {
+        for chatTurn in turns {
+            let turn = chatTurn.turn
             while current + 1 < starts.count, turn.timestamp >= starts[current + 1].at { current += 1 }
             groups[current].append(turn)
-            if index != buildingTurn, isColdStart(turn, serviceID: serviceID) {
-                coldStartCosts[current] += rebuildCost(turn)
-            }
+            if chatTurn.isColdStart { coldStartCosts[current] += rebuildCost(turn) }
         }
 
         // The bin rule's points for this chat, half hour by half hour.

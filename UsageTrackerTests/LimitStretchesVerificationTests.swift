@@ -2,9 +2,9 @@ import XCTest
 @testable import Omelette
 
 /// Stretch edges: spec `docs/superpowers/specs/2026-10-16-limit-analytics.md` § The tab,
-/// item 5. A stretch starts at the chat's first turn, a compaction or a cold start (Claude:
-/// cache read under 5 % of input + cache read + cache write, with a cache write of at least
-/// 10,000; Codex: cache read under 5 % of an input of at least 10,000). Beginnings less than
+/// item 5. A stretch starts at the chat's first turn, a compaction or a cold start (since
+/// `2026-12-23-features-4.5.md` § F3, a turn that wrote its context to the cache again after a
+/// break longer than the cache lasts: `TokenUseRules.idleRebuilds`). Beginnings less than
 /// 10 minutes apart merge. Points come from the bins' split of the chat's points, by the
 /// chat's dollars per bin, a bin with no turn of the chat using the previous bin. The cold
 /// start costs fresh input plus cache write. The prompt is the first one after the chat's
@@ -22,12 +22,18 @@ final class LimitStretchesVerificationTests: XCTestCase {
     }
 
     private func cold(_ m: Double, chat: String = "chat-a", isMain: Bool = true) -> TurnCost {
-        Fixture.promptTurn(at: minute(m), chat: chat, cacheWrite1h: 50_000, output: 1_000, isMainThread: isMain)
+        Fixture.promptTurn(at: minute(m), chat: chat, cacheWrite1h: 110_000, output: 1_000, isMainThread: isMain)
+    }
+
+    /// The same on the 5-minute cache, $0.4125 of writing: a cold start more than five minutes
+    /// after a turn like it.
+    private func coldShort(_ m: Double) -> TurnCost {
+        Fixture.promptTurn(at: minute(m), chat: "chat-a", cacheWrite5m: 110_000, output: 1_000)
     }
 
     private func stretches(
         _ turns: [TurnCost], rises: [(minute: Double, percent: Double)] = [],
-        compactions: [Date] = [], prompts: [ChatPrompt] = [], serviceID: String = "claude"
+        compactions: [Date] = [], prompts: [ChatPrompt] = []
     ) -> [ChatStretch] {
         let log = TurnCostLog(
             turns: turns.sorted { $0.timestamp < $1.timestamp }, titles: [:],
@@ -36,65 +42,37 @@ final class LimitStretchesVerificationTests: XCTestCase {
         let share = LimitShareRules.share(
             window: window, series: rises.map { LimitReading(time: minute($0.minute), percent: $0.percent) }, log: log
         )
-        return LimitShareRules.stretches(of: share, log: log, serviceID: serviceID)["chat-a"] ?? []
+        return LimitShareRules.stretches(of: share, log: log)["chat-a"] ?? []
     }
 
-    // MARK: - Cold start thresholds
+    // MARK: - What a cold start costs
 
-    func testAClaudeTurnReadingExactlyFivePercentOfItsPromptIsNotCold() {
-        // 9,000 fresh + 1,000 read + 10,000 written: a 20,000 prompt, 5 % read.
-        let edge = Fixture.promptTurn(at: t0, chat: "c", input: 9_000, cacheRead: 1_000, cacheWrite1h: 10_000)
-        let under = Fixture.promptTurn(at: t0, chat: "c", input: 9_000, cacheRead: 999, cacheWrite1h: 10_000)
-        XCTAssertFalse(LimitShareRules.isColdStart(edge, serviceID: "claude"), "5 % is not under 5 %")
-        XCTAssertTrue(LimitShareRules.isColdStart(under, serviceID: "claude"))
-    }
-
-    func testTheFivePercentIsOfFreshInputPlusReadPlusWriteNotOfReadPlusWrite() {
-        // 100,000 fresh input around 1,000 read and 10,000 written: 0.9 % of 111,000.
-        let turn = Fixture.promptTurn(at: t0, chat: "c", input: 100_000, cacheRead: 1_000, cacheWrite5m: 10_000)
-        XCTAssertTrue(LimitShareRules.isColdStart(turn, serviceID: "claude"))
-        // With input left out it would be 1,000 of 11,000 = 9 %.
-        XCTAssertEqual(LimitShareRules.rebuildCost(turn), turn.tokens.cost!.input + turn.tokens.cost!.cacheWrite, accuracy: 1e-12)
-    }
-
-    func testTheCacheWriteOfBothLifetimesCountsTowardTenThousand() {
-        let split = Fixture.promptTurn(at: t0, chat: "c", cacheWrite5m: 4_000, cacheWrite1h: 6_000)
-        let short = Fixture.promptTurn(at: t0, chat: "c", cacheWrite5m: 4_000, cacheWrite1h: 5_999)
-        XCTAssertTrue(LimitShareRules.isColdStart(split, serviceID: "claude"))
-        XCTAssertFalse(LimitShareRules.isColdStart(short, serviceID: "claude"))
-    }
-
-    func testACodexTurnIsColdAtExactlyTenThousandTokensAndUnderFivePercent() {
-        func codex(input: Int, cacheRead: Int) -> TurnCost {
-            Fixture.promptTurn(at: t0, chat: "c", input: input, cacheRead: cacheRead)
-        }
-        XCTAssertTrue(LimitShareRules.isColdStart(codex(input: 10_000, cacheRead: 0), serviceID: "codex"))
-        XCTAssertFalse(LimitShareRules.isColdStart(codex(input: 9_999, cacheRead: 0), serviceID: "codex"))
-        XCTAssertFalse(LimitShareRules.isColdStart(codex(input: 19_000, cacheRead: 1_000), serviceID: "codex"), "exactly 5 %")
-        XCTAssertTrue(LimitShareRules.isColdStart(codex(input: 19_001, cacheRead: 999), serviceID: "codex"))
-        XCTAssertFalse(LimitShareRules.isColdStart(codex(input: 0, cacheRead: 0), serviceID: "codex"), "an empty prompt")
+    func testARebuildCostsItsFreshInputAndItsCacheWrite() {
+        let turn = Fixture.promptTurn(at: t0, chat: "c", input: 100_000, cacheRead: 1_000, cacheWrite5m: 10_000, output: 500)
+        XCTAssertEqual(LimitShareRules.rebuildCost(turn), (100_000 * 3 + 10_000 * 3.75) / 1_000_000, accuracy: 1e-12)
     }
 
     // MARK: - Beginnings less than ten minutes apart
 
     func testBeginningsExactlyTenMinutesApartAreTwoStretchesAndJustUnderAreOne() {
-        let atTen = stretches([warm(10), cold(20), warm(25)])
+        let atTen = stretches([coldShort(10), coldShort(20), warm(25)])
         XCTAssertEqual(atTen.map(\.opening), [.firstTurn, .coldStart], "10 minutes is not less than 10")
-        let justUnder = stretches([warm(10), cold(19.9), warm(25)])
+        let justUnder = stretches([coldShort(10), coldShort(19.9), warm(25)])
         XCTAssertEqual(justUnder.map(\.opening), [.firstTurn])
-        XCTAssertEqual(justUnder.first?.coldStartCost ?? 0, 0.30, accuracy: 1e-9, "the merged rebuild still cost")
+        XCTAssertEqual(justUnder.first?.coldStartCost ?? 0, 0.4125, accuracy: 1e-9, "the merged rebuild still cost")
     }
 
     func testACompactionAndAColdStartInsideTenMinutesAreOneStretchOpenedByTheCompaction() {
         let result = stretches(
-            [warm(10), warm(50), cold(63), warm(70)],
+            [warm(10), warm(50), coldShort(63), coldShort(69), warm(75)],
             compactions: [minute(60)],
             prompts: [ChatPrompt(at: minute(61), text: "Now the changelog")]
         )
         XCTAssertEqual(result.map(\.opening), [.firstTurn, .compaction])
         XCTAssertEqual(result.last?.prompt, "Now the changelog")
         XCTAssertEqual(result.last?.firstAt, minute(63))
-        XCTAssertEqual(result.last?.coldStartCost ?? 0, 0.30, accuracy: 1e-9)
+        XCTAssertEqual(result.last?.coldStartCost ?? 0, 0.4125, accuracy: 1e-9,
+                       "the turn at 69 rebuilt; the one at 63 wrote the compacted context for the first time")
     }
 
     func testACompactionBeforeTheChatsFirstTurnOrAfterItsLastCutsNothing() {
@@ -190,8 +168,8 @@ final class LimitStretchesVerificationTests: XCTestCase {
     // MARK: - Points and dollars add up
 
     func testAChatsStretchesAddUpToItsPointsAndDollars() throws {
-        // Three chats over four hours; chat A has a sub-agent, a compaction and two cold
-        // starts; the readings rise in half hours with turns, in one with none (the lag) and in
+        // Three chats over four hours; chat A has a sub-agent, a cold start and a
+        // compaction; the readings rise in half hours with turns, in one with none (the lag) and in
         // one whose only turn is another chat's.
         let a = [
             warm(5), warm(20, isMain: false), warm(35), cold(100), warm(110), warm(111, isMain: false),
@@ -207,7 +185,7 @@ final class LimitStretchesVerificationTests: XCTestCase {
             (30.0, 2.0), (59.0, 4.0), (95.0, 5.0), (125.0, 9.0), (155.0, 11.0), (165.0, 12.0), (185.0, 15.0), (230.0, 16.0),
         ].map { LimitReading(time: minute($0.0), percent: $0.1) }
         let share = LimitShareRules.share(window: window, series: readings, log: log)
-        let all = LimitShareRules.stretches(of: share, log: log, serviceID: "claude")
+        let all = LimitShareRules.stretches(of: share, log: log)
         for chat in share.chats {
             let cut = try XCTUnwrap(all[chat.id], "chat \(chat.id)")
             XCTAssertEqual(cut.reduce(0) { $0 + $1.points }, chat.points, accuracy: 1e-9, "points of \(chat.id)")
@@ -251,18 +229,18 @@ final class LimitStretchesVerificationTests: XCTestCase {
             series: [LimitReading(time: minute(25), percent: 4), LimitReading(time: minute(110), percent: 6)],
             log: log
         )
-        let all = LimitShareRules.stretches(of: share, log: log, serviceID: "claude")
+        let all = LimitShareRules.stretches(of: share, log: log)
         XCTAssertEqual(all["chat-a"]?.map(\.points).first ?? -1, 3, accuracy: 1e-9)
         XCTAssertEqual(all["chat-b"]?.map(\.points) ?? [], [1, 2], "its quarter of the first half hour, all of the second step")
     }
 
     func testAColdStartCostIsFreshInputPlusCacheWriteOfEveryLaterColdTurnInTheStretchNotTheFirstTurns() {
-        // The chat's first turn builds its context (cold by the numbers, not a rebuild). The second is a
-        // cold start three minutes later, merged into the same stretch: input 1,000 @ $3/M, write 20,000 @ $3.75/M.
-        let first = Fixture.promptTurn(at: minute(10), chat: "chat-a", input: 2_000, cacheWrite1h: 50_000, output: 1_000)
-        let later = Fixture.promptTurn(at: minute(13), chat: "chat-a", input: 1_000, cacheWrite5m: 20_000, output: 500)
+        // The chat's first turn builds its context. The second writes it again six minutes later, the
+        // 5-minute cache gone, and merges into the same stretch: input 1,000 @ $3/M, write 60,000 @ $3.75/M.
+        let first = Fixture.promptTurn(at: minute(10), chat: "chat-a", input: 2_000, cacheWrite5m: 50_000, output: 1_000)
+        let later = Fixture.promptTurn(at: minute(16), chat: "chat-a", input: 1_000, cacheWrite5m: 60_000, output: 500)
         let result = stretches([first, later, warm(20)])
-        let expected = (1_000 * 3.0 + 20_000 * 3.75) / 1_000_000
+        let expected = (1_000 * 3.0 + 60_000 * 3.75) / 1_000_000
         XCTAssertEqual(result.count, 1)
         XCTAssertEqual(result.first?.coldStartCost ?? 0, expected, accuracy: 1e-9)
     }

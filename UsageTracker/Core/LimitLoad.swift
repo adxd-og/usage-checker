@@ -27,7 +27,7 @@ extension LimitShareRules {
     /// The turns a load asks the cost log for, whatever the period and mode: every turn
     /// back to the turn horizon, or to the period's start when that is earlier (a calendar
     /// month can be), up to the period's end. The current week's change signal prices the
-    /// usual weeks with them, and a chat's stretches find its first main-thread turn among
+    /// usual weeks with them, and a chat's stretches find the turn before a break among
     /// them, so a chat resumed cold in a later window is charged its rebuild there as in
     /// the week (§ The tab, item 5). The shares, the change signal and the timeline count
     /// only the turns inside their own window.
@@ -91,7 +91,7 @@ extension LimitShareRules {
         }
         return LimitLoadResult(
             share: periodShare,
-            stretches: stretches(of: periodShare, log: log, serviceID: serviceID),
+            stretches: stretches(of: periodShare, log: log),
             pastWindows: past,
             change: change
         )
