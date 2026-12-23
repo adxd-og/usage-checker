@@ -69,14 +69,14 @@ enum IslandEventRules {
     }
 
     /// `openScreenID` is where the island is open; `entryScreenID` where the entry would put
-    /// it. The status item toggles wherever the island is; the notch closes the island open
+    /// it. The status item and the island's key toggle wherever it is; the notch closes the island open
     /// on its display and moves one open elsewhere (ruling R6); a notification leaves the
     /// island open on its display and moves it to the pointer's display (ruling R5); an ear
     /// leaves an island open on its display open, and moves one open elsewhere (P6 plan R5).
     static func entry(_ entry: IslandEntry, isOpen: Bool, openScreenID: UInt32?, entryScreenID: UInt32?) -> EntryVerdict {
         guard isOpen else { return .open }
         switch entry {
-        case .statusItem:
+        case .statusItem, .hotkey:
             return .close
         case .notch:
             return openScreenID == entryScreenID ? .close : .open
