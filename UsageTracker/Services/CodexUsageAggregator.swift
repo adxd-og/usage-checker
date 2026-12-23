@@ -865,18 +865,21 @@ actor CodexUsageAggregator: CostLogAggregating {
     }
 
     /// The names of the index, by thread id, which is the `session_id` Codex's hooks send. Not the
-    /// first prompts, as in `JSONLAggregator.chatNames()`, nor a name that is one.
+    /// first prompts, as in `JSONLAggregator.chatNames()`, nor a name that is one. A thread whose
+    /// first prompt is not held gets no name: it could be that prompt, and nothing here can tell.
     func chatNames() -> [String: ChatName] {
         names
-            .filter { chat, name in !Self.opensThePrompt(name, prompt: firstPrompts[chat]?.opening) }
+            .filter { chat, name in
+                guard let prompt = firstPrompts[chat]?.opening else { return false }
+                return !Self.opensThePrompt(name, prompt: prompt)
+            }
             .mapValues { ChatName(generated: $0) }
     }
 
     /// Codex names a thread by its first words until it has a better name: that is the user's text,
     /// whole or cut and marked. `name` is a cleaned one, and `prompt`, as typed or its
-    /// `promptOpening`, is cleaned the same way here. A prompt that was not read refuses nothing.
-    nonisolated static func opensThePrompt(_ name: String, prompt: String?) -> Bool {
-        guard let prompt else { return false }
+    /// `promptOpening`, is cleaned the same way here.
+    nonisolated static func opensThePrompt(_ name: String, prompt: String) -> Bool {
         let mark = ["…", "..."].first(where: name.hasSuffix) ?? ""
         // The space after the last word: a cut in the blank lines a prompt ends with leaves one
         // before the mark.

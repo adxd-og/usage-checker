@@ -63,11 +63,17 @@ final class ChatNamesGatherTests: XCTestCase {
 
     func testBothLogsNameTheSessionsByTheIDsOfTheRows() async throws {
         let claude = try claudeLog(titles: titleLines)
-        let codex = try codexTree(index: [
+        let tree = try codexTree(index: [
             CodexRollout.indexLine(id: codexChat, name: "Weekly market recap", updatedAt: "2026-09-03T10:23:19.280344Z"),
-        ]).aggregator()
+        ])
+        // Codex's name waits for the first prompt (`CodexUsageAggregator.chatNames`).
+        let asked = Date().addingTimeInterval(-600)
+        try tree.writeRollout([
+            CodexRollout.sessionMeta(sessionID: codexChat, cwd: "/tmp/Codex Fixtures/alpha app", at: asked),
+            CodexRollout.userMessage(at: asked, text: "what moved this week", kinds: ["user.text"]),
+        ], named: "rollout-2026-09-03T13-23-00-\(codexChat).jsonl")
         let gathered = await StatusCosts.gather(
-            serviceIDs: ["claude", "codex"], now: noon, claude: claude, codex: codex
+            serviceIDs: ["claude", "codex"], now: noon, claude: claude, codex: tree.aggregator()
         )
         XCTAssertEqual(gathered.names, [
             AgentSession.makeID(source: .claude, sessionID: claudeChat):
@@ -127,7 +133,6 @@ final class ChatNamesGatherTests: XCTestCase {
         for name in ["Ledger review", "the ledger"] {
             XCTAssertFalse(CodexUsageAggregator.opensThePrompt(name, prompt: prompt), name)
         }
-        XCTAssertFalse(CodexUsageAggregator.opensThePrompt("read the ledger", prompt: nil), "no prompt was read")
 
         let asked = Date().addingTimeInterval(-600)
         let first = CodexRollout.indexLine(id: codexChat, name: "read the ledger and…", updatedAt: "2026-09-03T10:23:19.280344Z")

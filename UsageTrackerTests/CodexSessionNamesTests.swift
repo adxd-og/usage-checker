@@ -297,4 +297,34 @@ final class CodexSessionNamesTests: XCTestCase {
             XCTAssertEqual(name, thread)
         }
     }
+
+    /// Until the prompt has been read, nothing says that Codex's name is not the prompt's first words.
+    /// History's title waits for nothing: it may be the prompt.
+    func testACodexNameWaitsForThePromptToBeRead() async throws {
+        let named = "rollout-2026-09-03T13-23-00-\(sessionID).jsonl"
+        let opened = [
+            CodexRollout.sessionMeta(sessionID: sessionID, cwd: cwd, at: at(900)),
+            CodexRollout.turnContext(model: model, cwd: cwd, at: at(890)),
+            CodexRollout.record(at: at(600), threadID: sessionID, responseID: "resp_a",
+                                input: 1_000, cached: 400, output: 100, reasoning: 30),
+        ]
+        try tree.writeRollout(opened, named: named)
+        try tree.writeIndex([
+            CodexRollout.indexLine(id: sessionID, name: "Ledger review", updatedAt: "2026-09-03T10:23:19.280344Z"),
+        ])
+        let aggregator = await loaded()
+        var names = await aggregator.chatNames()
+        var found = await sessions(aggregator)
+        XCTAssertEqual(names, [:], "no prompt was read")
+        XCTAssertEqual(found.map(\.title), ["Ledger review"])
+
+        try tree.writeRollout(opened + [
+            CodexRollout.userMessage(at: at(500), text: "read the ledger", kinds: ["user.text"]),
+        ], named: named)
+        await aggregator.refresh()
+        names = await aggregator.chatNames()
+        found = await sessions(aggregator)
+        XCTAssertEqual(names, [sessionID: ChatName(generated: "Ledger review")])
+        XCTAssertEqual(found.map(\.title), ["Ledger review"])
+    }
 }
