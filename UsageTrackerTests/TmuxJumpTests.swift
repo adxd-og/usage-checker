@@ -150,13 +150,15 @@ final class TmuxJumpTests: XCTestCase {
         var host = tmuxHost()
         host.pid = 900
         host.bundleID = "com.cmuxterm.app"
-        host.cmuxWorkspace = "ws-7"
-        host.cmuxSurface = "sf-3"
+        let workspace = UUID()
+        let surface = UUID()
+        host.cmuxWorkspace = workspace.uuidString
+        host.cmuxSurface = surface.uuidString
         host.cmuxSocket = "/tmp/cmux.sock"
 
         XCTAssertEqual(
             SessionActivator.route(for: host, tmuxBinaryExists: exists(["/opt/homebrew/bin/tmux"])),
-            .cmux(SessionActivator.CmuxTarget(workspace: "ws-7", surface: "sf-3", socketPath: "/tmp/cmux.sock"))
+            .cmux(SessionActivator.CmuxTarget(workspace: workspace, surface: surface, socketPath: "/tmp/cmux.sock"))
         )
     }
 

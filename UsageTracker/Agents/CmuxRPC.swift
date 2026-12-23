@@ -11,36 +11,12 @@ import Foundation
 ///
 /// The lines are built by hand rather than through `JSONSerialization` so the exact
 /// bytes are pinned by a test: this is a protocol, and key order is part of reading a
-/// wire log. The ids come out of a shell environment variable, so they are escaped.
+/// wire log. The ids are UUIDs, so there is nothing in them to escape.
 enum CmuxRPC {
-    static func requests(workspace: String, surface: String) -> [String] {
+    static func requests(workspace: UUID, surface: UUID) -> [String] {
         [
-            #"{"id":1,"method":"workspace.select","params":{"workspace_id":"\#(escape(workspace))"}}"#,
-            #"{"id":2,"method":"surface.focus","params":{"surface_id":"\#(escape(surface))"}}"#,
+            #"{"id":1,"method":"workspace.select","params":{"workspace_id":"\#(workspace.uuidString)"}}"#,
+            #"{"id":2,"method":"surface.focus","params":{"surface_id":"\#(surface.uuidString)"}}"#,
         ]
-    }
-
-    /// One JSON string literal's worth of escaping. A quote must not close the string,
-    /// a newline must not split one message into two, and a control character must not
-    /// make the whole line unparseable at the other end.
-    static func escape(_ value: String) -> String {
-        var out = ""
-        out.reserveCapacity(value.unicodeScalars.count)
-        for scalar in value.unicodeScalars {
-            switch scalar {
-            case "\"": out += "\\\""
-            case "\\": out += "\\\\"
-            case "\n": out += "\\n"
-            case "\r": out += "\\r"
-            case "\t": out += "\\t"
-            default:
-                if scalar.value < 0x20 {
-                    out += String(format: "\\u%04x", scalar.value)
-                } else {
-                    out.unicodeScalars.append(scalar)
-                }
-            }
-        }
-        return out
     }
 }

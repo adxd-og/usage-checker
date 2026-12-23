@@ -202,8 +202,10 @@ final class TmuxJumpVerificationTests: XCTestCase {
         // tmux, pid, finder) is tested here as one ladder, stripping one rung at a
         // time, rather than four hosts built in isolation.
         var host = AgentHostInfo(pid: 777, bundleID: "com.apple.Terminal", tty: "/dev/ttys020")
-        host.cmuxWorkspace = "ws-1"
-        host.cmuxSurface = "sf-1"
+        let workspace = UUID()
+        let surface = UUID()
+        host.cmuxWorkspace = workspace.uuidString
+        host.cmuxSurface = surface.uuidString
         host.cmuxSocket = "/tmp/cmux-ladder.sock"
         host.tmuxSocket = "/private/tmp/tmux-501/default"
         host.tmuxPane = "%5"
@@ -211,7 +213,7 @@ final class TmuxJumpVerificationTests: XCTestCase {
 
         XCTAssertEqual(
             SessionActivator.route(for: host, tmuxBinaryExists: exists(["/opt/homebrew/bin/tmux"])),
-            .cmux(SessionActivator.CmuxTarget(workspace: "ws-1", surface: "sf-1", socketPath: "/tmp/cmux-ladder.sock"))
+            .cmux(SessionActivator.CmuxTarget(workspace: workspace, surface: surface, socketPath: "/tmp/cmux-ladder.sock"))
         )
 
         host.cmuxWorkspace = nil

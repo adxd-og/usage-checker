@@ -4,43 +4,29 @@ import XCTest
 /// Jumping to a cmux tab: the two JSON-RPC lines, the address they are built from,
 /// and the socket write itself against a real listener.
 final class CmuxJumpTests: XCTestCase {
+    private let workspace = UUID()
+    private let surface = UUID()
+
     // MARK: - CmuxRPC
 
-    func testTheTwoRequestsAreTheOnesCmuxAnswers() {
+    func testTheTwoRequestsAreTheOnesCmuxAnswers() throws {
+        let workspace = try XCTUnwrap(UUID(uuidString: "0F9A2B6C-3D41-4E57-8A90-B1C2D3E4F506"))
+        let surface = try XCTUnwrap(UUID(uuidString: "7C1D5E20-9B64-4F3A-A2D8-60E1F7B3C948"))
         XCTAssertEqual(
-            CmuxRPC.requests(workspace: "ws-7", surface: "sf-3"),
+            CmuxRPC.requests(workspace: workspace, surface: surface),
             [
-                #"{"id":1,"method":"workspace.select","params":{"workspace_id":"ws-7"}}"#,
-                #"{"id":2,"method":"surface.focus","params":{"surface_id":"sf-3"}}"#,
+                #"{"id":1,"method":"workspace.select","params":{"workspace_id":"0F9A2B6C-3D41-4E57-8A90-B1C2D3E4F506"}}"#,
+                #"{"id":2,"method":"surface.focus","params":{"surface_id":"7C1D5E20-9B64-4F3A-A2D8-60E1F7B3C948"}}"#,
             ]
         )
     }
 
     func testTheWorkspaceIsSelectedBeforeTheSurfaceIsFocused() {
-        let lines = CmuxRPC.requests(workspace: "a", surface: "b")
+        let lines = CmuxRPC.requests(workspace: workspace, surface: surface)
         XCTAssertTrue(lines[0].contains("workspace.select"))
         XCTAssertTrue(lines[1].contains("surface.focus"))
         XCTAssertTrue(lines[0].contains(#""id":1"#))
         XCTAssertTrue(lines[1].contains(#""id":2"#))
-    }
-
-    func testAnIDCannotWriteAThirdRequest() {
-        // The ids come off a shell environment variable. A quote in one must close
-        // nothing; a newline must not split the line in two.
-        let lines = CmuxRPC.requests(workspace: "ws\"7", surface: "sf\n3")
-        XCTAssertEqual(lines[0], #"{"id":1,"method":"workspace.select","params":{"workspace_id":"ws\"7"}}"#)
-        XCTAssertEqual(lines[1], #"{"id":2,"method":"surface.focus","params":{"surface_id":"sf\n3"}}"#)
-        for line in lines {
-            XCTAssertFalse(line.contains("\n"), "a literal newline would be two messages: \(line)")
-            let object = try? JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any]
-            XCTAssertNotNil(object ?? nil, "still valid JSON: \(line)")
-        }
-    }
-
-    func testBackslashesAndControlCharactersAreEscaped() {
-        let lines = CmuxRPC.requests(workspace: "a\\b", surface: "c\u{01}d")
-        XCTAssertTrue(lines[0].contains(#"a\\b"#), lines[0])
-        XCTAssertTrue(lines[1].contains(#"c\u0001d"#), lines[1])
     }
 
     // MARK: - SessionActivator.cmuxTarget
@@ -52,26 +38,32 @@ final class CmuxJumpTests: XCTestCase {
 
     func testAFullAddressIsACmuxTarget() {
         XCTAssertEqual(
-            SessionActivator.cmuxTarget(for: host(workspace: "ws-7", surface: "sf-3", socket: "/tmp/x.sock")),
-            SessionActivator.CmuxTarget(workspace: "ws-7", surface: "sf-3", socketPath: "/tmp/x.sock")
+            SessionActivator.cmuxTarget(
+                for: host(workspace: workspace.uuidString, surface: surface.uuidString, socket: "/tmp/x.sock")
+            ),
+            SessionActivator.CmuxTarget(workspace: workspace, surface: surface, socketPath: "/tmp/x.sock")
         )
     }
 
     func testAMissingSocketPathFallsBackToCmuxsDefault() {
         XCTAssertEqual(
-            SessionActivator.cmuxTarget(for: host(workspace: "ws-7", surface: "sf-3", socket: nil))?.socketPath,
+            SessionActivator.cmuxTarget(
+                for: host(workspace: workspace.uuidString, surface: surface.uuidString, socket: nil)
+            )?.socketPath,
             "/tmp/cmux.sock"
         )
         XCTAssertEqual(
-            SessionActivator.cmuxTarget(for: host(workspace: "ws-7", surface: "sf-3", socket: ""))?.socketPath,
+            SessionActivator.cmuxTarget(
+                for: host(workspace: workspace.uuidString, surface: surface.uuidString, socket: "")
+            )?.socketPath,
             CmuxSocket.defaultPath
         )
     }
 
     func testHalfAnAddressIsNoTarget() {
-        XCTAssertNil(SessionActivator.cmuxTarget(for: host(workspace: "ws-7", surface: nil, socket: nil)))
-        XCTAssertNil(SessionActivator.cmuxTarget(for: host(workspace: nil, surface: "sf-3", socket: nil)))
-        XCTAssertNil(SessionActivator.cmuxTarget(for: host(workspace: "", surface: "sf-3", socket: nil)))
+        XCTAssertNil(SessionActivator.cmuxTarget(for: host(workspace: workspace.uuidString, surface: nil, socket: nil)))
+        XCTAssertNil(SessionActivator.cmuxTarget(for: host(workspace: nil, surface: surface.uuidString, socket: nil)))
+        XCTAssertNil(SessionActivator.cmuxTarget(for: host(workspace: "", surface: surface.uuidString, socket: nil)))
     }
 
     func testANormalTerminalIsNeverACmuxTarget() {
@@ -81,20 +73,55 @@ final class CmuxJumpTests: XCTestCase {
         XCTAssertNil(SessionActivator.cmuxTarget(for: .none))
     }
 
+    /// cmux exports both ids as UUIDs. Anything else in the variable is no address, and
+    /// nothing of it reaches the socket.
+    func testAnIDThatIsNotAUUIDIsNotSent() {
+        let valid = UUID().uuidString
+        for id in ["ws-7", "workspace:2", "", valid + "\n", valid + "\"}}", " " + valid, "{" + valid + "}"] {
+            XCTAssertNil(SessionActivator.cmuxTarget(for: host(workspace: id, surface: valid, socket: nil)), id)
+            XCTAssertNil(SessionActivator.cmuxTarget(for: host(workspace: valid, surface: id, socket: nil)), id)
+        }
+    }
+
+    /// A malformed id takes the request away and not the route: cmux is looked for by its pid
+    /// and then by its bundle id, so one that was restarted since the event is still found.
+    func testAMalformedIDDoesNotTakeTheSessionFromCmux() {
+        let valid = UUID().uuidString
+        for (workspace, surface) in [("ws-7", valid), (valid, "sf-3"), ("ws-7", "sf-3")] {
+            var inTmux = host(workspace: workspace, surface: surface, socket: nil)
+            inTmux.tmuxSocket = "/private/tmp/tmux-501/default"
+            inTmux.tmuxPane = "%3"
+            for session in [host(workspace: workspace, surface: surface, socket: nil), inTmux] {
+                guard case .cmux = SessionActivator.route(for: session, tmuxBinaryExists: { _ in true }) else {
+                    XCTFail("\(workspace) \(surface) \(session.tmuxPane ?? "no tmux")")
+                    continue
+                }
+            }
+        }
+        let halves: [(String?, String?)] = [(valid, nil), (nil, valid), ("", valid)]
+        for (workspace, surface) in halves {
+            XCTAssertEqual(
+                SessionActivator.route(for: host(workspace: workspace, surface: surface, socket: nil)),
+                .process(pid: 900),
+                "half an address is no cmux session"
+            )
+        }
+    }
+
     // MARK: - CmuxSocket, against a real listener
 
     func testBothLinesReachAListeningSocket() throws {
         let listener = try TestUnixListener()
         defer { listener.close() }
 
-        XCTAssertTrue(CmuxSocket.send(lines: CmuxRPC.requests(workspace: "ws-7", surface: "sf-3"),
+        XCTAssertTrue(CmuxSocket.send(lines: CmuxRPC.requests(workspace: workspace, surface: surface),
                                       to: listener.path))
 
         let received = try XCTUnwrap(listener.wait(timeout: 2))
         XCTAssertEqual(
             received,
-            #"{"id":1,"method":"workspace.select","params":{"workspace_id":"ws-7"}}"# + "\n" +
-            #"{"id":2,"method":"surface.focus","params":{"surface_id":"sf-3"}}"# + "\n",
+            #"{"id":1,"method":"workspace.select","params":{"workspace_id":"\#(workspace.uuidString)"}}"# + "\n" +
+            #"{"id":2,"method":"surface.focus","params":{"surface_id":"\#(surface.uuidString)"}}"# + "\n",
             "newline-delimited, in order, one write"
         )
     }
