@@ -1,3 +1,4 @@
+import CoreGraphics
 import XCTest
 @testable import Omelette
 
@@ -68,6 +69,30 @@ final class DecisionHotkeyRulesTests: XCTestCase {
         XCTAssertTrue(DecisionHotkeyRules.shouldRegister(enabled: true, pending: [request("b"), request("a")]))
         XCTAssertFalse(DecisionHotkeyRules.shouldRegister(enabled: true, pending: []))
         XCTAssertFalse(DecisionHotkeyRules.shouldRegister(enabled: false, pending: [request("a")]))
+    }
+
+    // MARK: The lock
+
+    private let onConsole = kCGSessionOnConsoleKey as String
+
+    /// `PresenceMonitor` hears a lock as it happens; one that began before Brioche started only the
+    /// login session knows.
+    func testALockHeardOrReadSilencesTheKeys() {
+        let unlocked: [String: Any] = [onConsole: true]
+        XCTAssertFalse(DecisionHotkeyRules.isLocked(presence: false, session: unlocked))
+        XCTAssertTrue(DecisionHotkeyRules.isLocked(presence: true, session: unlocked))
+        let locked: [String: Any] = [onConsole: true, "CGSSessionScreenIsLocked": true]
+        XCTAssertTrue(DecisionHotkeyRules.isLocked(presence: false, session: locked))
+    }
+
+    /// Fast user switching: someone else's desktop is on the screen.
+    func testALoginThatIsNotOnTheScreenCountsAsLocked() {
+        XCTAssertTrue(DecisionHotkeyRules.isLocked(presence: false, session: [onConsole: false]))
+    }
+
+    func testASessionThatDoesNotSayCountsAsLocked() {
+        XCTAssertTrue(DecisionHotkeyRules.isLocked(presence: false, session: nil))
+        XCTAssertTrue(DecisionHotkeyRules.isLocked(presence: false, session: [:]))
     }
 
     func testAPressIsDatedByItsEventAndOneWithoutATimeByItsArrival() {

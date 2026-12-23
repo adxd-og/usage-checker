@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 
 /// What a press of Allow's or Deny's key does (features 4.5 § F7). The person pressing it may not be
@@ -30,6 +31,17 @@ enum DecisionHotkeyRules {
         guard sinceChange >= AgentArmingRules.delay else { return .nothing(.early) }
         guard pending.count == 1 else { return .openIsland }
         return request.expiresAt > now ? .answer(id: request.id, decision: decision) : .nothing(.expired)
+    }
+
+    /// `presence`: the lock and the sleep the app has heard of. `session`: this login's own state
+    /// (`CGSessionCopyCurrentDictionary`), for a lock older than the app and for a desktop switched to
+    /// another user. The lock's key is not documented and may be absent; a session that does not say
+    /// it is on the screen counts as locked.
+    static func isLocked(presence: Bool, session: [String: Any]?) -> Bool {
+        guard !presence, let session else { return true }
+        let isOnScreen = session[kCGSessionOnConsoleKey as String] as? Bool ?? false
+        let screenIsLocked = session["CGSSessionScreenIsLocked"] as? Bool ?? false
+        return !isOnScreen || screenIsLocked
     }
 
     /// The two keys are other apps' whenever nothing waits.
