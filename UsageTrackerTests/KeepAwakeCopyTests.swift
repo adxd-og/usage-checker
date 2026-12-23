@@ -67,6 +67,15 @@ final class KeepAwakeCopyTests: XCTestCase {
         XCTAssertEqual(KeepAwakeCopy.remaining(604_800), "7 d")
     }
 
+    /// Spec 2026-12-23 backlog closure, P2 K3: a deadline further off than any mode can be reads
+    /// as the longest mode; the first of these used to read "8 d", the last to stop the app.
+    func testTheCountdownNeverReadsMoreThanTheLongestMode() {
+        XCTAssertEqual(KeepAwakeCopy.remaining(691_140), "7 d 23 h")
+        XCTAssertEqual(KeepAwakeCopy.remaining(691_141), "7 d 23 h")
+        XCTAssertEqual(KeepAwakeCopy.remaining(1e12), "7 d 23 h")
+        XCTAssertEqual(KeepAwakeCopy.remaining(1e300), "7 d 23 h")
+    }
+
     /// § UI: "Awake until 18:40 · 4 h 52 min left".
     func testTheArmedLineSaysUntilWhenAndHowLong() {
         let deadline = now.addingTimeInterval(4 * 3_600 + 52 * 60)
@@ -299,5 +308,14 @@ final class KeepAwakeCopyTests: XCTestCase {
     func testDismissOfAnEndInThePastStoresNow() {
         XCTAssertEqual(KeepAwakeCopy.dismissalMark(endedAt: now - 60, now: now), now.timeIntervalSince1970)
         XCTAssertEqual(KeepAwakeCopy.dismissalMark(endedAt: now, now: now), now.timeIntervalSince1970)
+    }
+
+    /// A deadline no mode can have (a reply from a helper gone wrong) gives the card's minute
+    /// timer no grid computed from it.
+    func testADeadlineNoModeCanHaveGivesTheTimerNoGrid() {
+        XCTAssertEqual(KeepAwakeCopy.tickAnchor(deadline: Date(timeIntervalSince1970: 1e12), now: now), now)
+        XCTAssertEqual(KeepAwakeCopy.tickAnchor(deadline: Date(timeIntervalSince1970: 1e300), now: now), now)
+        XCTAssertEqual(KeepAwakeCopy.tickAnchor(deadline: now + 691_141, now: now), now)
+        XCTAssertEqual(KeepAwakeCopy.tickAnchor(deadline: now + 691_110, now: now), now - 30, "inside the longest mode the grid stands")
     }
 }

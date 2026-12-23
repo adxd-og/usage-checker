@@ -123,3 +123,14 @@ extension KeepAwakeRules {
         min(max(0, date.timeIntervalSince(now)), tickInterval)
     }
 }
+
+extension KeepAwakeRules {
+    /// The time left until a deadline as the app may count with it (backlog closure spec
+    /// 2026-12-23, P2 K3): never below nothing, never above the longest mode there is. A reply is
+    /// decoded, not trusted, and a number no integer holds would stop the app where it is
+    /// converted. Something that is no number is no time left.
+    static func timeLeft(_ seconds: TimeInterval) -> TimeInterval {
+        guard seconds > 0 else { return 0 }
+        return min(seconds, maximumDuration)
+    }
+}

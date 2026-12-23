@@ -74,9 +74,10 @@ enum KeepAwakeCopy {
 
     /// The time left: "52 min", "4 h 52 min", "3 h", "3 d 2 h", "7 d". Minutes round up, so
     /// an armed mode with seconds left reads "1 min", never "0 min", and a fresh five-hour
-    /// mode reads "5 h"; from a day on the minutes are dropped.
+    /// mode reads "5 h"; from a day on the minutes are dropped. Never more than the longest mode
+    /// (`KeepAwakeRules.timeLeft`).
     static func remaining(_ seconds: TimeInterval) -> String {
-        let minutes = Int((max(0, seconds) / 60).rounded(.up))
+        let minutes = Int((KeepAwakeRules.timeLeft(seconds) / 60).rounded(.up))
         let d = minutes / 1_440
         let h = minutes % 1_440 / 60
         let m = minutes % 60
@@ -174,10 +175,14 @@ extension KeepAwakeCopy {
 
     /// Where the block's minute timer starts (plan D5): the latest point at or before `now` on
     /// the deadline's minute grid, where `remaining`'s rounded-up minute changes. `now` with
-    /// no deadline; the deadline itself once it has passed.
+    /// no deadline; the deadline itself once it has passed; `now` for a deadline further off than
+    /// the longest mode.
     static func tickAnchor(deadline: Date?, now: Date) -> Date {
         guard let deadline else { return now }
         guard deadline > now else { return deadline }
+        // A deadline further off than the longest mode is no mode's: no grid is computed from it
+        // (backlog closure spec 2026-12-23, P2 K3).
+        guard deadline.timeIntervalSince(now) <= KeepAwakeRules.maximumDuration else { return now }
         return deadline.addingTimeInterval(-60 * (deadline.timeIntervalSince(now) / 60).rounded(.up))
     }
 }

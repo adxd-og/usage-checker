@@ -131,6 +131,20 @@ final class KeepAwakeModelTests: XCTestCase {
         XCTAssertEqual(model.failure, .helperTimedOut)
     }
 
+    /// Spec 2026-12-23 backlog closure, P2 K3: a reply whose deadline is centuries out, or a number
+    /// no clock reaches, starts a countdown like any other instead of stopping the app.
+    @MainActor func testADeadlineNoClockReachesDoesNotTrapTheCountdown() async {
+        for deadline in [1e12, 1e300] {
+            let state = KeepAwakeState.armed(deadline: Date(timeIntervalSince1970: deadline), floorEnabled: true)
+            let helper = KeepAwakeFakeHelper(statuses: [.enabled]) { _ in .success(KeepAwakeReply(state: state, failure: nil)) }
+            let model = makeModel(helper, Prefs())
+            await model.refresh(now: t0)
+            // The countdown is a task of its own: let it reach its sleep.
+            await Task.yield()
+            XCTAssertEqual(model.state, state)
+        }
+    }
+
     @MainActor func testCancelAsksTheHelperToEndTheMode() async {
         let helper = armingHelper()
         let model = makeModel(helper, Prefs())

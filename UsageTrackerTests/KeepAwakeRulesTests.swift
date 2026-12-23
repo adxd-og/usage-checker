@@ -95,4 +95,16 @@ final class KeepAwakeRulesTests: XCTestCase {
         XCTAssertEqual(KeepAwakeRules.tickDelay(until: t0 - 5, now: t0), 0, "an overdue tick comes at once")
         XCTAssertEqual(KeepAwakeRules.tickDelay(until: t0 + 60, now: t0 - 3_600), 60, "the clock went back an hour")
     }
+
+    /// Spec 2026-12-23 backlog closure, P2 K3: the time left on a reply's deadline, as a number
+    /// every conversion takes.
+    func testTheTimeLeftIsBetweenNothingAndTheLongestMode() {
+        let cases: [(TimeInterval, TimeInterval)] = [
+            (-5, 0), (0, 0), (0.5, 0.5), (90, 90), (691_140, 691_140), (691_141, 691_140),
+            (1e12, 691_140), (1e300, 691_140), (.infinity, 691_140), (-.infinity, 0), (.nan, 0),
+        ]
+        for (seconds, left) in cases {
+            XCTAssertEqual(KeepAwakeRules.timeLeft(seconds), left, "\(seconds)")
+        }
+    }
 }
