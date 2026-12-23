@@ -417,6 +417,7 @@ final class SettingsStoreTests: XCTestCase {
             "historySessionSort": "cost",
             AgentsHistoryView.sourceKey: "codex",
             KeepAwakeSection.dismissedEndKey: 1_793_022_480.0,
+            FloatingWindowRules.openKey: true,
         ]
         for (key, value) in stays { UserDefaults.standard.set(value, forKey: key) }
 

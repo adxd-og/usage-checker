@@ -100,6 +100,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             )
         }
         scheduleOnboardingIfNeeded()
+        FloatingWindowController.shared.reopenIfItWasOpen()
         island.openIfTheUpdateTookTheItem()
         replayObserver = NotificationCenter.default.addObserver(
             forName: .replayOnboarding, object: nil, queue: .main

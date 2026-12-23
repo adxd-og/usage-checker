@@ -2,13 +2,13 @@ import SwiftUI
 import AppKit
 
 @MainActor
-final class FloatingWindowController {
+final class FloatingWindowController: NSObject, NSWindowDelegate {
     static let shared = FloatingWindowController()
 
     private var window: NSWindow?
     private var hostingView: NSHostingView<FloatingMiniView>?
 
-    private init() {}
+    private override init() { super.init() }
 
     var isOpen: Bool { window != nil && window?.isVisible == true }
 
@@ -17,11 +17,35 @@ final class FloatingWindowController {
     }
 
     func open() {
-        if let win = window {
-            win.makeKeyAndOrderFront(nil)
-            return
-        }
-        let size = NSSize(width: 260, height: 130)
+        window = window ?? makeWindow()
+        FloatingWindowRules.remember(isOpen: true, in: .standard)
+        window?.makeKeyAndOrderFront(nil)
+    }
+
+    /// At launch: back if it was open when Brioche quit, without taking the keyboard from the app
+    /// in front.
+    func reopenIfItWasOpen() {
+        guard FloatingWindowRules.wasOpen(in: .standard) else { return }
+        window = window ?? makeWindow()
+        window?.orderFrontRegardless()
+    }
+
+    func close() {
+        window?.close()
+    }
+
+    /// Its own ✕, the title bar's button and the island's toggle all end here. Quitting closes no
+    /// window, so a window that was open is remembered as open.
+    func windowWillClose(_ notification: Notification) {
+        FloatingWindowRules.remember(isOpen: false, in: .standard)
+        // Frees the name for the next window.
+        window?.setFrameAutosaveName("")
+        window = nil
+        hostingView = nil
+    }
+
+    private func makeWindow() -> NSWindow {
+        let size = FloatingWindowRules.size
         let win = NSPanel(
             contentRect: NSRect(origin: .zero, size: size),
             styleMask: [.titled, .closable, .nonactivatingPanel, .fullSizeContentView, .hudWindow],
@@ -39,6 +63,7 @@ final class FloatingWindowController {
         win.backgroundColor = .clear
         win.isOpaque = false
         win.hasShadow = true
+        win.delegate = self
 
         let host = NSHostingView(rootView: FloatingMiniView(state: AppState.shared) { [weak self] in
             self?.close()
@@ -46,28 +71,22 @@ final class FloatingWindowController {
         host.frame = NSRect(origin: .zero, size: size)
         host.autoresizingMask = [.width, .height]
         win.contentView = host
+        hostingView = host
 
-        // Position bottom-right of the main screen
-        if let screen = NSScreen.main {
-            let rect = screen.visibleFrame
-            let origin = NSPoint(
-                x: rect.maxX - size.width - 20,
-                y: rect.minY + 20
-            )
-            win.setFrameOrigin(origin)
+        // The name goes on before the frame is set: naming a window applies the frame saved under
+        // the name, a display that is gone included.
+        // `force`: without it AppKit does not promise the frame of a window that has no resize.
+        let saved = win.setFrameUsingName(FloatingWindowRules.frameName, force: true) ? win.frame.origin : nil
+        win.setFrameAutosaveName(FloatingWindowRules.frameName)
+        if let origin = FloatingWindowRules.origin(
+            saved: saved, visibleFrames: NSScreen.screens.map(\.visibleFrame), main: NSScreen.main?.visibleFrame
+        ) {
+            let frame = win.frameRect(forContentRect: NSRect(origin: .zero, size: size))
+            win.setFrame(NSRect(origin: origin, size: frame.size), display: false)
         } else {
             win.center()
         }
-
-        window = win
-        hostingView = host
-        win.makeKeyAndOrderFront(nil)
-    }
-
-    func close() {
-        window?.close()
-        window = nil
-        hostingView = nil
+        return win
     }
 }
 
