@@ -20,6 +20,7 @@ enum LiveMachine {
             lid: { LiveMachine.lid() },
             power: { LiveMachine.power() },
             thermal: { KeepAwakeReadings.liveThermal() },
+            steadyClock: { KeepAwakeReadings.steadyClock() },
             schedule: { scheduler.schedule($0) },
             scheduleExit: { exitScheduler.schedule($0) },
             // Never returns: the idle exit and the stop path decide and exit in one step on

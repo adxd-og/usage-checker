@@ -34,8 +34,20 @@ struct KeepAwakeEngine: Equatable, Sendable {
     private(set) var thermalGuard = true
     /// Where the current hot run began (`KeepAwakeRules.hotSince`); nil while there is none.
     private(set) var hotSince: Date?
+    /// The clock nobody can set as last read (`readSteadyClock`); nil until the first reading.
+    private var steadyNow: TimeInterval?
+    /// What that clock reads when the armed duration has passed. Every accepted `arm` sets it and
+    /// nothing else moves it; nil when there was no reading to count from. It is never reported
+    /// or persisted: a start resumes no armed mode.
+    private var steadyDeadline: TimeInterval?
 
     init() {}
+
+    /// A reading of the clock nobody can set (backlog closure spec 2026-12-23, P2 K8), fed before
+    /// each input. It settles nothing by itself; the input it precedes does.
+    mutating func readSteadyClock(_ reading: TimeInterval) {
+        steadyNow = reading
+    }
 
     /// Apply: sets the flag until `now + duration`; while armed it replaces the deadline. A
     /// duration outside one minute to 7 d 23 h 59 min is refused and changes nothing. Every
@@ -49,6 +61,7 @@ struct KeepAwakeEngine: Equatable, Sendable {
         thermalGuard = true
         if !wasArmed { hotSince = nil }
         state = .armed(deadline: now + duration, floorEnabled: floorEnabled)
+        steadyDeadline = steadyNow.map { $0 + duration }
         settle(now: now)
         return output(wasArmed: wasArmed, lidClosed: lidClosed)
     }
@@ -158,19 +171,32 @@ struct KeepAwakeEngine: Equatable, Sendable {
         return output(wasArmed: wasArmed, lidClosed: false)
     }
 
-    /// The next tick while armed: a minute from now, or the deadline if that comes first, or the
-    /// moment a counting hot run reaches its minute if that comes first (spec 2026-11-19).
+    /// The next tick while armed: the first of a minute from now, the deadline, the end of the
+    /// armed duration (`steadyTimeLeft`), and the moment a counting hot run reaches its minute
+    /// (spec 2026-11-19).
     func nextTick(now: Date) -> Date? {
         guard case .armed(let deadline, _) = state else { return nil }
-        let next = min(now + KeepAwakeRules.tickInterval, deadline)
+        var next = min(now + KeepAwakeRules.tickInterval, deadline)
+        if let steadyTimeLeft { next = min(next, now + steadyTimeLeft) }
         guard let hotSince else { return next }
         return min(next, hotSince + KeepAwakeRules.heatHoldInterval)
     }
 
-    /// Ends an armed mode whose deadline has passed, at the deadline (the moment the app's
-    /// local countdown reports too), then one below the battery floor, at `now`.
+    /// What is left of the armed duration on the clock nobody can set; nil without a reading to
+    /// count from.
+    private var steadyTimeLeft: TimeInterval? {
+        guard let steadyNow, let steadyDeadline else { return nil }
+        return steadyDeadline - steadyNow
+    }
+
+    /// Ends an armed mode whose time is up, at its deadline or once the armed duration has passed
+    /// (backlog closure spec 2026-12-23, P2 K8), whichever comes first: a clock set back moves the
+    /// first away and not the second. The moment written is the deadline in both cases: it is what
+    /// the card showed and what the app's local countdown reports, and it is later than the Apply
+    /// that set it, so the card shows the end whatever the clock did. Then one below the battery
+    /// floor, at `now`.
     private mutating func settle(now: Date) {
-        if case .armed(let deadline, _) = state, now >= deadline {
+        if case .armed(let deadline, _) = state, now >= deadline || (steadyTimeLeft ?? .infinity) <= 0 {
             state = .ended(at: deadline, reason: .deadline)
         }
         if case .armed(_, true) = state, let power, KeepAwakeRules.isBelowFloor(power) {

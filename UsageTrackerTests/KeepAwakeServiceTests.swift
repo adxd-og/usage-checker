@@ -17,6 +17,9 @@ final class FakeKeepAwakeMachine: @unchecked Sendable {
         var power: KeepAwakePower?
         /// What `ProcessInfo.thermalState` reads; never recorded in `calls`.
         var thermal: KeepAwakeThermalLevel = .nominal
+        /// What the clock nobody can set reads, in seconds. A test that moves `now` alone leaves
+        /// it, so only the wall deadline can end its mode; never recorded in `calls`.
+        var steady: TimeInterval = 0
         var exits: [Date?] = []
         var terminations: [Int32] = []
         var pauses: [TimeInterval] = []
@@ -43,6 +46,7 @@ final class FakeKeepAwakeMachine: @unchecked Sendable {
             lid: { self.with { $0.lid } },
             power: { self.with { $0.power } },
             thermal: { self.with { $0.thermal } },
+            steadyClock: { self.with { $0.steady } },
             schedule: { date in self.with { $0.scheduled.append(date) } },
             scheduleExit: { date in self.with { $0.exits.append(date) } },
             terminate: { status in self.with { $0.terminations.append(status) } },

@@ -116,3 +116,13 @@ extension KeepAwakeReadings {
         thermal(from: info.thermalState)
     }
 }
+
+extension KeepAwakeReadings {
+    /// Seconds on a clock nobody can set, from an arbitrary point (backlog closure spec
+    /// 2026-12-23, P2 K8): `CLOCK_MONOTONIC_RAW`, which no time adjustment moves and which goes on
+    /// while the Mac sleeps, as the wall deadline does. The uptime clocks stop in sleep, and a
+    /// mode the Mac slept through would run longer than it was set for.
+    static func steadyClock(nanoseconds: () -> UInt64 = { clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW) }) -> TimeInterval {
+        TimeInterval(nanoseconds()) / 1_000_000_000
+    }
+}

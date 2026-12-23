@@ -22,6 +22,9 @@ struct KeepAwakeMachine: Sendable {
     /// This Mac's thermal level, `ProcessInfo.thermalState` (thermal guard spec 2026-11-19,
     /// Facts): no root, private framework or prompt needed.
     var thermal: @Sendable () -> KeepAwakeThermalLevel
+    /// Seconds on a clock nobody can set, which goes on while the Mac sleeps
+    /// (`KeepAwakeReadings.steadyClock`); only differences mean anything.
+    var steadyClock: @Sendable () -> TimeInterval
     /// The next tick; nil cancels it.
     var schedule: @Sendable (Date?) -> Void
     /// When the idle exit is due; nil cancels it.
@@ -33,8 +36,9 @@ struct KeepAwakeMachine: Sendable {
 }
 
 /// The daemon's core (spec 2026-10-26, § Helper): it feeds the engine, applies each decision
-/// to the machine and checks it took. Every input reads the lid once, before the flag is
-/// applied, as closed **and** causing sleep (plan D5), and passes it to the engine.
+/// to the machine and checks it took. Every input starts by reading the steady clock (rule 15)
+/// and the lid, once, before the flag is applied (`beginInput`); the engine gets the lid as closed
+/// **and** causing sleep (plan D5).
 ///
 /// Rules, as the tests cite them:
 /// 1. An engine failure (`.invalidDuration`) is replied at once: no pmset, no file write, no
@@ -126,6 +130,11 @@ struct KeepAwakeMachine: Sendable {
 ///    last applied, it runs no pmset and writes no file, and a flag another tool set stays
 ///    theirs (rule 2). For the rest it is an input like the others at the apply step: a mode
 ///    past its deadline ends there, and a flag or a sleep still owed is retried (rules 2, 5).
+/// 15. Time (backlog closure spec 2026-12-23, P2 K8). Every input feeds the engine a clock nobody
+///    can set, so within one helper lifetime an armed mode ends at its wall deadline or once the
+///    armed duration has passed, whichever comes first: a clock set back does not extend it. The
+///    next tick is the earlier of the two (rule 7). Neither the reply nor the file carries the
+///    reading, and a start resumes no armed mode (rule 11), so nothing outlives the helper.
 actor KeepAwakeService {
     private let machine: KeepAwakeMachine
     private let stateFile: KeepAwakeStateFile
@@ -167,7 +176,7 @@ actor KeepAwakeService {
     /// (review C5): the helper's, set, with the lid closed, means sleep.
     func start(now: Date) -> KeepAwakeReply {
         let flagWasSet = machine.readSleepDisabled() == .set
-        let lidSleeps = machine.lid().sleepsWhenClosed
+        let lidSleeps = beginInput()
         let before = engine.state
         // A sleep the last daemon still owed (W1): the forced apply below pays it or drops it.
         sleepOwed = stateFile.loadSleepOwed()
@@ -192,7 +201,7 @@ actor KeepAwakeService {
     /// charger went in must not end the new mode, and a missed notification must not let it
     /// start below the floor. A refused duration touches nothing (rule 1).
     func arm(seconds: TimeInterval, floorEnabled: Bool, now: Date) -> KeepAwakeReply {
-        let lidSleeps = machine.lid().sleepsWhenClosed
+        let lidSleeps = beginInput()
         let stateBefore = engine.state
         guard KeepAwakeRules.accepts(duration: seconds) else {
             let output = engine.arm(duration: seconds, floorEnabled: floorEnabled, now: now, lidClosed: lidSleeps)
@@ -210,7 +219,7 @@ actor KeepAwakeService {
     /// Cancel. With nothing armed and no flag of its own held, there is nothing to clear: the
     /// flag, perhaps another tool's, is left as it is (rule 2, tester F1).
     func disarm(now: Date) -> KeepAwakeReply {
-        let lidSleeps = machine.lid().sleepsWhenClosed
+        let lidSleeps = beginInput()
         let before = engine.state
         var output = engine.disarm(now: now, lidClosed: lidSleeps)
         if !before.isArmed, lastApplied == false {
@@ -221,7 +230,7 @@ actor KeepAwakeService {
 
     /// The floor switch. The battery is read afresh first, as for Apply.
     func setFloor(enabled: Bool, now: Date) -> KeepAwakeReply {
-        let lidSleeps = machine.lid().sleepsWhenClosed
+        let lidSleeps = beginInput()
         let before = engine.state
         readPower(now: now, lidSleeps: lidSleeps)
         var output = engine.setFloor(enabled: enabled, now: now, lidClosed: lidSleeps)
@@ -232,7 +241,7 @@ actor KeepAwakeService {
     /// The thermal guard's switch (rule 14). Neither the battery nor the level is read for the
     /// engine: the one engine call settles the deadline, and its output is applied unforced.
     func setThermalGuard(enabled: Bool, now: Date) -> KeepAwakeReply {
-        let lidSleeps = machine.lid().sleepsWhenClosed
+        let lidSleeps = beginInput()
         let before = engine.state
         let output = engine.setThermalGuard(enabled: enabled, now: now, lidClosed: lidSleeps)
         return apply(output, stateBefore: before, now: now, lidSleeps: lidSleeps, force: false)
@@ -268,7 +277,7 @@ actor KeepAwakeService {
     /// A tick's reading, the app's poll too: the deadline, the battery again, for notifications
     /// that were missed, and then the thermal level (rule 13): the battery's end comes first.
     private func readAll(now: Date) -> KeepAwakeReply {
-        let lidSleeps = machine.lid().sleepsWhenClosed
+        let lidSleeps = beginInput()
         let before = engine.state
         if let power = machine.power() {
             _ = engine.power(onBattery: power.onBattery, percent: power.percent, now: now, lidClosed: lidSleeps)
@@ -285,7 +294,7 @@ actor KeepAwakeService {
         guard let power = machine.power() else {
             return answer(nil)
         }
-        let lidSleeps = machine.lid().sleepsWhenClosed
+        let lidSleeps = beginInput()
         let before = engine.state
         let output = engine.power(onBattery: power.onBattery, percent: power.percent, now: now, lidClosed: lidSleeps)
         return apply(output, stateBefore: before, now: now, lidSleeps: lidSleeps, force: false)
@@ -296,10 +305,17 @@ actor KeepAwakeService {
     /// carries the level (rule 8).
     func thermalChanged(now: Date) -> KeepAwakeReply {
         guard engine.state.isArmed else { return answer(nil) }
-        let lidSleeps = machine.lid().sleepsWhenClosed
+        let lidSleeps = beginInput()
         let before = engine.state
         let output = engine.thermal(level: machine.thermal(), now: now, lidClosed: lidSleeps)
         return apply(output, stateBefore: before, now: now, lidSleeps: lidSleeps, force: false)
+    }
+
+    /// What every input reads before anything else: the clock nobody can set, for the engine
+    /// (rule 15), and the lid, returned as closed and causing sleep.
+    private func beginInput() -> Bool {
+        engine.readSteadyClock(machine.steadyClock())
+        return machine.lid().sleepsWhenClosed
     }
 
     // MARK: - Idle exit (rule 9)
@@ -348,6 +364,7 @@ actor KeepAwakeService {
     /// SIGTERM or SIGINT: clear, save, then exit (0 when the flag reads clear, 1 otherwise).
     func terminate(now: Date) {
         let before = engine.state
+        engine.readSteadyClock(machine.steadyClock())
         _ = engine.stop(now: now)
         let owedBefore = sleepOwed
         let ownedBefore = ownsFlag
