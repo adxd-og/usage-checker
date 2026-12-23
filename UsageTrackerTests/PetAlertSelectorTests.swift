@@ -2,9 +2,10 @@ import XCTest
 @testable import Omelette
 
 /// Notch-island spec 2026-10-29 § 3.5 "Alert selector": eligible readings are live (not
-/// retained) windows of enabled providers, excluding prepaid and promotional pools; threshold
-/// 90 % used (≥ 90.0); the highest used percent wins, ties by provider display order then the
-/// shorter window; it is not the tile hero (a 92 % week wins over a 40 % session).
+/// last-known) windows of enabled providers, excluding prepaid and promotional pools; the alarm
+/// starts at the user's final warning (spec 2026-12-23 UX pass § U2, O31), 90 in most of these
+/// tests; the highest used percent wins, ties by provider display order then the shorter window;
+/// it is not the tile hero (a 92 % week wins over a 40 % session).
 final class PetAlertSelectorTests: XCTestCase {
     /// Monday 2026-10-26 13:48 UTC.
     private let now = Date(timeIntervalSince1970: 1_793_022_480)
