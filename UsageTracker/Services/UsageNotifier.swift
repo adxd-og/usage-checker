@@ -290,7 +290,9 @@ final class UsageNotifier: NSObject {
                     resetLeadSeconds: Self.resetLead,
                     highWaterMark: highWaterMark,
                     wantsPace: wantsPace,
-                    wantsReset: wantsReset
+                    wantsReset: LimitAlertRules.saysAboutToReset(
+                        key, resetsAt: bucket.resetsAt, wanted: wantsReset, fired: fired
+                    )
                 ) {
                 case .aboutToReset:
                     fireOncePerWindow(

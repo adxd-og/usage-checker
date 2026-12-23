@@ -291,6 +291,35 @@ final class LimitAlertRulesTests: XCTestCase {
         }
     }
 
+    /// What the pacing says of Claude's session ten minutes before a reset.
+    private func nudge(
+        _ fired: FiredAlerts, percent: Double, resetsAt: TimeInterval, wanted: Bool = true
+    ) -> PacingAdvice? {
+        Analytics.pacingAdvice(
+            percent: percent, untilReset: 600, prediction: nil, leadSeconds: 2_700, resetLeadSeconds: 900,
+            highWaterMark: 80, wantsPace: true,
+            wantsReset: LimitAlertRules.saysAboutToReset(
+                "claude:five_hour", resetsAt: time(resetsAt), wanted: wanted, fired: fired
+            )
+        )
+    }
+
+    /// "Is back" follows a quarter of an hour later: one of the two is enough.
+    func testAWindowThatRanOutDoesNotAlsoSayThatItResetsSoon() {
+        var fired = FiredAlerts()
+        XCTAssertEqual(nudge(fired, percent: 100, resetsAt: 600), .aboutToReset)
+        XCTAssertNil(nudge(fired, percent: 100, resetsAt: 600, wanted: false))
+        _ = poll(&fired, [session(100, resetsAt: 600)], at: 0)
+        XCTAssertNil(nudge(fired, percent: 100, resetsAt: 600))
+        XCTAssertNil(nudge(fired, percent: 98, resetsAt: 601), "the same window, a second later")
+    }
+
+    func testALaterWindowStillSaysThatItResetsSoonWhileAnOldMarkStands() {
+        var fired = FiredAlerts()
+        _ = poll(&fired, [session(100, resetsAt: 600)], at: 0)
+        XCTAssertEqual(nudge(fired, percent: 85, resetsAt: 600 + 5 * hour), .aboutToReset)
+    }
+
     /// A bonus pool that ran dry hands over to the plan's own windows.
     func testAPoolThatRanDryIsNoLimit() {
         var fired = FiredAlerts()

@@ -193,6 +193,13 @@ enum LimitAlertRules {
         return alerts
     }
 
+    /// Whether a session window about to reset says so. One that ran out says that it is back
+    /// instead, minutes later; an older window's mark says nothing about this one.
+    static func saysAboutToReset(_ key: String, resetsAt: Date, wanted: Bool, fired: FiredAlerts) -> Bool {
+        guard let marked = fired.usedUp[key]?.resetsAt else { return wanted }
+        return wanted && abs(marked - resetsAt.timeIntervalSince1970) >= FiredAlerts.windowMatchTolerance
+    }
+
     /// The windows to call back now, in the provider's order. A window at its limit is marked
     /// whatever may be said: that it ran out is a fact.
     private static func returned(
