@@ -49,8 +49,7 @@ final class ClaudeSwitchVerificationTests: XCTestCase {
     /// snapshot, signed in or not; so would the others.)
     func testACoordinatorAskedForNothingFetchesNothing() async {
         let poll = await ProviderCoordinator().snapshot(
-            adminKey: nil, betaHeader: "", preferAdmin: true,
-            claudeEnabled: false, codexEnabled: false, antigravityEnabled: false, grokEnabled: false
+            polled: [], adminKey: nil, betaHeader: "", preferAdmin: true
         )
         XCTAssertTrue(poll.services.isEmpty, "\(poll.services.map(\.id))")
         XCTAssertNil(poll.lastError)
@@ -59,8 +58,7 @@ final class ClaudeSwitchVerificationTests: XCTestCase {
 
     func testAnEmptyAdminKeyIsNoKeyAtAll() async {
         let poll = await ProviderCoordinator().snapshot(
-            adminKey: "", betaHeader: "", preferAdmin: false,
-            claudeEnabled: false, codexEnabled: false, antigravityEnabled: false, grokEnabled: false
+            polled: ["anthropic-admin"], adminKey: "", betaHeader: "", preferAdmin: false
         )
         XCTAssertTrue(poll.services.isEmpty, "\(poll.services.map(\.id))")
     }

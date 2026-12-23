@@ -158,4 +158,27 @@ final class MistralBudgetRulesTests: XCTestCase {
             MistralBudgetEntry(key: "usage_percentage", usagePercentage: 0),
         ]).isEmpty)
     }
+
+    // MARK: - Names nobody can see (spec 2026-12-23 backlog closure § P3, C)
+
+    func testAKeysLabelLosesEveryCharacterNobodySeesAndItsIDKeepsThem() {
+        for hidden in ["\u{202E}", "\u{200B}", "\u{2028}", "\u{00AD}"] {
+            let key = "te\(hidden)am_se\(hidden)ats_budget"
+            XCTAssertEqual(MistralBudgetRules.label(forKey: key), "Team Seats", "\(hidden.unicodeScalars.map(\.value))")
+            XCTAssertEqual(
+                MistralBudgetRules.bucketID(forKey: key).unicodeScalars.map(\.value),
+                "mistral_te\(hidden)am_se\(hidden)ats".unicodeScalars.map(\.value)
+            )
+        }
+    }
+
+    func testAKeyWhoseNameShowsNothingIsAWindowNamedByItsKind() {
+        let buckets = MistralBudgetRules.buckets(from: [MistralBudgetEntry(key: "\u{200B}_budget", usagePercentage: 5)])
+        XCTAssertEqual(buckets.map(\.id), ["mistral_\u{200B}"])
+        XCTAssertEqual(buckets.map(\.label), [""])
+
+        let shown = ServerReadingRules.checked(Fixture.snapshot(id: "mistral", buckets: buckets, at: now), now: now)
+        XCTAssertEqual(shown.buckets.map(\.label), ["Model-specific"])
+        XCTAssertEqual(shown.buckets.map(\.id), ["mistral_\u{200B}"])
+    }
 }

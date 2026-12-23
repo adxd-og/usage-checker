@@ -7,46 +7,73 @@ actor ProviderCoordinator {
     /// to `snapshot(...)` is added here, and to Settings › Providers, in the same commit.
     static let serviceIDs: Set<String> = ["claude", "anthropic-admin", "codex", "antigravity", "grok", "mistral"]
 
+    /// How each provider is asked. `.live` is the app's; a test passes closures of its own, so
+    /// it can say which fetches a poll ran without a socket, a keychain or a CLI.
+    struct Fetches: Sendable {
+        /// Claude's usage endpoint, with the beta header from Settings.
+        var claude: @Sendable (_ betaHeader: String) async -> ServiceSnapshot
+        /// The organisation's cost report, with its Admin API key.
+        var admin: @Sendable (_ adminKey: String) async -> ServiceSnapshot
+        var codex: @Sendable () async -> ServiceSnapshot
+        var antigravity: @Sendable () async -> ServiceSnapshot
+        var grok: @Sendable () async -> ServiceSnapshot
+        var mistral: @Sendable () async -> ServiceSnapshot
+
+        static let live = Fetches(
+            claude: { await ClaudeOAuthProvider(betaHeader: $0).fetch() },
+            admin: { await AnthropicAdminProvider(adminKey: $0).fetch() },
+            codex: { await CodexProvider.shared.fetch() },
+            antigravity: { await AntigravityProvider.shared.fetch() },
+            grok: { await GrokProvider.shared.fetch() },
+            mistral: { await MistralProvider.shared.fetch() }
+        )
+    }
+
+    private let fetches: Fetches
+
+    init(fetches: Fetches = .live) {
+        self.fetches = fetches
+    }
+
+    /// One poll of the providers whose ids are in `polled` (`AppState.enabledServiceIDs`). One
+    /// that is not in it is not fetched at all: no keychain read, no call (spec 2026-10-25
+    /// § Package 1). The Admin API organisation also needs a key to be asked with.
     func snapshot(
+        polled: Set<String>,
         adminKey: String?,
         betaHeader: String,
         preferAdmin: Bool,
-        claudeEnabled: Bool,
-        codexEnabled: Bool,
-        antigravityEnabled: Bool,
-        grokEnabled: Bool,
-        // Defaulted so a caller that asks for nothing compiles unchanged; the poll
-        // (`AppState.performRefresh`) always passes it.
-        mistralEnabled: Bool = false,
-        claudeHeld: ServiceSnapshot? = nil
+        claudeHeld: ServiceSnapshot? = nil,
+        now: Date = Date()
     ) async -> UsageSnapshot {
-        let now = Date()
+        let fetches = self.fetches
 
-        // Claude switched off is not fetched at all, the way Codex off never was (spec
-        // 2026-10-25 § Package 1): no keychain read, no usage call. A poll the cadence holds
-        // back shows Claude's last answer instead of asking (spec 2026-11-02 § Cadence).
-        async let claudeSnap: ServiceSnapshot? = Self.claudeSnapshot(enabled: claudeEnabled, held: claudeHeld) {
-            await ClaudeOAuthProvider(betaHeader: betaHeader).fetch()
+        // A poll the cadence holds back shows Claude's last answer instead of asking (spec
+        // 2026-11-02 § Cadence).
+        async let claudeSnap: ServiceSnapshot? = Self.claudeSnapshot(
+            enabled: polled.contains("claude"), held: claudeHeld
+        ) {
+            await fetches.claude(betaHeader)
         }
         async let codexSnap: ServiceSnapshot? = {
-            guard codexEnabled else { return nil }
-            return await CodexProvider.shared.fetch()
+            guard polled.contains("codex") else { return nil }
+            return await fetches.codex()
         }()
         async let antigravitySnap: ServiceSnapshot? = {
-            guard antigravityEnabled else { return nil }
-            return await AntigravityProvider.shared.fetch()
+            guard polled.contains("antigravity") else { return nil }
+            return await fetches.antigravity()
         }()
         async let grokSnap: ServiceSnapshot? = {
-            guard grokEnabled else { return nil }
-            return await GrokProvider.shared.fetch()
+            guard polled.contains("grok") else { return nil }
+            return await fetches.grok()
         }()
         async let mistralSnap: ServiceSnapshot? = {
-            guard mistralEnabled else { return nil }
-            return await MistralProvider.shared.fetch()
+            guard polled.contains(MistralProvider.serviceID) else { return nil }
+            return await fetches.mistral()
         }()
         async let adminSnap: ServiceSnapshot? = {
-            guard let key = adminKey, !key.isEmpty else { return nil }
-            return await AnthropicAdminProvider(adminKey: key).fetch()
+            guard polled.contains("anthropic-admin"), let adminKey, !adminKey.isEmpty else { return nil }
+            return await fetches.admin(adminKey)
         }()
 
         let claude = await claudeSnap
@@ -56,10 +83,11 @@ actor ProviderCoordinator {
         let mistral = await mistralSnap
         let admin = await adminSnap
 
+        // Every provider's answer passes the one check here, a held one again.
         let services = Self.ordered(
             claude: claude, admin: admin, codex: codex, antigravity: antigravity, grok: grok, mistral: mistral,
             preferAdmin: preferAdmin
-        )
+        ).map { ServerReadingRules.checked($0, now: now) }
 
         let firstError = services.compactMap(\.stateMessage).first { _ in true }
 

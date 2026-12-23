@@ -134,4 +134,47 @@ final class LimitSpendShareTests: XCTestCase {
             accuracy: 1e-9
         )
     }
+
+    // MARK: - Figures past any real spend (spec 2026-12-23 § P3, A)
+
+    func testOutsideIsBoundedWhereItIsWorkedOut() {
+        // $1e20 used of a $1 limit, and a limit so small that the division overflows.
+        for limit in [1, 1e-308] as [Double] {
+            let share = spendShare([], .monthlyLimit(limit), outsideDollars: 1e20)
+            XCTAssertEqual(share.outside, 1_000_000, "\(limit)")
+            XCTAssertEqual(share.unbinnedOutside, 1_000_000, "\(limit)")
+            XCTAssertEqual(share.percent, 1_000_000, "\(limit)")
+        }
+        XCTAssertEqual(
+            spendShare([], .monthlyLimit(10), outsideDollars: 1_240).outside, 12_400,
+            "a limit lowered in the middle of the month: a true figure stays"
+        )
+    }
+
+    /// From the server's cents to the words beside "What filled this month's limit" and the
+    /// timeline's axis, for the ways a month's percent goes past any integer.
+    func testASpendLimitWhosePercentNoIntegerHoldsIsPrintedAndDrawn() throws {
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = try XCTUnwrap(TimeZone(identifier: "UTC"))
+        let log = TurnCostLog(turns: [Fixture.turnCost(at: at(-60), chat: "chat-a", cost: 50)])
+        let expected: [(sent: String, trailing: String, bars: Int, topLabel: String)] = [
+            (#""monthly_limit": 100, "used_credits": 1e22"#, "9999 %+ of limit", 1, "5000 %"),
+            (#""monthly_limit": 1e-17, "used_credits": 0"#, "9999 %+ of limit", 1, "9999 %+"),
+            (#""monthly_limit": 1e-306, "used_credits": 0"#, "– of limit", 0, "1 %"),
+        ]
+        for one in expected {
+            let payload = #"{"extra_usage": {"is_enabled": true, \#(one.sent)}}"#
+            let sent = try XCTUnwrap(ClaudeOAuthProvider.usage(fromPayload: Data(payload.utf8)).extraUsage)
+            let request = try XCTUnwrap(LimitShareRules.request(
+                for: Fixture.snapshot(plan: nil, extraUsage: sent, at: start),
+                kind: .weekly, weeklyBudgetUSD: 0, now: start, calendar: utc
+            ))
+            let share = try XCTUnwrap(LimitShareRules.share(for: request, log: log, readings: []))
+            XCTAssertEqual(LimitsCopy.rankedTrailing(mode: request.mode, percent: share.percent), one.trailing, one.sent)
+
+            let timeline = LimitsRules.timeline(of: share, serviceID: "claude", projectName: { $1 })
+            XCTAssertEqual(timeline.bars.count, one.bars, one.sent)
+            XCTAssertEqual(timeline.axis.last.map(LimitsCopy.timelineAxisLabel), one.topLabel, one.sent)
+        }
+    }
 }

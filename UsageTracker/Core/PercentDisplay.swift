@@ -47,6 +47,26 @@ enum PercentDisplay {
         mode == .remaining ? "left" : "used"
     }
 
+    /// The highest percent written out.
+    static let highestWholePercent: Double = 9_999
+
+    /// `percent`, or points of one, as a whole number from 0 to `highestWholePercent`; nil when
+    /// it is no number. The one place such a figure becomes an `Int`: a provider can send
+    /// anything a `Double` holds, a division by what it sent can give more, and `Int(_:)` traps
+    /// on what no integer holds.
+    static func whole(_ percent: Double) -> Int? {
+        guard percent.isFinite else { return nil }
+        return Int(max(0, min(highestWholePercent, percent)).rounded())
+    }
+
+    /// "42%", "104%": a used percent as text, whatever number it is. Above
+    /// `highestWholePercent` it is "9999%+", below 0 "0%", and no number at all is "–". The
+    /// Limits tab writes its `sign` after a space: "104 %", "9999 %+".
+    static func wholePercent(_ percent: Double, sign: String = "%") -> String {
+        guard let number = whole(percent) else { return "–" }
+        return "\(number)\(sign)" + (percent > highestWholePercent ? "+" : "")
+    }
+
     /// "42%" / "58% left" — for text with no gauge next to it: the menu bar tooltip,
     /// `omelette status`, the status line. The word appears in `remaining` only:
     /// "42%" has meant used since 1.0 and every script that greps those lines
@@ -57,7 +77,7 @@ enum PercentDisplay {
     /// is clamped, because a window past its limit has nothing left rather than less
     /// than nothing.
     static func percentPhrase(_ used: Double, mode: Mode) -> String {
-        guard mode == .remaining else { return "\(Int(used.rounded()))%" }
+        guard mode == .remaining else { return wholePercent(used) }
         return "\(percentText(used, mode: mode)) \(suffix(mode: mode))"
     }
 

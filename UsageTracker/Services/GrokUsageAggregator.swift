@@ -411,6 +411,7 @@ actor GrokUsageAggregator: CostLogAggregating {
         var turns: [Turn] = []
         var eventIDs: [String] = []
         var consumedInChunk = 0
+        let now = Date()
         // Marker-first, not line-first: only turn_completed lines carry usage and they
         // are a fraction of a percent of what the CLI writes, so the scan jumps between
         // `memmem` hits and only then finds the line around each one. Walking every byte
@@ -445,7 +446,7 @@ actor GrokUsageAggregator: CostLogAggregating {
                         .map { UnsafeRawPointer($0) - base } ?? limit
                     if lineEnd > lineStart {
                         let line = Data(bytes: base.advanced(by: lineStart), count: lineEnd - lineStart)
-                        if let parsed = Self.parseLine(line, projectSlug: projectSlug) {
+                        if let parsed = Self.parseLine(line, projectSlug: projectSlug, now: now) {
                             turns.append(parsed.turn)
                             eventIDs.append(parsed.eventID)
                         }
@@ -508,7 +509,17 @@ actor GrokUsageAggregator: CostLogAggregating {
             + Double(b.cacheWrite5m) * p.cacheCreate5mPerM) / 1_000_000.0
     }
 
-    private static func parseLine(_ data: Data, projectSlug: String) -> (turn: Turn, eventID: String)? {
+    /// How far past now a turn's time can be: a day, for a clock that was set wrong.
+    static let furthestAhead: TimeInterval = 24 * 3600
+
+    /// Whether a turn can have ended then: from 2000-01-01 to a day after `now`, both included.
+    static func isRealTime(_ timestamp: Date, now: Date) -> Bool {
+        timestamp >= ServerReadingRules.earliestDate && timestamp <= now.addingTimeInterval(furthestAhead)
+    }
+
+    private static func parseLine(
+        _ data: Data, projectSlug: String, now: Date
+    ) -> (turn: Turn, eventID: String)? {
         guard let any = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let params = any["params"] as? [String: Any],
               let update = params["update"] as? [String: Any],
@@ -523,6 +534,9 @@ actor GrokUsageAggregator: CostLogAggregating {
                 ?? doubleValue(meta?["agentTimestampMs"]).map({ $0 / 1000 })
         else { return nil }
         let timestamp = Date(timeIntervalSince1970: seconds)
+        // A damaged line can say anything. First of all, so that such a time reaches neither the
+        // whole seconds of the event id, which trap on what no integer holds, nor a calendar.
+        guard isRealTime(timestamp, now: now) else { return nil }
 
         // eventId is unique per logged event and stable across a session resume.
         let eventID = (meta?["eventId"] as? String)

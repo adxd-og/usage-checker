@@ -296,4 +296,53 @@ final class ClaudeUsagePayloadTests: XCTestCase {
         XCTAssertEqual(result.buckets[2].label, "Cowork")
         XCTAssertNil(result.extraUsage)
     }
+
+    // MARK: - A scoped name nobody can see (spec 2026-12-23 backlog closure § P3, C)
+
+    /// The window of one scoped limit whose model is called `displayName`.
+    private func scopedWindow(_ displayName: String, kind: String = "weekly_scoped") throws -> UsageBucket {
+        let limit: [String: Any] = [
+            "kind": kind, "group": "weekly", "percent": 61.0, "resets_at": "2026-08-30T00:00:00.000Z",
+            "scope": ["model": ["id": "claude-x", "display_name": displayName]],
+        ]
+        let data = try JSONSerialization.data(withJSONObject: ["limits": [limit]])
+        return try XCTUnwrap(ClaudeOAuthProvider.usage(fromPayload: data).buckets.first)
+    }
+
+    func testAScopedModelNameIsCleanedBeforeOnlyIsAddedAndItsIDIsNot() throws {
+        let fable = try scopedWindow("\u{202E}Fa\u{200B}ble\u{1B} ")
+        XCTAssertEqual(fable.label, "Fable only")
+        XCTAssertEqual(fable.id, "seven_day_\u{202E}fa\u{200B}ble\u{1B}_", "the id is built from the name as sent")
+        XCTAssertEqual(try scopedWindow("ome\u{200B}lette").label, "Claude Design only")
+    }
+
+    func testAScopedModelWhoseNameShowsNothingReadsModelSpecificUnderItsOwnID() throws {
+        let hidden = try scopedWindow("\u{200B}")
+        XCTAssertEqual(hidden.label, "Model-specific")
+        XCTAssertEqual(hidden.id, "seven_day_\u{200B}")
+        XCTAssertEqual(hidden.kind, .modelSpecific)
+
+        let unknownKind = try scopedWindow("\u{200B}", kind: "monthly_scoped")
+        XCTAssertEqual(unknownKind.label, "Monthly Scoped", "a kind this build does not know keeps its own words")
+        XCTAssertEqual(unknownKind.id, "monthly_scoped_\u{200B}")
+        XCTAssertEqual(unknownKind.kind, .modelSpecific)
+    }
+
+    func testALongScopedModelNameKeepsTheWordOnly() throws {
+        let label = try scopedWindow(String(repeating: "F", count: 80)).label
+        XCTAssertEqual(label, String(repeating: "F", count: 58) + "… only")
+        XCTAssertEqual(label.count, 64)
+        XCTAssertEqual(TerminalString.name(label), label, "the intake's 64 characters leave it whole")
+    }
+
+    /// The legacy keys name a model too: `seven_day_<model>`.
+    func testAWeeklyKeyWhoseModelShowsNothingReadsModelSpecific() throws {
+        let data = try JSONSerialization.data(withJSONObject: [
+            "seven_day_\u{200B}": ["utilization": 5.0, "resets_at": "2026-08-30T00:00:00.000Z"],
+        ])
+        let window = try XCTUnwrap(ClaudeOAuthProvider.usage(fromPayload: data).buckets.first)
+        XCTAssertEqual(window.label, "Model-specific")
+        XCTAssertEqual(window.id, "seven_day_\u{200B}")
+        XCTAssertEqual(window.kind, .modelSpecific)
+    }
 }

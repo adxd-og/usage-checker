@@ -267,4 +267,22 @@ final class StatusLineMergeRulesTests: XCTestCase {
         XCTAssertEqual(fromOAuth.first { $0.id == "five_hour" }?.label, ClaudeOAuthProvider.knownWindow(id: "five_hour")?.label)
         XCTAssertEqual(fromOAuth.first { $0.id == "seven_day" }?.kind, ClaudeOAuthProvider.knownWindow(id: "seven_day")?.kind)
     }
+
+    /// Spec 2026-12-23 backlog closure § P3, B: the merged windows pass the same check as a
+    /// poll's, and a second merge of the same reading changes nothing on screen.
+    func testAnAbsurdResetInTheReadingMergesAsNoReset() throws {
+        let sessions = [session(asOf: ago(60), fiveHour: window(23.5, resetsAt: Date(timeIntervalSince1970: 1e19)))]
+
+        let result = merged([claude(fetchedAt: ago(120))], sessions)
+
+        XCTAssertTrue(result.applied)
+        let shown = try XCTUnwrap(result.snapshot.services.first?.buckets.first)
+        XCTAssertEqual(shown.id, "five_hour")
+        XCTAssertEqual(shown.utilization, 23.5)
+        XCTAssertEqual(shown.resetsAt, .distantFuture)
+        XCTAssertEqual(shown.source, .statusLine)
+        XCTAssertNil(AppState.statusLineRemerged(
+            result.snapshot, sessions: sessions, defaultConfigDir: defaultDir, now: now
+        ))
+    }
 }

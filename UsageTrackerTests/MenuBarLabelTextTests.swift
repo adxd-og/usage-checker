@@ -68,4 +68,25 @@ final class MenuBarLabelTextTests: XCTestCase {
         XCTAssertTrue(text.contains("(as of "), text)
         XCTAssertFalse(text.contains("(as of 14:05)"), "a stamp with no day is a lie about yesterday: \(text)")
     }
+
+    // MARK: - The spend pill's dollars (spec 2026-12-23 backlog closure § P3, A)
+
+    func testTheSpendPillPrintsTenthsBelowAHundredAndWholeDollarsFromThere() {
+        XCTAssertEqual(MenuBarLabel.costPillFigure(0), "$0.0")
+        XCTAssertEqual(MenuBarLabel.costPillFigure(15.64), "$15.6")
+        XCTAssertEqual(MenuBarLabel.costPillFigure(100), "$100")
+        XCTAssertEqual(MenuBarLabel.costPillFigure(250.6), "$251")
+        XCTAssertEqual(MenuBarLabel.costPillFigure(10_000_000), "$10000000")
+    }
+
+    func testDollarsNoIntegerHoldsPrintADash() {
+        let service = Fixture.snapshot(id: "anthropic-admin", displayName: "Claude Org", weekCost: 31.7)
+        for cost in [1e19, 1e308, .infinity, -.infinity, .nan] as [Double] {
+            XCTAssertEqual(MenuBarLabel.costPillFigure(cost), "$–", "\(cost)")
+            XCTAssertEqual(
+                MenuBarLabel.costPillText(for: service, weekCost: cost), "Claude Org spend – dollars this week", "\(cost)"
+            )
+        }
+        XCTAssertEqual(MenuBarLabel.costPillText(for: service, weekCost: 31.7), "Claude Org spend 32 dollars this week")
+    }
 }

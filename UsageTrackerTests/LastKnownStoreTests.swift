@@ -217,4 +217,70 @@ final class LastKnownStoreTests: XCTestCase {
         let loaded = await store().load()
         XCTAssertEqual(try XCTUnwrap(loaded["claude"]).buckets, claude.buckets)
     }
+
+    // MARK: - The intake (spec 2026-12-23 § P3)
+
+    /// A file an older build wrote can hold what a server sent before anything checked it: the
+    /// seed, retention and Antigravity's own seed all read it through `load`.
+    func testAnAbsurdLengthAndCostAnOlderBuildStoredComeBackAsNone() async throws {
+        await store().remember([Fixture.snapshot(
+            id: "codex",
+            buckets: [Fixture.bucket(id: "codex_weekly", label: "Weekly", percent: 30, kind: .weekly, windowLength: 1e13)],
+            weekCost: 20_000_000,
+            at: stored
+        )])
+
+        let reloaded = await store().load(now: stored)
+
+        let entry = try XCTUnwrap(reloaded["codex"])
+        XCTAssertEqual(entry.buckets.map(\.id), ["codex_weekly"])
+        XCTAssertEqual(entry.buckets.map(\.utilization), [30])
+        XCTAssertEqual(entry.buckets.map(\.windowLength), [nil])
+        XCTAssertNil(entry.weekCost)
+        XCTAssertEqual(entry.fetchedAt, stored)
+        XCTAssertEqual(entry.order, 0)
+    }
+
+    func testAResetAnOlderBuildStoredFrom1970ComesBackAsNone() async throws {
+        await store().remember([Fixture.snapshot(
+            id: "codex",
+            buckets: [Fixture.bucket(
+                id: "codex_weekly", label: "Weekly", percent: 30, resetsAt: Date(timeIntervalSince1970: 0), kind: .weekly
+            )],
+            at: stored
+        )])
+
+        let reloaded = await store().load(now: stored)
+
+        XCTAssertEqual(reloaded["codex"]?.buckets.map(\.resetsAt), [.distantFuture])
+    }
+
+    /// The store's own encoder and decoder. A reset far in the past, written as the server sent
+    /// it, made the file unreadable, and the next launch started without any provider's numbers.
+    func testAResetFarOutsideRealTimeCostsNoProviderItsNumbersAtTheNextLaunch() async {
+        let grok = Fixture.snapshot(
+            id: "grok", buckets: [Fixture.bucket(id: "grok_weekly", label: "Weekly", percent: 12, kind: .weekly)], at: stored
+        )
+        for seconds in [-1e19, 1e19, -1e300, 1e300] as [TimeInterval] {
+            let codex = ServerReadingRules.checked(
+                Fixture.snapshot(
+                    id: "codex",
+                    buckets: [Fixture.bucket(
+                        id: "codex_weekly", label: "Weekly", percent: 30,
+                        resetsAt: Date(timeIntervalSince1970: seconds), kind: .weekly
+                    )],
+                    at: stored
+                ),
+                now: stored
+            )
+            let file = directory.appendingPathComponent("last-known \(seconds).json")
+            await LastKnownStore(fileURL: file).remember([codex, grok])
+
+            let reloaded = await LastKnownStore(fileURL: file).load(now: stored)
+
+            XCTAssertEqual(Set(reloaded.keys), ["codex", "grok"], "\(seconds)")
+            XCTAssertEqual(reloaded["codex"]?.buckets.map(\.resetsAt), [.distantFuture], "\(seconds)")
+            XCTAssertEqual(reloaded["grok"]?.buckets.map(\.utilization), [12], "\(seconds)")
+        }
+    }
 }

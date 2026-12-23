@@ -319,4 +319,70 @@ final class TerminalStringTests: XCTestCase {
         XCTAssertEqual(StatusLineInput.maximumModelNameLength, 64)
         XCTAssertEqual(StatusLineInput.maximumModelNameScalars, 256)
     }
+
+    // MARK: - A name (spec 2026-12-23 backlog closure § P3, C)
+
+    func testANameLosesWhatNobodySeesAndItsOuterSpaces() {
+        XCTAssertEqual(TerminalString.name("\u{202E}Fa\u{200B}ble\u{1B}[0m "), "Fable[0m")
+        XCTAssertEqual(TerminalString.name("  Claude Max\u{00A0}"), "Claude Max")
+        XCTAssertEqual(TerminalString.name("Opus\n5"), "Opus5", "unlike `clean`, a break leaves no space")
+    }
+
+    func testANameWithNothingToShowIsNone() {
+        for raw in ["", "   ", "\u{1B}\u{200B}", "\u{200D}\u{200C}", "\u{00A0}\u{3000}", " \u{200D} \u{202E}"] {
+            XCTAssertNil(TerminalString.name(raw), "\(scalars(raw))")
+        }
+    }
+
+    func testAPersianNameAndAJoinedEmojiKeepTheirJoiners() {
+        for raw in ["می\u{200C}خواهم", "👩\u{200D}👩\u{200D}👧\u{200D}👦 team"] {
+            XCTAssertEqual(TerminalString.name(raw).map(scalars), scalars(raw))
+        }
+    }
+
+    func testANameIsCutToItsCapsInWholeCharacters() {
+        let family = "👩\u{200D}👩\u{200D}👧\u{200D}👦"   // one character, seven scalars
+        XCTAssertEqual(TerminalString.name("abcdef", maxCharacters: 3), "ab…")
+        XCTAssertEqual(TerminalString.name("a bcd", maxCharacters: 3), "a…", "a cut that ends on a space")
+        XCTAssertEqual(TerminalString.name(family + family, maxScalars: 10), family + "…")
+        XCTAssertNil(TerminalString.name(family, maxScalars: 6), "one character too large by itself")
+        XCTAssertNil(TerminalString.name("e" + String(repeating: "\u{301}", count: 300)))
+        XCTAssertEqual(
+            TerminalString.name(String(repeating: "\u{200B}", count: 100) + "Fable"), "Fable",
+            "what nobody sees goes before the cut"
+        )
+    }
+
+    func testANameCutAtSixtyFourCharactersEndsInAnEllipsisInsideThem() {
+        let whole = String(repeating: "x", count: 64)
+        XCTAssertEqual(TerminalString.name(whole), whole)
+        for count in [65, 70] {
+            let cut = TerminalString.name(String(repeating: "x", count: count))
+            XCTAssertEqual(cut, String(repeating: "x", count: 63) + "…", "\(count)")
+            XCTAssertEqual(cut?.count, 64, "\(count)")
+            XCTAssertEqual(cut.flatMap { TerminalString.name($0) }, cut, "a second pass cuts nothing more")
+        }
+    }
+
+    func testANameCutAtItsScalarCapEndsInAnEllipsisInsideIt() {
+        let four = "e\u{301}\u{302}\u{303}"   // one character, four scalars
+        let whole = String(repeating: four, count: 64)
+        XCTAssertEqual(whole.unicodeScalars.count, 256)
+        XCTAssertEqual(TerminalString.name(whole).map(scalars), scalars(whole))
+        XCTAssertEqual(
+            TerminalString.name(whole + "\u{304}").map(scalars), scalars(String(repeating: four, count: 63) + "…"),
+            "64 characters and one scalar too many"
+        )
+
+        let nine = "e" + String(repeating: "\u{301}", count: 8)   // one character, nine scalars
+        XCTAssertEqual(
+            TerminalString.name(String(repeating: nine, count: 30)).map(scalars),
+            scalars(String(repeating: nine, count: 28) + "…"), "252 scalars and the ellipsis"
+        )
+    }
+
+    func testANameWithNoCapIsNotCut() {
+        let long = String(repeating: "x", count: 1_000)
+        XCTAssertEqual(TerminalString.name(long, maxCharacters: .max, maxScalars: .max), long)
+    }
 }

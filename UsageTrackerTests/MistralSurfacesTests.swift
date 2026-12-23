@@ -67,9 +67,7 @@ final class MistralSurfacesTests: XCTestCase {
 
     func testACoordinatorWithMistralOffAsksItNothing() async {
         let poll = await ProviderCoordinator().snapshot(
-            adminKey: nil, betaHeader: "", preferAdmin: false,
-            claudeEnabled: false, codexEnabled: false, antigravityEnabled: false, grokEnabled: false,
-            mistralEnabled: false
+            polled: [], adminKey: nil, betaHeader: "", preferAdmin: false
         )
         XCTAssertTrue(poll.services.isEmpty, "\(poll.services.map(\.id))")
     }

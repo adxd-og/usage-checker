@@ -348,4 +348,36 @@ final class SettingsStoreTests: XCTestCase {
         XCTAssertNil(settings.showInMenuBar)
         XCTAssertNil(UserDefaults.standard.object(forKey: SettingsStore.showInMenuBarKey))
     }
+
+    // MARK: - The provider switches as one value (spec 2026-12-23 § P3, item 12)
+
+    /// The poll's list and the "off means off" list both read `providerSwitches`: each switch
+    /// moves its own provider's id in both, and no other.
+    @MainActor
+    func testEachProviderSwitchMovesOnlyItsOwnID() {
+        let s = SettingsStore.shared
+        let switches: [(id: String, path: ReferenceWritableKeyPath<SettingsStore, Bool>)] = [
+            ("claude", \.claudeProviderEnabled),
+            ("codex", \.codexProviderEnabled),
+            ("antigravity", \.antigravityProviderEnabled),
+            ("grok", \.grokProviderEnabled),
+            ("mistral", \.mistralProviderEnabled),
+        ]
+        for one in switches { s[keyPath: one.path] = false }
+        XCTAssertEqual(AppState.polledServiceIDs(s.providerSwitches, hasAdminKey: false), [])
+        XCTAssertEqual(AppState.polledServiceIDs(s.providerSwitches, hasAdminKey: true), ["anthropic-admin"])
+        XCTAssertNil(AppState.switchedOnIDs(polledIDs: nil, switches: s.providerSwitches), "nothing polled yet")
+
+        for one in switches {
+            s[keyPath: one.path] = true
+            XCTAssertEqual(AppState.polledServiceIDs(s.providerSwitches, hasAdminKey: false), [one.id])
+            XCTAssertEqual(AppState.switchedOnIDs(polledIDs: [], switches: s.providerSwitches), [one.id])
+            XCTAssertEqual(
+                AppState.switchedOnIDs(polledIDs: ["anthropic-admin"], switches: s.providerSwitches),
+                [one.id, "anthropic-admin"],
+                "the organisation stays as the poll found it"
+            )
+            s[keyPath: one.path] = false
+        }
+    }
 }

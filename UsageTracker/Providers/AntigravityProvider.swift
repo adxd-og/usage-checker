@@ -46,10 +46,17 @@ actor AntigravityProvider: UsageProvider {
 
     /// Default for the settings toggle: on when Antigravity (app or CLI) is present.
     static var isAntigravityInstalled: Bool {
-        let home = NSHomeDirectory()
-        return FileManager.default.fileExists(atPath: "/Applications/Antigravity.app")
-            || FileManager.default.fileExists(atPath: home + "/.gemini/antigravity-cli")
-            || FileManager.default.fileExists(atPath: home + "/.gemini/antigravity")
+        isAntigravityInstalled(
+            home: NSHomeDirectory(),
+            fileExists: { FileManager.default.fileExists(atPath: $0) }
+        )
+    }
+
+    /// The rule under `isAntigravityInstalled`, with the machine passed in.
+    static func isAntigravityInstalled(home: String, fileExists: (String) -> Bool) -> Bool {
+        fileExists("/Applications/Antigravity.app")
+            || fileExists(home + "/.gemini/antigravity-cli")
+            || fileExists(home + "/.gemini/antigravity")
     }
 
     private static let icon = "circle.grid.cross"

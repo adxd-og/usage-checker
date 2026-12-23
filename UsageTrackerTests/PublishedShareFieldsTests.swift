@@ -94,4 +94,41 @@ final class PublishedShareFieldsTests: XCTestCase {
         XCTAssertEqual(PublishedShareRules.oneDecimal(0.04), 0)
         XCTAssertEqual(PublishedShareRules.oneDecimal(99.96), 100)
     }
+
+    // MARK: - A share that is no number (spec 2026-12-23 § P3, ruling 2)
+
+    /// From the server's cents to `status.json` and back. The intake passes a limit of 1e-308
+    /// dollars, a finite number above zero; $50 against it is no number, and `JSONEncoder`
+    /// refuses one and the file of every provider with it.
+    func testAShareThatIsNoNumberIsAbsentAndEveryProviderIsStillWritten() async throws {
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = try XCTUnwrap(TimeZone(identifier: "UTC"))
+        let log = TurnCostLog(turns: [Fixture.turnCost(at: now.addingTimeInterval(-hour), chat: "chat-a", cost: 50)])
+        let codex = Fixture.snapshot(
+            id: "codex", buckets: [Fixture.bucket(id: "codex_weekly", label: "Weekly", percent: 30, kind: .weekly)], at: now
+        )
+        for (limit, expected) in [("10000", 50), ("1e-306", nil)] as [(String, Double?)] {
+            let sent = try ClaudeOAuthProvider.usage(fromPayload: Data(
+                #"{"extra_usage": {"is_enabled": true, "monthly_limit": \#(limit), "used_credits": 5000}}"#.utf8
+            ))
+            let claude = ServerReadingRules.checked(
+                Fixture.snapshot(id: "claude", plan: nil, extraUsage: sent.extraUsage, at: now), now: now
+            )
+            let shares = await PublishedShareRules.shares(
+                for: claude, weeklyBudgetUSD: 0, now: now, calendar: utc,
+                sources: PublishedShareRules.Sources(turns: { _, _ in log }, readings: { _ in [] })
+            )
+
+            let written = try StatusFile.encoder.encode(StatusFileWriter.build(
+                services: [claude, codex], costs: [:], sessions: ["claude": [SessionFixture.session(id: "chat-a")]],
+                shares: ["claude": shares], agents: .none, now: now, calendar: utc
+            ))
+
+            let read = try StatusFile.decoder.decode(StatusSnapshot.self, from: written)
+            XCTAssertEqual(read.services.map(\.id), ["claude", "codex"], limit)
+            let chat = try XCTUnwrap(read.services.first?.sessions?.first)
+            XCTAssertEqual(chat.id, "chat-a")
+            XCTAssertEqual(chat.budgetShare, expected, limit)
+        }
+    }
 }

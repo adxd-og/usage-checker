@@ -147,12 +147,14 @@ extension MistralModelPricing {
     /// The longest name shown, in characters, once cleaned (spec § Untrusted names).
     static let longestName = 64
 
-    /// A name from models.dev as the app may show it: a server's string, so without control
-    /// characters (`MistralCopy.withoutControlCharacters`: `brioche status` prints names raw) and
-    /// trimmed. nil when nothing is left or more than `longestName` characters are.
+    /// A name from models.dev as the app may show it: a server's string, so without what nobody
+    /// can see, and trimmed (`TerminalString.name`). nil when nothing is left, or when more than
+    /// `longestName` characters or `TerminalString.maximumNameScalars` scalars are: a long name
+    /// is refused, not cut, and the lookup goes on to the next row.
     static func usableName(_ raw: String) -> String? {
-        let name = MistralCopy.withoutControlCharacters(raw).trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !name.isEmpty, name.count <= longestName else { return nil }
+        guard let name = TerminalString.name(raw, maxCharacters: .max, maxScalars: .max),
+              name.count <= longestName, name.unicodeScalars.count <= TerminalString.maximumNameScalars
+        else { return nil }
         return name
     }
 

@@ -631,4 +631,45 @@ final class OmeletteCLIEndToEndTests: XCTestCase {
         XCTAssertTrue(run.stdout.contains(#""weekShare":12.5"#), run.stdout)
         XCTAssertFalse(run.stdout.contains("budgetShare"), run.stdout)
     }
+
+    // MARK: - A number no integer holds (spec 2026-12-23 § P3, A)
+
+    /// `status.json` with a percent past any integer: the file keeps what the provider sent.
+    private func publishAPercentNoIntegerHolds() throws {
+        var snapshot = sample()
+        snapshot.services[0] = StatusSnapshot.Service(
+            id: "claude", name: "Claude", state: "ok", retained: false, retainedAt: nil, plan: "Max 5x",
+            windows: [StatusSnapshot.Window(id: "five_hour", label: "Session", percent: 1e308, resetsAt: nil, kind: "session")],
+            todayCost: 4.2, weekCost: 31.7, todayTokens: nil, apiEquivalent: true
+        )
+        try publish(snapshot)
+    }
+
+    func testStatusPrintsAPercentNoIntegerHoldsAndExitsCleanly() throws {
+        try publishAPercentNoIntegerHolds()
+
+        let run = try runCLI(["status"])
+
+        XCTAssertEqual(run.status, 0, run.stderr)
+        XCTAssertTrue(run.stdout.hasPrefix("Claude  Session 9999%+"), run.stdout)
+    }
+
+    func testStatusLinePrintsAPercentNoIntegerHoldsAndExitsCleanly() throws {
+        try publishAPercentNoIntegerHolds()
+
+        let run = try runCLI(["statusline"])
+
+        XCTAssertEqual(run.status, 0, run.stderr)
+        XCTAssertTrue(run.stdout.hasPrefix("◐ 9999%+ · "), run.stdout)
+    }
+
+    func testTheMCPServerAnswersOnAPercentNoIntegerHolds() throws {
+        try publishAPercentNoIntegerHolds()
+
+        let run = try runCLI(["mcp"], stdin: #"{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"get_usage"}}"# + "\n")
+
+        XCTAssertEqual(run.status, 0, run.stderr)
+        XCTAssertTrue(run.stdout.contains("session 9999%+"), run.stdout)
+        XCTAssertTrue(run.stdout.contains("is 9999%+ used"), run.stdout)
+    }
 }

@@ -864,4 +864,50 @@ final class GrokUsageAggregatorTests: XCTestCase {
         XCTAssertEqual(breakdown.weekCost, 0.01, accuracy: 1e-9)
         XCTAssertEqual(breakdown.daily.map(\.day), [cal.startOfDay(for: turnAt)])
     }
+
+    // MARK: - Dates outside real time (spec 2026-12-23 backlog closure § P3, A)
+
+    /// A damaged line can carry any number for its time. One no integer holds stopped the app at
+    /// every scan (it goes into the id of a line without one), and one far ahead counted as
+    /// today's for good.
+    func testATurnDatedOutsideRealTimeAddsNothingToAnyDay() async throws {
+        let usage = #""inputTokens":100,"outputTokens":1,"totalTokens":101,"costUsdTicks":100000000"#
+        let twoDaysAhead = Int(Date().addingTimeInterval(2 * 86_400).timeIntervalSince1970)
+        try write([
+            rawTurnLine(timestampField: "1e19", usage: usage, meta: ""),
+            rawTurnLine(timestampField: "-1e19", usage: usage, meta: ""),
+            rawTurnLine(timestampField: "1e300", usage: usage, meta: #""eventId":"huge""#),
+            rawTurnLine(timestampField: "0", usage: usage, meta: #""eventId":"zero""#),
+            rawTurnLine(timestampField: "\(twoDaysAhead)", usage: usage, meta: #""eventId":"ahead""#),
+            rawTurnLine(timestampField: nil, usage: usage, meta: #""eventId":"ms","agentTimestampMs":1e22"#),
+            turnLine(
+                eventID: "good", secondsAgo: 600, ticks: 200_000_000,
+                models: [ModelFixture("grok-4.6-build", input: 200, output: 2, ticks: 200_000_000)]
+            ),
+        ], project: alphaDir)
+
+        let aggregator = await loaded()
+        let breakdown = await aggregator.breakdown(now: now)
+
+        XCTAssertEqual(breakdown.daily.map(\.turns), [1], "one day, one turn")
+        XCTAssertEqual(breakdown.todayTurns, 1)
+        XCTAssertEqual(breakdown.todayCost, 0.02, accuracy: 1e-9)
+        XCTAssertEqual(breakdown.monthCost, 0.02, accuracy: 1e-9)
+        let week = await aggregator.weekCost(now: now)
+        XCTAssertEqual(week, 0.02, accuracy: 1e-9)
+    }
+
+    func testATurnExactlyAtEitherBoundIsCounted() {
+        let now = Date(timeIntervalSince1970: 1_788_693_600)
+        let firstOf2000 = Date(timeIntervalSince1970: 946_684_800)
+        for counted in [firstOf2000, now, now.addingTimeInterval(86_400)] {
+            XCTAssertTrue(GrokUsageAggregator.isRealTime(counted, now: now), "\(counted)")
+        }
+        for skipped in [
+            firstOf2000.addingTimeInterval(-1), now.addingTimeInterval(86_401),
+            Date(timeIntervalSince1970: 1e19), Date(timeIntervalSince1970: -1e19),
+        ] {
+            XCTAssertFalse(GrokUsageAggregator.isRealTime(skipped, now: now), "\(skipped.timeIntervalSince1970)")
+        }
+    }
 }

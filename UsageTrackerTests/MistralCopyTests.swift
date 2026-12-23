@@ -35,4 +35,15 @@ final class MistralCopyTests: XCTestCase {
         XCTAssertNil(MistralCopy.planName("\u{1B}\u{07}\u{9B}"))
         XCTAssertNil(MistralCopy.planName(" \u{1B} \u{00} "))
     }
+
+    /// Spec 2026-12-23 backlog closure § P3, C: the shared rule for a name, not `Cc` alone.
+    func testAPlanNameLosesEveryCharacterNobodySeesAndIsCutAtSixtyFour() {
+        XCTAssertEqual(MistralCopy.planName("\u{202E}ENTER\u{200B}PRISE"), "Enterprise")
+        XCTAssertEqual(MistralCopy.planName("\u{2066}TEAM\u{2069}"), "Team")
+        XCTAssertEqual(MistralCopy.planName("ENTER\u{2028}PRISE"), "Enterprise")
+        XCTAssertEqual(MistralCopy.planName("ENTER\u{00AD}PRISE"), "Enterprise")
+        XCTAssertNil(MistralCopy.planName("\u{202E}\u{200B}"))
+        XCTAssertNil(MistralCopy.planName("\u{200D}"))
+        XCTAssertEqual(MistralCopy.planName(String(repeating: "A", count: 100)), "A" + String(repeating: "a", count: 62) + "…")
+    }
 }

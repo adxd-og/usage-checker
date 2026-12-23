@@ -132,12 +132,15 @@ extension PublishedShareRules {
     ///
     /// A chat gets a field for every share it had a turn in, even when that turn moved
     /// nothing (0.0). A share it did not run in leaves the field nil, so the file has no
-    /// key for it.
+    /// key for it. So does a share that is no number, as dollars over a limit of next to
+    /// nothing are: `JSONEncoder` refuses one, and the whole file with it.
     nonisolated static func fields(_ shares: [PublishedShareField: LimitShare]) -> [String: ChatShareFields] {
         var out: [String: ChatShareFields] = [:]
         for (field, share) in shares {
             for chat in share.chats {
                 let points = oneDecimal(chat.points)
+                // The rounded figure, not the chat's: the rounding can overflow by itself.
+                guard points.isFinite else { continue }
                 switch field {
                 case .session: out[chat.id, default: ChatShareFields()].sessionShare = points
                 case .week: out[chat.id, default: ChatShareFields()].weekShare = points

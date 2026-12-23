@@ -147,6 +147,14 @@ final class InsightsCopyTests: XCTestCase {
         XCTAssertNil(InsightsCopy.weekDelta(WeekOverWeek(thisWeek: 10, lastWeek: 0)))
     }
 
+    /// Spec 2026-12-23 backlog closure § P3, A: the dollars are priced at rates a server
+    /// publishes, so last week can be next to nothing and the change any number.
+    func testAChangeNoIntegerHoldsIsPrintedAsText() {
+        XCTAssertEqual(InsightsCopy.weekDelta(WeekOverWeek(thisWeek: 250, lastWeek: 100)), "↑ 150%")
+        XCTAssertEqual(InsightsCopy.weekDelta(WeekOverWeek(thisWeek: 50, lastWeek: 1e-20)), "↑ 9999%+")
+        XCTAssertNil(InsightsCopy.weekDelta(WeekOverWeek(thisWeek: 50, lastWeek: 1e-308)), "a change that is no number is none")
+    }
+
     // MARK: - Daily average, 30 days
 
     func testTheDailyAverageReadsAsTheMockup() {

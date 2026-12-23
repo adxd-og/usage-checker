@@ -85,9 +85,22 @@ struct MenuBarLabel: View {
         locale: Locale = .current
     ) -> String {
         guard service.isRetained else {
-            return "\(service.displayName) spend \(Int(weekCost.rounded())) dollars this week"
+            return "\(service.displayName) spend \(wholeDollars(weekCost) ?? "–") dollars this week"
         }
         return text(for: service, now: now, calendar: calendar, locale: locale)
+    }
+
+    /// The week's dollars on a pay-as-you-go pill: "$15.6", whole from a hundred up. "$–" for a
+    /// figure no integer holds.
+    nonisolated static func costPillFigure(_ weekCost: Double) -> String {
+        guard let whole = wholeDollars(weekCost) else { return "$–" }
+        return weekCost < 100 ? String(format: "$%.1f", weekCost) : "$\(whole)"
+    }
+
+    /// `Int(_:)` traps on what no integer holds. `ServerReadingRules` keeps such a cost out of
+    /// a provider's reading; this is for the local logs, which it does not see.
+    nonisolated private static func wholeDollars(_ dollars: Double) -> String? {
+        Int(exactly: dollars.rounded()).map(String.init)
     }
 
     /// The agents pill. A separate view, not an `@ObservedObject` on `MenuBarLabel`
@@ -105,7 +118,7 @@ private struct MiniCostPill: View {
     let isStale: Bool
 
     var body: some View {
-        Text(weekCost < 100 ? String(format: "$%.1f", weekCost) : "$\(Int(weekCost.rounded()))")
+        Text(MenuBarLabel.costPillFigure(weekCost))
             .font(OMFont.menuNumeral)
             .monospacedDigit()
             .foregroundStyle(isStale ? Color.secondary : Color.primary)

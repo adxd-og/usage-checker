@@ -161,4 +161,28 @@ final class MistralModelNamesTests: XCTestCase {
         update("mistral-large-4-0-3", MistralModelPricing.Model(price: nil, name: String(repeating: "x", count: 65)))
         XCTAssertEqual(MistralModelPricing.displayName(activeModel: "mistral-large-4-0-3", modelName: nil), "Mistral Large 4")
     }
+
+    /// Spec 2026-12-23 backlog closure § P3, C: the shared rule for a name, not `Cc` alone.
+    func testANameLosesEveryCharacterNobodySees() {
+        update("zai-glm-5-3", MistralModelPricing.Model(price: nil, name: "\u{202E}GLM\u{200B}-5.3\u{2028}"))
+        XCTAssertEqual(MistralModelPricing.displayName(activeModel: "zai-glm-5-3", modelName: nil), "GLM-5.3")
+        update("zai-glm-5-3", MistralModelPricing.Model(price: nil, name: "\u{202E}\u{200B}\u{200D}"))
+        XCTAssertNil(MistralModelPricing.displayName(activeModel: "zai-glm-5-3", modelName: nil))
+    }
+
+    /// Refused, not cut: half a name would name another model. The scalar cap holds one letter
+    /// under any number of marks, which counts as one character.
+    func testANameTooLongInEitherCountIsRefused() {
+        let marks = "GLM-5.3" + String(repeating: "\u{301}", count: 300)
+        XCTAssertEqual(marks.count, 7)
+        for name in [marks, String(repeating: "x", count: 65), "\u{200B}" + String(repeating: "x", count: 65)] {
+            update("zai-glm-5-3", MistralModelPricing.Model(price: nil, name: name))
+            XCTAssertNil(MistralModelPricing.displayName(activeModel: "zai-glm-5-3", modelName: nil))
+        }
+        update("zai-glm-5-3", MistralModelPricing.Model(price: nil, name: "\u{200B}" + String(repeating: "x", count: 64)))
+        XCTAssertEqual(
+            MistralModelPricing.displayName(activeModel: "zai-glm-5-3", modelName: nil), String(repeating: "x", count: 64),
+            "the length is the cleaned name's"
+        )
+    }
 }

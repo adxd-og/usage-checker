@@ -28,22 +28,31 @@ enum MistralBudgetRules {
     /// a name of nothing else names nothing.
     static func name(forKey key: String) -> String? {
         guard key.hasSuffix(keySuffix) else { return nil }
-        let name = MistralCopy.withoutControlCharacters(String(key.dropLast(keySuffix.count)))
+        let name = withoutControlCharacters(String(key.dropLast(keySuffix.count)))
         return name.isEmpty ? nil : name
     }
 
     static func bucketID(forKey key: String) -> String {
-        "mistral_" + (name(forKey: key) ?? MistralCopy.withoutControlCharacters(key))
+        "mistral_" + (name(forKey: key) ?? withoutControlCharacters(key))
     }
 
-    /// "Vibe", "API", any other name capitalised word by word ("team_seats" → "Team Seats").
+    /// `text` without a scalar of general category `Cc`: what an id has always been built
+    /// from. History, the widget and the alerts are keyed by the id, so it does not follow the
+    /// rule for names that are shown (`TerminalString.name`).
+    private static func withoutControlCharacters(_ text: String) -> String {
+        String(String.UnicodeScalarView(text.unicodeScalars.filter { $0.properties.generalCategory != .control }))
+    }
+
+    /// "Vibe", "API", any other name as it may be shown, capitalised word by word
+    /// ("team_seats" → "Team Seats"); empty when nothing of it can be seen, and
+    /// `ServerReadingRules` then names the window by its kind.
     static func label(forKey key: String) -> String {
         switch key {
         case vibeKey: return MistralCopy.vibeLabel
         case apiKey: return MistralCopy.apiLabel
         default:
-            return (name(forKey: key) ?? MistralCopy.withoutControlCharacters(key))
-                .replacingOccurrences(of: "_", with: " ").lowercased().capitalized
+            let words = (name(forKey: key) ?? key).replacingOccurrences(of: "_", with: " ")
+            return (TerminalString.name(words) ?? "").lowercased().capitalized
         }
     }
 

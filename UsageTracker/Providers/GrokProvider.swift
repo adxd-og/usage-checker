@@ -18,7 +18,15 @@ actor GrokProvider: UsageProvider {
     /// Default for the settings toggle: on once the Grok CLI has been signed
     /// into on this machine.
     static var isGrokInstalled: Bool {
-        FileManager.default.fileExists(atPath: NSHomeDirectory() + "/.grok/auth.json")
+        isGrokInstalled(
+            home: NSHomeDirectory(),
+            fileExists: { FileManager.default.fileExists(atPath: $0) }
+        )
+    }
+
+    /// The rule under `isGrokInstalled`, with the machine passed in.
+    static func isGrokInstalled(home: String, fileExists: (String) -> Bool) -> Bool {
+        fileExists(home + "/.grok/auth.json")
     }
 
     private static let icon = "x.circle"

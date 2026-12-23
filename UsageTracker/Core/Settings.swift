@@ -34,6 +34,16 @@ enum RefreshInterval: Int, CaseIterable, Identifiable {
     }
 }
 
+/// Which providers are switched on (Settings › Providers), read together: the one value both
+/// lists in `AppState` are made from, so a provider added here reaches both.
+struct ProviderSwitches: Equatable, Sendable {
+    var claude: Bool
+    var codex: Bool
+    var antigravity: Bool
+    var grok: Bool
+    var mistral: Bool
+}
+
 @MainActor
 final class SettingsStore: ObservableObject {
     static let shared = SettingsStore()
@@ -118,6 +128,16 @@ final class SettingsStore: ObservableObject {
     @AppStorage("grokProviderEnabled") var grokProviderEnabled: Bool = Defaults.grokProviderEnabled
     // Defaults to on where vibe has a home, ~/.vibe (spec 2026-11-10 Mistral provider § States).
     @AppStorage("mistralProviderEnabled") var mistralProviderEnabled: Bool = Defaults.mistralProviderEnabled
+    /// The five switches above as they stand this moment.
+    var providerSwitches: ProviderSwitches {
+        ProviderSwitches(
+            claude: claudeProviderEnabled,
+            codex: codexProviderEnabled,
+            antigravity: antigravityProviderEnabled,
+            grok: grokProviderEnabled,
+            mistral: mistralProviderEnabled
+        )
+    }
     // Pay-as-you-go accounts: weekly $ budget the local CLI spend is measured
     // against (0 = no budget set). Only used when the account has no rate windows.
     @AppStorage("claudeWeeklyBudgetUSD") var claudeWeeklyBudgetUSD: Double = Defaults.claudeWeeklyBudgetUSD

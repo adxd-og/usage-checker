@@ -171,4 +171,25 @@ final class MCPSummaryTests: XCTestCase {
         XCTAssertEqual(MCPSummary.countPhrase(needsYou: 1, working: 1), "1 session needs a decision from you and 1 is working.")
         XCTAssertEqual(MCPSummary.countPhrase(needsYou: 0, working: 2), "0 sessions need a decision from you and 2 are working.")
     }
+
+    // MARK: - A number no integer holds (spec 2026-12-23 § P3, A)
+
+    func testAPercentNoIntegerHoldsPrintsAsTextInTheSentenceAndTheAdvice() {
+        let text = usage(snapshot([service(windows: [window("five_hour", "Session", 1e308, kind: "session")])]))
+
+        XCTAssertTrue(text.hasPrefix("Claude (Max 5x): session 9999%+. "), text)
+        XCTAssertTrue(
+            text.contains("Claude's session window is 9999%+ used — heavy work should wait for the reset or move to a cheaper model."),
+            text
+        )
+    }
+
+    func testALastKnownPercentNoIntegerHoldsPrintsAsText() {
+        let text = usage(snapshot([service(
+            state: "notRunning", retained: true, retainedAt: now.addingTimeInterval(-3600),
+            windows: [window("five_hour", "Session", 1e308, kind: "session")]
+        )]))
+
+        XCTAssertTrue(text.contains("Claude's session window was 9999%+ used when last seen at 10:20"), text)
+    }
 }
