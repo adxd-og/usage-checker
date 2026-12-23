@@ -46,7 +46,7 @@ struct VibeLedger: Codable, Equatable, Sendable {
         /// The high-water mark: the highest total attributed.
         var counted = Counters()
         var steps: [Step] = []
-        /// The newest point read, a rise or not: the session's last activity.
+        /// The newest point read that is in real time, a rise or not: the session's last activity.
         var lastPointAt: Date?
         var meta = VibeSessionStore.Meta()
         /// The directory as last read; nil until it is.

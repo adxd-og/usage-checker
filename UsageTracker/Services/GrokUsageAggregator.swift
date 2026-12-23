@@ -513,12 +513,9 @@ actor GrokUsageAggregator: CostLogAggregating {
             + Double(b.cacheWrite5m) * p.cacheCreate5mPerM) / 1_000_000.0
     }
 
-    /// How far past now a turn's time can be: a day, for a clock that was set wrong.
-    static let furthestAhead: TimeInterval = 24 * 3600
-
-    /// Whether a turn can have ended then: from 2000-01-01 to a day after `now`, both included.
+    /// Whether a turn can have ended then (`LogTimeRules`).
     static func isRealTime(_ timestamp: Date, now: Date) -> Bool {
-        timestamp >= ServerReadingRules.earliestDate && timestamp <= now.addingTimeInterval(furthestAhead)
+        LogTimeRules.isRealTime(timestamp, now: now)
     }
 
     private static func parseLine(
