@@ -30,6 +30,9 @@ final class LaunchAtLoginResetVerificationTests: XCTestCase {
     @MainActor
     func testTheTourAfterResetOnAnUpdatedMacShowsTheLoginItemAsItIs() {
         let settings = SettingsStore.shared
+        // Through the property first: the store does not see a key removed behind it, and a mark
+        // an earlier test left there would pass this one whatever the reset did.
+        settings.launchAtLoginOffered = false
         UserDefaults.standard.set(true, forKey: "hasSeenOnboarding")
         UserDefaults.standard.removeObject(forKey: SettingsStore.launchAtLoginOfferedKey)
 
