@@ -382,7 +382,6 @@ final class ReleaseFixes430VerificationTests: XCTestCase {
             XCTAssertEqual(MistralBudgetRules.bucketID(forKey: "\(name)_budget"), "mistral_\(name)")
         }
         XCTAssertEqual(MistralBudgetRules.label(forKey: "日本_budget"), "日本")
-        XCTAssertEqual(MistralCopy.withoutControlCharacters("a\u{200D}b\u{2028}c"), "a\u{200D}b\u{2028}c")
     }
 
     /// A key that differs from `vibe_budget` only by controls is not the Vibe window's own key:

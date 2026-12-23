@@ -47,11 +47,4 @@ enum MistralCopy {
         default: return raw.replacingOccurrences(of: "_", with: " ").lowercased().capitalized
         }
     }
-
-    /// `text` without a scalar of general category `Cc` (C0, DEL, C1), as the status line
-    /// cleans the model name (`StatusLineInput.printable`). Billing's strings reach the island
-    /// and `brioche status`, which prints them raw: an escape would repaint the terminal.
-    static func withoutControlCharacters(_ text: String) -> String {
-        String(String.UnicodeScalarView(text.unicodeScalars.filter { $0.properties.generalCategory != .control }))
-    }
 }
