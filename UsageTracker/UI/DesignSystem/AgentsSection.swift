@@ -206,7 +206,7 @@ struct AgentsSection: View {
     }
 
     private var emptyRow: some View {
-        Text("No agent sessions")
+        Text(AgentListCopy.empty)
             .font(.system(size: 12.5))
             .foregroundStyle(.om(.secondary))
             .padding(.horizontal, OMAgentRow.horizontalPadding)

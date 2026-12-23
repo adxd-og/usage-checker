@@ -9,4 +9,8 @@ enum AgentListCopy {
     static let installHooksPromptHelp = "Writes Brioche's hooks into ~/.claude/settings.json"
     /// The one-time banner's sentence about its button.
     static let hooksBannerNote = "\(installHooks) adds them to ~/.claude/settings.json"
+    /// The prompt row's other answer: the offer never comes back on its own.
+    static let notNow = "Not now"
+    /// The list's only row when nothing runs, in the island and on the dashboard.
+    static let empty = "No agent sessions"
 }

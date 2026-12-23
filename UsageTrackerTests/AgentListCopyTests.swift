@@ -21,4 +21,10 @@ final class AgentListCopyTests: XCTestCase {
         XCTAssertEqual(AgentListCopy.hooksBannerNote, "Install hooks adds them to ~/.claude/settings.json")
         XCTAssertTrue(AgentListCopy.hooksBannerNote.hasPrefix(AgentListCopy.installHooks))
     }
+
+    func testTheEmptyListSaysTheSameInTheIslandAndOnTheDashboard() {
+        XCTAssertEqual(AgentListCopy.empty, "No agent sessions")
+        XCTAssertEqual(AgentsCopy.liveEmpty, AgentListCopy.empty)
+        XCTAssertEqual(AgentListCopy.notNow, "Not now")
+    }
 }

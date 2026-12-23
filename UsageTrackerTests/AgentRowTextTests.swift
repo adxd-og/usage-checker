@@ -139,6 +139,14 @@ final class AgentRowTextTests: XCTestCase {
         XCTAssertFalse(AgentRowText.detailIsExpandable("   \n "))
     }
 
+    func testTheRowsControlsHaveTheirWordsInOnePlace() {
+        XCTAssertEqual(AgentRowText.allowTitle, "Allow")
+        XCTAssertEqual(AgentRowText.denyTitle, "Deny")
+        XCTAssertEqual(AgentRowText.jumpHint, "Brings the window running this session to the front")
+        XCTAssertEqual(AgentRowText.disclosureLabel(expanded: false), "Show the full text")
+        XCTAssertEqual(AgentRowText.disclosureLabel(expanded: true), "Hide the full text")
+    }
+
     // MARK: where the answer goes
 
     func testARowWaitingOnAQuestionSaysTheAnswerIsTypedInTheTerminal() {

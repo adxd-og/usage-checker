@@ -41,7 +41,7 @@ struct OMHooksPromptRow: View {
                     Button(AgentListCopy.installHooks, action: onEnable)
                         .buttonStyle(.omCapsule(Self.enableButtonSize))
                         .help(AgentListCopy.installHooksPromptHelp)
-                    Button("Not now", action: onDismiss)
+                    Button(AgentListCopy.notNow, action: onDismiss)
                         .buttonStyle(.omText)
                         .font(.system(size: 12.5))
                         .foregroundStyle(.om(.secondary))

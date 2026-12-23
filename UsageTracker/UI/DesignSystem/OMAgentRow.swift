@@ -97,6 +97,17 @@ enum AgentRowText {
         !(activityDetail?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "").isEmpty
     }
 
+    static let allowTitle = "Allow"
+    static let denyTitle = "Deny"
+
+    /// What VoiceOver hears a double-tap on the row's text does.
+    static let jumpHint = "Brings the window running this session to the front"
+
+    /// The chevron's tooltip and VoiceOver label.
+    static func disclosureLabel(expanded: Bool) -> String {
+        expanded ? "Hide the full text" : "Show the full text"
+    }
+
     /// What clicking the row does. A question or a plan can only be answered where it
     /// was asked, so the row says so instead of implying Omelette can take the answer.
     /// With a request held *and* a question open — Codex asks permission to ask —
@@ -365,7 +376,7 @@ struct OMAgentRow: View {
                 .help(AgentRowText.jumpHelp(for: session))
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(AgentRowText.accessibilityLabel(for: session, resources: resources))
-                .accessibilityHint("Brings the window running this session to the front")
+                .accessibilityHint(AgentRowText.jumpHint)
                 .accessibilityAddTraits(.isButton)
 
                 if showsDetail { disclosure }
@@ -403,8 +414,8 @@ struct OMAgentRow: View {
         }
         .buttonStyle(.omBareIcon)
         .focusEffectDisabled()
-        .help(expanded ? "Hide the full text" : "Show the full text")
-        .accessibilityLabel(expanded ? "Hide the full text" : "Show the full text")
+        .help(AgentRowText.disclosureLabel(expanded: expanded))
+        .accessibilityLabel(AgentRowText.disclosureLabel(expanded: expanded))
     }
 
     /// The whole command, path or plan. Monospaced because most of it is code, and
@@ -513,11 +524,11 @@ struct OMAgentRow: View {
     /// buttons off a 360 pt popover.
     private var permissionLine: some View {
         HStack(spacing: OMSpacing.s) {
-            Button("Allow", action: onAllow)
+            Button(AgentRowText.allowTitle, action: onAllow)
                 .buttonStyle(.omAccent(.small))
                 .accessibilityLabel("Allow \(session.projectName) to run this tool")
                 .help("Answers Claude Code with allow, once, for this tool call")
-            Button("Deny", action: onDeny)
+            Button(AgentRowText.denyTitle, action: onDeny)
                 .buttonStyle(.omCapsule(.small))
                 .accessibilityLabel("Deny \(session.projectName) this tool")
                 .help("Refuses this one tool call; the session carries on")
