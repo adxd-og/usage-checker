@@ -104,4 +104,30 @@ final class ProviderCoordinatorTests: XCTestCase {
         let calls = await asked.calls
         XCTAssertEqual(calls.sorted(), ["anthropic-admin key-1", "claude oauth-2025"])
     }
+
+    // MARK: - The intake (spec 2026-12-23 § P3)
+
+    /// Whichever provider it came from, and a held answer too: what leaves the coordinator has
+    /// been through `ServerReadingRules.checked`.
+    func testEveryProvidersAnswerLeavesTheCoordinatorChecked() async {
+        let broken: @Sendable (String) -> [UsageBucket] = { id in
+            [
+                Fixture.bucket(id: id + "_broken", percent: .infinity, kind: .session),
+                Fixture.bucket(id: id + "_window", percent: 104, kind: .weekly, windowLength: 1e13),
+            ]
+        }
+        let held = Fixture.snapshot(id: "claude", buckets: broken("claude"), at: now)
+        for claudeHeld in [nil, held] as [ServiceSnapshot?] {
+            let poll = await ProviderCoordinator(fetches: fetches(Asked(), buckets: broken)).snapshot(
+                polled: ProviderCoordinator.serviceIDs, adminKey: "key", betaHeader: "", preferAdmin: false,
+                claudeHeld: claudeHeld, now: now
+            )
+            XCTAssertEqual(Set(poll.services.map(\.id)), ProviderCoordinator.serviceIDs)
+            for service in poll.services {
+                XCTAssertEqual(service.buckets.map(\.id), [service.id + "_window"])
+                XCTAssertEqual(service.buckets.map(\.utilization), [104], service.id)
+                XCTAssertEqual(service.buckets.map(\.windowLength), [nil], service.id)
+            }
+        }
+    }
 }

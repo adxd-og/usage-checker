@@ -83,10 +83,11 @@ actor ProviderCoordinator {
         let mistral = await mistralSnap
         let admin = await adminSnap
 
+        // Every provider's answer passes the one check here, a held one again.
         let services = Self.ordered(
             claude: claude, admin: admin, codex: codex, antigravity: antigravity, grok: grok, mistral: mistral,
             preferAdmin: preferAdmin
-        )
+        ).map { ServerReadingRules.checked($0, now: now) }
 
         let firstError = services.compactMap(\.stateMessage).first { _ in true }
 

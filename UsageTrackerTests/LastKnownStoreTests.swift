@@ -217,4 +217,27 @@ final class LastKnownStoreTests: XCTestCase {
         let loaded = await store().load()
         XCTAssertEqual(try XCTUnwrap(loaded["claude"]).buckets, claude.buckets)
     }
+
+    // MARK: - The intake (spec 2026-12-23 § P3)
+
+    /// A file an older build wrote can hold what a server sent before anything checked it: the
+    /// seed, retention and Antigravity's own seed all read it through `load`.
+    func testAnAbsurdLengthAndCostAnOlderBuildStoredComeBackAsNone() async throws {
+        await store().remember([Fixture.snapshot(
+            id: "codex",
+            buckets: [Fixture.bucket(id: "codex_weekly", label: "Weekly", percent: 30, kind: .weekly, windowLength: 1e13)],
+            weekCost: 20_000_000,
+            at: stored
+        )])
+
+        let reloaded = await store().load(now: stored)
+
+        let entry = try XCTUnwrap(reloaded["codex"])
+        XCTAssertEqual(entry.buckets.map(\.id), ["codex_weekly"])
+        XCTAssertEqual(entry.buckets.map(\.utilization), [30])
+        XCTAssertEqual(entry.buckets.map(\.windowLength), [nil])
+        XCTAssertNil(entry.weekCost)
+        XCTAssertEqual(entry.fetchedAt, stored)
+        XCTAssertEqual(entry.order, 0)
+    }
 }

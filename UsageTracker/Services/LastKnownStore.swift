@@ -46,6 +46,28 @@ struct LastKnownService: Codable, Equatable, Sendable {
         return copy
     }
 
+    /// The same reading after `ServerReadingRules.checked`: an older build stored what the
+    /// server sent. `id` is the key the entry is stored under.
+    func checked(id: String, now: Date) -> LastKnownService {
+        let service = ServerReadingRules.checked(
+            ServiceSnapshot(
+                id: id,
+                displayName: displayName,
+                icon: icon,
+                plan: plan,
+                accountLabel: accountLabel,
+                buckets: buckets,
+                extraUsage: extraUsage,
+                weekCost: weekCost,
+                state: .ok,
+                stateMessage: nil,
+                fetchedAt: fetchedAt
+            ),
+            now: now
+        )
+        return LastKnownService(from: service, order: order)
+    }
+
     /// The throttle's comparison: everything the file holds except `fetchedAt`,
     /// which moves on every poll and is not by itself a reason to rewrite. The
     /// labels are in here too — a renamed provider, a new icon or a signed-in
@@ -107,7 +129,7 @@ actor LastKnownStore {
         self.creditPoolIDs = creditPoolIDs
     }
 
-    func load() -> [String: LastKnownService] {
+    func load(now: Date = Date()) -> [String: LastKnownService] {
         if let entries { return entries }
         guard let data = try? Data(contentsOf: fileURL),
               let decoded = try? decoder.decode([String: LastKnownService].self, from: data)
@@ -115,7 +137,10 @@ actor LastKnownStore {
             entries = [:]
             return [:]
         }
-        let restored = Self.restorable(decoded, creditPoolIDs: creditPoolIDs)
+        let restored = Dictionary(uniqueKeysWithValues:
+            Self.restorable(decoded, creditPoolIDs: creditPoolIDs)
+                .map { ($0.key, $0.value.checked(id: $0.key, now: now)) }
+        )
         entries = restored
         return restored
     }
