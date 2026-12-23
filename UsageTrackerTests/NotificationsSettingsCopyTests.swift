@@ -37,6 +37,20 @@ final class NotificationsSettingsCopyTests: XCTestCase {
         XCTAssertEqual(NotificationsSettingsCopy.dailySummaryHourLabel, "Daily summary at")
     }
 
+    func testTheDailySummaryRowSaysWhatQuietHoursDoToItsHour() {
+        func note(_ hour: Int, enabled: Bool = true) -> SettingsCaption? {
+            NotificationsSettingsCopy.dailySummaryNote(
+                hour: hour, quietEnabled: enabled, quietStart: 23, quietEnd: 9, calendar: utc, locale: gb
+            )
+        }
+        XCTAssertNil(note(9))
+        XCTAssertEqual(note(7), SettingsCaption(text: "Quiet hours hold it until 09:00.", token: .secondary))
+        XCTAssertEqual(
+            note(23), SettingsCaption(text: "Quiet hours cover the rest of the day, so it never arrives.", token: .warning)
+        )
+        XCTAssertNil(note(23, enabled: false))
+    }
+
     func testTheLeadTimesAreThe2xChoices() {
         XCTAssertEqual(NotificationsSettingsCopy.leadOptions, [
             .init(minutes: 15, label: "15 min"),

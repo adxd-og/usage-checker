@@ -261,6 +261,31 @@ final class UsageNotifierLimitWordsTests: XCTestCase {
     }
 }
 
+/// Quiet hours, hour by hour (spec 2026-12-23 UX pass § U2, O34).
+final class UsageNotifierQuietHoursTests: XCTestCase {
+    private func quiet(_ hours: ClosedRange<Int>, from start: Int, to end: Int, enabled: Bool = true) -> [Int] {
+        hours.filter { UsageNotifier.isQuiet(hour: $0, enabled: enabled, start: start, end: end) }
+    }
+
+    func testQuietHoursWrapOverMidnight() {
+        XCTAssertEqual(quiet(0...23, from: 23, to: 9), Array(0...8) + [23])
+        XCTAssertEqual(quiet(0...23, from: 1, to: 6), Array(1...5))
+        XCTAssertEqual(quiet(0...23, from: 7, to: 7), [], "equal ends are no quiet hours")
+        XCTAssertEqual(quiet(0...23, from: 23, to: 9, enabled: false), [])
+    }
+
+    func testASummaryInsideQuietHoursWaitsForTheirEndOnTheSameDay() {
+        func arrival(_ hour: Int, from start: Int = 23, to end: Int = 9, enabled: Bool = true) -> Int? {
+            UsageNotifier.dailySummaryArrival(hour: hour, quietEnabled: enabled, quietStart: start, quietEnd: end)
+        }
+        XCTAssertEqual(arrival(9), 9)
+        XCTAssertEqual(arrival(7), 9)
+        XCTAssertNil(arrival(23), "the day it belongs to ends first")
+        XCTAssertEqual(arrival(23, enabled: false), 23)
+        XCTAssertNil(arrival(30))
+    }
+}
+
 /// The daily summary's "have I already sent one today?" key.
 final class UsageNotifierDayKeyTests: XCTestCase {
     private let tokyo = {

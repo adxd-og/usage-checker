@@ -316,18 +316,19 @@ final class UsageNotifier: NSObject {
     // MARK: - Quiet hours
 
     func isInQuietHours(at date: Date = Date()) -> Bool {
-        guard SettingsStore.shared.quietHoursEnabled else { return false }
-        let cal = Calendar.current
-        let hour = cal.component(.hour, from: date)
-        let start = SettingsStore.shared.quietHoursStart
-        let end = SettingsStore.shared.quietHoursEnd
-        if start == end { return false }
-        if start < end {
-            return hour >= start && hour < end
-        } else {
-            // Wraps over midnight: 23:00 → 9:00
-            return hour >= start || hour < end
-        }
+        Self.isQuiet(
+            hour: Calendar.current.component(.hour, from: date),
+            enabled: SettingsStore.shared.quietHoursEnabled,
+            start: SettingsStore.shared.quietHoursStart,
+            end: SettingsStore.shared.quietHoursEnd
+        )
+    }
+
+    /// Whether an hour of the day is a quiet one. Equal ends are no quiet hours at all.
+    nonisolated static func isQuiet(hour: Int, enabled: Bool, start: Int, end: Int) -> Bool {
+        guard enabled, start != end else { return false }
+        // Wraps over midnight: 23:00 → 9:00
+        return start < end ? hour >= start && hour < end : hour >= start || hour < end
     }
 
     // MARK: - Daily summary
@@ -374,6 +375,13 @@ final class UsageNotifier: NSObject {
         let today = calendar.startOfDay(for: now)
         guard !isSameDay(storedKey: lastSentKey, as: today, calendar: calendar) else { return false }
         return calendar.component(.hour, from: now) >= summaryHour
+    }
+
+    /// The hour a summary set to `hour` goes out: its own, or the first one after quiet hours let
+    /// go. Nil when the day ends before they do, because the next day's summary waits for its own
+    /// hour (`dailySummaryDue`).
+    nonisolated static func dailySummaryArrival(hour: Int, quietEnabled: Bool, quietStart: Int, quietEnd: Int) -> Int? {
+        (0..<24).first { $0 >= hour && !isQuiet(hour: $0, enabled: quietEnabled, start: quietStart, end: quietEnd) }
     }
 
     private func checkDailySummary(at now: Date, inQuiet: Bool, isPayAsYouGo: Bool) {

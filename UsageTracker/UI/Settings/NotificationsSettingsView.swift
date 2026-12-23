@@ -53,6 +53,21 @@ enum NotificationsSettingsCopy {
     static let dailySummaryTitle = "Daily summary"
     static let dailySummaryHourLabel = "Daily summary at"
 
+    /// What quiet hours do to the summary's hour; nil when they leave it alone.
+    static func dailySummaryNote(
+        hour: Int, quietEnabled: Bool, quietStart: Int, quietEnd: Int,
+        calendar: Calendar = .current, locale: Locale = .current
+    ) -> SettingsCaption? {
+        guard let arrival = UsageNotifier.dailySummaryArrival(
+            hour: hour, quietEnabled: quietEnabled, quietStart: quietStart, quietEnd: quietEnd
+        ) else {
+            return SettingsCaption(text: "Quiet hours cover the rest of the day, so it never arrives.", token: .warning)
+        }
+        guard arrival != hour else { return nil }
+        let until = self.hour(arrival, calendar: calendar, locale: locale)
+        return SettingsCaption(text: "Quiet hours hold it until \(until).", token: .secondary)
+    }
+
     /// What the button in that row does.
     enum AccessAction: Equatable, Sendable {
         case openSystemSettings
@@ -241,7 +256,15 @@ struct NotificationsSettingsView: View {
                     hourPicker(NotificationsSettingsCopy.quietToLabel, selection: $settings.quietHoursEnd)
                 }
             }
-            SettingsRow(title: NotificationsSettingsCopy.dailySummaryTitle) {
+            SettingsRow(
+                title: NotificationsSettingsCopy.dailySummaryTitle,
+                note: settings.dailySummaryEnabled
+                    ? NotificationsSettingsCopy.dailySummaryNote(
+                        hour: settings.dailySummaryHour, quietEnabled: settings.quietHoursEnabled,
+                        quietStart: settings.quietHoursStart, quietEnd: settings.quietHoursEnd
+                    )
+                    : nil
+            ) {
                 if settings.dailySummaryEnabled {
                     hourPicker(NotificationsSettingsCopy.dailySummaryHourLabel, selection: $settings.dailySummaryHour)
                 }
