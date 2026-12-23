@@ -45,7 +45,7 @@ enum ClaudeSignInCopy {
 
     static let signInHelp = "Sign in with Claude Code's own sign-in. It opens in Terminal; Brioche only reads the result."
     static let expiredHelp = "Claude Code's sign-in expired and Claude Code could not renew it on its own. Sign in again; it opens in Terminal."
-    static let deniedHelp = "Claude Code's sign-in is in your keychain, but Brioche may not read it yet. macOS will ask: click Always Allow. If it ever asks again, the same button is in \(SettingsPath.path(.advanced))."
+    static let deniedHelp = "Claude Code's sign-in is in your keychain, but Brioche may not read it yet. macOS will ask: click Always Allow. To be asked again, use \(AdvancedSettingsCopy.keychainTitle) in \(SettingsPath.path(.advanced))."
     static let unreadableHelp = "Claude Code's sign-in is in your keychain but can't be read, so signing in again would not fix it."
     static let installHelp = "Claude Code isn't on this Mac. Install it, or the Claude app, then sign in here."
 

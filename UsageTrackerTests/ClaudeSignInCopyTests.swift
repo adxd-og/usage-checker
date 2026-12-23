@@ -126,6 +126,16 @@ final class ClaudeSignInCopyTests: XCTestCase {
         XCTAssertTrue(ClaudeSignInCopy.deniedHelp.contains(SettingsPath.path(.advanced)))
     }
 
+    /// By the row's own title: its button reads "Request", and no button there is "the same" one.
+    func testTheHelpNamesTheRowThatAsksAgain() {
+        XCTAssertTrue(
+            ClaudeSignInCopy.deniedHelp.hasSuffix(
+                "To be asked again, use \(AdvancedSettingsCopy.keychainTitle) in \(SettingsPath.path(.advanced))."
+            ),
+            ClaudeSignInCopy.deniedHelp
+        )
+    }
+
     func testTheKeychainErrorsSayTheSameWords() {
         XCTAssertEqual(ClaudeKeychainError.notFound.errorDescription, ClaudeSignInCopy.notFoundMessage)
         XCTAssertEqual(ClaudeKeychainError.interactionRequired.errorDescription, ClaudeSignInCopy.deniedMessage)
