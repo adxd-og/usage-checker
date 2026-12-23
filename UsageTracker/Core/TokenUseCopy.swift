@@ -10,7 +10,7 @@ struct TokenUseRow: Equatable, Identifiable, Sendable {
 
     var id: String { title }
 
-    /// The line as VoiceOver reads it: "Sub-agents: 72%, $17,903.40".
+    /// The line as VoiceOver reads it: "Sub-agents: 72%, $17,903".
     var spoken: String { "\(title): " + [share, detail].compactMap { $0 }.joined(separator: ", ") }
 }
 
@@ -32,15 +32,15 @@ enum TokenUseCopy {
 
     /// The card's lines, in the spec's order. A line of nothing reads "0%"; the one for
     /// rebuilds is left out when the log carries no cache writes.
-    static func rows(_ use: TokenUse, locale: Locale = .current) -> [TokenUseRow] {
+    static func rows(_ use: TokenUse) -> [TokenUseRow] {
         var rows = [TokenUseRow(
             title: subAgents, share: PercentDisplay.wholePercent(use.subAgentShare),
-            detail: InsightsCopy.money(use.subAgents, locale: locale)
+            detail: MoneyCopy.cents(use.subAgents)
         )]
         if let rebuilt = use.rebuilds, let share = use.rebuildShare {
             rows.append(TokenUseRow(
                 title: rebuilds, share: PercentDisplay.wholePercent(share),
-                detail: times(rebuilt.count, locale: locale)
+                detail: times(rebuilt.count)
             ))
         }
         rows.append(TokenUseRow(
@@ -49,8 +49,8 @@ enum TokenUseCopy {
         return rows
     }
 
-    /// "418 times" / "1 time", grouped in the viewer's locale.
-    static func times(_ count: Int, locale: Locale = .current) -> String {
-        count == 1 ? "1 time" : "\(count.formatted(.number.locale(locale))) times"
+    /// "418 times" / "1 time", grouped as the dollars beside it are.
+    static func times(_ count: Int) -> String {
+        count == 1 ? "1 time" : "\(HistoryCopy.count(count)) times"
     }
 }

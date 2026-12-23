@@ -6,8 +6,6 @@ import XCTest
 /// stacked bars, one by count and one by dollars, in the token colours with 2 pt gaps and
 /// 3 pt slivers, over a legend of each kind's count, dollars and output's thinking.
 final class TokensTodayCardTests: XCTestCase {
-    private let us = Locale(identifier: "en_US")
-
     /// The mockup's day.
     private let day = TokenBreakdown(
         input: 21_100, output: 2_100_000, cacheRead: 802_100_000,
@@ -66,7 +64,7 @@ final class TokensTodayCardTests: XCTestCase {
     }
 
     func testTheLegendHasEachKindsCountAndDollarsAndOutputsThinking() {
-        XCTAssertEqual(TokensTodayCard.legend(day, locale: us), [
+        XCTAssertEqual(TokensTodayCard.legend(day), [
             OverviewTokenLegendItem(category: .input, tokens: "21.1k", cost: "$0.16", note: nil),
             OverviewTokenLegendItem(category: .output, tokens: "2.1M", cost: "$63.40", note: "incl. 716.6k thinking"),
             OverviewTokenLegendItem(category: .cacheRead, tokens: "802.1M", cost: "$304.77", note: nil),
@@ -76,7 +74,7 @@ final class TokensTodayCardTests: XCTestCase {
 
     func testWithoutPerKindPricesTheLegendIsCountsAlone() {
         let grok = TokenBreakdown(input: 1_000, output: 500)
-        XCTAssertEqual(TokensTodayCard.legend(grok, locale: us).map(\.cost), [nil, nil])
+        XCTAssertEqual(TokensTodayCard.legend(grok).map(\.cost), [nil, nil])
     }
 
     func testThinkingIsNotedOnlyWhenTheLogHasIt() {

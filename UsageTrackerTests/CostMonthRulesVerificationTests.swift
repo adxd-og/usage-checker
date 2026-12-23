@@ -58,7 +58,6 @@ final class CostMonthRulesVerificationTests: XCTestCase {
     func testAPersianCalendarsCardIsCutAndNamedByItsOwnMonths() {
         let persian = calendar(.persian, zone: "Asia/Tehran")
         let gregorian = calendar(.gregorian, zone: "Asia/Tehran")
-        let us = Locale(identifier: "en_US")
         let now = date(2026, 12, 23, hour: 11, in: gregorian)
         // A dollar a day from 13 Mehr (5 October).
         let rows = everyDay(
@@ -73,7 +72,7 @@ final class CostMonthRulesVerificationTests: XCTestCase {
         let lines = OverviewCopy.monthLines(
             sameDays: CostMonthRules.sameDaysOfPreviousMonth(daily: rows, now: now, calendar: persian),
             past: CostMonthRules.pastMonths(daily: rows, now: now, calendar: persian),
-            now: now, calendar: persian, locale: us
+            now: now, calendar: persian
         )
         XCTAssertEqual(lines, [
             OverviewMonthLine(label: "Same days of Azar", note: nil, value: "$2.00"),

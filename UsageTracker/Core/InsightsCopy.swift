@@ -10,17 +10,12 @@ struct InsightsFigureText: Equatable, Sendable {
 }
 
 /// Every string the Insights tab shows (liquid-glass spec § Screens, "Insights"). The
-/// words are `Dashboard-Insights(-Light).dc.html`'s.
+/// words are `Dashboard-Insights(-Light).dc.html`'s. Every dollar on the tab is an
+/// API-list-price figure from a local log, written by `MoneyCopy`; the page's footnote says
+/// what it is once.
 enum InsightsCopy {
     /// A figure with nothing to say yet.
     static let noValue = "—"
-
-    /// Dollars as the popover prints them ("$2,727.56"), in the viewer's locale. Every
-    /// dollar on the tab is an API-list-price figure from a local log; the page's
-    /// footnote says so once.
-    static func money(_ dollars: Double, locale: Locale = .current) -> String {
-        OMCostTile.money(dollars, locale: locale)
-    }
 
     // MARK: - Figures
 
@@ -38,9 +33,9 @@ enum InsightsCopy {
             let week = summary.weekOverWeek
             return InsightsFigureText(
                 title: weekOverWeekTitle,
-                value: money(week.thisWeek, locale: locale),
+                value: MoneyCopy.cents(week.thisWeek),
                 delta: weekDelta(week),
-                caption: lastWeek(week.lastWeek, locale: locale)
+                caption: lastWeek(week.lastWeek)
             )
         case .daysAtLimit:
             return InsightsFigureText(
@@ -53,14 +48,14 @@ enum InsightsCopy {
             let average = summary.dailyAverage
             return InsightsFigureText(
                 title: dailyAverageTitle,
-                value: average.average.map { money($0, locale: locale) } ?? noValue,
+                value: average.average.map { MoneyCopy.cents($0) } ?? noValue,
                 delta: nil,
                 caption: activeDays(average.activeDays)
             )
         case .biggestDay:
             return InsightsFigureText(
                 title: biggestDayTitle,
-                value: summary.biggestDay.map { money($0.cost, locale: locale) } ?? noValue,
+                value: summary.biggestDay.map { MoneyCopy.cents($0.cost) } ?? noValue,
                 delta: nil,
                 caption: summary.biggestDay.map { day($0.day, calendar: calendar) }
             )
@@ -69,7 +64,7 @@ enum InsightsCopy {
                 title: mostUsedModelTodayTitle,
                 value: summary.mostUsedModelToday?.model ?? noValue,
                 delta: nil,
-                caption: summary.mostUsedModelToday.map { money($0.cost, locale: locale) }
+                caption: summary.mostUsedModelToday.map { MoneyCopy.cents($0.cost) }
             )
         case .averageDailyPeak:
             return InsightsFigureText(
@@ -119,8 +114,8 @@ enum InsightsCopy {
     static let weekOverWeekTitle = "This week vs last"
 
     /// "Last week $2,199.10"
-    static func lastWeek(_ dollars: Double, locale: Locale = .current) -> String {
-        "Last week " + money(dollars, locale: locale)
+    static func lastWeek(_ dollars: Double) -> String {
+        "Last week " + MoneyCopy.cents(dollars)
     }
 
     /// "↑ 24%" / "↓ 12%": this week's change on last week in whole percent, "0%" when it
@@ -240,9 +235,9 @@ enum InsightsCopy {
     /// past the top two.
     static let otherModels = "Other"
 
-    /// "1,742 turns" / "1 turn", grouped in the viewer's locale.
-    static func turns(_ count: Int, locale: Locale = .current) -> String {
-        count == 1 ? "1 turn" : "\(count.formatted(.number.locale(locale))) turns"
+    /// "1,742 turns" / "1 turn", grouped as the dollars beside it are.
+    static func turns(_ count: Int) -> String {
+        HistoryCopy.turns(count)
     }
 
     // MARK: - Dates

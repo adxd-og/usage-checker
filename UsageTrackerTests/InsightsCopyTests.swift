@@ -65,11 +65,16 @@ final class InsightsCopyTests: XCTestCase {
 
     // MARK: - Dollars
 
-    /// The mockup's "$2,727.56": grouped, as the popover's cost tile prints dollars.
-    func testDollarsAreThePopoversFormat() {
-        XCTAssertEqual(InsightsCopy.money(2_727.56, locale: us), "$2,727.56")
-        XCTAssertEqual(InsightsCopy.money(0.98, locale: us), "$0.98")
-        XCTAssertEqual(InsightsCopy.money(1_352.28, locale: us), OMCostTile.money(1_352.28, locale: us))
+    /// Spec 2026-12-23 UX pass § U5, S33: a German Mac reads the same dollars as an American one,
+    /// and only the hour follows its clock.
+    func testTheDollarsDoNotFollowTheMacsRegion() {
+        let s = summary(weekOverWeek: WeekOverWeek(thisWeek: 2_727.56, lastWeek: 12_199.10))
+        let german = InsightsCopy.text(
+            for: .weekOverWeek, summary: s, quotaBuckets: [], calendar: utc, locale: Locale(identifier: "de_DE")
+        )
+        XCTAssertEqual(german.value, "$2,727.56")
+        XCTAssertEqual(german.caption, "Last week $12,199")
+        XCTAssertEqual(german, text(.weekOverWeek, s))
     }
 
     // MARK: - Figures
@@ -227,9 +232,9 @@ final class InsightsCopyTests: XCTestCase {
     }
 
     func testTurnsAreGroupedAndCounted() {
-        XCTAssertEqual(InsightsCopy.turns(1_742, locale: us), "1,742 turns")
-        XCTAssertEqual(InsightsCopy.turns(1, locale: us), "1 turn")
-        XCTAssertEqual(InsightsCopy.turns(0, locale: us), "0 turns")
+        XCTAssertEqual(InsightsCopy.turns(1_742), "1,742 turns")
+        XCTAssertEqual(InsightsCopy.turns(1), "1 turn")
+        XCTAssertEqual(InsightsCopy.turns(0), "0 turns")
     }
 
     /// A window with no CLI turns names the provider's own tools: Codex's empty window

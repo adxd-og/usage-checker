@@ -6,8 +6,6 @@ import XCTest
 /// first, "model · tokens · dollars", at most five rows, none for a model that cost
 /// nothing and no block at all on a day with no spend.
 final class OverviewByModelTests: XCTestCase {
-    private let us = Locale(identifier: "en_US")
-
     private func entry(_ model: String, cost: Double, tokens: Int = 1_000) -> OverviewCLIRules.ModelEntry {
         (model: model, cost: cost, tokens: tokens, breakdown: TokenBreakdown(input: tokens))
     }
@@ -62,11 +60,11 @@ final class OverviewByModelTests: XCTestCase {
 
     func testARowIsTheModelItsTokensAndItsDollars() {
         XCTAssertEqual(
-            OverviewCopy.modelLine(OverviewCLIRules.ModelRow(model: "Opus 4.5", tokens: 1_200_000, cost: 41.2), locale: us),
+            OverviewCopy.modelLine(OverviewCLIRules.ModelRow(model: "Opus 4.5", tokens: 1_200_000, cost: 41.2)),
             "Opus 4.5 · 1.2M tokens · $41.20"
         )
         XCTAssertEqual(
-            OverviewCopy.modelLine(OverviewCLIRules.ModelRow(model: "gpt-5.6", tokens: 950, cost: 1_234.5), locale: us),
+            OverviewCopy.modelLine(OverviewCLIRules.ModelRow(model: "gpt-5.6", tokens: 950, cost: 1_234.5)),
             "gpt-5.6 · 950 tokens · $1,234.50"
         )
     }

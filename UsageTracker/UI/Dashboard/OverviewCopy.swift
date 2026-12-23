@@ -53,16 +53,9 @@ extension OverviewCopy {
         "\(shortName ?? "CLI") · today"
     }
 
-    /// The card's dollars, "$2,727.56": the headline, the figures and the rows all come
-    /// through here, in the island tile's format.
-    static func money(_ dollars: Double, locale: Locale = .current) -> String {
-        OMCostTile.money(dollars, locale: locale)
-    }
-
     /// "4,221 turns · 824.3M tokens": today's work under the headline.
-    static func todayLine(turns: Int, tokens: Int, locale: Locale = .current) -> String {
-        let count = turns == 1 ? "1 turn" : "\(turns.formatted(.number.locale(locale))) turns"
-        return "\(count) · \(TokenFormat.formatTokens(tokens)) tokens"
+    static func todayLine(turns: Int, tokens: Int) -> String {
+        "\(HistoryCopy.turns(turns)) · \(TokenFormat.formatTokens(tokens)) tokens"
     }
 }
 
@@ -129,26 +122,25 @@ extension OverviewCopy {
     /// The rows under the figures: the same days of the last month, which the month so far is
     /// compared with, then the months before this one as they are handed over.
     static func monthLines(
-        sameDays: CostMonth?, past: [CostMonth] = [], now: Date,
-        calendar: Calendar = .current, locale: Locale = .current
+        sameDays: CostMonth?, past: [CostMonth] = [], now: Date, calendar: Calendar = .current
     ) -> [OverviewMonthLine] {
         var lines = past.map {
-            monthLine(monthName($0, calendar: calendar), $0, calendar: calendar, locale: locale)
+            monthLine(monthName($0, calendar: calendar), $0, calendar: calendar)
         }
         if let sameDays {
             let label = sameDaysLabel(sameDays, now: now, calendar: calendar)
-            lines.insert(monthLine(label, sameDays, calendar: calendar, locale: locale), at: 0)
+            lines.insert(monthLine(label, sameDays, calendar: calendar), at: 0)
         }
         return lines
     }
 
     private static func monthLine(
-        _ label: String, _ month: CostMonth, calendar: Calendar, locale: Locale
+        _ label: String, _ month: CostMonth, calendar: Calendar
     ) -> OverviewMonthLine {
         OverviewMonthLine(
             label: label,
             note: recordedFrom(month, calendar: calendar),
-            value: money(month.cost, locale: locale)
+            value: MoneyCopy.cents(month.cost)
         )
     }
 
@@ -178,9 +170,8 @@ extension OverviewCopy {
     /// Over today's per-model rows.
     static let byModelTitle = "By model"
 
-    /// "Opus 4.5 · 1.2M tokens · $41.20": the model, its tokens today and its dollars in
-    /// the card's money format.
-    static func modelLine(_ row: OverviewCLIRules.ModelRow, locale: Locale = .current) -> String {
-        "\(row.model) · \(TokenFormat.formatTokens(row.tokens)) tokens · \(money(row.cost, locale: locale))"
+    /// "Opus 4.5 · 1.2M tokens · $41.20": the model, its tokens today and its dollars.
+    static func modelLine(_ row: OverviewCLIRules.ModelRow) -> String {
+        "\(row.model) · \(TokenFormat.formatTokens(row.tokens)) tokens · \(MoneyCopy.cents(row.cost))"
     }
 }
