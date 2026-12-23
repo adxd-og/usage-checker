@@ -106,4 +106,35 @@ final class FloatingMiniLayoutTests: XCTestCase {
         XCTAssertEqual(look?.dot, OMAgentColor.idle)
         XCTAssertEqual(look?.text, "2")
     }
+
+    // MARK: the provider menu (spec 2026-12-23 UX pass § U3, O10)
+
+    func testRightClickListsTheProvidersWithTheOneOnScreenChecked() {
+        let services = [
+            Fixture.snapshot(id: "claude", displayName: "Claude"),
+            Fixture.snapshot(id: "codex", displayName: "Codex"),
+        ]
+        XCTAssertEqual(
+            FloatingMiniLayout.menuItems(services: services, selectable: ["claude", "codex", "grok"], shownID: "codex"),
+            [
+                .init(id: "claude", title: "Claude", isShown: false),
+                .init(id: "codex", title: "Codex", isShown: true),
+            ]
+        )
+    }
+
+    /// The Dashboard's selection would jump back from a provider it has nothing for.
+    func testAProviderThatCannotBeSelectedIsNotOffered() {
+        let services = ["claude", "codex", "grok"].map { Fixture.snapshot(id: $0, displayName: $0) }
+        XCTAssertEqual(
+            FloatingMiniLayout.menuItems(services: services, selectable: ["claude", "grok"], shownID: "claude").map(\.id),
+            ["claude", "grok"]
+        )
+    }
+
+    func testWithOneProviderThereIsNothingToPick() {
+        let one = [Fixture.snapshot(id: "claude", displayName: "Claude")]
+        XCTAssertTrue(FloatingMiniLayout.menuItems(services: one, selectable: ["claude"], shownID: "claude").isEmpty)
+        XCTAssertTrue(FloatingMiniLayout.menuItems(services: [], selectable: [], shownID: nil).isEmpty)
+    }
 }

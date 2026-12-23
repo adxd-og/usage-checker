@@ -100,6 +100,16 @@ struct FloatingMiniView: View {
             pollsNothing: state.pollsNothing,
             onClose: onClose
         )
+        .contextMenu {
+            ForEach(FloatingMiniLayout.menuItems(
+                services: state.snapshot.services, selectable: dashboard.availableServices, shownID: service?.id
+            )) { item in
+                Toggle(item.title, isOn: Binding(
+                    get: { item.isShown },
+                    set: { _ in dashboard.selectedService = item.id }
+                ))
+            }
+        }
     }
 }
 
