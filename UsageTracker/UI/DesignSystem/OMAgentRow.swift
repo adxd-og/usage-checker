@@ -146,7 +146,7 @@ enum AgentRowText {
     }
 
     static func denyHelp(_ source: AgentSource) -> String {
-        "Answers \(sourceName(source)) with deny for this one tool call; the session carries on"
+        "Answers \(sourceName(source)) with deny for this one tool call; the agent carries on"
     }
 
     /// As much of a command's first line as a button reads out.
@@ -190,7 +190,7 @@ enum AgentRowText {
     static func jumpHint(for session: AgentSession) -> String {
         opensTheFolder(session)
             ? "Opens the project folder in Finder"
-            : "Brings the window running this session to the front"
+            : "Brings the window running this agent to the front"
     }
 
     /// The same two, with what this session's last jump left undone.

@@ -23,7 +23,7 @@ final class AgentListCopyTests: XCTestCase {
     }
 
     func testTheEmptyListSaysTheSameInTheIslandAndOnTheDashboard() {
-        XCTAssertEqual(AgentListCopy.empty, "No agent sessions")
+        XCTAssertEqual(AgentListCopy.empty, "No agents running")
         XCTAssertEqual(AgentsCopy.liveEmpty, AgentListCopy.empty)
         XCTAssertEqual(AgentListCopy.notNow, "Not now")
     }

@@ -39,7 +39,7 @@ final class AgentsStatsRulesVerificationTests: XCTestCase {
         )
         let tiles = AgentsStatsRules.tiles(summary)
         XCTAssertEqual(tiles.count, 1)
-        XCTAssertEqual(tiles.map(\.label), ["Sessions"])
+        XCTAssertEqual(tiles.map(\.label), ["Finished agents"])
         XCTAssertEqual(tiles[0].value, "104")
     }
 
@@ -105,13 +105,13 @@ final class AgentsStatsRulesVerificationTests: XCTestCase {
     // MARK: - cells(_:) placement, independent of AgentsStatsRulesTests' own coverage
 
     func testASingleTileNeverDrawsAHairline() {
-        let cells = AgentsStatsRules.cells([AgentsStatTile(label: "Sessions", value: "5")])
+        let cells = AgentsStatsRules.cells([AgentsStatTile(label: "Finished agents", value: "5")])
         XCTAssertEqual(cells.count, AgentsStatsRules.columns)
         XCTAssertFalse(cells.contains { $0.leadingDivider })
     }
 
     func testTheEmptyColumnsCarryNoTile() {
-        let cells = AgentsStatsRules.cells([AgentsStatTile(label: "Sessions", value: "5")])
+        let cells = AgentsStatsRules.cells([AgentsStatTile(label: "Finished agents", value: "5")])
         XCTAssertNil(cells[1].tile)
         XCTAssertNil(cells[2].tile)
     }

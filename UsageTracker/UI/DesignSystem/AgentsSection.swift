@@ -328,7 +328,7 @@ extension AgentsSection {
     }
 
     nonisolated static func sessionsCaption(_ count: Int) -> String {
-        count == 1 ? "1 session" : "\(count) sessions"
+        count == 1 ? "1 agent" : "\(count) agents"
     }
 
     /// Finished work stays readable but stops competing with live rows.

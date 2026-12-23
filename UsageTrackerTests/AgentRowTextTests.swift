@@ -160,7 +160,7 @@ final class AgentRowTextTests: XCTestCase {
         XCTAssertEqual(AgentRowText.allowTitle, "Allow")
         XCTAssertEqual(AgentRowText.denyTitle, "Deny")
         XCTAssertEqual(
-            AgentRowText.jumpHint(for: Fixture.agentSession(host: iTerm)), "Brings the window running this session to the front"
+            AgentRowText.jumpHint(for: Fixture.agentSession(host: iTerm)), "Brings the window running this agent to the front"
         )
         XCTAssertEqual(AgentRowText.disclosureLabel(expanded: false), "Show the full text")
         XCTAssertEqual(AgentRowText.disclosureLabel(expanded: true), "Hide the full text")
@@ -223,6 +223,6 @@ final class AgentRowTextTests: XCTestCase {
     func testAGuessedRowWithAKnownTerminalStillJumps() {
         let guessed = Fixture.agentSession(projectName: "alpha", state: .working, host: iTerm, isApproximate: true)
         XCTAssertEqual(AgentRowText.jumpHelp(for: guessed), "Jump to alpha")
-        XCTAssertEqual(AgentRowText.jumpHint(for: guessed), "Brings the window running this session to the front")
+        XCTAssertEqual(AgentRowText.jumpHint(for: guessed), "Brings the window running this agent to the front")
     }
 }

@@ -69,8 +69,8 @@ final class AgentsHistoryViewVerificationTests: XCTestCase {
     }
 
     func testLiveCountSingularAndPluralWording() {
-        XCTAssertEqual(AgentsCopy.liveCount(1), "1 session")
-        XCTAssertEqual(AgentsCopy.liveCount(2), "2 sessions")
+        XCTAssertEqual(AgentsCopy.liveCount(1), "1 agent")
+        XCTAssertEqual(AgentsCopy.liveCount(2), "2 agents")
     }
 
     // MARK: - historyReloadKey changes on every input that should force a reload

@@ -44,12 +44,12 @@ final class OMAgentsPillAppearanceTests: XCTestCase {
     func testTheAccessibilityLabelNamesTotalAndWaitingSessions() {
         XCTAssertEqual(
             make(needsYou: 2, working: 1, total: 5)?.accessibilityLabel,
-            "5 agent sessions, 2 need you"
+            "5 agents, 2 need you"
         )
         XCTAssertEqual(
             make(needsYou: 1, working: 0, total: 1)?.accessibilityLabel,
-            "1 agent session, 1 needs you"
+            "1 agent, 1 needs you"
         )
-        XCTAssertEqual(make(total: 4)?.accessibilityLabel, "4 agent sessions")
+        XCTAssertEqual(make(total: 4)?.accessibilityLabel, "4 agents")
     }
 }
