@@ -105,6 +105,9 @@ extension SettingsResetCategory {
                 SettingsResetItem("paceAlertsEnabled") { $0.paceAlertsEnabled = Defaults.paceAlertsEnabled },
                 SettingsResetItem("paceAlertLeadMinutes") { $0.paceAlertLeadMinutes = Defaults.paceAlertLeadMinutes },
                 SettingsResetItem("resetAlertsEnabled") { $0.resetAlertsEnabled = Defaults.resetAlertsEnabled },
+                SettingsResetItem("unusedWeekAlertsEnabled") {
+                    $0.unusedWeekAlertsEnabled = Defaults.unusedWeekAlertsEnabled
+                },
                 SettingsResetItem("quietHoursEnabled") { $0.quietHoursEnabled = Defaults.quietHoursEnabled },
                 SettingsResetItem("quietHoursStart") { $0.quietHoursStart = Defaults.quietHoursStart },
                 SettingsResetItem("quietHoursEnd") { $0.quietHoursEnd = Defaults.quietHoursEnd },

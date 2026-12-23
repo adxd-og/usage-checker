@@ -416,6 +416,44 @@ final class LimitAlertRulesTests: XCTestCase {
         XCTAssertEqual(fired, FiredAlerts())
     }
 
+    private let unused = LimitAlertSettings(limits: true, unusedWeek: true)
+
+    func testAWeekThatEndsMostlyUnusedIsToldOnceTheDayBefore() {
+        var fired = FiredAlerts()
+        XCTAssertEqual(poll(&fired, [week(31, resetsAt: 2 * day)], at: 0, wanted: unused), [])
+        XCTAssertEqual(poll(&fired, [week(31, resetsAt: 2 * day)], at: day, wanted: .init(limits: true, reset: true, pace: true)), [])
+        XCTAssertEqual(poll(&fired, [week(31, resetsAt: 2 * day)], at: day, wanted: unused), ["Claude · All models"])
+        XCTAssertEqual(poll(&fired, [week(31, resetsAt: 2 * day + 1)], at: day + 60, wanted: unused), [], "a second later")
+        XCTAssertEqual(poll(&fired, [week(8, resetsAt: 9 * day)], at: 8 * day, wanted: unused), ["Claude · All models"])
+    }
+
+    func testMostlyUnusedIsMoreThanHalfLeftWithinADay() {
+        func ends(_ percent: Double, in left: TimeInterval?) -> Bool {
+            LimitAlertRules.endsMostlyUnused(week(percent, resetsAt: left), serviceID: "claude", now: start)
+        }
+        XCTAssertTrue(ends(49.4, in: day), "exactly 24 hours")
+        XCTAssertFalse(ends(49.4, in: day + 1))
+        XCTAssertFalse(ends(50, in: hour), "exactly half")
+        XCTAssertFalse(ends(49.5, in: hour), "50% on the screen")
+        XCTAssertTrue(ends(0, in: 1))
+        XCTAssertFalse(ends(0, in: 0), "it resets now")
+        XCTAssertFalse(ends(0, in: nil), "no reset named")
+        XCTAssertFalse(LimitAlertRules.endsMostlyUnused(
+            Fixture.bucket(id: "grok_credits", percent: 10, resetsAt: time(hour), kind: .weekly, windowLength: 30 * day),
+            serviceID: "grok", now: start
+        ), "a month")
+    }
+
+    /// Quiet hours hold it while the reset is ahead; once that has passed there is nothing to use up.
+    func testAMostlyUnusedWeekWaitsForQuietHoursUntilItsReset() {
+        var fired = FiredAlerts()
+        XCTAssertEqual(poll(&fired, [week(20, resetsAt: 10 * hour)], at: 0, inQuiet: true, wanted: unused), [])
+        XCTAssertEqual(fired, FiredAlerts())
+        var past = fired
+        XCTAssertEqual(poll(&past, [week(0, resetsAt: 7 * day + 10 * hour)], at: 11 * hour, wanted: unused), [])
+        XCTAssertEqual(poll(&fired, [week(20, resetsAt: 10 * hour)], at: 9 * hour, wanted: unused), ["Claude · All models"])
+    }
+
     /// A bonus pool that ran dry hands over to the plan's own windows.
     func testAPoolThatRanDryIsNoLimit() {
         var fired = FiredAlerts()

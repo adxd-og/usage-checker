@@ -32,6 +32,9 @@ enum NotificationsSettingsCopy {
     static let resetTitle = "Tell me when a limit is about to reset or is back"
     static let resetHelp = "Fires in the last 15 minutes of a session window you're already pressed against. A limit that ran out says once that it is back instead, whatever its length."
 
+    static let unusedTitle = "Tell me when a week ends mostly unused"
+    static let unusedCaption = "Once, in the last day before a weekly limit resets with more than half of it left."
+
     static let agentsHeader = "Agents"
     static let needsYouTitle = "When an agent needs you"
     static let needsYouHelp = "\"Needs you\" fires when an agent stops for a permission decision — that one ignores quiet hours by default, because an agent that waits all night has wasted the night. The same switch, and the same way through quiet hours, covers a turn that stopped on an error and a usage limit that is back while Claude Code waits for Enter."
@@ -233,6 +236,11 @@ struct NotificationsSettingsView: View {
                 title: NotificationsSettingsCopy.resetTitle,
                 help: NotificationsSettingsCopy.resetHelp,
                 isOn: $settings.resetAlertsEnabled
+            )
+            SettingsSwitchRow(
+                title: NotificationsSettingsCopy.unusedTitle,
+                caption: NotificationsSettingsCopy.unusedCaption,
+                isOn: $settings.unusedWeekAlertsEnabled
             )
         }
     }

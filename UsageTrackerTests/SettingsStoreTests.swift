@@ -42,6 +42,7 @@ final class SettingsStoreTests: XCTestCase {
         s.paceAlertsEnabled = !SettingsStore.Defaults.paceAlertsEnabled
         s.paceAlertLeadMinutes = 15
         s.resetAlertsEnabled = !SettingsStore.Defaults.resetAlertsEnabled
+        s.unusedWeekAlertsEnabled = !SettingsStore.Defaults.unusedWeekAlertsEnabled
         s.quietHoursEnabled = !SettingsStore.Defaults.quietHoursEnabled
         s.quietHoursStart = 3
         s.quietHoursEnd = 4
@@ -107,6 +108,7 @@ final class SettingsStoreTests: XCTestCase {
         XCTAssertEqual(s.paceAlertsEnabled, SettingsStore.Defaults.paceAlertsEnabled, message)
         XCTAssertEqual(s.paceAlertLeadMinutes, SettingsStore.Defaults.paceAlertLeadMinutes, message)
         XCTAssertEqual(s.resetAlertsEnabled, SettingsStore.Defaults.resetAlertsEnabled, message)
+        XCTAssertEqual(s.unusedWeekAlertsEnabled, SettingsStore.Defaults.unusedWeekAlertsEnabled, message)
         XCTAssertEqual(s.quietHoursEnabled, SettingsStore.Defaults.quietHoursEnabled, message)
         XCTAssertEqual(s.quietHoursStart, SettingsStore.Defaults.quietHoursStart, message)
         XCTAssertEqual(s.quietHoursEnd, SettingsStore.Defaults.quietHoursEnd, message)
@@ -213,6 +215,7 @@ final class SettingsStoreTests: XCTestCase {
             (\.notificationsEnabled, \.limits),
             (\.resetAlertsEnabled, \.reset),
             (\.paceAlertsEnabled, \.pace),
+            (\.unusedWeekAlertsEnabled, \.unusedWeek),
         ]
         for one in switches { settings[keyPath: one.stored] = false }
         let off = LimitAlertSettings(settings)

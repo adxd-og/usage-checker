@@ -8,6 +8,8 @@ struct LimitAlertSettings: Equatable, Sendable {
     var reset = false
     /// "Warn when a limit is burning fast".
     var pace = false
+    /// "Tell me when a week ends mostly unused".
+    var unusedWeek = false
     /// The two warnings, in used percent. Whatever is stored, the step reads it into its range.
     var firstWarning = SettingsStore.Defaults.threshold80
     var finalWarning = SettingsStore.Defaults.threshold95
@@ -17,6 +19,7 @@ struct LimitAlertSettings: Equatable, Sendable {
     var offersTiming: Bool { limits }
     var isBack: Bool { offersTiming && reset }
     var runsOutEarly: Bool { offersTiming && pace }
+    var mostlyUnused: Bool { offersTiming && unusedWeek }
 }
 
 extension LimitAlertSettings {
@@ -26,6 +29,7 @@ extension LimitAlertSettings {
             limits: settings.notificationsEnabled,
             reset: settings.resetAlertsEnabled,
             pace: settings.paceAlertsEnabled,
+            unusedWeek: settings.unusedWeekAlertsEnabled,
             firstWarning: settings.firstWarning,
             finalWarning: settings.finalWarning
         )
@@ -41,6 +45,8 @@ struct LimitAlert: Equatable, Sendable {
         case isBack
         /// At its average pace a week reaches its limit this long from now, well before it resets.
         case runsOutEarly(secondsToLimit: TimeInterval)
+        /// A week resets within a day with more than half of it left.
+        case mostlyUnused
     }
 
     /// A limit of the provider that is still used up, and when it is back.
@@ -217,6 +223,8 @@ enum LimitAlertRules {
     static let weekHalf = 50
     /// How long before its reset a week has to run out to be news.
     static let earlyMargin: TimeInterval = 12 * 3600
+    /// How close to its reset a week with much left is news.
+    static let unusedLead: TimeInterval = 24 * 3600
     /// A week's reset that moves by a second or an hour is still that week's: the next is seven days
     /// away.
     static let weekMatchTolerance: TimeInterval = 24 * 3600
@@ -257,6 +265,13 @@ enum LimitAlertRules {
                         kind: .runsOutEarly(secondsToLimit: secondsToLimit), service: service.displayName, window: window
                     ))
                 }
+                if wanted.mostlyUnused, endsMostlyUnused(window, serviceID: service.id, now: now),
+                   next.once(
+                       "unused:\(key)", window: window.resetsAt, now: now, canDeliver: canSpeak,
+                       tolerance: weekMatchTolerance
+                   ) {
+                    alerts.append(LimitAlert(kind: .mostlyUnused, service: service.displayName, window: window))
+                }
             }
         }
         return alerts
@@ -284,6 +299,15 @@ enum LimitAlertRules {
         guard elapsed >= weekMinimumAge else { return nil }
         let secondsToLimit = (100 - window.clampedPercent) / window.clampedPercent * elapsed
         return untilReset - secondsToLimit > earlyMargin ? secondsToLimit : nil
+    }
+
+    /// Whether a week resets within a day with more than half of it unused, by the percent shown.
+    static func endsMostlyUnused(_ window: UsageBucket, serviceID: String, now: Date) -> Bool {
+        let untilReset = window.resetsAt.timeIntervalSince(now)
+        guard isWeekLong(window, serviceID: serviceID), untilReset > 0, untilReset <= unusedLead,
+              let percent = PercentDisplay.whole(window.clampedPercent)
+        else { return false }
+        return percent < weekHalf
     }
 
     /// Whether a session window about to reset says so. One that ran out says that it is back

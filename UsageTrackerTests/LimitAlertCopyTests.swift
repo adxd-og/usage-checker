@@ -76,6 +76,16 @@ final class LimitAlertCopyTests: XCTestCase {
         XCTAssertEqual(early(in: 10_500).body, "At this pace it runs out at 17:00, 2d before it resets.", "today")
     }
 
+    func testAMostlyUnusedWeekSaysWhenItResetsAndWhatIsLeft() {
+        let tomorrow = alert(.mostlyUnused, percent: 38, resetsIn: 24 * 3_600)
+        XCTAssertEqual(words(tomorrow).title, "Claude — All models resets tomorrow, mostly unused")
+        XCTAssertEqual(words(tomorrow).body, "Resets tomorrow at 14:05 with 38% used.")
+        XCTAssertEqual(words(tomorrow, mode: .remaining).body, "Resets tomorrow at 14:05 with 62% left.")
+        let today = alert(.mostlyUnused, percent: 38, resetsIn: 5 * 3_600)
+        XCTAssertEqual(words(today).title, "Claude — All models resets today, mostly unused")
+        XCTAssertEqual(words(today).body, "Resets today at 19:05 with 38% used.")
+    }
+
     /// Right after a reset the reading names no time, or still the one that has passed.
     func testALimitThatIsBackPrintsNoResetThatIsNotAhead() {
         for resetsIn in [nil, -60, 0] as [TimeInterval?] {

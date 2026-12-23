@@ -63,6 +63,8 @@ final class SettingsStore: ObservableObject {
         static let paceAlertsEnabled = true
         static let paceAlertLeadMinutes = 45
         static let resetAlertsEnabled = true
+        /// Off until asked for: nothing is wrong with a week that was not used up.
+        static let unusedWeekAlertsEnabled = false
         static let quietHoursEnabled = true
         static let quietHoursStart = 23   // 23:00
         static let quietHoursEnd = 9      // 09:00
@@ -176,6 +178,8 @@ final class SettingsStore: ObservableObject {
     /// "The window you're squeezed against resets in a few minutes", and "the limit you ran out of
     /// is back" (`LimitAlertRules`).
     @AppStorage("resetAlertsEnabled") var resetAlertsEnabled: Bool = Defaults.resetAlertsEnabled
+    /// "This week resets tomorrow, mostly unused" (`LimitAlertRules.endsMostlyUnused`).
+    @AppStorage("unusedWeekAlertsEnabled") var unusedWeekAlertsEnabled: Bool = Defaults.unusedWeekAlertsEnabled
     @AppStorage("quietHoursEnabled") var quietHoursEnabled: Bool = Defaults.quietHoursEnabled
     @AppStorage("quietHoursStart") var quietHoursStart: Int = Defaults.quietHoursStart
     @AppStorage("quietHoursEnd") var quietHoursEnd: Int = Defaults.quietHoursEnd

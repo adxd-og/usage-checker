@@ -129,6 +129,17 @@ final class NotificationsSettingsCopyTests: XCTestCase {
         ), NotificationsSettingsCopy.resetHelp)
     }
 
+    /// Spec 2026-12-23 features 4.5, Rules for every package: what can surprise is off by default.
+    @MainActor
+    func testTheMostlyUnusedWeekIsOffUntilItIsSwitchedOn() {
+        XCTAssertFalse(SettingsStore.Defaults.unusedWeekAlertsEnabled)
+        XCTAssertEqual(NotificationsSettingsCopy.unusedTitle, "Tell me when a week ends mostly unused")
+        XCTAssertEqual(
+            NotificationsSettingsCopy.unusedCaption,
+            "Once, in the last day before a weekly limit resets with more than half of it left."
+        )
+    }
+
     /// Spec 2026-12-23 UX pass § U2: what the notifier does with each kind, in one sentence.
     func testTheQuietHoursHelpSaysWhichAlertsWaitAndWhichAreDropped() {
         XCTAssertEqual(

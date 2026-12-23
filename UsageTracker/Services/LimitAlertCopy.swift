@@ -28,6 +28,15 @@ enum LimitAlertCopy {
                 "\(name(alert)) is running out before it resets",
                 "At this pace it runs out \(when), \(ahead) before it resets."
             )
+        case .mostlyUnused:
+            let reset = alert.window.resetsAt
+            let day = calendar.isDate(reset, inSameDayAs: now) ? "today" : "tomorrow"
+            // Seen from the reset itself, the rule gives the hour without its day.
+            let time = ResetCopy.absolute(resetsAt: reset, now: reset, calendar: calendar, locale: locale) ?? ""
+            return (
+                "\(name(alert)) resets \(day), mostly unused",
+                "Resets \(day) at \(time) with \(PercentDisplay.worded(alert.window.clampedPercent, mode: mode))."
+            )
         }
     }
 
