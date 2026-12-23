@@ -79,6 +79,7 @@ final class RetainedCopyTests: XCTestCase {
 
     func testTheChipKeepsTheWordsTheAppAlreadyUses() {
         XCTAssertEqual(RetainedCopy.chipText(for: .notRunning), "Not running")
+        XCTAssertEqual(RetainedCopy.chipText(for: .unavailable), "Needs agy")
         XCTAssertEqual(RetainedCopy.chipText(for: .notSignedIn), "Sign in")
         XCTAssertEqual(RetainedCopy.chipText(for: .error), "Error")
         XCTAssertEqual(RetainedCopy.chipText(for: .ok), "No data")
@@ -135,6 +136,19 @@ final class RetainedCopyTests: XCTestCase {
         XCTAssertEqual(message.count, 120)
         XCTAssertTrue(message.hasSuffix("…"))
         XCTAssertTrue(caption.hasPrefix("Last known values from 14:05 — xxx"))
+    }
+
+    /// The cut at 120 characters is for a provider's response body. The app's own words for an
+    /// open Antigravity end in what to do, so they are short enough to pass it whole.
+    func testTheWordsForAnOpenAntigravityAreNotCut() {
+        let at = moment(month: 9, day: 5, hour: 14, minute: 5)
+        for message in [AntigravityProvider.agyMissingMessage, AntigravityProvider.agyNoReadingMessage] {
+            XCTAssertLessThanOrEqual(message.count, RetainedCopy.maxMessageLength)
+            let caption = RetainedCopy.caption(for: retained(at: at, state: .unavailable, message: message),
+                                               now: moment(month: 9, day: 5, hour: 17, minute: 40),
+                                               calendar: calendar, locale: locale)
+            XCTAssertEqual(caption, "Last known values from 14:05 — \(message)")
+        }
     }
 
     func testAMessageThatFitsIsLeftAlone() {

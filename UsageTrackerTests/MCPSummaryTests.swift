@@ -112,6 +112,13 @@ final class MCPSummaryTests: XCTestCase {
         XCTAssertTrue(text.hasPrefix("Codex: sign in needed."), text)
     }
 
+    func testAnOpenAppThatCannotBeReadSaysItNeedsAgy() {
+        let text = usage(snapshot([
+            service(id: "antigravity", name: "Antigravity", state: "unavailable", plan: nil),
+        ]))
+        XCTAssertTrue(text.hasPrefix("Antigravity: needs agy."), text)
+    }
+
     func testAnEmptySnapshotSaysSo() {
         let text = usage(snapshot([]))
         XCTAssertEqual(text, "No provider is reporting yet. No rate-limit window is reporting, so there is nothing to pace against. Numbers as of 11:20.")

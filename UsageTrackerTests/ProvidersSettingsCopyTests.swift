@@ -63,7 +63,7 @@ final class ProvidersSettingsCopyTests: XCTestCase {
         XCTAssertEqual(ProvidersSettingsCopy.rows(services: []).map(\.source), [
             "Claude Code sign-in",
             "Local Codex CLI, needs codex login",
-            "Running Antigravity app, agy CLI or IDE",
+            "agy CLI; app or IDE before 2.34",
             "Local Grok CLI, grok.com fallback",
             "API key from the vibe CLI",
         ])
@@ -123,6 +123,18 @@ final class ProvidersSettingsCopyTests: XCTestCase {
     func testANotRunningProviderWithNothingKeptSaysOnlyThat() {
         let bare = Fixture.snapshot(id: "antigravity", displayName: "Antigravity", buckets: [], state: .notRunning)
         XCTAssertEqual(status(bare), SettingsStatus(text: "Not running", dot: .muted))
+    }
+
+    /// Spec 2026-12-23-backlog-closure § P7: the row says "Needs agy" in its own shape, with
+    /// a muted dot like a closed app's.
+    func testAnOpenAntigravityThatCannotBeReadNeedsAgy() {
+        let kept = Fixture.snapshot(
+            id: "antigravity", displayName: "Antigravity", plan: "Antigravity Pro",
+            buckets: [session()], state: .unavailable, at: moment(day: 25, hour: 12, minute: 50)
+        )
+        let bare = Fixture.snapshot(id: "antigravity", displayName: "Antigravity", buckets: [], state: .unavailable)
+        XCTAssertEqual(status(kept), SettingsStatus(text: "Needs agy · last known 12:50", dot: .muted))
+        XCTAssertEqual(status(bare), SettingsStatus(text: "Needs agy", dot: .muted))
     }
 
     func testASignedOutProviderAsksForSignIn() {

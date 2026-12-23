@@ -157,6 +157,25 @@ final class LastKnownRetentionTests: XCTestCase {
         XCTAssertTrue(service.isRetained)
     }
 
+    /// Spec 2026-12-23-backlog-closure § P7: "kept numbers stay dimmed as today".
+    func testAnOpenAppThatCannotBeReadKeepsItsLastNumbers() throws {
+        let next = snapshot([Fixture.snapshot(id: "antigravity", plan: nil, buckets: [], state: .unavailable,
+                                              stateMessage: "Antigravity is open")])
+
+        let merged = AppState.retainingLastGoodServices(
+            previous: .empty,
+            next: next,
+            stored: ["antigravity": entry(id: "antigravity", percent: 62, order: 0)]
+        )
+
+        let service = try XCTUnwrap(merged.services.first)
+        XCTAssertEqual(service.buckets.first?.utilization, 62)
+        XCTAssertEqual(service.fetchedAt, stored)
+        XCTAssertEqual(service.state, .unavailable)
+        XCTAssertEqual(service.stateMessage, "Antigravity is open")
+        XCTAssertTrue(service.isRetained, "what every surface dims by")
+    }
+
     func testAServiceThatReportedIsLeftAlone() throws {
         let next = snapshot([Fixture.snapshot(
             id: "antigravity",

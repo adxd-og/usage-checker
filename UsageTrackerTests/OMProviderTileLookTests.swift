@@ -44,6 +44,20 @@ final class OMProviderTileLookTests: XCTestCase {
         XCTAssertEqual(OMProviderTile.subtitle(for: empty), OMColoredText(text: "No data", token: .secondary))
     }
 
+    /// Spec 2026-12-23-backlog-closure § P7: "Grey like 'Not running', never red".
+    func testAnOpenAppThatCannotBeReadSaysNeedsAgyInGrey() {
+        let open = Fixture.snapshot(id: "antigravity", displayName: "Antigravity", plan: "Antigravity Pro",
+                                    buckets: [session], state: .unavailable)
+        XCTAssertEqual(OMProviderTile.subtitle(for: open), OMColoredText(text: "Needs agy", token: .secondary))
+    }
+
+    /// The floating panel's chip, over the same state.
+    @MainActor
+    func testTheFloatingPanelsChipIsGreyForItToo() {
+        XCTAssertEqual(OMProviderTile.chipTint(for: .unavailable), OMProviderTile.chipTint(for: .notRunning))
+        XCTAssertNotEqual(OMProviderTile.chipTint(for: .unavailable), OMProviderTile.chipTint(for: .error))
+    }
+
     func testTheBarUnderTheRingIsLabelledWeekWithItsFigure() {
         XCTAssertEqual(OMProviderTile.secondaryLine(weekly, mode: .used), OMTileCaption(title: "Week", value: "41%"))
         XCTAssertEqual(OMProviderTile.secondaryLine(weekly, mode: .remaining), OMTileCaption(title: "Week", value: "59%"))

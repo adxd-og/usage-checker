@@ -112,7 +112,7 @@ never catches you mid-task.
 |---|---|
 | **Claude** | 5-hour session and weekly limits per model, decoded dynamically so a new model appears without an update; extra usage credits; Enterprise spend limits; Cloud session credits: shown as dollars, drives the menu bar only when it is all the account has |
 | **Codex (OpenAI)** | session and weekly limits from the local Codex CLI; local dollar cost accounting from its session logs, now including compaction calls and sessions moved to `~/.codex/archived_sessions` |
-| **Antigravity** | Antigravity's model-pool quotas, the path for personal Google accounts; per-model limits such as Gemini 4 Argon get their own row; while the app is closed or not answering, read through the `agy` CLI |
+| **Antigravity** | Antigravity's model-pool quotas, the path for personal Google accounts; per-model limits such as Gemini 4 Argon get their own row; from version 2.34 of the app on, and whenever it is closed or not answering, read through the `agy` CLI, which you install and sign in to once |
 | **Grok (xAI)** | billing-period credit usage from the local Grok CLI, falling back to grok.com web billing when the CLI is unavailable |
 | **Mistral** | the plan's Vibe and API allowances from Mistral's billing API: percent used, dollars of the monthly allowance (Mistral's own count) and the reset date, read with the API key the `vibe` CLI keeps; local dollar cost (always API-equivalent, never added to the allowance), tokens and chats from the `vibe` CLI's session logs in `~/.vibe/logs` |
 
@@ -479,7 +479,8 @@ model-scoped windows, credit pools and extra usage still come from the
 endpoint alone.
 Other providers are read the same reuse-what's-already-there way: the local
 Codex CLI's RPC server, a running Antigravity's local language server (while
-the app is closed or not answering, Antigravity's own `agy` CLI), the local
+the app is closed or not answering, or is version 2.34 or later, Antigravity's
+own `agy` CLI), the local
 Grok CLI (with a grok.com fallback), or Mistral's billing API with the API key
 the `vibe` CLI keeps in your keychain or `~/.vibe/.env`.
 
@@ -505,8 +506,10 @@ keep their tokens.
 - Talks only to: `api.anthropic.com` (usage endpoint, plus Enterprise cost
   reports if you add an Admin API key), `models.dev` (public pricing data),
   `cloudcode-pa.googleapis.com` and `oauth2.googleapis.com` (Antigravity's quota
-  while it is closed and agy has no reading, with the sign-in Antigravity saved,
-  whenever the Antigravity provider is on), `grok.com` and
+  while neither the app nor agy gives a reading, with the sign-in CodexBar saved
+  in `~/.codexbar/antigravity/oauth_creds.json` or handed to Brioche in the
+  `ANTIGRAVITY_OAUTH_CREDENTIALS_JSON` variable, whenever the Antigravity
+  provider is on and one of the two is there), `grok.com` and
   `cli-chat-proxy.grok.com` (Grok's plan tier on each poll and its billing when
   the CLI can't answer, with the sign-in the Grok CLI saved, whenever the Grok
   provider is on), `api.mistral.ai` (Mistral's plan and allowances, with the
@@ -517,7 +520,8 @@ keep their tokens.
   else cmux's usual places; only a listener running as you is told
   anything). The `agy` CLI, when
   Brioche runs it, talks to Google itself under its own sign-in
-- While Antigravity is closed or not answering, runs its CLI as
+- While Antigravity is closed or not answering, or is version 2.34 or later,
+  runs its CLI as
   `agy -p /usage` in the background about every five minutes and stops it
   after 45 s or on a normal quit. agy gets none of Brioche's environment
   beyond HOME, USER, LOGNAME, TMPDIR, LANG and a system PATH, and logs the run
@@ -623,7 +627,10 @@ Next: [Requirements](#requirements).
   Code's own sign-in in Terminal
 - Works with Pro / Max / Team / Enterprise subscriptions **and**
   pay-as-you-go Enterprise accounts
-- Optional: Codex CLI (ChatGPT sign-in), Antigravity (Google sign-in), Grok
+- Optional: Codex CLI (ChatGPT sign-in), Antigravity (Google sign-in; version
+  2.34 and later also need its
+  [`agy` CLI](https://antigravity.google/product/antigravity-cli):
+  `brew install --cask antigravity-cli`, then run `agy` and sign in once), Grok
   CLI (xAI sign-in) and/or Mistral's vibe CLI (signed in with an API key) for
   their providers
 - No extra setup for the terminal: Terminal, iTerm2, tmux and every other

@@ -26,7 +26,7 @@ enum ProvidersSettingsCopy {
     static let listed: [Provider] = [
         Provider(id: claudeID, name: "Claude", source: "Claude Code sign-in", sfFallback: "sparkles", hasSwitch: true),
         Provider(id: codexID, name: "Codex", source: "Local Codex CLI, needs codex login", sfFallback: "terminal", hasSwitch: true),
-        Provider(id: antigravityID, name: "Antigravity", source: "Running Antigravity app, agy CLI or IDE", sfFallback: "circle.hexagongrid", hasSwitch: true),
+        Provider(id: antigravityID, name: "Antigravity", source: "agy CLI; app or IDE before 2.34", sfFallback: "circle.hexagongrid", hasSwitch: true),
         Provider(id: grokID, name: "Grok", source: "Local Grok CLI, grok.com fallback", sfFallback: "bolt", hasSwitch: true),
         Provider(id: mistralID, name: "Mistral", source: "API key from the vibe CLI", sfFallback: "cat", hasSwitch: true),
     ]
@@ -96,6 +96,8 @@ enum ProvidersSettingsCopy {
             return SettingsStatus(text: ["Connected", plan].compactMap { $0 }.joined(separator: " · "), dot: .ok)
         case .notRunning:
             return SettingsStatus(text: withStamp("Not running", stamp), dot: .muted)
+        case .unavailable:
+            return SettingsStatus(text: withStamp("Needs agy", stamp), dot: .muted)
         case .notSignedIn:
             return SettingsStatus(text: withStamp("Sign in needed", stamp), dot: .warning)
         case .error:

@@ -208,7 +208,8 @@ struct OMProviderTile: View {
     }
 
     /// The line under the name: the plan while the provider is live and has numbers;
-    /// otherwise its state, in its colour ("Not running", "Sign in", "Error", "No data").
+    /// otherwise its state, in its colour ("Not running", "Needs agy", "Sign in", "Error",
+    /// "No data").
     /// "Has numbers" is `WindowRanking`'s own answer — a hero exists, which counts an
     /// enabled extra-usage or spend limit — or a windowless account's week of dollars,
     /// so a tile that draws a ring never says "No data".
@@ -222,12 +223,12 @@ struct OMProviderTile: View {
     }
 
     /// A state's colour as text: amber when signing in would fix it, red for an error,
-    /// secondary for a closed app or an empty reply.
+    /// secondary for a closed app, an open one that cannot be read, or an empty reply.
     nonisolated static func stateToken(for state: ServiceState) -> OMColorToken {
         switch state {
         case .notSignedIn: .warning
         case .error: .critical
-        case .notRunning, .ok: .secondary
+        case .notRunning, .unavailable, .ok: .secondary
         }
     }
 
@@ -264,7 +265,7 @@ struct OMProviderTile: View {
     static func chipTint(for state: ServiceState) -> Color {
         switch state {
         case .notSignedIn: .orange
-        case .notRunning: .secondary
+        case .notRunning, .unavailable: .secondary
         case .error: .red
         case .ok: .secondary
         }

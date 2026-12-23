@@ -44,7 +44,7 @@ final class ProviderStateHelpTests: XCTestCase {
         XCTAssertEqual(
             help(closed, installed: true),
             ProviderStateHelp(
-                message: "Antigravity shares quotas only while the app, `agy` CLI, or IDE is running.",
+                message: "Antigravity shares quotas only while the app, `agy` CLI, or IDE is running. The app from version 2.34 on needs `agy` too, signed in once.",
                 appPath: "/Applications/Antigravity.app"
             )
         )
@@ -54,6 +54,34 @@ final class ProviderStateHelpTests: XCTestCase {
         let closed = Fixture.snapshot(id: "antigravity", state: .notRunning)
         XCTAssertEqual(help(closed, installed: false)?.command, "agy")
         XCTAssertNil(help(closed, installed: false)?.appPath)
+    }
+
+    /// Spec 2026-12-23-backlog-closure § P7: an app that is open is not offered to be opened,
+    /// whether or not it is in /Applications. Without an agy the way out is to get one.
+    func testAnOpenAntigravityWithoutAgySaysHowToGetIt() {
+        let open = Fixture.snapshot(id: "antigravity", state: .unavailable,
+                                    stateMessage: AntigravityProvider.agyMissingMessage)
+        let expected = ProviderStateHelp(
+            message: "Antigravity is open, but this version doesn't share its limits. Install its agy CLI, run it and sign in once.",
+            command: "brew install --cask antigravity-cli",
+            linkTitle: "Get the agy CLI",
+            linkURL: URL(string: "https://antigravity.google/product/antigravity-cli")
+        )
+        XCTAssertEqual(help(open, installed: true), expected)
+        XCTAssertEqual(help(open, installed: false), expected)
+    }
+
+    /// An agy that is there is never asked to be installed: running it is the sign-in.
+    func testAnOpenAntigravityWhoseAgyGaveNoReadingIsSentToItsSignIn() {
+        let open = Fixture.snapshot(id: "antigravity", state: .unavailable,
+                                    stateMessage: AntigravityProvider.agyNoReadingMessage)
+        let expected = ProviderStateHelp(
+            message: "Antigravity is open but doesn't share its limits, and agy gave no reading. Run agy in a terminal and sign in.",
+            command: "agy"
+        )
+        XCTAssertEqual(help(open, installed: true), expected)
+        XCTAssertEqual(help(open, installed: false), expected)
+        XCTAssertFalse(expected.message.lowercased().contains("install"))
     }
 
     func testASignedOutGrokLinksToItsUsagePage() {

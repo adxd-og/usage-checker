@@ -125,6 +125,19 @@ final class StatusFileWriterTests: XCTestCase {
         XCTAssertNil(snapshot.services.first?.apiEquivalent, "no dollars, nothing to qualify")
     }
 
+    /// Spec 2026-12-23-backlog-closure § P7: the value is `unavailable`. The state is a plain
+    /// string to every reader, so a CLI that does not know the word still reads the file.
+    func testAnOpenAppThatCannotBeReadIsUnavailableInTheFile() throws {
+        let snapshot = StatusFileWriter.build(
+            services: [Fixture.snapshot(id: "antigravity", buckets: [], state: .unavailable, at: now)],
+            costs: [:], agents: .none, now: now
+        )
+        XCTAssertEqual(snapshot.services.first?.state, "unavailable")
+
+        let read = try StatusFile.decoder.decode(StatusSnapshot.self, from: StatusFile.encoder.encode(snapshot))
+        XCTAssertEqual(read.services.first?.state, "unavailable")
+    }
+
     // MARK: - Pay as you go
 
     func testPayAsYouGoDollarsAreNotApiEquivalent() {

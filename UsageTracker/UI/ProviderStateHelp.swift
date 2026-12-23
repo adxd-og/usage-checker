@@ -16,8 +16,12 @@ struct ProviderStateHelp: Equatable, Sendable {
     static let antigravityAppPath = "/Applications/Antigravity.app"
     static let codexMessage = "Codex reports limits only for ChatGPT sign-in (API-key auth doesn't expose them)."
     static let codexCommand = "codex logout && codex login"
-    static let antigravityMessage = "Antigravity shares quotas only while the app, `agy` CLI, or IDE is running."
+    static let antigravityMessage = "Antigravity shares quotas only while the app, `agy` CLI, or IDE is running. The app from version 2.34 on needs `agy` too, signed in once."
     static let antigravityCommand = "agy"
+    /// Homebrew's cask for Antigravity's CLI, and the CLI's own page.
+    static let antigravityInstallCommand = "brew install --cask antigravity-cli"
+    static let antigravityLinkTitle = "Get the agy CLI"
+    static let antigravityLinkURL = URL(string: "https://antigravity.google/product/antigravity-cli")!
     static let grokMessage = "Sign into the Grok CLI, then refresh. Credits reset with your xAI billing period."
     static let grokCommand = "grok login"
     static let grokLinkTitle = "Open grok.com usage"
@@ -41,6 +45,16 @@ struct ProviderStateHelp: Equatable, Sendable {
             return ProviderStateHelp(message: help.message, claude: help)
         case ("codex", .notSignedIn):
             return ProviderStateHelp(message: codexMessage, command: codexCommand)
+        case ("antigravity", .unavailable):
+            // The app is open already: only agy helps, so no button opens it. The message the
+            // state carries says whether there is an agy.
+            guard service.stateMessage == AntigravityProvider.agyMissingMessage else {
+                return ProviderStateHelp(message: AntigravityProvider.agyNoReadingMessage, command: antigravityCommand)
+            }
+            return ProviderStateHelp(
+                message: AntigravityProvider.agyMissingMessage, command: antigravityInstallCommand,
+                linkTitle: antigravityLinkTitle, linkURL: antigravityLinkURL
+            )
         case ("antigravity", _) where service.state != .ok:
             return ProviderStateHelp(
                 message: antigravityMessage,

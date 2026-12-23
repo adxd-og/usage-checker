@@ -1,13 +1,14 @@
 import Foundation
 
 /// Why an `agy -p /usage` run gave no reading. Every case is quiet: the provider logs it
-/// and asks the web API instead; the state chip stays the grey "not running" one.
+/// and asks the web API instead; the state chip stays the app's own grey one, "Not running"
+/// or "Needs agy".
 enum AgyUsageError: Error, Equatable {
     /// agy answered, with a `status` other than SUCCESS ("" when it wrote none).
     case status(String)
     /// agy printed no JSON object, or one without a quota group.
     case unreadable(String)
-    /// No executable agy at `AGY_BIN`, `~/.local/bin/agy` or on PATH.
+    /// No executable agy at `AGY_BIN`, `~/.local/bin/agy`, on PATH or in Homebrew's folders.
     case notInstalled
     /// The login keychain is locked; agy, which reads its sign-in there, was not started.
     case keychainLocked

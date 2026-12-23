@@ -154,6 +154,13 @@ final class StatusTextTests: XCTestCase {
         """)
     }
 
+    func testAnOpenAppThatCannotBeReadSaysItNeedsAgy() {
+        let text = render(snapshot([
+            service(id: "antigravity", name: "Antigravity", state: "unavailable", plan: nil),
+        ]))
+        XCTAssertEqual(text, "Antigravity  Needs agy\n")
+    }
+
     func testCostsAppearOnlyWhenThereIsMoneyToShow() {
         XCTAssertEqual(StatusText.costParts(service(todayCost: 4.2, weekCost: 31.7)), ["$4.20 today", "$31.70 this week"])
         XCTAssertEqual(StatusText.costParts(service(todayCost: 0, weekCost: 31.7)), ["$31.70 this week"])

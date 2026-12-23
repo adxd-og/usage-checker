@@ -1,6 +1,7 @@
 import Foundation
 
-/// Antigravity's own CLI, asked for the account's quota while the app is closed. Found and
+/// Antigravity's own CLI, asked for the account's quota when the app gives no reading: closed,
+/// or open and keeping its token (the app from 2.34 on). Found and
 /// started without a shell: a menu-bar app started by launchd does not inherit the login
 /// shell's PATH.
 enum AgyCommand {
@@ -50,6 +51,7 @@ enum AgyCommand {
     static func fetch(
         environment: [String: String] = ProcessInfo.processInfo.environment,
         homeDirectory: String = NSHomeDirectory(),
+        isExecutable: (String) -> Bool = { FileManager.default.isExecutableFile(atPath: $0) },
         keychainState: () -> KeychainNoUI.LockState = { KeychainNoUI.defaultKeychainLockState },
         directory: URL = FileManager.default.temporaryDirectory,
         logDirectory: URL = AgyCommand.defaultLogDirectory
@@ -57,7 +59,7 @@ enum AgyCommand {
         guard let path = executablePath(
             environment: environment,
             homeDirectory: homeDirectory,
-            isExecutable: { FileManager.default.isExecutableFile(atPath: $0) }
+            isExecutable: isExecutable
         ) else {
             throw AgyUsageError.notInstalled
         }
@@ -75,6 +77,15 @@ enum AgyCommand {
             deadline: deadline,
             killGrace: killGrace
         )
+    }
+
+    /// Whether there is an agy to run: `executablePath`'s answer, starting nothing.
+    static func isInstalled(
+        environment: [String: String] = ProcessInfo.processInfo.environment,
+        homeDirectory: String = NSHomeDirectory(),
+        isExecutable: (String) -> Bool = { FileManager.default.isExecutableFile(atPath: $0) }
+    ) -> Bool {
+        executablePath(environment: environment, homeDirectory: homeDirectory, isExecutable: isExecutable) != nil
     }
 
     /// The environment agy runs with, an allowlist: `inheritedVariables` from `environment`
@@ -133,34 +144,47 @@ enum AgyCommand {
         }
     }
 
-    /// Where agy is, as the fleet finds it plus the installer's default: `AGY_BIN` (an
+    /// Homebrew's folders on Apple silicon and on Intel. An app started from Finder or at login
+    /// has neither on PATH.
+    static let homebrewFolders = ["/opt/homebrew/bin", "/usr/local/bin"]
+
+    /// Where agy is, as the fleet finds it plus the installers' defaults: `AGY_BIN` (an
     /// absolute path, or one under `~/`), then `~/.local/bin/agy`, then each absolute PATH
-    /// entry in order. The first candidate `isExecutable` accepts wins; nil when none does.
-    /// A bare `AGY_BIN` name ("agy-beta") is resolved as the fleet's `locateBin` resolves
-    /// it: in the absolute PATH entries, in order, and nowhere else; when none holds it
-    /// there is no agy. A relative entry never answers: the child runs elsewhere.
+    /// entry in order, then `homebrewFolders`. The first candidate `isExecutable` accepts wins;
+    /// nil when none does. A bare `AGY_BIN` name ("agy-beta") is looked up in the PATH entries
+    /// and Homebrew's folders, in that order, and nowhere else; when none holds it there is no
+    /// agy. A relative entry never answers: the child runs elsewhere.
+    /// A candidate whose links lead into an application (`isInsideAnApplication`) is an
+    /// editor's launcher, not the CLI, and is skipped; an `AGY_BIN` that is a path is the
+    /// user's word and is taken as given.
     static func executablePath(
         environment: [String: String],
         homeDirectory: String,
-        isExecutable: (String) -> Bool
+        isExecutable: (String) -> Bool,
+        resolvingLinks: (String) -> String = { URL(fileURLWithPath: $0).resolvingSymlinksInPath().path }
     ) -> String? {
         let pathEntries = (environment["PATH"] ?? "").split(separator: ":").map(String.init).filter { $0.hasPrefix("/") }
-        func onPath(_ name: String) -> [String] {
-            pathEntries.map { $0.hasSuffix("/") ? $0 + name : $0 + "/" + name }
+        func inFolders(_ name: String) -> [String] {
+            (pathEntries + homebrewFolders).map { $0.hasSuffix("/") ? $0 + name : $0 + "/" + name }
+        }
+        func isAgy(_ path: String) -> Bool {
+            isExecutable(path) && !isInsideAnApplication(resolvingLinks(path))
         }
         let bin = environment["AGY_BIN"]?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         if !bin.isEmpty, !bin.contains("/") {
-            return onPath(bin).first(where: isExecutable)
+            return inFolders(bin).first(where: isAgy)
         }
-        var candidates: [String] = []
-        if bin.hasPrefix("/") {
-            candidates.append(bin)
-        } else if bin.hasPrefix("~/") {
-            candidates.append(homeDirectory + String(bin.dropFirst()))
+        if bin.hasPrefix("/"), isExecutable(bin) { return bin }
+        if bin.hasPrefix("~/") {
+            let named = homeDirectory + String(bin.dropFirst())
+            if isExecutable(named) { return named }
         }
-        candidates.append(homeDirectory + "/.local/bin/agy")
-        candidates += onPath("agy")
-        return candidates.first(where: isExecutable)
+        return ([homeDirectory + "/.local/bin/agy"] + inFolders("agy")).first(where: isAgy)
+    }
+
+    /// Whether a path, its links resolved, lies in an application bundle (`….app/Contents/…`).
+    static func isInsideAnApplication(_ path: String) -> Bool {
+        path.contains(".app/Contents/")
     }
 }
 

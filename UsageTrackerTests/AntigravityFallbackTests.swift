@@ -83,9 +83,9 @@ final class AntigravityFallbackTests: XCTestCase {
     }
 
     func testAServerThatIsThereButNotAnsweringIsNotRunningNotAnError() async {
-        // A lingering Antigravity process with no language server behind it: the probe
-        // reports a missing CSRF token, an undetectable port or a timeout. That is the
-        // grey "Not running" chip (and a web call), never the red one.
+        // A server that keeps its token (the app from 2.34 on), an undetectable port or a
+        // timeout: each asks the web API, and none earns the red chip. What the chip says
+        // without a reading is the two tests below.
         let ok = status(remaining: 0.38)
         for probeError: AntigravityStatusProbeError in [
             .missingCSRFToken, .portDetectionFailed("no port"), .timedOut,
@@ -108,6 +108,43 @@ final class AntigravityFallbackTests: XCTestCase {
                       "a localhost port with nobody behind it is the app having quit")
         XCTAssertTrue(AntigravityProvider.isUnreachable(NSError(domain: NSPOSIXErrorDomain, code: Int(ECONNREFUSED))))
         XCTAssertFalse(AntigravityProvider.isUnreachable(NSError(domain: "SomethingElse", code: 1)))
+    }
+
+    /// Spec 2026-12-23-backlog-closure § P7: from 2.34 on the app keeps its local token to
+    /// itself, and the probe's missing token means an app that is open. This provider has no
+    /// agy step, so nothing else could give a reading.
+    func testAnOpenAppThatKeepsItsTokenIsUnavailableWithoutAnotherReading() async {
+        let provider = AntigravityProvider(
+            localFetch: { throw AntigravityStatusProbeError.missingCSRFToken },
+            remoteFetch: { throw AntigravityRemoteFetchError.notLoggedIn }
+        )
+
+        let snapshot = await provider.fetch(now: t0)
+
+        XCTAssertEqual(snapshot.state, .unavailable)
+        XCTAssertEqual(
+            snapshot.stateMessage,
+            "Antigravity is open, but this version doesn't share its limits. Install its agy CLI, run it and sign in once."
+        )
+        XCTAssertTrue(snapshot.buckets.isEmpty, "retention, not this provider, decides what stays on screen")
+    }
+
+    func testAnAppThatIsClosedOrSilentIsStillNotRunning() async {
+        let quiet: [Error] = [
+            AntigravityStatusProbeError.notRunning,
+            AntigravityStatusProbeError.portDetectionFailed("no port"),
+            AntigravityStatusProbeError.timedOut,
+            URLError(.cannotConnectToHost),
+        ]
+        for error in quiet {
+            let provider = AntigravityProvider(
+                localFetch: { throw error },
+                remoteFetch: { throw AntigravityRemoteFetchError.notLoggedIn }
+            )
+            let snapshot = await provider.fetch(now: t0)
+            XCTAssertEqual(snapshot.state, .notRunning, "\(error)")
+            XCTAssertEqual(snapshot.stateMessage, "Antigravity isn't running", "\(error)")
+        }
     }
 
     func testATransportFailureOnLocalhostFallsBackToTheWebAPI() async {

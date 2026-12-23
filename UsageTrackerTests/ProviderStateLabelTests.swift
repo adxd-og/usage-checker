@@ -9,6 +9,8 @@ final class ProviderStateLabelTests: XCTestCase {
     }
 
     func testTheStateIsItsWordInItsColour() {
+        XCTAssertEqual(PopoverView.stateLabel(for: Fixture.snapshot(id: "antigravity", state: .unavailable)),
+                       OMColoredText(text: "Needs agy", token: .secondary))
         XCTAssertEqual(PopoverView.stateLabel(for: Fixture.snapshot(id: "antigravity", state: .notRunning)),
                        OMColoredText(text: "Not running", token: .secondary))
         XCTAssertEqual(PopoverView.stateLabel(for: Fixture.snapshot(id: "codex", state: .notSignedIn)),
