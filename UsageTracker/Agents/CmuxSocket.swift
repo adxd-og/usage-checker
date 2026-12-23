@@ -30,20 +30,31 @@ enum CmuxSocket {
         ].compactMap { $0 }
     }
 
-    /// Writes the lines to the first of `paths` that takes a connection. That one is cmux:
-    /// the paths after it are not asked.
+    /// Writes the lines to the first of `paths` where this user listens. That one is cmux: the
+    /// paths after it are not asked. `peerUID` is a parameter for the tests, as in
+    /// `AgentEventServer`.
     @discardableResult
-    static func send(lines: [String], to paths: [String], timeout: TimeInterval = CmuxSocket.timeout) -> Bool {
+    static func send(
+        lines: [String], to paths: [String], timeout: TimeInterval = CmuxSocket.timeout,
+        peerUID: (Int32) -> uid_t? = AgentEventServer.localPeerUID
+    ) -> Bool {
         guard !lines.isEmpty else { return false }
         let deadline = Date().addingTimeInterval(timeout)
-        guard let fd = connection(toFirstOf: paths, until: deadline) else { return false }
+        guard let fd = connection(toFirstOf: paths, until: deadline, peerUID: peerUID) else { return false }
         defer { close(fd) }
         return writeAll(fd, Data(lines.map { $0 + "\n" }.joined().utf8), until: deadline)
     }
 
-    private static func connection(toFirstOf paths: [String], until deadline: Date) -> Int32? {
+    /// Any account of the Mac can listen at `legacyPath`, so a connection is used only when the
+    /// process behind it runs as this user. Any other, and one the kernel does not name, is
+    /// closed with nothing written, and the next path is tried.
+    private static func connection(
+        toFirstOf paths: [String], until deadline: Date, peerUID: (Int32) -> uid_t?
+    ) -> Int32? {
         for path in paths {
-            if let fd = connection(to: path, until: deadline) { return fd }
+            guard let fd = connection(to: path, until: deadline) else { continue }
+            if peerUID(fd) == geteuid() { return fd }
+            close(fd)
         }
         return nil
     }

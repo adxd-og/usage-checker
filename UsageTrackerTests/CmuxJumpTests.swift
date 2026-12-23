@@ -181,7 +181,31 @@ final class CmuxJumpTests: XCTestCase {
         XCTAssertEqual(cmux.wait(timeout: 2), lines.map { $0 + "\n" }.joined())
     }
 
-    /// What takes the connection is cmux, also when it refuses: nobody else is asked.
+    /// `/tmp/cmux.sock` is a path any account of the Mac can listen on. A socket of another
+    /// user, or of one the kernel does not name, is told nothing, and the next path is tried.
+    func testASocketOfAnotherUserIsPassedOverAndToldNothing() throws {
+        let other = try FakeCmux(path: socketPath("other"))
+        defer { other.close() }
+        let unnamed = try FakeCmux(path: socketPath("unnamed"))
+        defer { unnamed.close() }
+        let cmux = try FakeCmux(path: socketPath("cmux"))
+        defer { cmux.close() }
+        let lines = CmuxRPC.requests(workspace: workspace, surface: surface)
+        var peers: [uid_t?] = [geteuid() + 1, nil, geteuid()]
+
+        let sent = CmuxSocket.send(
+            lines: lines, to: [other.path, unnamed.path, cmux.path], timeout: 5,
+            peerUID: { _ in peers.removeFirst() }
+        )
+
+        XCTAssertTrue(sent)
+        XCTAssertEqual(other.wait(timeout: 2), "", "connected, and nothing was written")
+        XCTAssertEqual(unnamed.wait(timeout: 2), "", "connected, and nothing was written")
+        XCTAssertEqual(cmux.wait(timeout: 2), lines.map { $0 + "\n" }.joined())
+    }
+
+    /// What takes the connection as the same user is cmux, also when it refuses: nobody else
+    /// is asked.
     func testTheFirstPathThatTakesTheConnectionIsTheOnlyOneAsked() throws {
         let first = try FakeCmux(
             path: socketPath("first"),
