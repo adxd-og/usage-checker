@@ -9,8 +9,8 @@
 # Packaging.log), which describe the build and are no part of the product, so
 # the image is made from a folder of its own, beside the DMG.
 #
-# An app in which any file holds an absolute /Users/ path is refused
-# (check_app_paths.sh).
+# An app in which any file holds an absolute /Users/ path, or any link points
+# to one, is refused (check_app_paths.sh).
 set -euo pipefail
 
 APP="${1:?usage: make_dmg.sh <app> <dmg>}"

@@ -287,6 +287,77 @@ final class ReleaseScriptsTests: XCTestCase {
         XCTAssertNil(written("build/Brioche.dmg"))
     }
 
+    /// Where a link points counts as a file's contents do, also when nothing is there.
+    func testALinkThatPointsBelowUsersIsRefusedAndNamed() throws {
+        let app = try fakeApp(["Contents/MacOS/Omelette": Self.compiled("clean")])
+        try link("Contents/Resources", in: app, to: "/Users/someone/gone")
+
+        let run = try makeImage(of: app.path)
+
+        XCTAssertEqual(run.status, 1, run.output)
+        XCTAssertTrue(run.output.contains("\(app.path)/Contents/Resources\n"), "the link is named: \(run.output)")
+        XCTAssertTrue(run.output.contains("hold an absolute /Users/ path"), run.output)
+        XCTAssertNil(written("build/Brioche.dmg"))
+    }
+
+    func testAFileAndALinkAreNamedTogether() throws {
+        let app = try fakeApp(["Contents/MacOS/Omelette": Self.compiled("/Users/someone/x")])
+        try link("Contents/Resources", in: app, to: "/Users/someone/gone")
+
+        let run = try makeImage(of: app.path)
+
+        XCTAssertEqual(run.status, 1, run.output)
+        XCTAssertTrue(run.output.contains("\(app.path)/Contents/MacOS/Omelette\n"), "the file is named: \(run.output)")
+        XCTAssertTrue(run.output.contains("\(app.path)/Contents/Resources\n"), "the link is named: \(run.output)")
+        XCTAssertNil(written("build/Brioche.dmg"))
+    }
+
+    /// A framework's relative links, and an absolute one that points somewhere else.
+    func testLinksThatPointElsewhereDoNotRefuseTheImage() throws {
+        let framework = "Contents/Frameworks/Sparkle.framework"
+        let app = try fakeApp(["\(framework)/Versions/A/Sparkle": Self.compiled("clean")])
+        try link("\(framework)/Versions/Current", in: app, to: "A")
+        try link("\(framework)/Sparkle", in: app, to: "Versions/Current/Sparkle")
+        try link("Contents/elsewhere", in: app, to: temporary.path)
+
+        let run = try makeImage(of: app.path)
+
+        XCTAssertEqual(run.status, 0, run.output)
+        XCTAssertEqual(written("build/Brioche.dmg"), "image")
+    }
+
+    /// An app given as a link: that link is not part of the app, the links in the app are.
+    func testOnlyTheLinksInsideAnAppGivenAsALinkAreRead() throws {
+        let app = try fakeApp(["Contents/MacOS/Omelette": Self.compiled("clean")], at: "Users/someone/Brioche.app")
+        let latest = directory.appendingPathComponent("Latest.app").path
+        try FileManager.default.createSymbolicLink(atPath: latest, withDestinationPath: app.path)
+
+        let clean = try runScript("check_app_paths.sh", latest)
+        XCTAssertEqual(clean.status, 0, clean.output)
+
+        try link("Contents/Resources", in: app, to: "/Users/someone/gone")
+        let refused = try runScript("check_app_paths.sh", latest)
+        XCTAssertEqual(refused.status, 1, refused.output)
+        XCTAssertTrue(refused.output.contains("\(latest)/Contents/Resources\n"), refused.output)
+    }
+
+    /// As with a file nobody could read: links that were not all found or read are no answer.
+    func testLinksThatCannotBeReadRefuseTheImage() throws {
+        let app = try fakeApp(["Contents/MacOS/Omelette": Self.compiled("clean")])
+        try link("Contents/Resources", in: app, to: "elsewhere")
+
+        for (tool, body) in [("find", "/usr/bin/find \"$@\"; exit 1"), ("readlink", "exit 1")] {
+            try standIn(tool, body)
+
+            let run = try makeImage(of: app.path)
+
+            XCTAssertEqual(run.status, 1, "\(tool): \(run.output)")
+            XCTAssertTrue(run.output.contains("could not read every file of \(app.path)\n"), "\(tool): \(run.output)")
+            XCTAssertNil(written("build/Brioche.dmg"), tool)
+            try FileManager.default.removeItem(at: directory.appendingPathComponent("bin/\(tool)"))
+        }
+    }
+
     /// Other absolute paths are no reason to refuse.
     func testAnAppWithoutAUsersPathBecomesAnImage() throws {
         let app = try fakeApp([
@@ -430,6 +501,11 @@ final class ReleaseScriptsTests: XCTestCase {
             try contents.write(to: file)
         }
         return app
+    }
+
+    /// A symbolic link in an app, to a target that need not be there.
+    private func link(_ path: String, in app: URL, to target: String) throws {
+        try FileManager.default.createSymbolicLink(atPath: app.appendingPathComponent(path).path, withDestinationPath: target)
     }
 
     /// A string as it lies in a binary: after a Mach-O's first bytes, a NUL on each side.
