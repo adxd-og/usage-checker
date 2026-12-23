@@ -51,4 +51,28 @@ final class ModelPricingGenerationTests: XCTestCase {
         ModelPricing.updateDynamic([:])
         XCTAssertEqual(ModelPricing.generation, loaded + 1)
     }
+
+    // MARK: - A provisional table (spec 2026-12-23 backlog closure § P5, item 11)
+
+    func testACurrentTableWithAProvisionalOnesRatesIsANewGeneration() {
+        ModelPricing.updateDynamic(["gpt-5.6": rate], provisional: true)
+        let loaded = ModelPricing.generation
+        ModelPricing.updateDynamic(["gpt-5.6": rate], provisional: true)
+        XCTAssertEqual(ModelPricing.generation, loaded, "the same file read again at the next try")
+        ModelPricing.updateDynamic(["gpt-5.6": rate])
+        XCTAssertEqual(ModelPricing.generation, loaded + 1, "the rates stand now: what they priced loses its mark")
+    }
+
+    func testAProvisionalRateAnswersFirstAndStandsInForABetterOne() {
+        ModelPricing.updateDynamic(["claude-sonnet-5": rate], provisional: true)
+        let provisional = ModelPricing.lookup(for: "claude-sonnet-5")
+        XCTAssertEqual(provisional.price, rate, "before the offline table's own row")
+        XCTAssertTrue(provisional.isFallback)
+        XCTAssertFalse(
+            ModelPricing.lookup(for: "claude-haiku-4-5").isFallback,
+            "a model the provisional table does not name is the offline table's, exactly as without one"
+        )
+        ModelPricing.updateDynamic(["claude-sonnet-5": rate])
+        XCTAssertFalse(ModelPricing.lookup(for: "claude-sonnet-5").isFallback)
+    }
 }

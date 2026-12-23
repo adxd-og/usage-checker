@@ -21,9 +21,10 @@ struct CLITurn: Sendable, Codable {
     var agentKind: String? = nil
     /// `effort` as the record carries it (`high`, `xhigh`, …).
     var effort: String? = nil
-    /// True when `tokens.cost` was priced by a guess — a model neither models.dev nor the
-    /// offline table named when the turn was read (`ModelPricing.lookup`). Such a turn is
-    /// priced again once the table learns the model; every other turn keeps its dollars.
+    /// True when `tokens.cost` only stands in for a better figure (`ModelPricing.lookup`): a
+    /// guess, for a model neither models.dev nor the offline table named when the turn was
+    /// read, or a provisional table's rate. Such a turn is priced again when the live table
+    /// moves; every other turn keeps its dollars.
     var pricedByFallback: Bool = false
 
     // The five counters the rest of the app still reads by name.
@@ -818,7 +819,7 @@ actor JSONLAggregator: CostLogAggregating {
     /// and once per time-zone change. Under a fixed calendar a re-bin moves no day, so
     /// this is how a test sees the system's notice arrive.
     private(set) var rebinCount = 0
-    /// The `ModelPricing.generation` the guessed turns in `recentTurns` were last priced
+    /// The `ModelPricing.generation` the marked turns in `recentTurns` were last priced
     /// at. nil until the first refresh, so that one also re-prices a restored cache.
     private var pricedGeneration: Int?
     /// Set whenever this refresh changed something worth persisting. A quiet poll
@@ -902,12 +903,13 @@ actor JSONLAggregator: CostLogAggregating {
         startChatEventsReadBack()
     }
 
-    /// A turn priced by a guess (`CLITurn.pricedByFallback`) is priced again whenever the
-    /// live table moves — the restored cache on the first refresh included, which is how
-    /// a guess saved by an earlier run gets its real rate. The chat takes the difference
-    /// in the same day, agent and model rows (`reviseSession`). A turn the table named
-    /// when it was read keeps its dollars (see `CLITurn.cost`), and folded days keep
-    /// theirs: a day's sum has no per-model tokens left to price again.
+    /// A turn priced by a guess or by a provisional table (`CLITurn.pricedByFallback`) is
+    /// priced again whenever the live table moves — the restored cache on the first refresh
+    /// included, which is how one saved by an earlier run gets its real rate. It keeps the
+    /// mark for as long as the new price only stands in too. The chat takes the difference
+    /// in the same day, agent and model rows (`reviseSession`). Every other turn keeps its
+    /// dollars (see `CLITurn.cost`), and folded days keep theirs: a day's sum has no
+    /// per-model tokens left to price again.
     private func repriceGuessesIfTableChanged() {
         let current = ModelPricing.generation
         guard pricedGeneration != current else { return }
