@@ -511,7 +511,9 @@ keep their tokens.
   API key the vibe CLI saved, whenever the Mistral provider is on), `github.com` and
   `adxd-og.github.io` (Sparkle update feed and DMG download), and local RPC
   to the Codex CLI, to Antigravity's language server and, when you click a
-  session running in cmux, to cmux's own socket. The `agy` CLI, when
+  session running in cmux, to cmux's local socket (the one its shell named,
+  else cmux's usual places; only a listener running as you is told
+  anything). The `agy` CLI, when
   Brioche runs it, talks to Google itself under its own sign-in
 - While Antigravity is closed or not answering, runs its CLI as
   `agy -p /usage` in the background about every five minutes and stops it
