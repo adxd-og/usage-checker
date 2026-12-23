@@ -94,7 +94,7 @@ enum AgentNotificationRules {
         case nil:
             break
         }
-        let tool = toolName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let tool = AgentToolSummary.trimmed(toolName)
         guard !tool.isEmpty else { return "Wants to run a tool" }
         if let parts = AgentToolSummary.mcpParts(tool) {
             return "Wants to use \(AgentToolSummary.legibleName(AgentToolSummary.mcpServerName(parts.server)))"
@@ -116,7 +116,7 @@ enum AgentNotificationRules {
     /// Allow and Allow runs all of it. A description is in quotation marks: those are the agent's
     /// words, the line under them is what runs, and the marks take nothing from its room.
     static func permissionBody(headline: String?, detail: String?, isDescription: Bool = false) -> String {
-        let head = headline?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let head = AgentToolSummary.trimmed(headline)
         guard !head.isEmpty else { return "Waiting for your approval." }
         let words = AgentToolSummary.legible(head)
         if !isDescription, AgentToolSummary.headline(head, opens: detail) {
@@ -229,7 +229,7 @@ enum AgentNotificationRules {
     /// spaces?" → "Tabs or spaces?". A headline that was *only* those words leaves
     /// nothing, and the body starts with the lines under it instead.
     static func attentionLead(headline: String?, attention: AgentAttention) -> String {
-        let head = headline?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let head = AgentToolSummary.trimmed(headline)
         guard !head.isEmpty else { return "" }
         let prefixes: [String]
         let bare: [String]

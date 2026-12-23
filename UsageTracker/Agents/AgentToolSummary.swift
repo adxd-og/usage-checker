@@ -382,11 +382,29 @@ enum AgentToolSummary {
     }
 
     /// The headline is only the start of the detail ("swift build --configuration rel…" over the
-    /// whole command), so showing both says it twice.
+    /// whole command), so showing both says it twice, and the headline alone hides where the
+    /// detail breaks a line. Whitespace is left out of both sides, so the answer is the same
+    /// whoever trimmed the headline and by whichever definition.
     static func headline(_ headline: String, opens detail: String?) -> Bool {
-        let stem = headline.hasSuffix("…") ? String(headline.dropLast()) : headline
-        guard !stem.isEmpty, let line = collapse(detail) else { return false }
-        return line.hasPrefix(stem)
+        var start = headline.unicodeScalars.filter { !isWhitespaceToAnyone($0) }
+        if start.last == "…" { start.removeLast() }
+        guard !start.isEmpty, let detail else { return false }
+        return detail.unicodeScalars.lazy.filter { !isWhitespaceToAnyone($0) }.starts(with: start)
+    }
+
+    /// Foundation counts U+200B, the zero-width space, and Unicode does not.
+    private static func isWhitespaceToAnyone(_ scalar: Unicode.Scalar) -> Bool {
+        scalar.properties.isWhitespace || CharacterSet.whitespacesAndNewlines.contains(scalar)
+    }
+
+    /// A headline or a tool's name without the whitespace around it, "" when there is nothing else.
+    /// Only what `collapse` splits at goes: Foundation's set would take U+200B too, which runs.
+    static func trimmed(_ text: String?) -> String {
+        guard let scalars = text?.unicodeScalars,
+              let first = scalars.firstIndex(where: { !$0.properties.isWhitespace }),
+              let last = scalars.lastIndex(where: { !$0.properties.isWhitespace })
+        else { return "" }
+        return String(scalars[first...last])
     }
 
     /// The first line with something on it, and "…" when more follow it.
@@ -406,10 +424,11 @@ enum AgentToolSummary {
         return lines.isEmpty ? nil : lines.joined(separator: lineBreakMark)
     }
 
-    /// A headline is one line: a multi-line shell command must not break the row.
+    /// A headline is one line: a multi-line shell command must not break the row. Split by scalar:
+    /// a space and the combining mark after it are one whitespace `Character`, and the mark stays.
     private static func collapse(_ text: String?) -> String? {
         guard let text else { return nil }
-        return text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        return text.unicodeScalars.split(whereSeparator: \.properties.isWhitespace).map { String($0) }.joined(separator: " ")
     }
 
     /// nil when there is no headline; the detail is dropped when it only repeats it,

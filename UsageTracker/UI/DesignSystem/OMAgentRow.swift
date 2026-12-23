@@ -160,8 +160,8 @@ enum AgentRowText {
     /// agent's description of it, which can say anything. The tool's name goes in front only where
     /// the words do not say what is being done, and what is not read out is said to be there.
     static func heldCall(_ held: PendingPermission?) -> String {
-        let tool = AgentToolSummary.legibleName(held?.toolName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "")
-        let headline = held?.toolSummary?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let tool = AgentToolSummary.legibleName(AgentToolSummary.trimmed(held?.toolName))
+        let headline = AgentToolSummary.trimmed(held?.toolSummary)
         let isDescribed = held?.summaryIsDescription == true
         var call = isDescribed ? "" : AgentToolSummary.legible(headline)
         var rest = ""
@@ -183,7 +183,7 @@ enum AgentRowText {
         let marks = held?.runMarks.words.map { ", \($0)" } ?? ""
         let label = "\(verb) \(heldCall(held))\(marks), in \(AgentToolSummary.legibleName(project))"
         guard let held, held.summaryIsDescription else { return label }
-        let words = AgentToolSummary.legible(held.toolSummary?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "")
+        let words = AgentToolSummary.legible(AgentToolSummary.trimmed(held.toolSummary))
         return words.isEmpty ? label : "\(label); in its own words, \(words)"
     }
 
@@ -230,7 +230,7 @@ enum AgentRowText {
     }
 
     private static func wordsLook(of request: PendingPermission) -> AgentHeldLook {
-        let headline = request.toolSummary?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let headline = AgentToolSummary.trimmed(request.toolSummary)
         let words = AgentToolSummary.legible(headline)
         let excerpt = AgentToolSummary.excerpt(request.detail)
         let fullText = heldFullText(request.detail, excerpt: excerpt)

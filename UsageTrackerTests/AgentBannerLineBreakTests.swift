@@ -37,4 +37,67 @@ final class AgentBannerLineBreakTests: XCTestCase {
         XCTAssertEqual(long.count, AgentNotificationRules.maxPermissionBodyLength)
         XCTAssertTrue(long.hasSuffix("…"), long)
     }
+
+    // MARK: Whatever whitespace stands around it
+
+    /// The request the broker holds for a Bash call without a description.
+    private func held(_ command: String) -> PendingPermission {
+        let summary = AgentToolSummary.make(toolName: "Bash", toolInput: ["command": command])
+        return Fixture.heldRequest(summary: summary?.headline, detail: summary?.detail)
+    }
+
+    private func banner(_ request: PendingPermission) -> String {
+        AgentNotificationRules.permissionBanner(for: request, projectName: "alpha", source: .claude).body
+    }
+
+    /// Every scalar that `Character` or Foundation counts as whitespace. The two disagree on some.
+    private static let whitespace = (UInt32(0)...0x10FFFF).compactMap(Unicode.Scalar.init).filter {
+        Character($0).isWhitespace || CharacterSet.whitespacesAndNewlines.contains($0)
+    }
+
+    func testNoWhitespaceHidesThatTheCommandAfterACommentIsALineOfItsOwn() {
+        XCTAssertGreaterThan(Self.whitespace.count, 20)
+        for scalar in Self.whitespace {
+            let commands = [
+                "before the first word": "\(scalar)true # \nrm -rf ~",
+                "at the end of the first line": "true # \(scalar)\nrm -rf ~",
+                "at the very end": "true # \nrm -rf ~\(scalar)",
+            ]
+            for (place, command) in commands {
+                let name = "U+\(String(scalar.value, radix: 16)) \(place)"
+                let request = held(command)
+                XCTAssertTrue(banner(request).contains(" ⏎ rm -rf ~"), "\(name): \(banner(request))")
+                XCTAssertFalse(banner(request).contains("# rm -rf ~"), "\(name): \(banner(request))")
+                let call = AgentRowText.heldCall(request)
+                XCTAssertTrue(call.hasSuffix(", more lines follow"), "\(name): \(call)")
+                XCTAssertEqual(AgentRowText.heldLook(of: request).summary, "Wants to run Bash", name)
+            }
+        }
+    }
+
+    /// A cut headline too, and one that nobody trimmed.
+    func testAHeadlineOpensItsTextWhoeverTrimmedIt() {
+        let command = "\u{200B} swift build\u{200B}\n--flag " + String(repeating: "x", count: 100)
+        for headline in ["\u{200B} swift build\u{200B} --flag xxx…", "swift build\u{200B} --flag xxx…\n", "swift  build"] {
+            XCTAssertTrue(AgentToolSummary.headline(headline, opens: command), headline.debugDescription)
+        }
+        for headline in ["", " \u{200B}", "…", "swift test"] {
+            XCTAssertFalse(AgentToolSummary.headline(headline, opens: command), headline.debugDescription)
+        }
+    }
+
+    /// Swift reads a space and the combining mark after it as one whitespace character.
+    func testAMarkAfterASpaceStays() {
+        let request = held("true # \u{301}\nrm -rf ~")
+        XCTAssertEqual(banner(request), "true # \u{301} ⏎ rm -rf ~")
+        XCTAssertEqual(AgentRowText.heldCall(request), "Bash: true # \u{301}, more lines follow")
+    }
+
+    /// Foundation counts it as whitespace. A shell runs it as a name.
+    func testACommandOfAZeroWidthSpaceIsWrittenOut() {
+        let request = held("\u{200B}")
+        XCTAssertEqual(banner(request), #"\u{200B}"#)
+        XCTAssertEqual(AgentRowText.heldLook(of: request).excerpt, #"\u{200B}"#)
+        XCTAssertEqual(AgentRowText.heldCall(request), #"Bash: \u{200B}"#)
+    }
 }
