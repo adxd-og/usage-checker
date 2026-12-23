@@ -379,9 +379,11 @@ Next: [Widgets and floating window](#widgets-and-floating-window).
 - **Desktop widgets**: per-provider Small / Medium / Large (right-click →
   Edit Widget to pick the provider) and an "All providers" overview widget.
   A closed or signed-out provider's rows end with "Last known 14:05 · Not
-  running" instead of a reset, and a window that has reset since its number
+  running" instead of a reset (a window Claude Code's status line fed within
+  the hour keeps its countdown), and a window that has reset since its number
   was read says "reset 13:00". When Brioche has written nothing for an hour
-  (it quit, or the Mac slept), every number is dimmed and the widget is dated
+  (it quit, the Mac slept or its screen stayed locked), every number is
+  dimmed and the widget is dated
 - **Floating mini window**: always-on-top, dockable to a corner, shows
   the leading window as a ring plus how many agent sessions are running
 

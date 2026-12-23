@@ -32,7 +32,8 @@ struct WidgetService: Codable, Equatable, Sendable, Identifiable {
     /// still decodes. nil for subscription accounts.
     var spendLabel: String? = nil
     /// The provider stopped reporting and these are its last known numbers, so the
-    /// widget dims them like every other surface. A property default is not a
+    /// widget dims its figures, rings and bars (a window Claude Code fed within the hour
+    /// stays live). A property default is not a
     /// *decoding* default for a non-optional field — the synthesized `init(from:)`
     /// would throw `keyNotFound` on a file an older build wrote — so the decoder
     /// below is what actually makes an old snapshot readable.
