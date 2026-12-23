@@ -140,7 +140,7 @@ final class SettingsTabCopyVerificationTests: XCTestCase {
         XCTAssertEqual(IntegrationsSettingsCopy.codexNotifyTitle, "Notify for finished turns")
         XCTAssertEqual(
             IntegrationsSettingsCopy.claudeHooksCaption,
-            "Each event is read on this Mac and Brioche sends it to no server. A short activity line goes into its status file, and an agent that asks Brioche's MCP server receives it."
+            "Each event is read on this Mac and Brioche sends it to no server. The session's name and a short activity line go into its status file, and an agent that asks Brioche's MCP server receives them."
         )
         XCTAssertEqual(
             IntegrationsSettingsCopy.statusLineCaption,

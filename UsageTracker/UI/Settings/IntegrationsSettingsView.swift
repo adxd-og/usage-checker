@@ -12,13 +12,13 @@ enum IntegrationsSettingsCopy {
     static let mcpTitle = "MCP server"
     static let codexNotifyTitle = "Notify for finished turns"
 
-    static let claudeHooksCaption = "Each event is read on this Mac and Brioche sends it to no server. A short activity line goes into its status file, and an agent that asks Brioche's MCP server receives it."
+    static let claudeHooksCaption = "Each event is read on this Mac and Brioche sends it to no server. The session's name and a short activity line go into its status file, and an agent that asks Brioche's MCP server receives them."
     static let statusLineCaption = "Session window, reset time, today's cost in Claude Code's status bar."
     static let claudeMCPCaption = "Read-only: get_usage, get_agents, get_sessions."
     static let codexHooksCaption = "Trust once with /hooks inside Codex."
 
-    static let claudeHooksHelp = "Eight hooks in ~/.claude/settings.json hand each event, prompts and tool input included, to Brioche, which reads it on this Mac and sends it to no server. A short activity line per session goes into Brioche's status file, and an agent that asks Brioche's MCP server receives it. All but the permission hook are async, so Claude Code does not wait for them. Brioche rewrites the file with sorted keys and two-space indentation and keeps the original as settings.json.omelette-backup."
-    static let codexHooksHelp = "Seven hooks in ~/.codex/hooks.json hand each event, prompts and tool input included, to Brioche, which reads it on this Mac and sends it to no server. A short activity line per session goes into Brioche's status file, and an agent that asks Brioche's MCP server receives it. Allow / Deny work as Claude Code's do. Codex runs a hook only after you trust it once: type /hooks inside Codex."
+    static let claudeHooksHelp = "Eight hooks in ~/.claude/settings.json hand each event, prompts and tool input included, to Brioche, which reads it on this Mac and sends it to no server. Each session's name and a short activity line go into Brioche's status file, and an agent that asks Brioche's MCP server receives them. All but the permission hook are async, so Claude Code does not wait for them. Brioche rewrites the file with sorted keys and two-space indentation and keeps the original as settings.json.omelette-backup."
+    static let codexHooksHelp = "Seven hooks in ~/.codex/hooks.json hand each event, prompts and tool input included, to Brioche, which reads it on this Mac and sends it to no server. Each session's name and a short activity line go into Brioche's status file, and an agent that asks Brioche's MCP server receives them. Allow / Deny work as Claude Code's do. Codex runs a hook only after you trust it once: type /hooks inside Codex."
     static let codexNotifyHelp = "notify reports a finished turn, which the hooks do not cover. The line goes above the first [table] in ~/.codex/config.toml so it stays a top-level key."
     static var statusLineHelp: String { CommandLineSettingsText.statusLineCaption }
     static var claudeMCPHelp: String { CommandLineSettingsText.mcpCaption + "\n\n" + CommandLineSettingsText.mcpClaudeCaption }
