@@ -110,4 +110,57 @@ final class AgentRowHoldTests: XCTestCase {
         XCTAssertEqual(AgentsHistoryView.listScope(.claude), "claude")
         XCTAssertEqual(AgentsHistoryView.listScope(.codex), "codex")
     }
+
+    // MARK: Heights: a row may grow under the pointer, and does not shrink
+
+    func testARowKeepsItsSpaceUntilThePointerLeaves() {
+        var hold = AgentRowHold()
+        let live = [row("a"), row("b")]
+        XCTAssertNil(hold.floor("claude:a", scope: "all"), "nothing is held while the pointer is elsewhere")
+        hold.pointer(inside: true, live: live, scope: "all", heights: ["claude:a": 120, "claude:b": 54])
+        // Two seconds after Allow its block goes, and the row alone would be 54 pt.
+        hold.measured("claude:a", from: 120, to: 54)
+        XCTAssertEqual(hold.floor("claude:a", scope: "all"), 120)
+        hold.pointer(inside: false, live: live, scope: "all")
+        XCTAssertNil(hold.floor("claude:a", scope: "all"))
+    }
+
+    /// A new request is seen: its row grows, step by step as it is animated, and keeps that height.
+    func testARowGrowsUnderThePointerAndKeepsWhatItGrewTo() {
+        var hold = AgentRowHold()
+        hold.pointer(inside: true, live: [row("a")], scope: "all", heights: ["claude:a": 54])
+        hold.measured("claude:a", from: 54, to: 90)
+        hold.measured("claude:a", from: 90, to: 120)
+        XCTAssertEqual(hold.floor("claude:a", scope: "all"), 120)
+        hold.measured("claude:new", from: nil, to: 60)
+        XCTAssertEqual(hold.floor("claude:new", scope: "all"), 60, "a row that joined under the pointer too")
+    }
+
+    /// Opening and closing the text is the user's own act: the row goes back with it.
+    func testAClosedTextGivesItsSpaceBack() {
+        var hold = AgentRowHold()
+        hold.pointer(inside: true, live: [row("a")], scope: "all", heights: ["claude:a": 120])
+        hold.disclosed("claude:a", open: true)
+        hold.measured("claude:a", from: 120, to: 260)
+        XCTAssertEqual(hold.floor("claude:a", scope: "all"), 260)
+        hold.disclosed("claude:a", open: false)
+        hold.measured("claude:a", from: 260, to: 150)
+        XCTAssertEqual(hold.floor("claude:a", scope: "all"), 120)
+    }
+
+    func testATextOpenedBeforeThePointerCameClosesToo() {
+        var hold = AgentRowHold()
+        hold.pointer(inside: true, live: [row("a")], scope: "all", heights: ["claude:a": 260])
+        hold.disclosed("claude:a", open: false)
+        XCTAssertNil(hold.floor("claude:a", scope: "all"))
+    }
+
+    func testAnotherListStartsWithTheHeightsItHas() {
+        var hold = AgentRowHold()
+        hold.pointer(inside: true, live: [row("a"), row("b")], scope: "all", heights: ["claude:a": 120, "claude:b": 54])
+        XCTAssertNil(hold.floor("claude:a", scope: "codex"))
+        hold.changed(live: [row("b")], scope: "codex", heights: ["claude:b": 60])
+        XCTAssertNil(hold.floor("claude:a", scope: "codex"))
+        XCTAssertEqual(hold.floor("claude:b", scope: "codex"), 60)
+    }
 }

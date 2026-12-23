@@ -132,11 +132,14 @@ struct AgentsSection: View {
                 ForEach(Array(rows.enumerated()), id: \.element.id) { index, session in
                     if index > 0 { hairline }
                     row(session)
+                        // Under the pointer a row may grow and does not shrink (`AgentRowHold`).
+                        .frame(minHeight: hold.floor(session.id, scope: scope), alignment: .top)
                         // Each row's own height, for the popover's two-row floor (C4); the
                         // report goes out through `listGeometry` (R2).
                         .onGeometryChange(for: CGFloat.self) { proxy in
                             proxy.size.height
                         } action: { height in
+                            hold.measured(session.id, from: rowHeights[session.id], to: height)
                             rowHeights[session.id] = height
                         }
                 }
@@ -170,10 +173,10 @@ struct AgentsSection: View {
         .scrollDisabled(listHeight <= maxListHeight)
         // A scrolled row never paints past the card's corners.
         .clipShape(embedded ? AnyShape(Rectangle()) : AnyShape(OMCornerShape(Self.surface.corner)))
-        .onHover { inside in hold.pointer(inside: inside, live: liveRows, scope: scope) }
-        .onChange(of: liveRows) { _, live in hold.changed(live: live, scope: scope) }
+        .onHover { inside in hold.pointer(inside: inside, live: liveRows, scope: scope, heights: rowHeights) }
+        .onChange(of: liveRows) { _, live in hold.changed(live: live, scope: scope, heights: rowHeights) }
         // Another page can hold the very same rows: its order is frozen under its own name.
-        .onChange(of: scope) { _, scope in hold.changed(live: liveRows, scope: scope) }
+        .onChange(of: scope) { _, scope in hold.changed(live: liveRows, scope: scope, heights: rowHeights) }
         // The island closed under the pointer: it opens again in the live order.
         .onDisappear { hold = AgentRowHold() }
     }
@@ -201,6 +204,7 @@ struct AgentsSection: View {
             missedTab: traces.missedTabs.contains(session.id),
             onAllow: { Self.answer(session, .allow) },
             onDeny: { Self.answer(session, .deny) },
+            onDisclosure: { hold.disclosed(session.id, open: $0) },
             action: { Self.jump(to: session, onLanded: onJumpStarted?()) }
         )
         .opacity(Self.rowOpacity(session.state))

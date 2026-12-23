@@ -504,6 +504,8 @@ struct OMAgentRow: View {
     /// trailing closure would be matched against `onAllow` first.
     var onAllow: () -> Void = {}
     var onDeny: () -> Void = {}
+    /// Told when the user opens (true) or closes the full text.
+    var onDisclosure: (Bool) -> Void = { _ in }
     let action: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -608,7 +610,9 @@ struct OMAgentRow: View {
     /// session, and nothing about it is worth persisting.
     private var disclosure: some View {
         Button {
-            expanded.toggle()
+            let open = !expanded
+            expanded = open
+            onDisclosure(open)
         } label: {
             Image(systemName: "chevron.down")
                 .font(.system(size: 10, weight: .semibold))

@@ -31,6 +31,8 @@ struct AgentsLiveCard: View {
     /// The rows' order while the pointer is over them. The source filter can change under a pointer
     /// that has not moved (⌘1 to ⌘3), and every choice of it starts with the live order (`scope`).
     @State private var hold = AgentRowHold()
+    /// Each row's height as last laid out, by session id: what the row keeps under the pointer.
+    @State private var rowHeights: [String: CGFloat] = [:]
 
     /// Rows from both sources can mix here (the filter's All), so each wears its logo.
     nonisolated static let showsProviderIcon = true
@@ -102,11 +104,21 @@ struct AgentsLiveCard: View {
                 ForEach(Array(rows.enumerated()), id: \.element.id) { index, session in
                     if index > 0 { hairline }
                     row(session)
+                        // Under the pointer a row may grow and does not shrink (`AgentRowHold`).
+                        .frame(minHeight: hold.floor(session.id, scope: scope), alignment: .top)
+                        .onGeometryChange(for: CGFloat.self) { proxy in
+                            proxy.size.height
+                        } action: { height in
+                            hold.measured(session.id, from: rowHeights[session.id], to: height)
+                            rowHeights[session.id] = height
+                        }
                 }
             }
-            .onHover { inside in hold.pointer(inside: inside, live: live, scope: scope) }
-            .onChange(of: live) { _, live in hold.changed(live: live, scope: scope) }
-            .onChange(of: scope) { _, scope in hold.changed(live: live, scope: scope) }
+            .onHover { inside in hold.pointer(inside: inside, live: live, scope: scope, heights: rowHeights) }
+            .onChange(of: live) { _, live in hold.changed(live: live, scope: scope, heights: rowHeights) }
+            .onChange(of: scope) { _, scope in hold.changed(live: live, scope: scope, heights: rowHeights) }
+            // The heights of sessions that have gone are never read again.
+            .onChange(of: rows.map(\.id)) { _, ids in rowHeights = rowHeights.filter { ids.contains($0.key) } }
             .onDisappear { hold = AgentRowHold() }
         }
     }
@@ -131,6 +143,7 @@ struct AgentsLiveCard: View {
             missedTab: traces.missedTabs.contains(session.id),
             onAllow: { AgentsSection.answer(session, .allow) },
             onDeny: { AgentsSection.answer(session, .deny) },
+            onDisclosure: { hold.disclosed(session.id, open: $0) },
             action: { SessionActivator.jump(to: session) }
         )
         .padding(.vertical, AgentsLayout.liveRowOuterPadding)
