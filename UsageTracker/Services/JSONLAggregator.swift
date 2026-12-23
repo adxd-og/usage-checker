@@ -883,7 +883,15 @@ actor JSONLAggregator: CostLogAggregating {
     }
 
     func refresh() async {
-        loadCache()
+        refresh(now: Date())
+    }
+
+    /// `refresh()` as of `now`: one moment for every horizon a turn, a day, a chat, a transcript
+    /// or a chat's event is measured against, so nothing one step keeps is dropped by the next
+    /// (spec 2026-12-23 backlog closure § P5, item 8). The save throttle keeps the real clock:
+    /// it measures the time between two writes, not the log's.
+    func refresh(now: Date) {
+        loadCache(now: now)
         repriceGuessesIfTableChanged()
         // Runaway backstop: ~250 days of continuous uptime before this trips;
         // after a clear, only forked-session replays could double-count.
@@ -891,16 +899,16 @@ actor JSONLAggregator: CostLogAggregating {
             seenMessageIDs.removeAll()
             dirty = true
         }
-        scanAndIngest()
+        scanAndIngest(now: now)
         // Only the scan right after a bump rebuilds days and chats. Every later fold adds
         // to its day, the ones `pruneAndFold` makes on this very refresh included: a day
         // it reaches first has nothing but deleted transcripts behind its kept total.
         rebuiltDays = nil
         rebuiltChats = nil
         initialized = true
-        pruneAndFold()
+        pruneAndFold(now: now)
         saveIfDue()
-        startChatEventsReadBack()
+        startChatEventsReadBack(now: now)
     }
 
     /// A turn priced by a guess or by a provisional table (`CLITurn.pricedByFallback`) is
@@ -935,7 +943,12 @@ actor JSONLAggregator: CostLogAggregating {
     }
 
     func breakdown() -> CLIBreakdown {
-        let now = Date()
+        breakdown(now: Date())
+    }
+
+    /// `breakdown()` as of `now`: "today" is `now`'s day in this aggregator's calendar,
+    /// the same one the daily rows are binned in.
+    func breakdown(now: Date) -> CLIBreakdown {
         let startOfDay = calendar.startOfDay(for: now)
         let weekAgo = now.addingTimeInterval(-7 * 24 * 3600)
         let monthAgo = now.addingTimeInterval(-30 * 24 * 3600)
@@ -1307,8 +1320,8 @@ actor JSONLAggregator: CostLogAggregating {
     /// bytes, and the lines of one message id are written to the same transcript
     /// seconds apart. A forked chat replaying an old id in another file is still
     /// dropped, as it always was.
-    private func ingest(_ records: [ParsedRecord]) {
-        let recentCutoff = Date().addingTimeInterval(-recentWindow)
+    private func ingest(_ records: [ParsedRecord], now: Date) {
+        let recentCutoff = now.addingTimeInterval(-recentWindow)
         var pendingOld: [UInt64: CLITurn] = [:]
         // Arrival order, so a chat takes its old turns in the order the transcript wrote
         // them; dictionary order changes from one launch to the next.
@@ -1494,7 +1507,7 @@ actor JSONLAggregator: CostLogAggregating {
     /// Moves every turn older than `cutoff` out of `recentTurns`: into its day in
     /// `oldDays` and into its chat's folded tier. If anything moved, every chat's recent
     /// tier is rebuilt from the turns that are left, so each turn is in exactly one tier
-    /// (issue #13). `pruneAndFold` calls this with `Date() − recentWindow`; a test calls
+    /// (issue #13). `pruneAndFold` calls this with `now − recentWindow`; a test calls
     /// it with a cutoff of its own, so a fold needs no wait.
     func foldTurns(olderThan cutoff: Date) {
         guard recentTurns.contains(where: { $0.timestamp < cutoff }) else { return }
@@ -1514,11 +1527,11 @@ actor JSONLAggregator: CostLogAggregating {
         dirty = true
     }
 
-    private func pruneAndFold() {
-        foldTurns(olderThan: Date().addingTimeInterval(-recentWindow))
+    private func pruneAndFold(now: Date) {
+        foldTurns(olderThan: now.addingTimeInterval(-recentWindow))
         // A chat's compactions and prompts are kept as long as its turns. Each list is
         // oldest first, so its first entry says whether anything has aged out.
-        let eventCutoff = Date().addingTimeInterval(-recentWindow)
+        let eventCutoff = now.addingTimeInterval(-recentWindow)
         if chatCompactions.values.contains(where: { ($0.first ?? .distantFuture) < eventCutoff }) {
             chatCompactions = chatCompactions.compactMapValues { times in
                 let kept = times.filter { $0 >= eventCutoff }
@@ -1533,12 +1546,12 @@ actor JSONLAggregator: CostLogAggregating {
             }
             dirty = true
         }
-        let dayCutoff = dayStart(for: Date().addingTimeInterval(-dayRetention))
+        let dayCutoff = dayStart(for: now.addingTimeInterval(-dayRetention))
         if oldDays.keys.contains(where: { $0 < dayCutoff }) {
             oldDays = oldDays.filter { $0.key >= dayCutoff }
             dirty = true
         }
-        let sessionCutoff = dayStart(for: Date().addingTimeInterval(-sessionWindow))
+        let sessionCutoff = dayStart(for: now.addingTimeInterval(-sessionWindow))
         var sessionsChanged = false
         // A snapshot of the keys: the loop rewrites the dictionary it walks.
         for id in Array(sessionAggs.keys) {
@@ -1635,7 +1648,7 @@ actor JSONLAggregator: CostLogAggregating {
 
     // MARK: - File scanning
 
-    private func scanAndIngest() {
+    private func scanAndIngest(now: Date) {
         filesParsedInLastScan = 0
         guard let enumerator = FileManager.default.enumerator(
             at: rootURL,
@@ -1643,7 +1656,7 @@ actor JSONLAggregator: CostLogAggregating {
             options: [.skipsHiddenFiles]
         ) else { return }
 
-        let cutoff = Date().addingTimeInterval(-mtimeWindow)
+        let cutoff = now.addingTimeInterval(-mtimeWindow)
         var seenPaths = Set<String>()
 
         for case let url as URL in enumerator {
@@ -1689,7 +1702,7 @@ actor JSONLAggregator: CostLogAggregating {
             // scan used to buffer every turn from ~1 GB of logs (plus all the
             // JSONSerialization garbage) before deduping, spiking memory past 1 GB.
             autoreleasepool {
-                ingest(parseFile(at: url, from: start, size: size, mtime: mtime))
+                ingest(parseFile(at: url, from: start, size: size, mtime: mtime), now: now)
             }
         }
 
@@ -1764,21 +1777,21 @@ actor JSONLAggregator: CostLogAggregating {
     /// it does not wait. It reads events only: no turn is read twice, so the dedupe of
     /// message ids is not leaned on, nor emptied under it. What it owes stays owed, and
     /// saved, until it has been read.
-    private func startChatEventsReadBack() {
+    private func startChatEventsReadBack(now: Date) {
         guard !chatEventsToReadBack.isEmpty, chatEventsReadBack == nil else { return }
         let files = chatEventsToReadBack
-        let cutoff = Date().addingTimeInterval(-recentWindow)
+        let cutoff = now.addingTimeInterval(-recentWindow)
         chatEventsReadBack = Task.detached(priority: .utility) { [self] in
             let found = Self.chatEvents(inTranscripts: files, since: cutoff)
-            await self.keepReadBack(found)
+            await self.keepReadBack(found, since: cutoff)
         }
     }
 
     /// Adds what a read-back found to what the scans since have kept, each event once, and
     /// strikes the transcripts it finished from what is owed. One it could not open or
-    /// read stays owed, for a later launch.
-    private func keepReadBack(_ found: ReadBackChatEvents) {
-        let cutoff = Date().addingTimeInterval(-recentWindow)
+    /// read stays owed, for a later launch. `cutoff` is the horizon it was read for; an event
+    /// that crossed it meanwhile goes with the next refresh's prune.
+    private func keepReadBack(_ found: ReadBackChatEvents, since cutoff: Date) {
         for (chat, times) in found.compactions {
             for time in times where time >= cutoff {
                 chatCompactions[chat, default: []].insertKeepingOrder(time)
@@ -1871,7 +1884,7 @@ actor JSONLAggregator: CostLogAggregating {
     /// of `convertibleVersion` is converted and restored like a current one (see
     /// `cacheVersion` 8); one of `foldedDaysCarryOverVersions` keeps its day totals and
     /// chats and has the logs read again (`carryOver`).
-    private func loadCache() {
+    private func loadCache(now: Date) {
         guard !initialized, let cacheURL else { return }
         guard let data = try? Data(contentsOf: cacheURL) else { return }
         let snapshot: CostCacheSnapshot
@@ -1923,7 +1936,7 @@ actor JSONLAggregator: CostLogAggregating {
         // owed, less any transcript whose mark is gone with its file. No mark changes: no
         // turn is read again.
         if snapshot.compactions == nil || snapshot.prompts == nil {
-            let horizon = Self.markTime(Date().addingTimeInterval(-recentWindow))
+            let horizon = Self.markTime(now.addingTimeInterval(-recentWindow))
             for (path, mark) in fileMarks
             where mark.offset > 0 && mark.mtime >= horizon && !Self.isSubAgentTranscript(path) {
                 chatEventsToReadBack[path] = mark.offset
