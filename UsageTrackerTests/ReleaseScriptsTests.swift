@@ -128,6 +128,8 @@ final class ReleaseScriptsTests: XCTestCase {
         try Data().write(to: file)
         let locked = directory.appendingPathComponent("locked")
         try FileManager.default.createDirectory(at: locked, withIntermediateDirectories: true, attributes: [.posixPermissions: 0])
+        // tearDown cannot remove a folder nobody may enter.
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: locked.path) }
 
         for chosen in [missing.path, file.path, locked.path] {
             let run = try runScript("build_dmg.sh", environment: ["BRIOCHE_PACKAGES_ROOT": chosen])
