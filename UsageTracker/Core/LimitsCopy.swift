@@ -468,7 +468,7 @@ extension LimitsCopy {
         guard case .past = period, mode == .subscription else {
             return rankedTrailing(mode: mode, percent: percent)
         }
-        return "\(PercentDisplay.wholePercent(percent)) used"
+        return PercentDisplay.worded(percent, mode: .used)
     }
 
     /// In place of the rows when the period had no chat on this Mac.

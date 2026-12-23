@@ -7,8 +7,9 @@ import Foundation
 /// a surface that does its own subtraction is a surface that will disagree with the
 /// next one by a rounding step.
 ///
-/// Colours, status phrases, thresholds, pace alerts and notifications deliberately
-/// do **not** come through here — they stay on the used value. Red has to mean
+/// Colours, status phrases, thresholds and what fires a notification deliberately
+/// do **not** come through here — they stay on the used value (a banner's words do
+/// come through, `worded`). Red has to mean
 /// "nearly out" in both modes: a ring showing "5% left" is the same emergency as
 /// one showing "95% used", and inverting the colour with the number would turn the
 /// alarm green at exactly the wrong moment.
@@ -89,6 +90,13 @@ enum PercentDisplay {
     static func percentPhrase(_ used: Double, mode: Mode) -> String {
         guard mode == .remaining else { return wholePercent(used) }
         return "\(percentText(used, mode: mode)) \(suffix(mode: mode))"
+    }
+
+    /// "42% used" / "58% left": the word in both directions, for a sentence read away from the
+    /// app and for a figure that is a setting — a notification, a threshold.
+    static func worded(_ used: Double, mode: Mode) -> String {
+        guard mode == .remaining else { return "\(wholePercent(used)) \(suffix(mode: mode))" }
+        return percentPhrase(used, mode: mode)
     }
 
     /// "42 percent used" / "58 percent left". VoiceOver reads words, never glyphs,

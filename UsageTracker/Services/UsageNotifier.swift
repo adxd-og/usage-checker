@@ -118,8 +118,14 @@ final class UsageNotifier: NSObject {
                     case .fire(let level):
                         let critical = level >= thresholdHigh
                         fire(
-                            title: Self.thresholdTitle(service: service.displayName, window: bucket.label, level: level),
-                            body: Self.thresholdBody(percent: bucket.clampedPercent, resetsAt: bucket.resetsAt, now: now),
+                            title: Self.thresholdTitle(
+                                service: service.displayName, window: bucket.label, level: level,
+                                mode: SettingsStore.shared.percentMode
+                            ),
+                            body: Self.thresholdBody(
+                                percent: bucket.clampedPercent, resetsAt: bucket.resetsAt,
+                                mode: SettingsStore.shared.percentMode, now: now
+                            ),
                             critical: critical
                         )
                         rememberFired(level, for: key)
@@ -238,7 +244,7 @@ final class UsageNotifier: NSObject {
                         key: "reset:\(key)",
                         window: bucket.resetsAt,
                         title: Self.aboutToResetTitle(service: service.displayName, window: bucket.label, untilReset: untilReset),
-                        body: Self.aboutToResetBody(percent: percent)
+                        body: Self.aboutToResetBody(percent: percent, mode: SettingsStore.shared.percentMode)
                     )
                 case .burningFast(let secondsToLimit):
                     fireOncePerWindow(
@@ -275,15 +281,22 @@ final class UsageNotifier: NSObject {
 
     // MARK: - The limit banners' words
 
-    /// "Claude — All models at 80%+".
-    nonisolated static func thresholdTitle(service: String, window: String, level: Int) -> String {
-        "\(service) — \(window) at \(PercentDisplay.wholePercent(Double(level)))+"
+    // Every percent here counts the way the user set the app to (spec 2026-12-23 UX pass § U2,
+    // O7): a banner is read with no ring beside it.
+
+    /// "Claude — All models at 80% used" / "… at 20% left": the warning that was crossed.
+    nonisolated static func thresholdTitle(
+        service: String, window: String, level: Int, mode: PercentDisplay.Mode
+    ) -> String {
+        "\(service) — \(window) at \(PercentDisplay.worded(Double(level), mode: mode))"
     }
 
-    /// "Currently 82%. Resets in 1h 10m." A window with no reset says nothing about one.
-    nonisolated static func thresholdBody(percent: Double, resetsAt: Date, now: Date) -> String {
+    /// "Currently 82% used. Resets in 1h 10m." A window with no reset says nothing about one.
+    nonisolated static func thresholdBody(
+        percent: Double, resetsAt: Date, mode: PercentDisplay.Mode, now: Date
+    ) -> String {
         let reset = ResetCopy.relative(resetsAt: resetsAt, now: now).map { " Resets \($0)." } ?? ""
-        return "Currently \(PercentDisplay.wholePercent(percent)).\(reset)"
+        return "Currently \(PercentDisplay.worded(percent, mode: mode)).\(reset)"
     }
 
     /// "Claude — Current session resets in 12m".
@@ -291,12 +304,12 @@ final class UsageNotifier: NSObject {
         "\(service) — \(window) resets in \(DurationCopy.compact(untilReset))"
     }
 
-    nonisolated static func aboutToResetBody(percent: Double) -> String {
-        "Currently \(PercentDisplay.wholePercent(percent)). It's about to start over."
+    nonisolated static func aboutToResetBody(percent: Double, mode: PercentDisplay.Mode) -> String {
+        "Currently \(PercentDisplay.worded(percent, mode: mode)). It's about to start over."
     }
 
     nonisolated static func burningFastBody(secondsToLimit: TimeInterval, untilReset: TimeInterval) -> String {
-        "At this pace you'll hit 100% in about \(DurationCopy.compact(secondsToLimit)), "
+        "At this pace you'll reach the limit in about \(DurationCopy.compact(secondsToLimit)), "
             + "and it doesn't reset for another \(DurationCopy.compact(untilReset))."
     }
 

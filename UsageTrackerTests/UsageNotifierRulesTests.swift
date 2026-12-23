@@ -199,23 +199,44 @@ final class UsageNotifierLimitWordsTests: XCTestCase {
     private let now = Date(timeIntervalSince1970: 1_798_034_700)
 
     func testACrossedThresholdNamesTheLimitTheLevelAndTheReset() {
-        XCTAssertEqual(UsageNotifier.thresholdTitle(service: "Claude", window: "All models", level: 80), "Claude — All models at 80%+")
         XCTAssertEqual(
-            UsageNotifier.thresholdBody(percent: 81.6, resetsAt: now.addingTimeInterval(70 * 60), now: now),
-            "Currently 82%. Resets in 1h 10m."
+            UsageNotifier.thresholdTitle(service: "Claude", window: "All models", level: 80, mode: .used),
+            "Claude — All models at 80% used"
         )
         XCTAssertEqual(
-            UsageNotifier.thresholdBody(percent: 81.6, resetsAt: now.addingTimeInterval(3 * 86_400), now: now),
-            "Currently 82%. Resets in 3d."
+            UsageNotifier.thresholdBody(percent: 81.6, resetsAt: now.addingTimeInterval(70 * 60), mode: .used, now: now),
+            "Currently 82% used. Resets in 1h 10m."
         )
         XCTAssertEqual(
-            UsageNotifier.thresholdBody(percent: 81.6, resetsAt: now.addingTimeInterval(30), now: now),
-            "Currently 82%. Resets in 1m."
+            UsageNotifier.thresholdBody(percent: 81.6, resetsAt: now.addingTimeInterval(3 * 86_400), mode: .used, now: now),
+            "Currently 82% used. Resets in 3d."
+        )
+        XCTAssertEqual(
+            UsageNotifier.thresholdBody(percent: 81.6, resetsAt: now.addingTimeInterval(30), mode: .used, now: now),
+            "Currently 82% used. Resets in 1m."
+        )
+    }
+
+    /// Spec 2026-12-23 UX pass § U2, O7 and S13: "Currently 82%" read as 82 % left to somebody who
+    /// counts down. The level is the setting's, turned the same way.
+    func testABannerCountsDownWhenTheAppDoes() {
+        XCTAssertEqual(
+            UsageNotifier.thresholdTitle(service: "Claude", window: "All models", level: 80, mode: .remaining),
+            "Claude — All models at 20% left"
+        )
+        XCTAssertEqual(
+            UsageNotifier.thresholdBody(percent: 81.6, resetsAt: now.addingTimeInterval(70 * 60), mode: .remaining, now: now),
+            "Currently 18% left. Resets in 1h 10m."
+        )
+        XCTAssertEqual(
+            UsageNotifier.aboutToResetBody(percent: 91.4, mode: .remaining), "Currently 9% left. It's about to start over."
         )
     }
 
     func testAWindowWithNoResetSaysNothingAboutOne() {
-        XCTAssertEqual(UsageNotifier.thresholdBody(percent: 95, resetsAt: .distantFuture, now: now), "Currently 95%.")
+        XCTAssertEqual(
+            UsageNotifier.thresholdBody(percent: 95, resetsAt: .distantFuture, mode: .used, now: now), "Currently 95% used."
+        )
     }
 
     func testAWindowAboutToStartOverSaysWhen() {
@@ -223,17 +244,19 @@ final class UsageNotifierLimitWordsTests: XCTestCase {
             UsageNotifier.aboutToResetTitle(service: "Claude", window: "Current session", untilReset: 12 * 60 + 30),
             "Claude — Current session resets in 12m"
         )
-        XCTAssertEqual(UsageNotifier.aboutToResetBody(percent: 91.4), "Currently 91%. It's about to start over.")
+        XCTAssertEqual(
+            UsageNotifier.aboutToResetBody(percent: 91.4, mode: .used), "Currently 91% used. It's about to start over."
+        )
     }
 
     func testAFastWindowSaysBothLengths() {
         XCTAssertEqual(
             UsageNotifier.burningFastBody(secondsToLimit: 35 * 60, untilReset: 2 * 3_600),
-            "At this pace you'll hit 100% in about 35m, and it doesn't reset for another 2h."
+            "At this pace you'll reach the limit in about 35m, and it doesn't reset for another 2h."
         )
         XCTAssertEqual(
             UsageNotifier.burningFastBody(secondsToLimit: 20, untilReset: 4 * 3_600 + 5 * 60),
-            "At this pace you'll hit 100% in about 1m, and it doesn't reset for another 4h 5m."
+            "At this pace you'll reach the limit in about 1m, and it doesn't reset for another 4h 5m."
         )
     }
 }
