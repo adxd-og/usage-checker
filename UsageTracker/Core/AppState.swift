@@ -116,7 +116,7 @@ final class AppState: ObservableObject {
         observeAgentSessions()
         // CPU and memory per live session with a tty (spec 2026-11-19 agent resources
         // § Sampling): the monitor follows the session list and samples off the main actor.
-        AgentResourceMonitor.shared.follow(AgentSessionStore.shared.$sessions)
+        AgentResourceMonitor.shared.follow(AgentSessionStore.shared)
         observeAgentResources()
         seedFromLastKnown()
         removeLegacyClaudeTokenCopy()

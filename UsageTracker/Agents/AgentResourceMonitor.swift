@@ -24,7 +24,8 @@ final class AgentResourceMonitor: ObservableObject {
     private(set) var byTTY: [String: AgentResourceRules.Figures] = [:]
     /// The figures each live session shows, by session id (`AgentResourceRules.bySession`): its
     /// tty's, for the most recently active session on that tty only, and only while the tree is
-    /// its own. Follows the session list at once, between samples too.
+    /// its own. Follows the session list at once, between samples too; an event the store did not
+    /// publish counts from the next sample.
     @Published private(set) var bySession: [String: AgentResourceRules.Figures] = [:]
 
     private let sampler: AgentResourceSampler
@@ -43,6 +44,9 @@ final class AgentResourceMonitor: ObservableObject {
     /// cancels the loop it replaces first, so two loops never sample side by side.
     private var loop: Task<Void, Never>?
     private var sessionsObserver: AnyCancellable?
+    /// The rows with the time each was last heard from, to the event. The store does not publish
+    /// for an event that changes no row, so it is asked again at every decision (`follow`).
+    private var exactTimes: @MainActor ([AgentSession]) -> [AgentSession] = { $0 }
 
     /// Everything that touches the machine or the clock comes in; the app's are the defaults.
     /// `sleep` has to return when its task is cancelled, as `Task.sleep` does: that is how a
@@ -69,9 +73,19 @@ final class AgentResourceMonitor: ObservableObject {
     /// Somebody can see the figures: a surface is open and the screen is not locked over it.
     private var isWatched: Bool { !isSuspended && watchers.values.contains { !$0.isEmpty } }
 
-    /// Follows the session list. `@Published` sends the new list before the store holds it, so
-    /// the sent list is the one read.
-    func follow(_ sessions: Published<[AgentSession]>.Publisher) {
+    /// Follows the store: its session list, and the times it keeps to itself.
+    func follow(_ store: AgentSessionStore) {
+        follow(store.$sessions, exactTimes: store.withExactTimes)
+    }
+
+    /// Follows a session list. `@Published` sends the new list before the store holds it, so
+    /// the sent list is the one read. `exactTimes` puts into it when each session was last heard
+    /// from; without one the list's own times are taken as exact.
+    func follow(
+        _ sessions: Published<[AgentSession]>.Publisher,
+        exactTimes: @escaping @MainActor ([AgentSession]) -> [AgentSession] = { $0 }
+    ) {
+        self.exactTimes = exactTimes
         sessionsObserver = sessions.sink { [weak self] sessions in
             MainActor.assumeIsolated { self?.update(sessions: sessions) }
         }
@@ -150,7 +164,7 @@ final class AgentResourceMonitor: ObservableObject {
     }
 
     private func refreshBySession() {
-        let shown = AgentResourceRules.bySession(sessions, byTTY: byTTY)
+        let shown = AgentResourceRules.bySession(exactTimes(sessions), byTTY: byTTY)
         if shown != bySession { bySession = shown }
     }
 }

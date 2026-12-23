@@ -193,11 +193,12 @@ extension AgentResourceRules {
     /// Which live session shows each tty's figures (§ Which processes), by session id: of the
     /// sessions sharing a tty, the most recently active — the latest `lastEventAt`, the store's
     /// clock at its last hook event (or the scan's, for a scanned row); on a tie the smaller id,
-    /// as the store's display order breaks it. A `claude` that ended without `SessionEnd` stays
-    /// live while its tab is open, and the new one in that tab must not count the same tree
-    /// twice. Read over the whole live list, never a filtered one, so a provider tab or a source
-    /// filter cannot hand the figures back to the old session. A session without a tty, or not
-    /// the most recent on its tty, is absent.
+    /// as the store's display order breaks it. The rows come with that time to the event
+    /// (`AgentSessionStore.withExactTimes`): a published one's is as old as its last publish. A
+    /// `claude` that ended without `SessionEnd` stays live while its tab is open, and the new one
+    /// in that tab must not count the same tree twice. Read over the whole live list, never a
+    /// filtered one, so a provider tab or a source filter cannot hand the figures back to the old
+    /// session. A session without a tty, or not the most recent on its tty, is absent.
     static func owners(of sessions: [AgentSession]) -> [String: String] {
         var newest: [String: AgentSession] = [:]
         for session in sessions {

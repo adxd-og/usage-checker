@@ -24,7 +24,8 @@ final class AgentSessionStore: ObservableObject {
     private(set) var lastEventAt: Date?
 
     /// When each row was last heard from, to the event. A row carries the time as of the last
-    /// publish; the order, staleness and the history's `endedAt` read this one.
+    /// publish; the order, staleness, the history's `endedAt` and the owner of a shared terminal
+    /// (`withExactTimes`) read this one.
     private var heardAt: [String: Date] = [:]
 
     /// How many sessions have left a record in the history since launch, counted before the list
@@ -484,6 +485,10 @@ final class AgentSessionStore: ObservableObject {
         heardAt = heardAt.filter { ids.contains($0.key) }
         sessions = rows.map(heard).sorted(by: Self.displayOrder)
     }
+
+    /// `rows` with the exact time each was last heard from, for a reader that compares them:
+    /// `AgentResourceMonitor` decides by it whose a shared terminal is.
+    func withExactTimes(_ rows: [AgentSession]) -> [AgentSession] { rows.map(heard) }
 
     private func heard(_ row: AgentSession) -> AgentSession {
         guard let at = heardAt[row.id] else { return row }
