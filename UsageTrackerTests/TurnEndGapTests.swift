@@ -91,7 +91,6 @@ final class TurnEndGapTests: XCTestCase {
     /// The eight events of 4.4.0 with the failed turn and the three limit notices beside them,
     /// written out by hand: what Claude Code 2.1.78 and later may be given.
     func testSettingsWithTheNewerHooksKeepAllowAndDeny() throws {
-        XCTExpectFailure("one event more than the template reads as an older build's")
         let helper = "/Users/tester/Library/Application Support/UsageTracker/bin/omelette-hook"
         let quiet: [String: Any] = ["type": "command", "command": "'\(helper)'", "async": true]
         let waits: [String: Any] = ["type": "command", "command": "'\(helper)'", "timeout": 150]

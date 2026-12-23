@@ -99,7 +99,7 @@ final class PermissionBroker: ObservableObject {
     }
 
     /// The production feature flag: the switch is on *and* at least one agent's
-    /// hooks are exactly this build's template. A hold only makes sense if the
+    /// hooks are exactly one of this build's sets. A hold only makes sense if the
     /// `PermissionRequest` hook is registered with the 150 s cap; an install from 2.1
     /// (`timeout: 5`, which reads `.outdated`) has the agent kill the helper after
     /// five seconds, and a five-second Allow/Deny banner that vanishes on its own is
