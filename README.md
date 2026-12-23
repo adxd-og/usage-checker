@@ -218,9 +218,10 @@ sessions you already have running.
   command runs outside the sandbox or in the background. Held for two minutes,
   with the time left beside the buttons, then released untouched to the
   terminal if you don't answer; when the terminal is already in front, the CLI
-  just asks there. Right after a request appears or the list moves, the two
-  buttons wait half a second, so a click can't land on a request you haven't
-  read
+  just asks there. Right after a request appears, or a row above it comes,
+  goes or changes height, the row's two buttons wait half a second, so a click
+  meant for what stood there a moment ago answers nothing (scrolling the list
+  and the banner's own buttons are not covered)
 - **Hooks for both CLIs**: eight Claude Code hooks in
   `~/.claude/settings.json`, seven Codex hooks in `~/.codex/hooks.json`,
   installed with one click (to see the exact text first, right-click the row in
@@ -235,8 +236,8 @@ sessions you already have running.
   Ghostty, Warp, kitty, Alacritty, WezTerm, VS Code, VS Code Insiders, Cursor
   and Windsurf all come to the front. When the terminal is gone or isn't known,
   the project folder opens in Finder and the row says so. When cmux comes
-  forward without selecting the tab, the row says it once, and its tooltip after
-  that
+  forward without selecting the tab, the island's row says it once per launch
+  (a row in the Dashboard says it each time), and its tooltip after that
 
 Finished chats live in the dashboard's [History tab](#dashboard); the
 Agents tab shows the same live rows full width.
