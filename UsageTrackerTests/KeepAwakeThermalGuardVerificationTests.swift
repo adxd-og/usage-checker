@@ -784,11 +784,13 @@ final class KeepAwakeThermalGuardWireVerificationTests: XCTestCase {
         }
     }
 
-    /// A reply whose `state` or `failure` cannot be read is still no reply, whatever else it carries.
-    func testAReplyWhoseStateOrFailureIsUnreadableStillFailsWhateverElseItCarries() {
+    /// A reply whose `state` cannot be read is still no reply, whatever else it carries. One whose
+    /// `failure` cannot be read keeps its state since the backlog closure (spec 2026-12-23, P2 K1;
+    /// `KeepAwakeStateTests`).
+    func testAReplyWhoseStateIsUnreadableStillFailsWhateverElseItCarries() {
         for json in [
             #"{"state":{"paused":{}},"thermal":"fair","thermalGuard":true}"#,
-            #"{"state":{"idle":{}},"failure":{"melted":{}},"thermal":"fair","thermalGuard":true}"#,
+            #"{"state":{"paused":{}},"failure":{"melted":{}},"thermal":"fair","thermalGuard":true}"#,
             #"{"thermal":"fair","thermalGuard":true}"#,
             #"{"state":null,"thermalGuard":true}"#,
         ] {

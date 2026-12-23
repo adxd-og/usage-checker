@@ -76,6 +76,28 @@ final class KeepAwakeStateTests: XCTestCase {
         }
     }
 
+    /// Spec 2026-12-23 backlog closure, P2 K1: a failure a later helper invented, or a damaged
+    /// one, does not cost the app the state beside it. The app shows both and asks again.
+    func testAReplyWhoseFailureCannotBeReadKeepsItsState() {
+        let state = KeepAwakeState.armed(deadline: t0 + 7_200, floorEnabled: true)
+        let json = #""state":{"armed":{"deadline":1793007200,"floorEnabled":true}},"thermal":"fair","thermalGuard":true"#
+        for failure in [
+            #"{"melted":{}}"#, #"{"commandFailed":{"command":"pmset"}}"#, #"{"flagStillSet":{},"notSigned":{}}"#,
+            "{}", "7", #""melted""#, "[]",
+        ] {
+            XCTAssertEqual(
+                KeepAwakeCoding.decode(KeepAwakeReply.self, from: Data(#"{"failure":\#(failure),\#(json)}"#.utf8)),
+                KeepAwakeReply(state: state, failure: .unreadableReply, thermal: .fair, thermalGuard: true),
+                failure
+            )
+        }
+        XCTAssertEqual(
+            KeepAwakeCoding.decode(KeepAwakeReply.self, from: Data(#"{"failure":null,\#(json)}"#.utf8)),
+            KeepAwakeReply(state: state, failure: nil, thermal: .fair, thermalGuard: true),
+            "null is no failure"
+        )
+    }
+
     func testOnlyAnArmedStateHasADeadline() {
         XCTAssertTrue(KeepAwakeState.armed(deadline: t0, floorEnabled: true).isArmed)
         XCTAssertEqual(KeepAwakeState.armed(deadline: t0, floorEnabled: true).deadline, t0)
