@@ -188,11 +188,14 @@ final class AgentSessionStore: ObservableObject {
 
         switch event.kind {
         case .sessionStart:
-            // A new start waits for no Enter. Any other reason stands until the next prompt.
-            if session.turnEnd?.reason == .limitBack { Self.setTurnEnd(nil, on: &session, now: now) }
+            // What the session waited for can be over with the process it waited in.
+            let endsTheWait = session.turnEnd.map {
+                TurnEndRules.startEnds($0.reason, source: event.startSource)
+            } ?? false
+            if endsTheWait { Self.setTurnEnd(nil, on: &session, now: now) }
             // A prompt can overtake its own start, and a compaction sends one in the middle of a
             // turn: the agent works on.
-            if !Self.aHookSaidWorking(existing) { transition(&session, to: .idle, now: now) }
+            if endsTheWait || !Self.aHookSaidWorking(existing) { transition(&session, to: .idle, now: now) }
         case .promptSubmitted:
             session.turns += 1
             session.activity = nil
@@ -234,15 +237,24 @@ final class AgentSessionStore: ObservableObject {
             // the same wait said again, so a session that is asking something stays
             // in `needsYou` — going idle would withdraw the banner and hide the row
             // while the terminal still has the prompt up. A reason is not over either: the row goes
-            // on to say why it is idle, or waits for an Enter nobody has pressed.
+            // on to say why it is idle, or waits for an Enter nobody has pressed. A wait for
+            // background agents is: Claude Code sends the notice only while none of them runs.
+            if session.turnEnd?.reason == .background { Self.setTurnEnd(nil, on: &session, now: now) }
             if session.attention == nil, session.turnEnd == nil {
                 transition(&session, to: .idle, now: now)
             }
         case .stop, .codexTurnComplete:
             session.hasFinishedATurn = true
             session.attention = nil
-            Self.setTurnEnd(nil, on: &session, now: now)
-            transition(&session, to: .done, now: now)
+            if TurnEndRules.holdsFinished(tasks: event.backgroundTasks) {
+                // Claude Code goes on when they end: "finished" is for the Stop after that.
+                let agents = TurnEndRules.backgroundAgents(in: event.backgroundTasks)
+                transition(&session, to: .working, now: now)
+                Self.setTurnEnd(AgentTurnEnd(reason: .background, agents: agents), on: &session, now: now)
+            } else {
+                Self.setTurnEnd(nil, on: &session, now: now)
+                transition(&session, to: .done, now: now)
+            }
         case .turnFailed:
             // Over as surely as after a Stop, for the count of turns too.
             session.hasFinishedATurn = true

@@ -40,6 +40,18 @@ enum TurnEndRules {
         (source ?? "user") == "user" && reason != "rewind"
     }
 
+    /// Whether a session start ends what its row waits for. No new start waits for an old Enter, and
+    /// agents die with their process: a start that says the process or the conversation is new ends
+    /// a wait for them. `compact` comes in the middle of both, and a word not known here, or none,
+    /// proves nothing. What stopped a turn stands until the next prompt.
+    static func startEnds(_ reason: TurnEndReason, source: String?) -> Bool {
+        switch reason {
+        case .limitBack: return true
+        case .background: return ["startup", "resume", "clear"].contains(source)
+        case .limit, .error, .interrupted: return false
+        }
+    }
+
     /// Hooks are async: a tool event the helper stamped before the event that ended the turn can
     /// still arrive after it.
     static func isLate(eventAt: Date, endedAt: Date?) -> Bool {

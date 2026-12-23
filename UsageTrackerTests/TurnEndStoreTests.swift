@@ -263,4 +263,108 @@ final class TurnEndStoreTests: XCTestCase {
         XCTAssertNil(try row(store).turnEnd)
         XCTAssertEqual(told, 0)
     }
+
+    // MARK: Background agents
+
+    func testATurnWithBackgroundAgentsLeftWaitsForThem() throws {
+        let store = makeStore()
+        var finished = 0
+        store.onDone = { _ in finished += 1 }
+        send(.promptSubmitted, at: 1, to: store)
+        send(.stop, at: 10, tasks: ["subagent": 1, "workflow": 1, "shell": 1], to: store)
+        XCTAssertEqual(try row(store).state, .working)
+        XCTAssertEqual(try row(store).turnEnd, AgentTurnEnd(reason: .background, agents: 2))
+        XCTAssertEqual(try row(store).stateSince, at(10), "it waits since the turn ended")
+        XCTAssertEqual(finished, 0)
+    }
+
+    func testTheStopWithoutThemFinishesTheTurn() throws {
+        let store = makeStore()
+        var finished = 0
+        store.onDone = { _ in finished += 1 }
+        send(.promptSubmitted, at: 1, to: store)
+        send(.stop, at: 10, tasks: ["subagent": 1], to: store)
+        send(.stop, at: 90, to: store)
+        XCTAssertEqual(try row(store).state, .done)
+        XCTAssertNil(try row(store).turnEnd)
+        XCTAssertEqual(finished, 1)
+    }
+
+    func testAShellOrAMonitorLeftRunningIsAFinishedTurn() throws {
+        let store = makeStore()
+        send(.promptSubmitted, at: 1, to: store)
+        send(.stop, at: 10, tasks: ["shell": 2, "monitor": 1], to: store)
+        XCTAssertEqual(try row(store).state, .done)
+        XCTAssertNil(try row(store).turnEnd)
+    }
+
+    /// Claude Code sends the idle notice only while no background agent runs.
+    func testTheIdleNoticeEndsTheWaitWithoutABanner() throws {
+        let store = makeStore()
+        var finished = 0
+        store.onDone = { _ in finished += 1 }
+        send(.promptSubmitted, at: 1, to: store)
+        send(.stop, at: 10, tasks: ["subagent": 1], to: store)
+        send(.notificationIdle, at: 70, to: store)
+        XCTAssertEqual(try row(store).state, .idle)
+        XCTAssertNil(try row(store).turnEnd)
+        XCTAssertEqual(try row(store).stateSince, at(70))
+        XCTAssertEqual(finished, 0)
+    }
+
+    /// The agents of a wait die with their process. A compaction starts none.
+    func testAStartThatSaysTheProcessIsNewEndsTheWait() throws {
+        let starts: [(String?, AgentState)] = [
+            ("startup", .idle), ("resume", .idle), ("clear", .idle),
+            ("compact", .working), ("fork", .working), ("a word of a later version", .working), (nil, .working),
+        ]
+        for (source, state) in starts {
+            let store = makeStore()
+            send(.promptSubmitted, at: 1, to: store)
+            send(.stop, at: 10, tasks: ["subagent": 1], to: store)
+            send(.sessionStart, at: 80, start: source, to: store)
+            XCTAssertEqual(try row(store).state, state, source ?? "no source")
+            XCTAssertEqual(try row(store).turnEnd?.reason, state == .idle ? nil : .background, source ?? "no source")
+        }
+    }
+
+    /// A real session's six events in the order they came (`CapturedTurn.withAgent`): what the agent
+    /// answered comes back as a prompt, which ends the wait, and the `Stop` after it the turn.
+    func testASessionThatLeftAnAgentRunningFinishesOnceAfterItsReport() throws {
+        let store = makeStore()
+        var finished = 0
+        store.onDone = { _ in finished += 1 }
+        var states: [AgentState] = []
+        var waitsFor: [Int?] = []
+        for (step, payload) in CapturedTurn.withAgent.enumerated() {
+            let moment = at(TimeInterval(step))
+            let line = AgentFixture.envelope(payload: payload, receivedAt: moment.timeIntervalSince1970)
+            store.apply(try AgentEventDecoder.decode(line), now: moment)
+            states.append(try row(store).state)
+            waitsFor.append(try row(store).turnEnd?.agents)
+        }
+        XCTAssertEqual(states, [.idle, .working, .working, .working, .working, .done])
+        XCTAssertEqual(waitsFor, [nil, nil, 1, 1, nil, nil])
+        XCTAssertEqual(finished, 1)
+    }
+
+    func testAnotherCountIsTheSameWait() throws {
+        let store = makeStore()
+        send(.promptSubmitted, at: 1, to: store)
+        send(.stop, at: 10, tasks: ["subagent": 2], to: store)
+        send(.stop, at: 90, tasks: ["subagent": 1], to: store)
+        XCTAssertEqual(try row(store).turnEnd?.agents, 1)
+        XCTAssertEqual(try row(store).stateSince, at(10))
+    }
+
+    /// Hooks are async: a tool call can overtake the prompt that brings an agent's report.
+    func testAToolCallAfterTheWaitIsWork() throws {
+        let store = makeStore()
+        send(.promptSubmitted, at: 1, to: store)
+        send(.stop, at: 10, tasks: ["subagent": 1], to: store)
+        send(.toolStarted, at: 90, tool: "Bash", to: store)
+        XCTAssertEqual(try row(store).state, .working)
+        XCTAssertNil(try row(store).turnEnd)
+        XCTAssertEqual(try row(store).stateSince, at(90))
+    }
 }

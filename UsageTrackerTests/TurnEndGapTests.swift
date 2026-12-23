@@ -67,7 +67,6 @@ final class TurnEndGapTests: XCTestCase {
     }
 
     func testATurnWithABackgroundAgentLeftIsNotFinished() throws {
-        XCTExpectFailure("the background tasks of a Stop are not read")
         let store = makeStore()
         var finished = 0
         store.onDone = { _ in finished += 1 }
