@@ -49,6 +49,9 @@ final class NotificationsSettingsCopyTests: XCTestCase {
             note(23), SettingsCaption(text: "Quiet hours cover the rest of the day, so it never arrives.", token: .warning)
         )
         XCTAssertNil(note(23, enabled: false))
+        for stored in [30, -3] {
+            XCTAssertNil(note(UsageNotifier.summaryHour(stored: stored), enabled: false), "quiet hours are off: \(stored)")
+        }
     }
 
     /// Spec 2026-12-23 UX pass § U2, O12.

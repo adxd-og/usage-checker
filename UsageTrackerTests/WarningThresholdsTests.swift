@@ -44,6 +44,30 @@ final class WarningThresholdsTests: XCTestCase {
         XCTAssertEqual(WarningThresholds.first(stored: 90, final: 91), 90, "left as stored, the first would have jumped")
     }
 
+    /// The steppers stay inside the bounds; `defaults write` does not. A final warning at 1 would call
+    /// every window "almost at the limit", and one at 100000 would never come.
+    func testAStoredFinalWarningIsReadIntoItsBounds() {
+        for (stored, read) in [(-5, 80), (1, 80), (79, 80), (80, 80), (81, 81), (95, 95), (98, 98), (99, 99), (100, 99), (100_000, 99)] {
+            XCTAssertEqual(WarningThresholds.final(stored: stored), read, "stored \(stored)")
+        }
+    }
+
+    func testAStoredFirstWarningIsReadIntoItsBoundsAndBelowTheFinalOne() {
+        for (stored, read) in [(-5, 50), (49, 50), (50, 50), (51, 51), (83, 83), (89, 89), (90, 90), (91, 90), (100_000, 90)] {
+            XCTAssertEqual(WarningThresholds.first(stored: stored, final: 95), read, "stored \(stored)")
+        }
+        XCTAssertEqual(WarningThresholds.first(stored: 80, final: 1), 75, "the final one in force is 80")
+        XCTAssertEqual(WarningThresholds.first(stored: 90, final: 100_000), 90)
+        for stored in [-5, 1, 50, 80, 90, 100_000] {
+            for final in [-5, 1, 80, 85, 99, 100_000] {
+                XCTAssertLessThan(
+                    WarningThresholds.first(stored: stored, final: final), WarningThresholds.final(stored: final),
+                    "\(stored) and \(final)"
+                )
+            }
+        }
+    }
+
     /// The numbers come from the preferences, which `defaults write` reaches too.
     func testANumberFromOutsideTheBoundsGivesARangeAllTheSame() {
         XCTAssertEqual(WarningThresholds.firstRange(final: 20), 50...50)

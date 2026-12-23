@@ -119,7 +119,7 @@ final class UsageNotifier: NSObject {
 
         // Threshold notifications
         if SettingsStore.shared.notificationsEnabled && !inQuiet {
-            let thresholdHigh = SettingsStore.shared.threshold95
+            let thresholdHigh = SettingsStore.shared.finalWarning
             let thresholdMid = SettingsStore.shared.firstWarning
 
             for service in Self.alertableServices(snapshot.services) {
@@ -396,6 +396,12 @@ final class UsageNotifier: NSObject {
         return calendar.component(.hour, from: now) >= summaryHour
     }
 
+    /// The hour a summary is set to: the stored number, read into the day. The menu stores no other;
+    /// `defaults write` can.
+    nonisolated static func summaryHour(stored: Int) -> Int {
+        min(23, max(0, stored))
+    }
+
     /// The hour a summary set to `hour` goes out: its own, or the first one after quiet hours let
     /// go. Nil when the day ends before they do, because the next day's summary waits for its own
     /// hour (`dailySummaryDue`).
@@ -412,7 +418,7 @@ final class UsageNotifier: NSObject {
             inQuiet: inQuiet,
             canDeliver: canDeliver,
             lastSentKey: settings.lastDailySummaryDay,
-            summaryHour: settings.dailySummaryHour,
+            summaryHour: settings.summaryHour,
             now: now,
             calendar: cal
         ) else { return }

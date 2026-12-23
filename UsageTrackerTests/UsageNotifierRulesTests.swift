@@ -284,6 +284,13 @@ final class UsageNotifierQuietHoursTests: XCTestCase {
         XCTAssertEqual(arrival(23, enabled: false), 23)
         XCTAssertNil(arrival(30))
     }
+
+    /// The menu offers the day's hours; `defaults write` reaches others.
+    func testAStoredSummaryHourIsReadIntoTheDay() {
+        for (stored, read) in [(-3, 0), (-1, 0), (0, 0), (1, 1), (9, 9), (22, 22), (23, 23), (24, 23), (30, 23)] {
+            XCTAssertEqual(UsageNotifier.summaryHour(stored: stored), read, "stored \(stored)")
+        }
+    }
 }
 
 /// The daily summary's "have I already sent one today?" key.

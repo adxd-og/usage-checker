@@ -181,6 +181,47 @@ final class SettingsStoreTests: XCTestCase {
         XCTAssertEqual(settings.threshold80, 55, "a pair in order is left alone")
     }
 
+    /// `defaults write` reaches numbers no stepper or menu can store: they are read into their range at
+    /// once, and put right in the store as it is made.
+    @MainActor
+    func testNumbersStoredOutsideTheirRangeAreReadIntoItAndPutRight() {
+        let settings = SettingsStore.shared
+        for (first, final, hour, expected) in [
+            (-5, 1, -3, [50, 80, 0]), (100_000, 100_000, 30, [90, 99, 23]), (80, 1, 24, [75, 80, 23]),
+        ] {
+            settings.threshold80 = first
+            settings.threshold95 = final
+            settings.dailySummaryHour = hour
+            XCTAssertEqual([settings.firstWarning, settings.finalWarning, settings.summaryHour], expected)
+            XCTAssertEqual(settings.finalWarningPercent, Double(expected[1]))
+
+            settings.healWarnings()
+            settings.healSummaryHour()
+
+            XCTAssertEqual([settings.threshold80, settings.threshold95, settings.dailySummaryHour], expected)
+        }
+    }
+
+    @MainActor
+    func testNumbersInsideTheirRangeAreNeverRewritten() {
+        let settings = SettingsStore.shared
+        for (first, final, hour) in [(50, 80, 0), (83, 90, 7), (90, 99, 23)] {
+            settings.threshold80 = first
+            settings.threshold95 = final
+            settings.dailySummaryHour = hour
+            settings.healWarnings()
+            settings.healSummaryHour()
+            XCTAssertEqual([settings.threshold80, settings.threshold95, settings.dailySummaryHour], [first, final, hour])
+        }
+
+        // Nothing stored: a write, even of the same number, would leave the key behind.
+        let keys = ["threshold80", "threshold95", "dailySummaryHour"]
+        keys.forEach(UserDefaults.standard.removeObject)
+        settings.healWarnings()
+        settings.healSummaryHour()
+        XCTAssertEqual(keys.filter { UserDefaults.standard.object(forKey: $0) != nil }, [])
+    }
+
     /// The five the reset used to walk straight past. They aren't `@AppStorage`
     /// properties on this object, which is exactly why they were missed.
     @MainActor

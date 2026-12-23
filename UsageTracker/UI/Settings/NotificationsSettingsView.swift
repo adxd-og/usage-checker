@@ -182,14 +182,14 @@ struct NotificationsSettingsView: View {
                     SettingsStepper(
                         label: NotificationsSettingsCopy.firstWarningTitle,
                         value: Binding(get: { settings.firstWarning }, set: { settings.threshold80 = $0 }),
-                        range: WarningThresholds.firstRange(final: settings.threshold95),
+                        range: WarningThresholds.firstRange(final: settings.finalWarning),
                         step: WarningThresholds.firstStep
                     )
                 }
                 SettingsRow(title: NotificationsSettingsCopy.finalWarningTitle) {
                     SettingsStepper(
                         label: NotificationsSettingsCopy.finalWarningTitle,
-                        value: $settings.threshold95,
+                        value: Binding(get: { settings.finalWarning }, set: { settings.threshold95 = $0 }),
                         range: WarningThresholds.finalRange(first: settings.firstWarning),
                         step: WarningThresholds.finalStep
                     )
@@ -277,13 +277,16 @@ struct NotificationsSettingsView: View {
                 title: NotificationsSettingsCopy.dailySummaryTitle,
                 note: settings.dailySummaryEnabled
                     ? NotificationsSettingsCopy.dailySummaryNote(
-                        hour: settings.dailySummaryHour, quietEnabled: settings.quietHoursEnabled,
+                        hour: settings.summaryHour, quietEnabled: settings.quietHoursEnabled,
                         quietStart: settings.quietHoursStart, quietEnd: settings.quietHoursEnd
                     )
                     : nil
             ) {
                 if settings.dailySummaryEnabled {
-                    hourPicker(NotificationsSettingsCopy.dailySummaryHourLabel, selection: $settings.dailySummaryHour)
+                    hourPicker(
+                        NotificationsSettingsCopy.dailySummaryHourLabel,
+                        selection: Binding(get: { settings.summaryHour }, set: { settings.dailySummaryHour = $0 })
+                    )
                 }
                 SettingsSwitch(label: NotificationsSettingsCopy.dailySummaryTitle, isOn: $settings.dailySummaryEnabled)
             }

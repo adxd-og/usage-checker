@@ -152,16 +152,20 @@ final class SettingsStore: ObservableObject {
     /// The first warning in force, always below the final one (`WarningThresholds`).
     var firstWarning: Int { WarningThresholds.first(stored: threshold80, final: threshold95) }
 
-    /// Puts right a pair 4.4.0 stored crossed, once, as the store is made: left as stored, the first
-    /// warning would jump back up when the final one is raised.
+    /// The final warning in force, always inside its bounds.
+    var finalWarning: Int { WarningThresholds.final(stored: threshold95) }
+
+    /// Puts right a pair 4.4.0 stored crossed and a number stored outside its bounds, once, as the
+    /// store is made: left as stored, the first warning would jump back up when the final one is raised.
     func healWarnings() {
-        let first = firstWarning
+        let first = firstWarning, final = finalWarning
         if threshold80 != first { threshold80 = first }
+        if threshold95 != final { threshold95 = final }
     }
 
     /// Where "near the limit" starts everywhere (spec 2026-12-23 UX pass § U2, O31): the final
     /// warning, in used percent.
-    var finalWarningPercent: Double { Double(threshold95) }
+    var finalWarningPercent: Double { Double(finalWarning) }
     /// One notification when a provider's sign-in expires or it cannot be read (`ProviderWatch`).
     @AppStorage("providerProblemsEnabled") var providerProblemsEnabled: Bool = Defaults.providerProblemsEnabled
     /// "At this pace you'll run out before the window resets."
@@ -175,6 +179,14 @@ final class SettingsStore: ObservableObject {
     @AppStorage("quietHoursEnd") var quietHoursEnd: Int = Defaults.quietHoursEnd
     @AppStorage("dailySummaryEnabled") var dailySummaryEnabled: Bool = Defaults.dailySummaryEnabled
     @AppStorage("dailySummaryHour") var dailySummaryHour: Int = Defaults.dailySummaryHour
+    /// The daily summary's hour in force, always one of the day's (`UsageNotifier.summaryHour`).
+    var summaryHour: Int { UsageNotifier.summaryHour(stored: dailySummaryHour) }
+
+    /// Puts right an hour stored outside the day, as `healWarnings` does the warnings.
+    func healSummaryHour() {
+        let hour = summaryHour
+        if dailySummaryHour != hour { dailySummaryHour = hour }
+    }
     @AppStorage("lastDailySummaryDay") var lastDailySummaryDay: String = Defaults.lastDailySummaryDay
     /// Service ids kept out of the menu bar, comma-separated. They stay in the popover,
     /// the widget and notifications — this is purely about menu bar real estate.
@@ -435,6 +447,7 @@ final class SettingsStore: ObservableObject {
         answerHotkeysEnabled = UserDefaults.standard.bool(forKey: Self.answerHotkeysEnabledKey)
         islandHotkeyEnabled = UserDefaults.standard.bool(forKey: Self.islandHotkeyEnabledKey)
         healWarnings()
+        healSummaryHour()
     }
 
     var interval: TimeInterval {
