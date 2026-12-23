@@ -12,7 +12,7 @@ enum HotkeyCopy {
         guard isOn else { return nil }
         guard requestsAreHeld else {
             return SettingsCaption(
-                text: "No request waits here while \(IntegrationsSettingsCopy.permissionsTitle) is off.", token: .warning
+                text: "No new request waits here while \(IntegrationsSettingsCopy.permissionsTitle) is off.", token: .warning
             )
         }
         return refusal(refusals, of: Hotkey.answers, again: "Brioche asks again when the next request comes.")

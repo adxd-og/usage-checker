@@ -52,7 +52,7 @@ final class HotkeyCopyTests: XCTestCase {
         XCTAssertEqual(
             answersNote(held: false, [.allow: Hotkey.takenStatus]),
             SettingsCaption(
-                text: "No request waits here while Answer permission requests from Brioche is off.", token: .warning
+                text: "No new request waits here while Answer permission requests from Brioche is off.", token: .warning
             )
         )
     }
