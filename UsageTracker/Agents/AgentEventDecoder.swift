@@ -103,7 +103,8 @@ enum AgentEventDecoder {
             isSubagent: !(agentID ?? "").isEmpty,
             host: host,
             receivedAt: receivedAt,
-            requestID: kind == .permissionRequested ? requestID : nil
+            requestID: kind == .permissionRequested ? requestID : nil,
+            startSource: kind == .sessionStart ? payload["source"] as? String : nil
         )
     }
 
@@ -152,7 +153,8 @@ enum AgentEventDecoder {
             isSubagent: false,
             host: host,
             receivedAt: receivedAt,
-            requestID: kind == .permissionRequested ? requestID : nil
+            requestID: kind == .permissionRequested ? requestID : nil,
+            startSource: kind == .sessionStart ? payload["source"] as? String : nil
         )
     }
 

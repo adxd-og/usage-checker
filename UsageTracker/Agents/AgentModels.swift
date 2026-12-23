@@ -90,6 +90,10 @@ struct AgentEvent: Equatable, Sendable {
     /// Wire v2: the helper's one-shot id for a `PermissionRequest` it is waiting on.
     /// nil for every other event and for a v1 helper.
     let requestID: String?
+    /// How a `SessionStart` says its session began: `startup`, `clear`, `resume`, `compact` or
+    /// `fork`, the agent's own word (`source` in Claude's payload and in Codex's). nil for every
+    /// other event, and for a start that does not say.
+    let startSource: String?
 
     init(
         source: AgentSource,
@@ -103,7 +107,8 @@ struct AgentEvent: Equatable, Sendable {
         isSubagent: Bool,
         host: AgentHostInfo,
         receivedAt: Date,
-        requestID: String? = nil
+        requestID: String? = nil,
+        startSource: String? = nil
     ) {
         self.source = source
         self.kind = kind
@@ -117,6 +122,7 @@ struct AgentEvent: Equatable, Sendable {
         self.host = host
         self.receivedAt = receivedAt
         self.requestID = requestID
+        self.startSource = startSource
     }
 }
 
