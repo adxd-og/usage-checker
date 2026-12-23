@@ -246,11 +246,27 @@ func extraUsageTitle(plan: String?) -> String {
     return plan.contains("Enterprise") || plan.contains("Team") ? "Spend limit" : "Extra usage credits"
 }
 
+/// What a provider said when a poll failed, and which provider it was: under one "Can't refresh"
+/// for the whole island the sentence alone names nobody (spec 2026-12-23 UX pass § U2, O24).
+struct PollFailure: Equatable, Sendable {
+    let provider: String
+    let message: String
+
+    /// "Claude: Rate limited by usage API"; the message alone where it names the provider itself;
+    /// nil when there is nothing in it.
+    var line: String? {
+        let text = message.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return nil }
+        return text.hasPrefix(provider) ? text : "\(provider): \(text)"
+    }
+}
+
 struct UsageSnapshot: Equatable, Sendable {
     let services: [ServiceSnapshot]
     let fetchedAt: Date
     let isStale: Bool
-    let lastError: String?
+    /// The first provider of the poll with something to say, and what it said.
+    let lastError: PollFailure?
 
     static let empty = UsageSnapshot(
         services: [],

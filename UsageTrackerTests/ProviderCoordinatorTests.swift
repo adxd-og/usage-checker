@@ -197,6 +197,6 @@ final class ProviderCoordinatorTests: XCTestCase {
             polled: ["codex", "grok"], adminKey: nil, betaHeader: "", preferAdmin: false, now: now
         )
         XCTAssertEqual(poll.services.map(\.stateMessage), [nil, "HTTP 502: bad gateway"])
-        XCTAssertEqual(poll.lastError, "HTTP 502: bad gateway")
+        XCTAssertEqual(poll.lastError, PollFailure(provider: "Grok", message: "HTTP 502: bad gateway"))
     }
 }

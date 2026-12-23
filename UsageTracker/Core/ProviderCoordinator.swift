@@ -89,13 +89,15 @@ actor ProviderCoordinator {
             preferAdmin: preferAdmin
         ).map { ServerReadingRules.checked($0, now: now) }
 
-        let firstError = services.compactMap(\.stateMessage).first { _ in true }
+        let failure = services.compactMap { service in
+            service.stateMessage.map { PollFailure(provider: service.displayName, message: $0) }
+        }.first
 
         return UsageSnapshot(
             services: services,
             fetchedAt: now,
             isStale: false,
-            lastError: firstError
+            lastError: failure
         )
     }
 

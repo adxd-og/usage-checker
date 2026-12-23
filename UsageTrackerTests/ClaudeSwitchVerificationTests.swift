@@ -73,7 +73,7 @@ final class ClaudeSwitchVerificationTests: XCTestCase {
         let on = AppState.mergingPoll(
             previous: previous,
             next: UsageSnapshot(
-                services: [signedOutClaude(), codexReading()], fetchedAt: t1, isStale: false, lastError: "Sign in"
+                services: [signedOutClaude(), codexReading()], fetchedAt: t1, isStale: false, lastError: PollFailure(provider: "Claude", message: "Sign in")
             ),
             stored: stored
         )

@@ -77,10 +77,7 @@ enum PopoverCopy {
     }
 
     /// The notice's tooltip: why the refresh failed, when the poll said something.
-    static func staleNoticeHelp(lastError: String?) -> String {
-        guard let lastError, !lastError.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-            return staleNoticeFallback
-        }
-        return lastError
+    static func staleNoticeHelp(lastError: PollFailure?) -> String {
+        lastError?.line ?? staleNoticeFallback
     }
 }

@@ -197,11 +197,11 @@ final class ProvidersSettingsCopyTests: XCTestCase {
 
     func testThePollsErrorIsAnAmberLineUnderTheList() {
         XCTAssertEqual(
-            ProvidersSettingsCopy.lastErrorNote(" HTTP 500 "),
-            SettingsCaption(text: "HTTP 500", token: .warning)
+            ProvidersSettingsCopy.lastErrorNote(PollFailure(provider: "Claude", message: " HTTP 500 ")),
+            SettingsCaption(text: "Claude: HTTP 500", token: .warning)
         )
         XCTAssertNil(ProvidersSettingsCopy.lastErrorNote(nil))
-        XCTAssertNil(ProvidersSettingsCopy.lastErrorNote("  "))
+        XCTAssertNil(ProvidersSettingsCopy.lastErrorNote(PollFailure(provider: "Claude", message: "  ")))
     }
 
     // MARK: Row parts

@@ -206,12 +206,12 @@ final class LastKnownRetentionTests: XCTestCase {
     }
 
     func testTheSnapshotEnvelopeComesFromTheFreshPoll() {
-        let next = UsageSnapshot(services: [], fetchedAt: stored, isStale: false, lastError: "boom")
+        let next = UsageSnapshot(services: [], fetchedAt: stored, isStale: false, lastError: PollFailure(provider: "Claude", message: "boom"))
 
         let merged = AppState.retainingLastGoodServices(previous: .empty, next: next, stored: [:])
 
         XCTAssertEqual(merged.fetchedAt, stored)
         XCTAssertFalse(merged.isStale)
-        XCTAssertEqual(merged.lastError, "boom")
+        XCTAssertEqual(merged.lastError?.message, "boom")
     }
 }

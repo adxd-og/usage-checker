@@ -37,8 +37,22 @@ final class PopoverCopyIslandTests: XCTestCase {
     }
 
     func testTheNoticesTooltipIsTheLastErrorOrAPlainFallback() {
-        XCTAssertEqual(PopoverCopy.staleNoticeHelp(lastError: "HTTP 503"), "HTTP 503")
+        func help(_ message: String) -> String {
+            PopoverCopy.staleNoticeHelp(lastError: PollFailure(provider: "Claude", message: message))
+        }
+        XCTAssertEqual(help("HTTP 503"), "Claude: HTTP 503")
         XCTAssertEqual(PopoverCopy.staleNoticeHelp(lastError: nil), "The last refresh attempt failed.")
-        XCTAssertEqual(PopoverCopy.staleNoticeHelp(lastError: " "), "The last refresh attempt failed.", "a blank error is no reason")
+        XCTAssertEqual(help(" "), "The last refresh attempt failed.", "a blank error is no reason")
+    }
+
+    /// Spec 2026-12-23 UX pass § U2, O24: the reason says whose it is, once.
+    func testAFailedRefreshNamesItsProviderOnce() {
+        func line(_ provider: String, _ message: String) -> String? {
+            PollFailure(provider: provider, message: message).line
+        }
+        XCTAssertEqual(line("Claude", " Rate limited by usage API\n"), "Claude: Rate limited by usage API")
+        XCTAssertEqual(line("Codex", "Codex reported no limits"), "Codex reported no limits")
+        XCTAssertEqual(line("Antigravity", "Antigravity isn't running"), "Antigravity isn't running")
+        XCTAssertNil(line("Grok", " \n"))
     }
 }
