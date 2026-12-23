@@ -124,7 +124,9 @@ never catches you mid-task.
   last good reading, dimmed and dated ("Last known 14:05" on its tile), on every
   surface (island, dashboard, menu bar, widgets). Its "Last 7 days" in
   dollars stays current, from the local logs; on an account without limit
-  windows the dollars are last known too. A **Forget last known** link on
+  windows the dollars are last known too. A window that Claude Code's status
+  line fed within the hour, and that has not reset since, is current and
+  shown so beside the provider's state. A **Forget last known** link on
   that provider in Settings → Providers clears it on demand
 - **Pay-as-you-go mode.** Accounts without rate windows get a "$ spent"
   pill and an optional weekly budget with percentage bars and alerts
