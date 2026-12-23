@@ -1228,7 +1228,8 @@ actor JSONLAggregator: CostLogAggregating {
                 model: t.model,
                 tokens: t.tokens,
                 cost: t.cost,
-                isMainThread: t.agentID == nil
+                isMainThread: t.agentID == nil,
+                agentID: t.agentID
             ))
             if log.titles[t.sessionID] == nil,
                let title = titles[t.sessionID] ?? firstPrompts[t.sessionID] {

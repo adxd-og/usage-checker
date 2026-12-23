@@ -4,7 +4,8 @@ import SwiftUI
 /// `Dashboard-Insights(-Light).dc.html`): what ran in the open session window, this
 /// week against last, how many of the last seven days hit a limit, and a strip of three
 /// figures. The cards are `InsightsRules.page`'s, their words `InsightsCopy.text`'s, the
-/// first row's split `InsightsLayout.topRow`'s and every measure `InsightsMetrics`'.
+/// first row's split `InsightsLayout.topRow`'s and every measure `InsightsMetrics`'. Under
+/// them, for Claude and Codex, where the tokens went (`TokenUseCard`).
 struct InsightsView: View {
     @ObservedObject var dashboard: DashboardState
 
@@ -94,6 +95,13 @@ struct InsightsView: View {
         return VStack(alignment: .leading, spacing: InsightsMetrics.gap) {
             topRow(page: page, contentWidth: contentWidth)
             strip(page.strip)
+            if let use = dashboard.tokenUse {
+                TokenUseCard(use: use)
+                    .insightsCard(
+                        vertical: InsightsMetrics.stripVerticalPadding,
+                        horizontal: InsightsMetrics.stripHorizontalPadding
+                    )
+            }
             // Once per page, under everything: what the dollars are, or why a provider
             // has none.
             if let footnote = InsightsRules.footnote(

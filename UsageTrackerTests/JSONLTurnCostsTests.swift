@@ -220,6 +220,13 @@ final class JSONLTurnCostsTests: XCTestCase {
         XCTAssertEqual(log.turns.filter(\.isMainThread).count, 3)
     }
 
+    func testATurnNamesTheSubAgentThatRanIt() async throws {
+        try writeChats()
+        let log = await loaded().turnCosts(from: minutesAgo(200), to: now)
+
+        XCTAssertEqual(log.turns.map(\.agentID), [nil, nil, agentID, nil], "none on a chat's own turns")
+    }
+
     func testEachChatInTheRangeIsNamedByItsTitleOrItsFirstPrompt() async throws {
         try writeChats()
         let log = await loaded().turnCosts(from: minutesAgo(200), to: now)

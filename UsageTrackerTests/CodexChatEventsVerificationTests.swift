@@ -4,8 +4,8 @@ import XCTest
 /// Codex's chat events and cold starts, from rollout lines to the Limits tab's stretches:
 /// spec `docs/superpowers/specs/2026-10-16-limit-analytics.md` § The tab, item 5. Codex
 /// keeps `compacted` lines (never billed) and every typed prompt inside the 31-day horizon;
-/// a Codex cold start is a turn with cache reads under 5 % of an input of at least 10,000
-/// tokens. Codex's `input_tokens` already include the cached and cache-written tokens.
+/// a Codex cold start needs a rollout that carries cache writes (`TokenUseRules.idleRebuilds`),
+/// which none does yet. Codex's `input_tokens` already include the cached and cache-written tokens.
 ///
 /// Dates are relative to the real clock: the aggregator keeps what is younger than its
 /// horizon by `Date()`.
@@ -61,31 +61,27 @@ final class CodexChatEventsVerificationTests: XCTestCase {
 
     // MARK: - Cold starts, from the rollout's counters
 
-    func testACodexTurnIsAColdStartAtTenThousandTokensAndUnderFivePercentRead() async throws {
-        // `input_tokens` hold the cached tokens: 20,000 with 1,000 cached is 5 % read.
-        let cases: [(input: Int, cached: Int, cacheWrite: Int, cold: Bool, why: String)] = [
-            (10_000, 0, 0, true, "exactly 10,000, nothing read"),
-            (9_999, 0, 0, false, "one token under 10,000"),
-            (20_000, 1_000, 0, false, "exactly 5 % read is not under 5 %"),
-            (20_000, 999, 0, true, "just under 5 % read"),
-            (20_000, 0, 20_000, true, "a prompt written to cache is read from none"),
-            (30_000, 29_000, 0, false, "97 % read"),
-        ]
-        var lines = head(100)
-        for (index, item) in cases.enumerated() {
-            lines.append(response(90 - Double(index) * 10, id: "resp_\(index)", input: item.input, cached: item.cached,
-                                  cacheWrite: item.cacheWrite))
-        }
-        try tree.writeRollout(lines, named: "rollout-2026-09-06T10-00-00-\(chat).jsonl")
+    func testACodexColdStartNeedsARolloutThatCarriesCacheWrites() async throws {
+        // Two chats with the same two prompts, 100 minutes apart; only the second one's rollout
+        // says what was written to the cache.
+        let other = "01a073d9-1111-7250-a222-e48c7b5bd8df"
+        try tree.writeRollout(head(300) + [
+            response(290, id: "resp_1", input: 20_000, cached: 0),
+            response(190, id: "resp_2", input: 30_000, cached: 2_000),
+        ], named: "rollout-2026-09-06T10-00-00-\(chat).jsonl")
+        try tree.writeRollout([
+            CodexRollout.sessionMeta(sessionID: other, threadID: other, cwd: cwd, originator: "codex-tui", at: minutesAgo(300)),
+            CodexRollout.turnContext(turnID: "turn-2", model: model, effort: "high", cwd: cwd, at: minutesAgo(299.9)),
+            CodexRollout.record(at: minutesAgo(289), threadID: other, sessionID: other, turnID: "turn-2",
+                                responseID: "resp_3", input: 20_000, cached: 0, cacheWrite: 20_000, output: 200, reasoning: 0),
+            CodexRollout.record(at: minutesAgo(189), threadID: other, sessionID: other, turnID: "turn-2",
+                                responseID: "resp_4", input: 30_000, cached: 2_000, cacheWrite: 28_000, output: 200, reasoning: 0),
+        ], named: "rollout-2026-09-06T11-00-00-\(other).jsonl")
         let log = await turnLog()
-        XCTAssertEqual(log.turns.count, cases.count)
-        for (index, item) in cases.enumerated() {
-            let turn = log.turns[index]
-            XCTAssertEqual(
-                LimitShareRules.isColdStart(turn, serviceID: "codex"), item.cold,
-                "\(item.why): input \(item.input), cached \(item.cached), written \(item.cacheWrite)"
-            )
-        }
+        XCTAssertEqual(log.turns.count, 4)
+        let rebuilds = TokenUseRules.idleRebuilds(turns: log.turns, compactions: log.compactions).map { log.turns[$0] }
+        XCTAssertEqual(rebuilds.map(\.chatID), [other])
+        XCTAssertEqual(rebuilds.map(\.timestamp), [minutesAgo(189)])
     }
 
     // MARK: - Compactions and prompts
@@ -154,12 +150,11 @@ final class CodexChatEventsVerificationTests: XCTestCase {
             ],
             log: log
         )
-        let stretches = try XCTUnwrap(LimitShareRules.stretches(of: share, log: log, serviceID: "codex")[chat])
+        let stretches = try XCTUnwrap(LimitShareRules.stretches(of: share, log: log)[chat])
         XCTAssertEqual(stretches.map(\.opening), [.firstTurn, .compaction])
         XCTAssertEqual(stretches.map(\.prompt), ["Review the installer", "Now bump the appcast"])
         XCTAssertEqual(stretches.map(\.firstAt), [minutesAgo(190), minutesAgo(95)])
-        let rebuilt = try XCTUnwrap(log.turns.first { $0.timestamp == minutesAgo(95) })
-        XCTAssertTrue(LimitShareRules.isColdStart(rebuilt, serviceID: "codex"), "resp_3 rebuilt the context 5 minutes after the compaction")
+        XCTAssertEqual(stretches.map(\.coldStartCost), [0, 0], "resp_3 came after a compaction, and nothing says what it wrote")
         XCTAssertEqual(stretches.reduce(0) { $0 + $1.points }, try XCTUnwrap(share.chats.first).points, accuracy: 1e-9)
     }
 }

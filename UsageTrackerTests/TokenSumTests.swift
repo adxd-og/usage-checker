@@ -336,7 +336,7 @@ final class TokenSumTests: XCTestCase {
         XCTAssertEqual(share.bins.first?.chats, ["chat-a": 4, "chat-b": 4], "equal counts, equal parts of the 8 points")
     }
 
-    /// Without the fix: a prompt's sum stops the host in `isColdStart`, and two stretches' tokens
+    /// Without the fix: a prompt's sum stops the host in `TokenUseRules.idleRebuilds`, and two stretches' tokens
     /// in the split of their half hour.
     func testAChatOfHugeCountsIsCutIntoItsStretches() throws {
         let window = LimitWindow(start: fixed, end: fixed.addingTimeInterval(3 * 3_600))
@@ -347,15 +347,13 @@ final class TokenSumTests: XCTestCase {
                 cost: 0, isMainThread: true
             )
         }
-        XCTAssertFalse(LimitShareRules.isColdStart(turn(0), serviceID: "claude"), "all of its prompt was read from cache")
-
         let log = TurnCostLog(
             turns: [turn(1), turn(20)], compactions: ["chat-a": [fixed.addingTimeInterval(15 * 60)]]
         )
         let share = LimitShareRules.share(
             window: window, series: [LimitReading(time: fixed.addingTimeInterval(25 * 60), percent: 6)], log: log
         )
-        let stretches = try XCTUnwrap(LimitShareRules.stretches(of: share, log: log, serviceID: "claude")["chat-a"])
+        let stretches = try XCTUnwrap(LimitShareRules.stretches(of: share, log: log)["chat-a"])
         XCTAssertEqual(stretches.map(\.opening), [.firstTurn, .compaction])
         XCTAssertEqual(stretches.map(\.points), [3, 3], "equal counts, equal parts of the 6 points")
     }

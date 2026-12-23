@@ -337,15 +337,19 @@ the island footer or ⌘D.
   [How it works](#how-it-works)
 - **Insights**: days at limit in the last 7 days for every provider, this
   week vs last, the 30-day daily average, the biggest day, the most-used
-  model today, and what filled the current session window by project. A
-  quota-only provider shows its average daily peak, quota used per day and
-  busiest day and hour instead
+  model today, and what filled the current session window by project. For
+  Claude and Codex, where the tokens went in the last 30 days: the share of
+  their API-list-price cost that went to sub-agents, to rebuilding the cache
+  after a break (Codex's logs do not show it) and to re-reading context
+  above 200k tokens. A quota-only provider has none of these and shows its
+  average daily peak, quota used per day and busiest day and hour
 - **Limits**: Claude and Codex. What filled a session or weekly window, by
   chat or project, in percent points with their dollars; use from
   claude.ai, the desktop app or another machine is Outside this Mac. Pick
   the current window or a past one from the last 31 days; a timeline shows
   each half hour by project; a chat opens into its stretches between
-  compactions and cold starts, with what each cold start cost; a chat run
+  compactions and cold starts (the cache rebuilt after a break; Codex's
+  logs do not show one), with what each cold start cost; a chat run
   in a git worktree counts under the repository once Brioche has seen a
   session there. The first card prices
   one percent in dollars and tokens and says when a percent buys less than

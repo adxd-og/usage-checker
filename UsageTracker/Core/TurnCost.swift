@@ -7,8 +7,8 @@ import Foundation
 /// Spec: docs/superpowers/specs/2026-10-16-limit-analytics.md § Design, Turns.
 ///
 /// The whole priced `TokenBreakdown` is carried: cache reads, both cache-write TTLs and
-/// their dollars. So a chat's stretches (a cold start is a main-thread turn whose cache
-/// read is under 5 % of its prompt) need no field this record does not already have.
+/// their dollars. With the sub-agent's id that is all a cold start is told by: a turn that
+/// wrote its context to the cache again after a break (`TokenUseRules.idleRebuilds`).
 /// A compaction or a human prompt is an event of the log, not a part of a turn: each is
 /// a property of `TurnCostLog` of its own (spec 2026-10-16 limit analytics § The tab,
 /// item 5).
@@ -27,6 +27,9 @@ struct TurnCost: Equatable, Sendable {
     let cost: Double
     /// False on a sub-agent's turn.
     let isMainThread: Bool
+    /// The sub-agent that ran the turn: Claude Code's `agentId`, or the id of a Codex
+    /// sub-agent's own thread. nil on the chat's own turns.
+    var agentID: String? = nil
 }
 
 /// What `turnCosts(from:to:)` answers: every turn in the range, oldest first, the name of

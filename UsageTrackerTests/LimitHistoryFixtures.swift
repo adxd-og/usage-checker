@@ -104,15 +104,18 @@ extension Fixture {
         cacheWrite5m: Int = 0,
         cacheWrite1h: Int = 0,
         output: Int = 0,
-        isMainThread: Bool = true
+        isMainThread: Bool = true,
+        agentID: String? = nil,
+        model: String = "claude-sonnet-4-5"
     ) -> TurnCost {
         let tokens = TokenBreakdown(
             input: input, output: output, cacheRead: cacheRead,
             cacheWrite5m: cacheWrite5m, cacheWrite1h: cacheWrite1h
         ).priced(with: sonnetPrice)
         return TurnCost(
-            timestamp: date, chatID: chat, projectSlug: project, model: "claude-sonnet-4-5",
-            tokens: tokens, cost: tokens.cost?.total ?? 0, isMainThread: isMainThread
+            timestamp: date, chatID: chat, projectSlug: project, model: model,
+            tokens: tokens, cost: tokens.cost?.total ?? 0,
+            isMainThread: isMainThread && agentID == nil, agentID: agentID
         )
     }
 }

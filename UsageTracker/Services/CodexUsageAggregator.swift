@@ -588,7 +588,8 @@ actor CodexUsageAggregator: CostLogAggregating {
                 model: t.model,
                 tokens: t.tokens,
                 cost: t.cost,
-                isMainThread: t.agentID == nil
+                isMainThread: t.agentID == nil,
+                agentID: t.agentID
             ))
             if log.titles[t.sessionID] == nil, let title = title(for: t.sessionID) {
                 log.titles[t.sessionID] = title

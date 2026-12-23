@@ -3,8 +3,8 @@ import XCTest
 
 /// From a Claude Code transcript to the stretches the Limits tab shows: spec
 /// `docs/superpowers/specs/2026-10-16-limit-analytics.md` § The tab, item 5. The chat is
-/// cut at its compaction and at a cold start (a main-thread turn reading under 5 % of
-/// its prompt from cache while writing at least 10,000 tokens), a sub-agent's turns count
+/// cut at its compaction and at a cold start (a main-thread turn that wrote its context to the
+/// cache again after a break longer than the cache lasts), a sub-agent's turns count
 /// in the stretch they ran in, and each stretch is named by the prompt typed for it.
 /// Lines have the shapes Claude Code 2.1.257 to 2.1.263 writes (ids, names and paths
 /// scrubbed); times are relative to the real clock because the aggregator's horizon is.
@@ -122,7 +122,7 @@ final class LimitStretchesFromTranscriptsVerificationTests: XCTestCase {
             ],
             log: log
         )
-        let result = try XCTUnwrap(LimitShareRules.stretches(of: share, log: log, serviceID: "claude")[chat])
+        let result = try XCTUnwrap(LimitShareRules.stretches(of: share, log: log)[chat])
         XCTAssertEqual(result.map(\.opening), [.firstTurn, .compaction, .coldStart])
         XCTAssertEqual(result.map(\.prompt), ["Fix the flaky reset test", "Now the changelog", "After lunch: the appcast"])
         XCTAssertEqual(result.map(\.firstAt), [minutesAgo(295), minutesAgo(195), minutesAgo(55)])
@@ -134,6 +134,6 @@ final class LimitStretchesFromTranscriptsVerificationTests: XCTestCase {
         XCTAssertEqual(result[0].coldStartCost, 0, accuracy: 1e-9, "the first turn builds the chat's context; it does not rebuild it")
         XCTAssertEqual(result[2].coldStartCost, Double(35_000 * 6 + 4 * 3) / 1_000_000, accuracy: 1e-6,
                        "the sub-agent's 15,000-token write is not the chat's cold start")
-        XCTAssertGreaterThan(result[1].coldStartCost, 0, "msg_4 rebuilt the context after the compaction")
+        XCTAssertEqual(result[1].coldStartCost, 0, accuracy: 1e-9, "msg_4 wrote a compacted context, not the old one again")
     }
 }
