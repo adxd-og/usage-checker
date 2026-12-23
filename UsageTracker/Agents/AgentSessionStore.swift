@@ -38,6 +38,8 @@ final class AgentSessionStore: ObservableObject {
     var onNeedsYou: ((AgentSession) -> Void)?
     /// Fires when a session *enters* `done`, same once-per-episode rule.
     var onDone: ((AgentSession) -> Void)?
+    /// Fires when a turn stopped on an API error that is no usage limit, once per turn.
+    var onStopped: ((AgentSession) -> Void)?
 
     var needsYouCount: Int { sessions.reduce(0) { $0 + ($1.state == .needsYou ? 1 : 0) } }
     var workingCount: Int { sessions.reduce(0) { $0 + ($1.state == .working ? 1 : 0) } }
@@ -318,6 +320,9 @@ final class AgentSessionStore: ObservableObject {
             case .done: onDone?(session)
             case .working, .idle: break
             }
+        }
+        if event.kind == .turnFailed, session.turnEnd?.reason == .error, existing?.turnEnd != session.turnEnd {
+            onStopped?(session)
         }
     }
 

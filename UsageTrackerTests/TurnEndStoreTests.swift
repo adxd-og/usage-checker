@@ -437,4 +437,27 @@ final class TurnEndStoreTests: XCTestCase {
             XCTAssertEqual(finished, 1, "\(kind)")
         }
     }
+
+    // MARK: The error's banner
+
+    func testAStoppedTurnIsAnnouncedOnceAndALimitIsNot() throws {
+        let store = makeStore()
+        var stopped: [String?] = []
+        var other = 0
+        store.onStopped = { stopped.append($0.turnEnd?.error) }
+        store.onNeedsYou = { _ in other += 1 }
+        store.onDone = { _ in other += 1 }
+        send(.promptSubmitted, at: 1, to: store)
+        send(.turnFailed, at: 5, error: "server_error", to: store)
+        send(.turnFailed, at: 6, error: "server_error", to: store)
+        send(.notificationIdle, at: 65, to: store)
+        XCTAssertEqual(stopped, ["server_error"])
+        send(.promptSubmitted, at: 70, to: store)
+        send(.turnFailed, at: 75, error: "server_error", to: store)
+        XCTAssertEqual(stopped, ["server_error", "server_error"], "the next turn's is news")
+        send(.promptSubmitted, at: 80, to: store)
+        send(.turnFailed, at: 85, error: "rate_limit", to: store)
+        XCTAssertEqual(stopped.count, 2)
+        XCTAssertEqual(other, 0)
+    }
 }
