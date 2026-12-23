@@ -5,8 +5,9 @@ import Foundation
 ///
 /// Stopping at the bound would close the pipe on a writer in the middle of its write, and a
 /// writer that gets `EPIPE` reports the reader as broken. So past the bound the bytes are
-/// read and dropped, up to `drainLimit`: a writer that never stops must not hold the reader
-/// for ever.
+/// read and dropped, up to `drainLimit`: a writer that never stops sending must not hold the
+/// reader for ever. The limit counts bytes, not time: a writer that goes quiet with the pipe
+/// open is waited for, as it was before.
 enum BoundedInput {
     /// The most `brioche statusline` keeps of what Claude Code pipes in: 1 MiB. The
     /// documented payload is a few KB.
