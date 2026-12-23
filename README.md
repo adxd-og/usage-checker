@@ -282,8 +282,10 @@ through a shell, so `$HOME` expands):
 own events, so the countdown keeps ticking while the session is idle. The
 one-click install writes it too.
 
-`brioche mcp` answers three tools. Nothing is written, nothing leaves your
-Mac.
+`brioche mcp` answers three tools from `status.json`. It writes nothing and
+itself sends nothing off your Mac; the agent that asks receives what the file
+holds, each session's project name and activity line included, and passes it on
+to its own model like anything else it reads.
 
 | Tool | Arguments | Returns |
 |---|---|---|
@@ -537,12 +539,33 @@ keep their tokens.
   removed; Claude Code's own bookkeeping (`history.jsonl`, `sessions/`, a
   `.claude.json` backup) stays
 - Agent status comes from a tiny `omelette-hook` helper inside the app that
-  Claude Code and Codex run on their hook events. It talks to Brioche over
-  a local Unix socket (0600, 64 KB cap) and forwards only the session id,
-  tool name, a truncated summary, folder and host process, never prompts
-  or file contents. Every hook exits within 0.8 s except a permission
-  request, which the helper holds open for up to 140 s so Brioche can
-  answer Allow/Deny; a helper that gets no reply always fails safe
+  Claude Code and Codex run on their hook events. It hands each event to
+  Brioche, prompts and tool input included, over a local Unix socket that only
+  your account can open (0600, 64 KB cap). Brioche itself sends none of it off
+  your Mac. In memory it keeps what its rows and banners show and which
+  terminal to jump to. In `~/Library/Application Support/UsageTracker/` it
+  writes:
+  - `status.json` (below), for the sessions listed there: the session's id, the
+    project's name, the state and one activity line about the latest tool call,
+    at most 80 characters (a command, a file's name, a search pattern, a
+    question or a plan's title, for example)
+  - `worktrees.json`: the full path of a git worktree a session ran in, with
+    the same folder in its repository, kept 366 days after its last use
+  - `agent-sessions.jsonl`: of a finished session, the agent, its id, the
+    project's name, start and end, turns and how often it waited for you; each
+    start of Brioche drops what is older than 90 days
+
+  A banner, filed with macOS under the session's or the request's id, shows the
+  project's name and the activity line. One that asks for permission also names
+  the tool and adds the first line of what is behind it (the command, a file's
+  full path, an MCP call's arguments); one about a question or a plan adds the
+  options or the opening lines. That text is at most 200 characters, and macOS
+  keeps it as it keeps any delivered notification. When a permission request is
+  held, the system log gets the first eight characters of the session's id.
+  From a hook event Brioche never writes the prompt itself or the contents a
+  Write or an Edit carries. Every hook exits within 0.8 s except a permission
+  request, which the helper holds open for up to 140 s so Brioche can answer
+  Allow/Deny; a helper that gets no reply always fails safe
 - While a session runs in a terminal, reads the Mac's process table (every
   process's id, parent, terminal and start time) and the CPU time and memory of
   your own processes, to add up what that terminal's processes cost: every
@@ -566,9 +589,13 @@ keep their tokens.
   `~/Library/Application Support/UsageTracker/status.json`, written after
   every poll and when a session's CPU or memory figures change (every 30 s
   at most while they only change, at once when a session gains or loses
-  them). They print no string from it before dropping control, bidi and
-  other invisible characters. They never start the app, open a socket, or
-  touch the network,
+  them). The chat titles in it come from each CLI's own logs: the title the CLI
+  gave the chat or, in Claude Code and Codex when there is none, at most the
+  first 80 characters of the first prompt. An agent you connect to the MCP
+  server receives what the file holds, activity lines and chat titles included,
+  and passes it on to its own model. The tool and the server print no string
+  from the file before dropping control, bidi and other invisible characters.
+  They never start the app, open a socket, or touch the network,
   and write one thing only: when Claude Code hands `brioche statusline` its
   5-hour and weekly limits, the tool leaves them, with the session's id and
   the time, in `~/Library/Application Support/UsageTracker/statusline/`, a
