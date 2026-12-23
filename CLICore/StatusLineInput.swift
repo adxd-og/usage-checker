@@ -204,7 +204,10 @@ struct StatusLineInput: Equatable, Sendable {
     /// cleans (spec 2026-11-10 hook input hardening § Design › Status line strings).
     private static func printable(_ value: Any?) -> String? {
         guard let raw = value as? String else { return nil }
-        return TerminalString.name(raw, maxCharacters: maximumModelNameLength, maxScalars: maximumModelNameScalars)
+        // The line's own cut: a long model name carries no mark there.
+        return TerminalString.name(
+            raw, maxCharacters: maximumModelNameLength, maxScalars: maximumModelNameScalars, marksCut: false
+        )
     }
 
     /// A finite number, written as a JSON number or as a numeric string.

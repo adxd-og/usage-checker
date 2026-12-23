@@ -136,16 +136,24 @@ enum TerminalString {
     /// caller's own fallback applies. Dropped before the cut, so invisible padding cannot push
     /// the visible name out; checked after it, so the name shown is the one checked.
     ///
+    /// A cut name ends in "…", inside both caps, so it does not read as a whole one and a
+    /// second pass leaves it as it is. `marksCut: false` leaves the ellipsis out.
+    ///
     /// Unlike `clean`, a line break leaves no space and nothing left is nil, never `unseen`.
     /// An id does not come through here: files, history and alerts are keyed by it.
     static func name(
-        _ raw: String, maxCharacters: Int = maximumNameLength, maxScalars: Int = maximumNameScalars
+        _ raw: String, maxCharacters: Int = maximumNameLength, maxScalars: Int = maximumNameScalars,
+        marksCut: Bool = true
     ) -> String? {
         let visible = String(String.UnicodeScalarView(raw.unicodeScalars.filter { !isInvisible($0) }))
-        var kept = visible.trimmingCharacters(in: .whitespacesAndNewlines).prefix(maxCharacters)
-        while kept.unicodeScalars.count > maxScalars { kept = kept.dropLast() }
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        let isCut = visible.count > maxCharacters || visible.unicodeScalars.count > maxScalars
+        let ellipsis = isCut && marksCut ? "…" : ""
+        // The ellipsis takes the place of one character and of one scalar.
+        var kept = visible.prefix(maxCharacters).dropLast(ellipsis.count)
+        while kept.unicodeScalars.count + ellipsis.count > maxScalars, !kept.isEmpty { kept = kept.dropLast() }
         let name = kept.trimmingCharacters(in: .whitespacesAndNewlines)
-        return name.unicodeScalars.contains(where: isVisibleOnItsOwn) ? name : nil
+        return name.unicodeScalars.contains(where: isVisibleOnItsOwn) ? name + ellipsis : nil
     }
 
     /// A scalar that shows something by itself: neither one of the `joiners` nor whitespace.
