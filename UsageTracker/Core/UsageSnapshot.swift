@@ -236,6 +236,12 @@ struct ServiceSnapshot: Equatable, Sendable, Identifiable {
         return !WidgetMoment(updatedAt: now, now: now).isRecent(readAt)
     }
 
+    /// When a last-known window's number was true: its own reading's date where it has one, else the
+    /// provider's, as the widget dates its rows. nil while the window is live.
+    func lastKnownAt(_ bucket: UsageBucket, now: Date = Date()) -> Date? {
+        isLastKnown(bucket, now: now) ? bucket.asOf ?? fetchedAt : nil
+    }
+
     /// When the retained numbers were last true. nil for a live service — it has
     /// nothing to stamp.
     var retainedAt: Date? { isRetained ? fetchedAt : nil }

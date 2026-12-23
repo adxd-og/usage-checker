@@ -144,6 +144,51 @@ final class OMProviderTileLookTests: XCTestCase {
         )
     }
 
+    // MARK: - A window is last known by its own reading (spec 2026-12-23 UX pass § U2, S8)
+
+    func testATileCountsDownAWindowClaudeCodeFeedsWhileClaudesOwnFetchFails() throws {
+        let claude = Fixture.claudeFedByTheStatusLine(minutesAgo: 1, now: noon)
+        let hero = try XCTUnwrap(WindowRanking.tileHero(for: claude))
+        XCTAssertEqual(
+            OMProviderTile.heroCaption(for: claude, hero: hero, now: noon, calendar: utc, locale: gb),
+            OMTileCaption(title: "Session", value: "1h 40m left")
+        )
+        XCTAssertEqual(
+            OMProviderTile.accessibilityText(for: claude, hero: hero, mode: .used, now: noon, calendar: utc, locale: gb),
+            "Claude, Current session 99 percent used, Error"
+        )
+        let spent = Fixture.claudeFedByTheStatusLine(minutesAgo: 1, now: noon, session: 100)
+        XCTAssertEqual(
+            OMProviderTile.accessibilityText(
+                for: spent, hero: try XCTUnwrap(WindowRanking.tileHero(for: spent)), mode: .used, now: noon,
+                calendar: utc, locale: gb
+            ),
+            "Claude, Current session 100 percent used, limit reached, back at 13:00, Error"
+        )
+    }
+
+    func testATileDatesAFedWindowByItsOwnReadingOnceThatIsAnHourOld() throws {
+        let claude = Fixture.claudeFedByTheStatusLine(minutesAgo: 61, now: noon)
+        let hero = try XCTUnwrap(WindowRanking.tileHero(for: claude))
+        XCTAssertEqual(
+            OMProviderTile.heroCaption(for: claude, hero: hero, now: noon, calendar: utc, locale: gb),
+            OMTileCaption(title: "Last known", value: "10:19"), "Claude's own last answer is from 08:20"
+        )
+        XCTAssertEqual(
+            OMProviderTile.accessibilityText(for: claude, hero: hero, mode: .used, now: noon, calendar: utc, locale: gb),
+            "Claude, Current session 99 percent used, last known, Error"
+        )
+    }
+
+    func testATileDimsEachWindowByItsOwnReading() {
+        func strengths(_ service: ServiceSnapshot) -> [Double] {
+            service.buckets.map { OMProviderTile.windowOpacity($0, of: service, now: noon) }
+        }
+        XCTAssertEqual(strengths(Fixture.claudeFedByTheStatusLine(minutesAgo: 1, now: noon)), [1, 0.55])
+        XCTAssertEqual(strengths(Fixture.claudeFedByTheStatusLine(minutesAgo: 61, now: noon)), [0.55, 0.55])
+        XCTAssertEqual(strengths(Fixture.claudeFedByTheStatusLine(minutesAgo: 61, now: noon, state: .ok)), [1, 1])
+    }
+
     func testARetainedPayAsYouGoTileDatesItsDollars() {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "UTC")!

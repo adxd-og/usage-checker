@@ -62,6 +62,20 @@ extension RetainedCopy {
         return RelativeStamp.asOf(at, now: now, calendar: calendar, locale: locale)
     }
 
+    /// The same stamp for one window's number, by that window's own reading
+    /// (`ServiceSnapshot.lastKnownAt`). nil while it is live, whatever its provider's state.
+    static func lastKnownStamp(
+        for bucket: UsageBucket,
+        of service: ServiceSnapshot,
+        now: Date = Date(),
+        calendar: Calendar = .current,
+        locale: Locale = .current
+    ) -> String? {
+        service.lastKnownAt(bucket, now: now).map {
+            RelativeStamp.asOf($0, now: now, calendar: calendar, locale: locale)
+        }
+    }
+
     /// A provider's message, ended where a reader can see it end.
     static func cut(_ text: String) -> String {
         guard text.count > maxMessageLength else { return text }
