@@ -175,6 +175,26 @@ final class ClaudeHookTierTests: XCTestCase {
         }
     }
 
+    /// `claude --version` answers for one copy only: with two, the line says which one it means.
+    func testTheCopyThatDoesNotKnowTheHooksIsNamedByItsPlaceWhereThereAreTwo() {
+        let new = "2.1.357"
+        let old = "2.1.50"
+        let app = "in the Claude app"
+        let path = "at ~/.local/bin/claude"
+        let lines: [(ClaudeHookAllowance, String)] = [
+            (allowed((path, old)), "Claude Code 2.1.50"),
+            (allowed((app, old)), "Claude Code 2.1.50"),
+            (allowed((path, new), (app, old)), "Claude Code 2.1.50 in the Claude app"),
+            (allowed((path, old), (app, new)), "Claude Code 2.1.50 at ~/.local/bin/claude"),
+        ]
+        for (found, copy) in lines {
+            XCTAssertEqual(
+                ClaudeHookOffer.text(installed: .full, allowed: found),
+                "\(copy) does not know all of these hooks. Update writes the ones it knows."
+            )
+        }
+    }
+
     func testNothingIsSaidWhereTheVersionOrTheInstallIsUnknown() {
         for installed in ClaudeHookTier.allCases {
             for unknown in [ClaudeHookAllowance.unknown, allowed(("at /usr/local/bin/claude", "no version"))] {

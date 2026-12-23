@@ -69,6 +69,8 @@ struct ClaudeHookAllowance: Equatable, Sendable {
     let deciding: Copy?
     /// What the newest copy would allow if it were alone.
     let highest: ClaudeHookTier
+    /// More than one copy was found: a version alone does not say which of them is meant.
+    let hasSeveralCopies: Bool
 
     /// No copy was found, or nobody has looked yet: the base set, right for every version.
     static let unknown = ClaudeHookAllowance(copies: [])
@@ -80,6 +82,7 @@ struct ClaudeHookAllowance: Equatable, Sendable {
         let oldest = least.compactMap(\.version).min()
         tier = lowest
         highest = tiers.max() ?? .base
+        hasSeveralCopies = copies.count > 1
         deciding = least.first { $0.version == oldest } ?? least.first
     }
 }
@@ -92,7 +95,8 @@ enum ClaudeHookOffer {
         if installed < allowed.tier { return "Update to show \(added(from: installed, to: allowed.tier))" }
         guard let copy = allowed.deciding, let version = copy.version else { return nil }
         if installed > allowed.tier {
-            return "Claude Code \(version.text) does not know all of these hooks. Update writes the ones it knows."
+            let which = allowed.hasSeveralCopies ? "\(version.text) \(copy.place)" : version.text
+            return "Claude Code \(which) does not know all of these hooks. Update writes the ones it knows."
         }
         guard allowed.highest > allowed.tier else { return nil }
         return "Claude Code \(version.text) \(copy.place) is older and keeps \(added(from: allowed.tier, to: allowed.highest)) off."
