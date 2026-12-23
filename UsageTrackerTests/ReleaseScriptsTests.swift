@@ -183,6 +183,39 @@ final class ReleaseScriptsTests: XCTestCase {
         XCTAssertEqual(written("build/DerivedData/SourcePackages/checkouts/CodexBar/Package.swift"), "debug")
     }
 
+    // MARK: - build_dmg.sh: the signing tool
+
+    /// Sparkle's `sign_update` comes with the packages, which are gone when the script ends, and
+    /// `update_appcast.sh` needs it afterwards. This build's takes the place of an earlier one;
+    /// the DSA script of the same name is not it.
+    func testTheSigningToolIsKeptWhenThePackagesFolderGoes() throws {
+        let bin = "build/DerivedData/SourcePackages/artifacts/sparkle/Sparkle/bin"
+        try write("this build's", to: "\(bin)/sign_update")
+        try write("the DSA script", to: "\(bin)/old_dsa_scripts/sign_update")
+        try write("an earlier build's", to: "build/release-tools/sign_update")
+
+        let run = try runScript("build_dmg.sh")
+
+        XCTAssertEqual(run.status, 0, run.output)
+        XCTAssertEqual(written("build/release-tools/sign_update"), "this build's")
+        let kept = directory.appendingPathComponent("build/release-tools/sign_update").path
+        XCTAssertTrue(FileManager.default.isExecutableFile(atPath: kept), "it can be run, whatever the copied file's mode")
+        let packages = try XCTUnwrap(written("packages.path"), "the archive is given a packages folder")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: packages))
+    }
+
+    /// The image does not need the tool, so its absence is said and stops nothing.
+    func testPackagesWithoutASigningToolDoNotStopTheBuild() throws {
+        try packages(in: "build/DerivedData/SourcePackages", reading: "debug")
+
+        let run = try runScript("build_dmg.sh")
+
+        XCTAssertEqual(run.status, 0, run.output)
+        XCTAssertTrue(run.output.contains("the packages hold no sign_update"), run.output)
+        XCTAssertNil(written("build/release-tools/sign_update"))
+        XCTAssertEqual(written("build/Brioche.dmg"), "image")
+    }
+
     // MARK: - make_dmg.sh: what may go into an image
 
     /// Any file counts: the executable, a helper, and a framework's binary behind its links. The
@@ -361,6 +394,13 @@ final class ReleaseScriptsTests: XCTestCase {
         let url = directory.appendingPathComponent("bin/\(tool)")
         try ("#!/bin/sh\n" + body + "\n").write(to: url, atomically: true, encoding: .utf8)
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: url.path)
+    }
+
+    /// A file in the test's directory, with the folders it lies in.
+    private func write(_ text: String, to name: String) throws {
+        let url = directory.appendingPathComponent(name)
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try text.write(to: url, atomically: true, encoding: .utf8)
     }
 
     /// The text of a file a script or a stand-in left in the directory; nil when there is none.

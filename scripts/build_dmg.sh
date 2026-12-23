@@ -80,6 +80,17 @@ xcodebuild \
   ${AUTH_ARGS[@]+"${AUTH_ARGS[@]}"} \
   archive
 
+# Sparkle's signing tool comes with the packages, which go when this script ends.
+# update_appcast.sh needs it after that, so it is kept. install puts a new file in
+# the place of an earlier one. `find` answers 1 for a folder that is not there.
+SIGN_UPDATE="$( { find "$PACKAGES_DIR/artifacts" -type f -name sign_update -not -path "*old_dsa*" 2>/dev/null || true; } | head -1)"
+if [ -n "$SIGN_UPDATE" ]; then
+  mkdir -p "$BUILD_DIR/release-tools"
+  install -m 755 "$SIGN_UPDATE" "$BUILD_DIR/release-tools/sign_update"
+else
+  echo "==> No signing tool to keep: the packages hold no sign_update"
+fi
+
 echo "==> Generating exportOptions.plist (Team ID from signing.xcconfig — kept out of git)"
 TEAM_ID="$(sed -n 's/^[[:space:]]*DEVELOPMENT_TEAM[[:space:]]*=[[:space:]]*//p' signing.xcconfig | tr -d '[:space:]')"
 if [ -z "$TEAM_ID" ]; then

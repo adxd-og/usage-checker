@@ -63,7 +63,8 @@ final class UpdateAppcastScriptTests: XCTestCase {
         let repo = try Self.repoRoot()
         directory = fileManager.temporaryDirectory
             .appendingPathComponent("UpdateAppcastScriptTests-\(UUID().uuidString)", isDirectory: true)
-        // Both artifact folders the script searches, as on a Mac that released before 4.5.
+        // Both package folders the script searches, as on a Mac that released before 4.5, and no
+        // tool kept by a release build.
         for folder in [
             "scripts",
             "docs",
@@ -76,10 +77,7 @@ final class UpdateAppcastScriptTests: XCTestCase {
             try fileManager.copyItem(at: repo.appendingPathComponent(file), to: directory.appendingPathComponent(file))
         }
         try Self.fixtureFeed.write(to: feedURL, atomically: true, encoding: .utf8)
-        let signUpdate = directory.appendingPathComponent("build/DerivedData/SourcePackages/artifacts/sparkle/bin/sign_update")
-        try "#!/bin/sh\necho 'sparkle:edSignature=\"FIXTURE==\" length=\"3\"'\n"
-            .write(to: signUpdate, atomically: true, encoding: .utf8)
-        try fileManager.setAttributes([.posixPermissions: 0o755], ofItemAtPath: signUpdate.path)
+        try signingTool(at: "build/DerivedData/SourcePackages/artifacts/sparkle/bin/sign_update", signature: "FIXTURE==")
         try Data("dmg".utf8).write(to: directory.appendingPathComponent("build/Brioche.dmg"))
     }
 
@@ -174,6 +172,32 @@ final class UpdateAppcastScriptTests: XCTestCase {
         XCTAssertNotNil(Self.item("3.0.0", in: try String(contentsOf: feedURL, encoding: .utf8)))
     }
 
+    /// `build_dmg.sh` keeps the tool of its own packages, so a checkout where nothing else was
+    /// built can sign.
+    func testTheToolAReleaseBuildKeptSignsWithoutAPackageFolder() throws {
+        for folder in ["build/DerivedData-release", "build/DerivedData"] {
+            try FileManager.default.removeItem(at: directory.appendingPathComponent(folder))
+        }
+        try signingTool(at: "build/release-tools/sign_update", signature: "KEPT==")
+
+        let run = try runScript()
+
+        XCTAssertEqual(run.status, 0, run.output)
+        let item = try XCTUnwrap(Self.item("3.0.0", in: try String(contentsOf: feedURL, encoding: .utf8)))
+        XCTAssertTrue(item.contains("sparkle:edSignature=\"KEPT==\""), item)
+    }
+
+    func testTheKeptToolSignsBeforeTheOnesInThePackageFolders() throws {
+        try signingTool(at: "build/release-tools/sign_update", signature: "KEPT==")
+        try signingTool(at: "build/DerivedData-release/SourcePackages/artifacts/sparkle/bin/sign_update", signature: "RELEASE==")
+
+        let run = try runScript()
+
+        XCTAssertEqual(run.status, 0, run.output)
+        let item = try XCTUnwrap(Self.item("3.0.0", in: try String(contentsOf: feedURL, encoding: .utf8)))
+        XCTAssertTrue(item.contains("sparkle:edSignature=\"KEPT==\""), item)
+    }
+
     func testWithoutSparklesToolTheScriptSaysWhatIsMissing() throws {
         for folder in ["build/DerivedData-release", "build/DerivedData"] {
             try FileManager.default.removeItem(at: directory.appendingPathComponent(folder))
@@ -183,6 +207,7 @@ final class UpdateAppcastScriptTests: XCTestCase {
 
         XCTAssertEqual(run.status, 1, run.output)
         XCTAssertTrue(run.output.contains("sign_update not found"), run.output)
+        XCTAssertTrue(run.output.contains("run ./scripts/build_dmg.sh, or build the project into build/DerivedData"), run.output)
         XCTAssertEqual(try Data(contentsOf: feedURL), Data(Self.fixtureFeed.utf8), "the feed is not written")
     }
 
@@ -210,6 +235,15 @@ final class UpdateAppcastScriptTests: XCTestCase {
         let data = output.fileHandleForReading.readDataToEndOfFile()
         process.waitUntilExit()
         return Run(status: process.terminationStatus, output: String(decoding: data, as: UTF8.self))
+    }
+
+    /// A stand-in for Sparkle's `sign_update` that answers with this signature.
+    private func signingTool(at place: String, signature: String) throws {
+        let url = directory.appendingPathComponent(place)
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try "#!/bin/sh\necho 'sparkle:edSignature=\"\(signature)\" length=\"3\"'\n"
+            .write(to: url, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: url.path)
     }
 
     /// The `<item>` block titled "<name> v<version>", indentation and final newline included.
