@@ -21,13 +21,15 @@ enum OnboardingCopy {
     }
 
     /// The agents page's card.
-    static let agentsDescription = "Brioche can also show which Claude Code sessions are running, which one is **waiting for your approval**, and take you back to it in one click. Turning this on adds eight hooks to `~/.claude/settings.json` that call a small helper inside Brioche. They send the session id, the tool name and the folder — never your prompts or your files — and Claude Code never waits on them. \(SettingsPath.path(.integrations)) shows the exact JSON, adds Codex, and removes all of it again."
+    static let agentsDescription = "Brioche can also show which Claude Code sessions are running, which one is **waiting for your approval**, and take you back to it in one click. Turning this on adds eight hooks to `~/.claude/settings.json` that call a small helper inside Brioche. They send the session id, the tool name and the folder — never your prompts or your files. Claude Code never waits on seven of the hooks; with the switch below on, the permission hook holds a request for up to two minutes while the terminal is not in front, so you can answer it here. \(SettingsPath.path(.integrations)) shows the exact JSON, adds Codex, and removes all of it again."
 }
 
 struct OnboardingView: View {
     /// Whether a display shows the island, for the last page's Click tip (spec 2026-11-10 § A).
     @ObservedObject private var presence = IslandDisplayPresence.shared
     @State private var page: Int
+    /// The broker reads the same key at each request (`PermissionBroker`).
+    @AppStorage(SettingsStore.agentsAnswerPermissionsKey) private var answersPermissions = SettingsStore.Defaults.agentsAnswerPermissions
     @State private var notificationStatus: UNAuthorizationStatus = .notDetermined
     /// Background polling never prompts, so the keychain dialog has to be asked for
     /// explicitly — here on first run, or from Settings later.
@@ -230,6 +232,12 @@ struct OnboardingView: View {
                         .foregroundStyle(.orange)
                         .textSelection(.enabled)
                 }
+
+                Divider()
+                Toggle(IntegrationsSettingsCopy.permissionsTitle, isOn: $answersPermissions)
+                    .toggleStyle(.switch)
+                    .controlSize(.small)
+                    .font(OMFont.caption)
             }
 
             Spacer()

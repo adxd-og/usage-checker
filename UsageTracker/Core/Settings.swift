@@ -204,7 +204,8 @@ final class SettingsStore: ObservableObject {
     @AppStorage("agentsShowInMenuBar") var agentsShowInMenuBar: Bool = Defaults.agentsShowInMenuBar
     /// Phase 4: hold a Claude Code permission request and offer Allow / Deny from
     /// Omelette while the hosting terminal is not in front. Read by `PermissionBroker`.
-    @AppStorage("agentsAnswerPermissions") var agentsAnswerPermissions: Bool = Defaults.agentsAnswerPermissions
+    nonisolated static let agentsAnswerPermissionsKey = "agentsAnswerPermissions"
+    @AppStorage(SettingsStore.agentsAnswerPermissionsKey) var agentsAnswerPermissions: Bool = Defaults.agentsAnswerPermissions
     /// "Not now" on the one-time hooks prompt. Hooks stay opt-in, so the answer
     /// is remembered and the row never asks again — a settings reset is the way back.
     @AppStorage("agentsHooksPromptDismissed") var agentsHooksPromptDismissed: Bool = Defaults.agentsHooksPromptDismissed
