@@ -114,4 +114,15 @@ final class WidgetLookTests: XCTestCase {
         let width = (label as NSString).size(withAttributes: [.font: font]).width
         XCTAssertLessThanOrEqual(width, WidgetLook.smallWindowWidth, label)
     }
+
+    func testTheLineUnderTheSmallRingClearsItsStrokeAndFitsTheTile() {
+        let ring = OMRing.metrics(size: .widget, style: .classic)
+        // The stroke is centred on the arc, so half of it is drawn outside the ring's frame.
+        XCTAssertEqual(WidgetLook.smallRingOverhang, OMRing.arcRadius(ring) + ring.lineWidth / 2 - ring.diameter / 2)
+        XCTAssertGreaterThanOrEqual(WidgetLook.smallNoteGap, 2)
+        let stack = Double(ring.diameter + 2 * WidgetLook.smallRingOverhang + WidgetLook.smallNoteGap)
+            + box(.note, .regular).height
+        // The previews' tile, less the tightest margin Apple's guidelines name for a widget.
+        XCTAssertLessThanOrEqual(stack, 158 - 2 * 11)
+    }
 }

@@ -378,6 +378,15 @@ enum WidgetEntryRules {
         return (bucket?.resetsAt).map { WidgetNote(WidgetTime.until($0, now: moment.now)) }
     }
 
+    /// The line under the small widget's ring, which has neither rows nor a header: a retained
+    /// provider's date and reason. nil while the ring shows live numbers.
+    static func smallNote(
+        _ service: WidgetService, at moment: WidgetMoment,
+        calendar: Calendar = .current, locale: Locale = .current
+    ) -> WidgetNote? {
+        retainedNote(service, bucket: service.headlineBucket, at: moment, calendar: calendar, locale: locale)
+    }
+
     /// The line that dates a widget's live numbers: at the medium's header, at the foot of the
     /// large ones. nil when nothing listed is live: the file is written at each poll, so "Updated
     /// just now" would stand beside numbers from yesterday, and their rows carry their own date.

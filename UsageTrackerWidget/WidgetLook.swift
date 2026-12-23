@@ -99,6 +99,11 @@ enum WidgetLook {
     /// The widest a window's name may be inside that ring: a point clear of the stroke on each
     /// side, on the line the name stands on. "Current session" fits; a longer name is cut.
     static let smallWindowWidth: CGFloat = 78
+    /// How far that ring is drawn past the frame SwiftUI lays out: half its stroke, which is
+    /// centred on the frame's edge. Padded round it, so the line below is measured from the stroke.
+    static let smallRingOverhang: CGFloat = 5
+    /// Between the stroke and the line under it.
+    static let smallNoteGap: CGFloat = 2
     /// A window's name gives way to the note beside it down to this width, and no further: past
     /// it the note loses words instead (`WidgetNote`).
     static let labelFloor: CGFloat = 60

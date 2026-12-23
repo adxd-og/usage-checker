@@ -178,10 +178,10 @@ struct ProviderWidgetEntryView: View {
         switch entry.content {
         case .service(let service):
             switch family {
-            case .systemSmall: SmallProviderView(service: service, mode: entry.mode)
+            case .systemSmall: SmallProviderView(service: service, moment: entry.moment, mode: entry.mode)
             case .systemMedium: MediumProviderView(service: service, moment: entry.moment, mode: entry.mode)
             case .systemLarge: LargeProviderView(service: service, moment: entry.moment, mode: entry.mode)
-            default: SmallProviderView(service: service, mode: entry.mode)
+            default: SmallProviderView(service: service, moment: entry.moment, mode: entry.mode)
             }
         case .message(let message):
             NoDataView(provider: entry.provider, message: message)
@@ -213,12 +213,25 @@ struct NoDataView: View {
 
 struct SmallProviderView: View {
     let service: WidgetService
+    let moment: WidgetMoment
     let mode: PercentDisplay.Mode
 
     var body: some View {
+        VStack(spacing: WidgetLook.smallNoteGap) {
+            ring
+                .padding(WidgetLook.smallRingOverhang)
+            if let note = WidgetEntryRules.smallNote(service, at: moment) {
+                WidgetNoteFit(note: note) { text in
+                    if let text { WidgetNoteText(text: text) }
+                }
+            }
+        }
+    }
+
+    private var ring: some View {
         ZStack {
             OMRing(used: service.headlineBucket?.percent, mode: mode, size: .widget, showsLabel: false)
-                .opacity(WidgetLook.figureOpacity(dimmed: service.isRetained))
+                .opacity(WidgetLook.figureOpacity(dimmed: isDimmed))
             VStack(spacing: WidgetLook.smallStackSpacing) {
                 Text(service.name)
                     .font(.system(size: WidgetText.smallName.size, weight: .medium))
@@ -226,7 +239,7 @@ struct SmallProviderView: View {
                     .lineLimit(1)
                 Text(headlineText)
                     .font(.system(size: headline.size, weight: .bold, design: .rounded))
-                    .widgetInk(headline, dimmed: service.isRetained)
+                    .widgetInk(headline, dimmed: isDimmed)
                     .monospacedDigit()
                     .minimumScaleFactor(WidgetText.headlineScale)
                     .lineLimit(1)
@@ -240,6 +253,10 @@ struct SmallProviderView: View {
             }
             .padding(.horizontal, 22)
         }
+    }
+
+    private var isDimmed: Bool {
+        WidgetEntryRules.isDimmed(service, bucket: service.headlineBucket, at: moment)
     }
 
     private var headline: WidgetText { service.headlineBucket == nil ? .smallSpend : .smallPercent }
@@ -509,13 +526,13 @@ struct WidgetBucketRow: View {
 }
 
 #Preview("Small") {
-    SmallProviderView(service: WidgetSnapshot.placeholder.services[0], mode: .used)
+    SmallProviderView(service: WidgetSnapshot.placeholder.services[0], moment: WidgetMoment(updatedAt: Date(), now: Date()), mode: .used)
         .frame(width: 158, height: 158)
         .background(.regularMaterial)
 }
 
 #Preview("Small — dark") {
-    SmallProviderView(service: WidgetSnapshot.placeholder.services[0], mode: .used)
+    SmallProviderView(service: WidgetSnapshot.placeholder.services[0], moment: WidgetMoment(updatedAt: Date(), now: Date()), mode: .used)
         .frame(width: 158, height: 158)
         .background(.regularMaterial)
         .preferredColorScheme(.dark)

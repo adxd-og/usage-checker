@@ -170,4 +170,25 @@ final class WidgetRetainedRowTests: XCTestCase {
         let advice = MCPSummary.advice(for: file, now: moment.now, calendar: calendar, locale: locale)
         XCTAssertTrue(advice.contains("last seen at 14:05"), advice)
     }
+
+    // MARK: - The small widget, which has no rows
+
+    func testTheSmallWidgetSaysItUnderItsRing() {
+        let closed = service(retained: true, at: date(23, 14, 5), state: "Not running")
+        XCTAssertEqual(
+            WidgetEntryRules.smallNote(closed, at: moment, calendar: calendar, locale: locale),
+            WidgetNote(full: "Last known 14:05 · Not running", short: "14:05 · Not running", shortest: "14:05")
+        )
+    }
+
+    func testALiveSmallWidgetHasNoLineUnderItsRing() {
+        XCTAssertNil(WidgetEntryRules.smallNote(service(retained: false), at: moment, calendar: calendar, locale: locale))
+    }
+
+    func testTheSmallWidgetOfAFedSessionIsLive() throws {
+        let claude = try fedClaude(readAt: date(23, 17, 39))
+        XCTAssertEqual(claude.headlineBucket?.id, "five_hour")
+        XCTAssertNil(WidgetEntryRules.smallNote(claude, at: moment, calendar: calendar, locale: locale))
+        XCTAssertFalse(WidgetEntryRules.isDimmed(claude, bucket: claude.headlineBucket, at: moment))
+    }
 }
