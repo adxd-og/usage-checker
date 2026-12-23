@@ -231,4 +231,21 @@ final class OmeletteHookOversizedPayloadTests: XCTestCase {
         XCTAssertEqual(box.events.map(\.kind), Array(repeating: AgentEvent.Kind.promptSubmitted, count: 3))
         XCTAssertEqual(box.events.map { $0.sessionTitle != nil }, [true, false, false])
     }
+
+    /// Spec 2026-12-23 features 4.5 § F5: a long answer must not cost the row what it waits for.
+    func testAnOversizedStopKeepsTheAgentsItWaitsFor() throws {
+        XCTExpectFailure("the shortened payload has no background tasks")
+        try startServer()
+        let payload = CapturedTurn.plainStop(message: bulk, tasks: "[\(CapturedTurn.runningAgent)]")
+
+        XCTAssertEqual(try runHelper(stdin: payload), 0)
+        let event = try onlyEvent()
+        let history = socketURL.deletingPathExtension().appendingPathExtension("jsonl")
+        let state = MainActor.assumeIsolated { () -> AgentState? in
+            let store = AgentSessionStore(historyURL: history)
+            store.apply(event, now: event.receivedAt)
+            return store.sessions.first?.state
+        }
+        XCTAssertEqual(state, .working)
+    }
 }
