@@ -458,23 +458,31 @@ enum AgentToolSummary {
         !scalar.properties.isWhitespace && !drawsNothing(scalar)
     }
 
-    /// The first `limit` lines that are not blank (`isBlank`), each `legible`. A line that only
-    /// looks blank can run, so it is written out and counts; one of spaces and tabs is left out. A
-    /// run of spaces and tabs inside a line is one space, and those at a line's end go: a row's line
-    /// is a few dozen characters and a banner's body 200, so a run far under `maxBlankRun` pushes
-    /// what follows it out of both. Of its indent a line after the first keeps `maxExcerptIndent`
-    /// spaces at most, a tab counting as one, and the first line keeps none. The full text keeps
-    /// every blank as it was written.
+    /// The first `limit` lines of a detail that are not blank (`isBlank`), each as `legible` writes
+    /// it. A line that only looks blank can run, so it is written out and counts; one of spaces and
+    /// tabs is left out. A run of spaces and tabs inside a line is one space, and those at a line's
+    /// end go: the island's row draws 28 characters on a line and a banner's body holds 200, so a
+    /// run far under `maxBlankRun` pushes what follows it out of both. Of its indent a line after
+    /// the first keeps `maxExcerptIndent` spaces at most, a tab counting as one, and the first line
+    /// keeps none. The full text keeps every blank as it was written.
     ///
-    /// The banner and the row read a command through here, and this is no shell parser. Two commands
-    /// that differ only in blank lines, or in blanks at a line's end, read the same, though a shell
-    /// can tell them apart: an empty line ends a heredoc whose delimiter is empty, and a backslash
-    /// before a trailing space continues nothing. What holds:
-    /// - No character but a space or a tab goes unseen. Any other space looks like a space between
-    ///   two characters with ink and is written out at a line's edge, and a joiner or a variation
-    ///   selector stays only where it has characters to shape (`hasCharactersToShape`).
-    /// - Every break between two of these lines is seen: drawn, or marked with `lineBreakMark`.
-    /// - Blanks cannot push text out of these lines or behind the cut, and a cut is marked.
+    /// The row's three lines, the banner's body and the buttons' label read a command or a patch
+    /// through here. They promise that it is seen, not that it is parsed: this is no shell parser,
+    /// and it does not judge a command. What holds:
+    /// - Two characters may go unseen: U+0020 and the tab.
+    /// - One character breaks a line: LF. Every break between two of these lines is seen, drawn or
+    ///   marked with `lineBreakMark`. A CR breaks nothing, before an LF too.
+    /// - Every other character is seen where it stands: drawn, or written out as its escape.
+    ///
+    /// The limits:
+    /// - Two commands that differ only in blank lines, in blanks at a line's end or in how many
+    ///   blanks stand in a row read the same in these lines, though a shell can tell them apart: an
+    ///   empty line ends a heredoc whose delimiter is empty, a backslash before a trailing space
+    ///   continues nothing, and the blanks inside quotes are part of a word.
+    /// - A space other than U+0020 between two characters with ink looks like a space.
+    /// - A joiner or a variation selector between two characters that are not ASCII stays, whether
+    ///   or not it shapes them; a selector asks only for the one before it.
+    /// - A text past `maxDetailLength` characters is cut and the cut is marked, whatever fills it.
     static func leadingLines(_ detail: String?, limit: Int) -> [String] {
         guard let detail else { return [] }
         var lines: [String] = []
@@ -515,8 +523,9 @@ enum AgentToolSummary {
     /// The headline is only the start of the detail ("swift build --configuration rel…" over the
     /// whole command), so showing both says it twice, and the headline alone hides where the
     /// detail breaks a line. Whitespace is left out of both sides, so the answer is the same
-    /// whoever trimmed the headline and by whichever definition. A headline of nothing but spaces
-    /// opens a detail of nothing but spaces.
+    /// whoever trimmed the headline and by whichever definition. A headline of nothing but U+0020,
+    /// tabs, line feeds and carriage returns is no headline and opens nothing; one of other spaces
+    /// alone opens a detail that holds nothing but whitespace.
     static func headline(_ headline: String, opens detail: String?) -> Bool {
         guard let detail, !trimmedName(headline).isEmpty else { return false }
         let start = ink(of: headline)
@@ -564,8 +573,8 @@ enum AgentToolSummary {
         return lines.count > 1 ? first + " …" : first
     }
 
-    /// What stands on one line where the text broke into the next, and nothing else on a banner:
-    /// the character a text holds itself goes through `writingOutMarks`.
+    /// What stands on one line where the text broke into the next, and nothing else in a banner's
+    /// body: the character a text holds itself goes through `writingOutMarks`.
     static let lineBreakMark = " ⏎ "
 
     /// `text` with its own U+23CE written out. Drawn, "rm -rf build ⏎ ~" on one line would be the

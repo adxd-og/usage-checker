@@ -290,11 +290,11 @@ enum AgentRowText {
         return AgentToolSummary.legible(text)
     }
 
-    /// Whether the row's three lines are certain to hold `text`: one line, whatever breaks stand
-    /// around it, of at most 56 printable ASCII characters. The island's narrowest row fits 29 of
-    /// the 11 pt monospaced ones on a line, and a text that needs a fourth line is longer than
-    /// twice that, wherever its words break. Any other character can be drawn wider, and a tab is a
-    /// space in the excerpt.
+    /// Whether the row's three lines are certain to hold `text`: one line, whatever line feeds stand
+    /// around it, of at most 56 printable ASCII characters. The island's narrowest row fits 28 of
+    /// the 11 pt monospaced ones on a line (192 pt, 6.80 pt a character), and a text that needs a
+    /// fourth line is longer than twice that, wherever its words break. Any other character can be
+    /// drawn wider, a CR is written out, and a tab is a space in the excerpt.
     private static func isAllThere(_ text: String) -> Bool {
         let lines = text.unicodeScalars.split(separator: "\n")
         guard lines.count == 1, let line = lines.first else { return false }
