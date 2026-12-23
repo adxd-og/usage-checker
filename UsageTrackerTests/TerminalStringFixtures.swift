@@ -480,10 +480,11 @@ extension TerminalStringFixture {
 extension TerminalStringFixture {
     /// What BASE (90b87e3, before the rule existed) printed for `cleanSnapshot()` at `now` in
     /// `calendar` and `locale`, generated from its sources: a snapshot with nothing to clean
-    /// must still print exactly this.
+    /// must still print exactly this. One form differs since: "in 3d" was "in 3d 0h" (spec
+    /// 2026-12-23 UX pass § U5, S31).
     enum Golden {
-        static let statusText = "Claude  Session 42%, resets in 1h 40m (13:00) · Weekly 18%, resets in 3d 0h (Wed 11:20) · Cloud session credits $231 used of $250 · $4.20 today · $31.70 this week (API-equivalent)\nCodex   5h limit 71%, resets in 30m · $1.05 today · (last known 10:20)\nGrok    Sign in needed\nAgents: 1 needs you, 1 working\n"
-        static let usageText = "Claude (Max 5x): session 42% from Claude Code at 11:19, resets in 1h 40m (13:00); weekly 18%, resets in 3d 0h (Wed 11:20); cloud session credits $231 used of $250; $4.20 today, $31.70 this week (API-equivalent, not a subscription bill). Codex: 5h limit 71%, resets in 30m; $1.05 today; last known at 10:20; the provider is not reporting now. Grok: sign in needed. Claude's session window is 42% used and resets in 1h 40m (13:00), so there is room to work. Numbers as of 11:20."
+        static let statusText = "Claude  Session 42%, resets in 1h 40m (13:00) · Weekly 18%, resets in 3d (Wed 11:20) · Cloud session credits $231 used of $250 · $4.20 today · $31.70 this week (API-equivalent)\nCodex   5h limit 71%, resets in 30m · $1.05 today · (last known 10:20)\nGrok    Sign in needed\nAgents: 1 needs you, 1 working\n"
+        static let usageText = "Claude (Max 5x): session 42% from Claude Code at 11:19, resets in 1h 40m (13:00); weekly 18%, resets in 3d (Wed 11:20); cloud session credits $231 used of $250; $4.20 today, $31.70 this week (API-equivalent, not a subscription bill). Codex: 5h limit 71%, resets in 30m; $1.05 today; last known at 10:20; the provider is not reporting now. Grok: sign in needed. Claude's session window is 42% used and resets in 1h 40m (13:00), so there is room to work. Numbers as of 11:20."
         static let agentsText = "1 session needs a decision from you and 1 is working. Usage tracker — needs you: Remove build artifacts: rm -rf build/. api — working. Numbers as of 11:20."
         static let sessionsText = "Claude · Blume integration — \"quoted\" café · Usage tracker · today 8:20 · 356 turns · 41.2M tokens · $58.10 · 3 sub-agents\nCodex · Nightly sweep · api · Sat 9:20 · 12 turns · 88.0k tokens · $0.42 · exec\nClaude · می\u{200C}خواهم 👩\u{200D}💻 · src/app\\core · Fri 11:20 · 1 turn · 900 tokens · —\nNumbers as of 11:20.\nChat costs are API-equivalent: what the same tokens would cost at API list prices, not a subscription bill."
         static let codexSessionsText = "Codex · Nightly sweep · api · Sat 9:20 · 12 turns · 88.0k tokens · $0.42 · exec\nNumbers as of 11:20."

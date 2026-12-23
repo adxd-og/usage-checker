@@ -25,7 +25,7 @@ final class ResetTextVerificationTests: XCTestCase {
     func testAtExactlyOneHourTheParenthesisIsStillOmitted() {
         XCTAssertEqual(
             ResetCopy.both(resetsAt: now.addingTimeInterval(3600), now: now, calendar: calendar, locale: locale),
-            "resets in 1h 0m",
+            "resets in 1h",
             "the rule is a strict '> 3600', so exactly one hour is still inside the short form"
         )
     }
@@ -33,7 +33,7 @@ final class ResetTextVerificationTests: XCTestCase {
     func testOneSecondPastTheHourGainsTheParenthesis() {
         XCTAssertEqual(
             ResetCopy.both(resetsAt: now.addingTimeInterval(3601), now: now, calendar: calendar, locale: locale),
-            "resets in 1h 0m (12:20)"
+            "resets in 1h (12:20)"
         )
     }
 
@@ -42,8 +42,8 @@ final class ResetTextVerificationTests: XCTestCase {
         // must not shift when a percentage is prefixed in front of it.
         let atHour = Fixture.bucket(id: "five_hour", percent: 50, resetsAt: now.addingTimeInterval(3600), kind: .session)
         let pastHour = Fixture.bucket(id: "five_hour", percent: 50, resetsAt: now.addingTimeInterval(3601), kind: .session)
-        XCTAssertEqual(WindowRanking.sessionRowValue(atHour, now: now, calendar: calendar, locale: locale), "50% · resets in 1h 0m")
-        XCTAssertEqual(WindowRanking.sessionRowValue(pastHour, now: now, calendar: calendar, locale: locale), "50% · resets in 1h 0m (12:20)")
+        XCTAssertEqual(WindowRanking.sessionRowValue(atHour, now: now, calendar: calendar, locale: locale), "50% · resets in 1h")
+        XCTAssertEqual(WindowRanking.sessionRowValue(pastHour, now: now, calendar: calendar, locale: locale), "50% · resets in 1h (12:20)")
     }
 
     // MARK: - Percentage clamping at the other end (below 0)

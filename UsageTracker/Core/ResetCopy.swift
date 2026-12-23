@@ -11,7 +11,7 @@ enum ResetCopy {
         guard resetsAt < Date.distantFuture.addingTimeInterval(-1) else { return nil }
         let delta = resetsAt.timeIntervalSince(now)
         guard delta > 0 else { return "now" }
-        return "in \(duration(delta))"
+        return "in \(DurationCopy.compact(delta))"
     }
 
     /// "13:00" today, "Thu 14:15" within the next six days, "Sep 14, 14:15" beyond.
@@ -38,15 +38,5 @@ enum ResetCopy {
               let abs = absolute(resetsAt: resetsAt, now: now, calendar: calendar, locale: locale)
         else { return "resets \(rel)" }
         return "resets \(rel) (\(abs))"
-    }
-
-    /// "1h 10m", "2d 4h", "45m" — the app's existing duration spelling.
-    static func duration(_ seconds: TimeInterval) -> String {
-        let s = max(0, seconds)
-        let h = Int(s / 3600)
-        let m = Int(s.truncatingRemainder(dividingBy: 3600) / 60)
-        if h > 24 { return "\(h / 24)d \(h % 24)h" }
-        if h > 0 { return "\(h)h \(m)m" }
-        return "\(m)m"
     }
 }

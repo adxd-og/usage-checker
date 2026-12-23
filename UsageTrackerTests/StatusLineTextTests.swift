@@ -105,7 +105,7 @@ final class StatusLineTextTests: XCTestCase {
             now: now
         )
 
-        XCTAssertEqual(text, "◐ 31% · resets in 2d 0h")
+        XCTAssertEqual(text, "◐ 31% · resets in 2d")
     }
 
     func testAPromoPoolLeadsOnlyWhenItIsAllThereIs() {
