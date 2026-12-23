@@ -330,15 +330,16 @@ enum AgentToolSummary {
     }
 
     /// The scalars that draw nothing though they are neither whitespace nor
-    /// `TerminalString.isInvisible`. U+2800, the blank Braille pattern, is a symbol by its
-    /// category, imaged as a fixed-width blank (Unicode's code chart). The rest have the property
-    /// Default_Ignorable_Code_Point, not drawn unless a font supports them (UAX #44): the Hangul
-    /// fillers U+115F, U+1160, U+3164 and U+FFA0, the combining grapheme joiner U+034F, the Khmer
-    /// inherent vowels U+17B4 and U+17B5, the joiners, the variation selectors, and the code points
-    /// reserved for more of the kind.
+    /// `TerminalString.isInvisible`. Two are symbols by their category: U+2800, the blank Braille
+    /// pattern, imaged as a fixed-width blank (Unicode's code chart), and U+FFFC, the object
+    /// replacement character, measured: Core Text draws no ink for it in the system monospaced
+    /// font. The rest have the property Default_Ignorable_Code_Point, not drawn unless a font
+    /// supports them (UAX #44): the Hangul fillers U+115F, U+1160, U+3164 and U+FFA0, the combining
+    /// grapheme joiner U+034F, the Khmer inherent vowels U+17B4 and U+17B5, the joiners, the
+    /// variation selectors, and the code points reserved for more of the kind.
     private static func drawsNothing(_ scalar: Unicode.Scalar) -> Bool {
         !TerminalString.isInvisible(scalar)
-            && (scalar.value == 0x2800 || scalar.properties.isDefaultIgnorableCodePoint)
+            && (scalar.value == 0x2800 || scalar.value == 0xFFFC || scalar.properties.isDefaultIgnorableCodePoint)
     }
 
     /// Those that change how the characters beside them are drawn, so they stay as they are among

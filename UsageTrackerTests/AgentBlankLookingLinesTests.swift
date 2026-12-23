@@ -50,6 +50,11 @@ final class AgentBlankLookingLinesTests: XCTestCase {
         try assertNoLine(0x17B5)
     }
 
+    func testTheObjectReplacementCharacterIsNoLineAloneAndWrittenOutInsideOne() throws {
+        try assertNoLine(0xFFFC)
+        XCTAssertEqual(AgentToolSummary.excerpt("ls\u{FFFC}~"), #"ls\u{FFFC}~"#)
+    }
+
     /// Reserved by Unicode for characters that will not be drawn.
     func testAReservedIgnorableAloneIsNoLine() throws {
         try assertNoLine(0x2065)
