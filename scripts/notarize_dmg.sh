@@ -54,6 +54,16 @@ phase() {
 }
 phase_done() { log "    done in $((SECONDS - phase_started))s"; }
 
+# What goes to Apple is the archive on one route and the image of the exported
+# app on the other; make_dmg.sh would refuse the app only after the upload. An app
+# that is not there is left to the route that needs it.
+phase "checking the app for absolute /Users/ paths"
+for app in "$ARCHIVE_PATH/Products/Applications/$PRODUCT_NAME.app" "$EXPORTED_APP"; do
+  [ -d "$app" ] || continue
+  "$ROOT/scripts/check_app_paths.sh" "$app" || { log "    nothing was uploaded"; exit 1; }
+done
+phase_done
+
 phase "network preflight (Apple reachability)"
 curl -sS --max-time 10 -o /dev/null https://appstoreconnect.apple.com \
   || { log "    Apple is unreachable — check the connection and retry"; exit 1; }
