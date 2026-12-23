@@ -42,7 +42,7 @@ final class BundleIdentityTests: XCTestCase {
     func testTheAutomationPromptSaysBrioche() {
         XCTAssertEqual(
             info("NSAppleEventsUsageDescription"),
-            "Brioche brings the terminal tab of an agent session back to the front when you click it."
+            "Brioche brings an agent's terminal tab back to the front when you click it."
         )
     }
 }
