@@ -34,9 +34,9 @@ enum WidgetTime {
         return "\(Int(delta / (24 * 3600)))d ago"
     }
 
+    /// The countdown to a moment still ahead. A reset that has passed is `WidgetCopy.reset`'s.
     static func until(_ date: Date, now: Date) -> String {
-        let delta = date.timeIntervalSince(now)
-        if delta <= 0 { return "now" }
+        let delta = max(0, date.timeIntervalSince(now))
         if delta < 3600 { return "in \(Int(delta / 60))m" }
         if delta < 24 * 3600 { return "in \(Int(delta / 3600))h" }
         return "in \(Int(delta / (24 * 3600)))d"
@@ -66,6 +66,15 @@ struct WidgetNote: Equatable, Sendable {
 enum WidgetCopy {
     static func updated(_ moment: WidgetMoment) -> String {
         "Updated \(WidgetTime.ago(moment.updatedAt, now: moment.now))"
+    }
+
+    /// "reset 13:00", with its day once that is another: a window that has started over since its
+    /// number was read. A bare now would pass the number from before for a current one, and 0 % is
+    /// a figure nobody has read.
+    static func reset(
+        at date: Date, now: Date, calendar: Calendar = .current, locale: Locale = .current
+    ) -> String {
+        "reset \(RelativeStamp.asOf(date, now: now, calendar: calendar, locale: locale))"
     }
 
     /// "Last known 14:05 · Not running", in `RetainedCopy`'s title and stamp and the app's word

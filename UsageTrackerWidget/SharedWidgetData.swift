@@ -354,10 +354,17 @@ enum WidgetEntryRules {
         return !moment.isRecent(readAt)
     }
 
+    /// The window has started over since its number was read, at the entry's date. False for a
+    /// window without a reset and for a spend row.
+    static func hasReset(_ bucket: WidgetBucket?, at moment: WidgetMoment) -> Bool {
+        guard let resetsAt = bucket?.resetsAt else { return false }
+        return resetsAt <= moment.now
+    }
+
     /// Whether a row's figure and bar, or the small widget's ring, are dimmed: its number is last
-    /// known, or the whole file is old.
+    /// known, its window has reset since, or the whole file is old.
     static func isDimmed(_ service: WidgetService, bucket: WidgetBucket?, at moment: WidgetMoment) -> Bool {
-        moment.isOld || isLastKnown(service, bucket: bucket, at: moment)
+        moment.isOld || hasReset(bucket, at: moment) || isLastKnown(service, bucket: bucket, at: moment)
     }
 
     /// When a last-known row's number was true and why the provider stopped: the window's own
@@ -373,9 +380,11 @@ enum WidgetEntryRules {
         )
     }
 
-    /// What a row prints at its end: the countdown to its window's reset (nil for a window without
-    /// one and for a spend row), or, last known, `retainedNote` in the reset's place — a reset it
-    /// can no longer see is not worth a line (spec 2026-12-23 § U4).
+    /// What a row prints at its end: the countdown to its window's reset, "reset 13:00" once that
+    /// has passed (nil for a window without one and for a spend row), or, last known,
+    /// `retainedNote` in the reset's place — a reset it can no longer see is not worth a line
+    /// (spec 2026-12-23 § U4). An old file's rows print the same: a reset that is ahead is true
+    /// however old the file is.
     static func rowNote(
         _ service: WidgetService, bucket: WidgetBucket?, at moment: WidgetMoment,
         calendar: Calendar = .current, locale: Locale = .current
@@ -383,21 +392,28 @@ enum WidgetEntryRules {
         if let retained = retainedNote(service, bucket: bucket, at: moment, calendar: calendar, locale: locale) {
             return retained
         }
-        return (bucket?.resetsAt).map { WidgetNote(WidgetTime.until($0, now: moment.now)) }
+        guard let resetsAt = bucket?.resetsAt else { return nil }
+        guard hasReset(bucket, at: moment) else { return WidgetNote(WidgetTime.until(resetsAt, now: moment.now)) }
+        return WidgetNote(WidgetCopy.reset(at: resetsAt, now: moment.now, calendar: calendar, locale: locale))
     }
 
-    /// The line under the small widget's ring, which has neither rows nor a header: a retained
-    /// provider's date and reason, or the file's own date once the file is old. nil while the
-    /// ring shows live numbers.
+    /// The line under the small widget's ring, which has neither rows nor a header: a last-known
+    /// number's date and reason; the file's own date once the file is old; "reset 13:00" once the
+    /// ring's window has reset, after that date where both hold. nil while the ring is live.
     static func smallNote(
         _ service: WidgetService, at moment: WidgetMoment,
         calendar: Calendar = .current, locale: Locale = .current
     ) -> WidgetNote? {
-        if let retained = retainedNote(
-            service, bucket: service.headlineBucket, at: moment, calendar: calendar, locale: locale
-        ) { return retained }
-        guard moment.isOld else { return nil }
-        return WidgetCopy.lastKnown(at: moment.updatedAt, state: nil, now: moment.now, calendar: calendar, locale: locale)
+        let bucket = service.headlineBucket
+        if let retained = retainedNote(service, bucket: bucket, at: moment, calendar: calendar, locale: locale) {
+            return retained
+        }
+        var reset: String?
+        if let resetsAt = bucket?.resetsAt, hasReset(bucket, at: moment) {
+            reset = WidgetCopy.reset(at: resetsAt, now: moment.now, calendar: calendar, locale: locale)
+        }
+        guard moment.isOld else { return reset.map { WidgetNote($0) } }
+        return WidgetCopy.lastKnown(at: moment.updatedAt, state: reset, now: moment.now, calendar: calendar, locale: locale)
     }
 
     /// The line that dates a widget's live numbers: at the medium's header, at the foot of the

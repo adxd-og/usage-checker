@@ -92,7 +92,7 @@ final class WidgetRetainedRowTests: XCTestCase {
     func testALiveRowStillCountsDown() {
         let live = service(retained: false)
         XCTAssertEqual(rowNote(live, resetsAt: date(23, 19, 57)), WidgetNote("in 2h"))
-        XCTAssertEqual(rowNote(live, resetsAt: date(23, 17, 0)), WidgetNote("now"))
+        XCTAssertEqual(rowNote(live, resetsAt: date(23, 17, 0)), WidgetNote("reset 17:00"))
         XCTAssertNil(rowNote(live, resetsAt: nil))
     }
 

@@ -39,16 +39,11 @@ final class WidgetTimeTests: XCTestCase {
         }
     }
 
-    func testAPastResetReadsNow() {
-        XCTAssertEqual(WidgetTime.until(at, now: at), "now")
-        XCTAssertEqual(WidgetTime.until(at.addingTimeInterval(-3_600), now: at), "now")
-    }
-
     func testOneResetCountsDownAcrossTheEntries() {
         let reset = at.addingTimeInterval(62 * 60)
         XCTAssertEqual(
-            [0, 3, 62].map { WidgetTime.until(reset, now: at.addingTimeInterval($0 * 60)) },
-            ["in 1h", "in 59m", "now"]
+            [0, 3, 61].map { WidgetTime.until(reset, now: at.addingTimeInterval($0 * 60)) },
+            ["in 1h", "in 59m", "in 1m"]
         )
     }
 }
