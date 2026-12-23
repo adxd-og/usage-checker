@@ -49,20 +49,9 @@ enum CacheLifeRules {
         let remaining = expiresAt.timeIntervalSince(now)
         let closingWindow = cache.ttl == extendedTTL ? extendedClosingWindow : defaultClosingWindow
         return CacheLifeSegment(
-            text: "cache " + remainingText(remaining),
+            text: "cache " + DurationCopy.single(remaining),
             state: remaining < closingWindow ? .closing : .warm
         )
-    }
-
-    /// `47m` in whole minutes rounded down, or `40s` under a minute in whole seconds
-    /// rounded down but never `0s`: the cache is still warm, and "0s" would read as
-    /// gone. Formatted from the Double: an `expires_at` from a garbled payload can be
-    /// any finite number, and `Int(_:)` past `Int.max` would trap the whole line.
-    nonisolated static func remainingText(_ remaining: TimeInterval) -> String {
-        if remaining >= 60 {
-            return String(format: "%.0fm", (remaining / 60).rounded(.down))
-        }
-        return String(format: "%.0fs", max(1, remaining.rounded(.down)))
     }
 
     /// Dim throughout, like the rest of the line: plain dim while warm, the context
