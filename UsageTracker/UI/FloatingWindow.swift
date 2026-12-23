@@ -214,7 +214,7 @@ struct FloatingMiniContent: View {
                             .truncationMode(.tail)
                     }
                 } else {
-                    Text(service.plan ?? service.displayName)
+                    Text(PopoverCopy.nameLine(for: service))
                         .font(OMFont.caption)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)

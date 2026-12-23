@@ -167,7 +167,7 @@ final class StatusBarController: NSObject {
     /// eyeballed on a hover.
     ///
     /// Every provider with data gets a block; a retained one is headed by the line
-    /// that says why its numbers aren't moving, a healthy one by its plan. While keep
+    /// that says why its numbers aren't moving, a healthy one by its name and plan. While keep
     /// awake is on, its line comes first (keep-awake spec 2026-10-26, § UI). With every
     /// provider off (`pollsNothing`) the usage part is `NothingOnCopy.tooltip` instead of
     /// "loading…" for good (spec 2026-10-25 § Package 1).
@@ -205,7 +205,7 @@ final class StatusBarController: NSObject {
             lines.append(service.isRetained
                          ? MenuBarLabel.text(for: service, mode: mode, now: now,
                                              calendar: calendar, locale: locale)
-                         : (service.plan ?? service.displayName))
+                         : PopoverCopy.nameLine(for: service))
             // Which windows appear is a question about usage, not about display: an
             // untouched window is hidden at 0% used, and it is still the untouched
             // window when the app is counting down from 100.

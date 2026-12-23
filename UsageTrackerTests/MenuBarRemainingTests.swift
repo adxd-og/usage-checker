@@ -85,7 +85,7 @@ final class MenuBarRemainingTests: XCTestCase {
             now: now, calendar: calendar, locale: locale
         )
         XCTAssertEqual(text, """
-        Max 20x
+        Claude Max 20x
           Current session: 58% left
           All models: 82% left
           Last 7 days: $15.60 (API-equivalent)
@@ -165,7 +165,7 @@ final class MenuBarRemainingTests: XCTestCase {
             snapshot: snapshot([claude], at: now), mode: .used, now: now, calendar: calendar, locale: us
         )
         XCTAssertEqual(used, """
-        Max 20x
+        Claude Max 20x
           All models: 69%
           Cloud session credits: $231 / $250
 
@@ -175,7 +175,7 @@ final class MenuBarRemainingTests: XCTestCase {
             snapshot: snapshot([claude], at: now), mode: .remaining, now: now, calendar: calendar, locale: us
         )
         XCTAssertEqual(remaining, """
-        Max 20x
+        Claude Max 20x
           All models: 31% left
           Cloud session credits: $231 / $250
 

@@ -16,6 +16,15 @@ enum PopoverCopy {
         return rest.isEmpty ? nil : rest
     }
 
+    /// The provider and its plan: "Claude Max 20x", "Mistral Pro", and the name alone when the plan
+    /// says nothing more. Heads a page's meta line, a block of the menu bar's tooltip and the floating
+    /// window.
+    static func nameLine(for service: ServiceSnapshot) -> String {
+        [service.displayName, planLine(plan: service.plan, displayName: service.displayName)]
+            .compactMap { $0 }
+            .joined(separator: " ")
+    }
+
     /// A weekly row's label on a provider tab: "Fable only" → "Fable"; "All models"
     /// stays whole (a row has room a 160 pt tile does not).
     static func limitRowLabel(_ label: String) -> String {
@@ -42,9 +51,7 @@ enum PopoverCopy {
     /// Claude Code" (spec 2026-11-02 Claude limits from the status line, § Source tag).
     static func metaLine(service: ServiceSnapshot?, fetchedAt: Date, now: Date) -> String {
         guard let service else { return UpdatedCopy.text(fetchedAt: fetchedAt, now: now) }
-        let name = [service.displayName, planLine(plan: service.plan, displayName: service.displayName)]
-            .compactMap { $0 }
-            .joined(separator: " ")
+        let name = nameLine(for: service)
         let fed = service.buckets.filter { $0.source?.words != nil }
         guard let words = fed.first?.source?.words else {
             return "\(name) · \(UpdatedCopy.text(fetchedAt: fetchedAt, now: now))"
