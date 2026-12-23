@@ -158,11 +158,12 @@ final class StatusBarController: NSObject {
             snapshot: AppState.shared.snapshot,
             mode: SettingsStore.shared.percentMode,
             keepAwake: keepAwake ?? KeepAwakeModel.shared.state,
-            pollsNothing: AppState.shared.pollsNothing
+            pollsNothing: AppState.shared.pollsNothing,
+            week: AppState.shared.weekCosts
         )
     }
 
-    /// Every line of the status item's tooltip, from the snapshot alone. Pure, so
+    /// Every line of the status item's tooltip, from the snapshot and the week's dollars. Pure, so
     /// the wording — and which way each number counts — is unit-tested rather than
     /// eyeballed on a hover.
     ///
@@ -176,23 +177,32 @@ final class StatusBarController: NSObject {
         mode: PercentDisplay.Mode = .used,
         keepAwake: KeepAwakeState = .idle,
         pollsNothing: Bool = false,
+        week: [String: Double] = [:],
         now: Date = Date(),
         calendar: Calendar = .current,
         locale: Locale = .current
     ) -> String {
         let usage = pollsNothing
             ? NothingOnCopy.tooltip
-            : usageTooltip(snapshot: snapshot, mode: mode, now: now, calendar: calendar, locale: locale)
+            : usageTooltip(snapshot: snapshot, mode: mode, week: week, now: now, calendar: calendar, locale: locale)
         guard let line = KeepAwakeCopy.tooltipLine(keepAwake, now: now, calendar: calendar, locale: locale) else {
             return usage
         }
         return "\(line)\n\n\(usage)"
     }
 
+    /// The dollars of one provider's block: under windows what its page shows
+    /// (`ProviderGridRules.weekRow`); without them the reading's own, which the heading dates.
+    nonisolated private static func weekDollars(for service: ServiceSnapshot, week: [String: Double]) -> Double? {
+        guard WindowRanking.detailHero(for: service) != nil else { return service.weekCost }
+        return ProviderGridRules.weekRow(for: service, week: week)?.dollars
+    }
+
     /// The tooltip's usage part: one block per provider with data, then when it was updated.
     nonisolated private static func usageTooltip(
         snapshot: UsageSnapshot,
         mode: PercentDisplay.Mode,
+        week: [String: Double],
         now: Date,
         calendar: Calendar,
         locale: Locale
@@ -221,7 +231,7 @@ final class StatusBarController: NSObject {
                 }
                 lines.append("  \(b.label): \(PercentDisplay.percentPhrase(b.clampedPercent, mode: mode))")
             }
-            if let cost = service.weekCost {
+            if let cost = weekDollars(for: service, week: week) {
                 lines.append("  Last 7 days: \(CostCopy.worded(MoneyCopy.cents(cost), of: service))")
             }
         }
