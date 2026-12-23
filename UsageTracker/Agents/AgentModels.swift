@@ -124,6 +124,20 @@ struct AgentEvent: Equatable, Sendable {
         self.requestID = requestID
         self.startSource = startSource
     }
+
+    /// Whether this start lets the "finished" banner print the turns counted on its row. `startup`
+    /// and `clear` begin a session: the row then holds every turn there was, also when a prompt
+    /// overtook them, but not once a turn has finished before them, for then the app met the
+    /// session halfway. After `resume`, `compact` or `fork` earlier turns exist, and a word not
+    /// known here may mean the same. A CLI that does not say keeps its count.
+    func vouchesForTurns(afterAFinishedTurn finished: Bool) -> Bool {
+        guard kind == .sessionStart else { return false }
+        switch startSource {
+        case nil: return true
+        case "startup", "clear": return !finished
+        default: return false
+        }
+    }
 }
 
 struct AgentSession: Identifiable, Equatable, Sendable {
@@ -161,6 +175,14 @@ struct AgentSession: Identifiable, Equatable, Sendable {
     /// whenever `workingFromScan` is false. Neither field is an `init` parameter:
     /// every row starts as the hook's or the scan's own, never as a lifted one.
     var stateBeforeScan: AgentState? = nil
+    /// The "finished" banner may print `turns`: the app saw this session begin, or its CLI does not
+    /// say how it began (`AgentEvent.vouchesForTurns`). False for a session met halfway: after a
+    /// relaunch, resumed, or read from its log. Only the store sets it; not an `init` parameter
+    /// either.
+    var startWasSeen: Bool = false
+    /// A turn of this row has finished. A start that comes after it cannot vouch for the turns
+    /// before. Only the store sets it.
+    var hasFinishedATurn: Bool = false
 
     static func makeID(source: AgentSource, sessionID: String) -> String {
         "\(source.rawValue):\(sessionID)"

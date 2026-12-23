@@ -220,11 +220,14 @@ enum AgentNotificationRules {
         truncate(session.activity ?? "Waiting for your approval.")
     }
 
-    /// What the turn did and how many turns the app has seen the session take. A
-    /// session first met at the end of a turn (the app started while the agent worked)
-    /// has none: the zero is left out, and with no activity the title stands alone.
+    /// What the turn did and how many turns the session took. The number stands only when the
+    /// app saw the session begin, or its CLI does not say how it began
+    /// (`AgentSession.startWasSeen`): after a relaunch, or for a session resumed or met halfway,
+    /// it would be short by every turn before, "1 turn" on a long session. Without it, or at
+    /// zero, the activity stands alone; with no activity either, the title does.
     static func doneBody(for session: AgentSession) -> String {
-        let turns: String? = session.turns < 1 ? nil : session.turns == 1 ? "1 turn" : "\(session.turns) turns"
+        let counted = session.startWasSeen ? session.turns : 0
+        let turns: String? = counted < 1 ? nil : counted == 1 ? "1 turn" : "\(counted) turns"
         switch (session.activity, turns) {
         case let (activity?, turns?): return truncate("\(activity) · \(turns)")
         case let (activity?, nil): return truncate(activity)

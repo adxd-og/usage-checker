@@ -13,6 +13,8 @@ final class AgentModelsTests: XCTestCase {
         XCTAssertEqual(AgentSession.makeID(source: .codex, sessionID: "thr-9"), "codex:thr-9")
         XCTAssertEqual(session.host, .none)
         XCTAssertFalse(session.isApproximate)
+        XCTAssertFalse(session.startWasSeen, "only the store says a session was seen from its beginning")
+        XCTAssertFalse(session.hasFinishedATurn, "only the store counts a finished turn")
         XCTAssertEqual(session.turns, 0)
         XCTAssertEqual(session.needsYouCount, 0)
     }

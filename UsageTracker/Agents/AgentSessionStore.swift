@@ -130,6 +130,11 @@ final class AgentSessionStore: ObservableObject {
         if event.host.pid != nil || event.host.bundleID != nil || event.host.tty != nil {
             session.host = event.host
         }
+        // Hooks are async: a prompt can overtake its own start, so the start may find a row that
+        // an earlier event of the same session made.
+        if event.vouchesForTurns(afterAFinishedTurn: session.hasFinishedATurn) {
+            session.startWasSeen = true
+        }
         // A hook has spoken for this id, so whatever the passive scan guessed is
         // superseded from here on: its approximate row, and a working it lifted.
         session.isApproximate = false
@@ -181,6 +186,7 @@ final class AgentSessionStore: ObservableObject {
                 transition(&session, to: .idle, now: now)
             }
         case .stop, .codexTurnComplete:
+            session.hasFinishedATurn = true
             session.attention = nil
             transition(&session, to: .done, now: now)
         case .unknown:
