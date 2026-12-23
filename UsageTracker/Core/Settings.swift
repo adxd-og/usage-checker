@@ -114,7 +114,7 @@ final class SettingsStore: ObservableObject {
 
     @AppStorage("refreshIntervalSeconds") var refreshIntervalSeconds: Int = Defaults.refreshIntervalSeconds
     // No `autoLaunch` key: launch at login is `SMAppService` state, and the Settings
-    // toggle has always read and written `LaunchAtLogin.isEnabled`. The stored
+    // toggle has always read and written it (`LoginItemModel`). The stored
     // preference was written by nothing and read by nothing but its own reset.
     @AppStorage("anthropicBetaHeader") var anthropicBetaHeader: String = Defaults.anthropicBetaHeader
     @AppStorage("preferAdminWhenAvailable") var preferAdminWhenAvailable: Bool = Defaults.preferAdminWhenAvailable
@@ -334,9 +334,9 @@ final class SettingsStore: ObservableObject {
     /// old button reset ten of them and quietly left providers, budget, menu bar
     /// options, pace/reset alerts and onboarding as they were.
     ///
-    /// Launch at login is the one exception and stays with the caller: it is OS state
-    /// (`SMAppService`), not a preference, and unregistering a login item from here
-    /// would fire from the test suite as well.
+    /// Launch at login is not here and no caller adds it (spec 2026-12-23 UX pass, O15): it is OS
+    /// state (`SMAppService`, `LoginItemModel`), not a preference, and a reset that took Brioche
+    /// out of Login Items said nothing about it.
     func resetToDefaults() {
         refreshIntervalSeconds = Defaults.refreshIntervalSeconds
         anthropicBetaHeader = Defaults.anthropicBetaHeader

@@ -50,12 +50,16 @@ enum AdvancedSettingsCopy {
     static let replayTitle = "Replay welcome tour"
     static let replayButton = "Replay"
     static let resetTitle = "Reset all settings"
-    static let resetCaption = "Providers, thresholds, quiet hours, menu bar. Your Admin API key stays."
+    static let resetCaption = "Providers, alerts, menu bar, island and more. Launch at login and your Admin API key stay."
     static let resetButton = "Reset"
     static let resetConfirmTitle = "Reset all settings?"
     static let resetConfirmButton = "Reset everything"
-    static let resetConfirmMessage = "Every preference goes back to its default — providers, thresholds, quiet hours, the menu bar and the welcome tour. Your saved Admin API key is not touched."
     static let cancelButton = "Cancel"
+
+    static var resetConfirmMessage: String {
+        let categories = SettingsResetCategory.allCases.map(\.rawValue).joined(separator: ", ")
+        return "These go back to their defaults: \(categories). Launch at login, update checks, the integrations, where the windows are and the Dashboard's view choices stay as they are. Your saved Admin API key is not touched."
+    }
 
     static let keepAwakeResetTitle = "Reset keep awake"
     static let keepAwakeResetButton = "Reset"
@@ -374,9 +378,6 @@ struct AdvancedSettingsView: View {
         // The floor and heat switches just went back to their defaults; an armed helper hears
         // both at once.
         Task { await KeepAwakeModel.shared.allSettingsWereReset() }
-        // Launch at login is OS state, not a stored preference, so `resetToDefaults()`
-        // deliberately can't reach it. General reads it again when it next opens.
-        LaunchAtLogin.isEnabled = false
         AppState.shared.restartTimer()
         AppState.shared.refreshNow()
     }
