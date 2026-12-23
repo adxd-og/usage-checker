@@ -49,13 +49,15 @@ enum NotificationsSettingsCopy {
 
     static let hours = Array(0..<24)
 
-    /// "09:00".
-    static func hour(_ hour: Int) -> String {
-        String(format: "%02d:00", hour)
+    /// "09:00", or "9:00 AM" on a 12-hour clock: Insights' own spelling of an hour.
+    static func hour(_ hour: Int, calendar: Calendar = .current, locale: Locale = .current) -> String {
+        InsightsCopy.hour(hour, calendar: calendar, locale: locale)
     }
 
-    static func dailySummaryTitle(hour: Int) -> String {
-        "Daily summary at \(self.hour(hour))"
+    static func dailySummaryTitle(
+        hour: Int, calendar: Calendar = .current, locale: Locale = .current
+    ) -> String {
+        "Daily summary at \(self.hour(hour, calendar: calendar, locale: locale))"
     }
 
     /// What the button in that row does.
