@@ -878,23 +878,32 @@ actor CodexUsageAggregator: CostLogAggregating {
 
     /// Codex names a thread by its first words until it has a better name: that is the user's text,
     /// whole or cut and marked. `name` is a cleaned one, and `prompt`, as typed or its
-    /// `promptOpening`, is cleaned the same way here. Both are compared as they are read (`readForm`),
-    /// scalar by scalar, since a cut can fall inside a character: between a letter and its accent, or
-    /// between an emoji and its joiner.
+    /// `promptOpening`, is cleaned the same way here. Two comparisons, and either refuses the name:
+    /// the scalars as written, since a cut can fall inside a character (between a letter and its
+    /// accent, between two accents, between an emoji and its joiner), and the two texts as they are
+    /// read (`readForm`), since one letter can be written in more than one way.
     nonisolated static func opensThePrompt(_ name: String, prompt: String) -> Bool {
-        // The mark is every full stop and ellipsis at the end: `SessionTitle.clean` can cut a long name
-        // again, inside Codex's own three dots.
-        let opening = readForm(name).reversed().drop(while: { $0 == "." || $0 == "…" }).reversed()
         // The space after the last word: a cut in the blank lines a prompt ends with leaves one
         // before the mark.
-        return readForm(SessionTitle.words(prompt) + " ").starts(with: opening)
+        let words = SessionTitle.words(prompt) + " "
+        return opens(Array(name.unicodeScalars), Array(words.unicodeScalars))
+            || opens(readForm(name), readForm(words))
+    }
+
+    /// Whether `name` without its mark is how `prompt` begins. The mark is every full stop and
+    /// ellipsis at the end: `SessionTitle.clean` can cut a long name again, inside Codex's own
+    /// three dots.
+    private nonisolated static func opens(_ name: [Unicode.Scalar], _ prompt: [Unicode.Scalar]) -> Bool {
+        prompt.starts(with: name.reversed().drop(while: { $0 == "." || $0 == "…" }).reversed())
     }
 
     /// A text as the comparison reads it: in lower case, its letters decomposed, so that an "é" of
     /// one scalar equals an "e" with its accent, and without what draws nothing, a joiner after the
-    /// last word included; the spaces that leaves side by side are one. It refuses more names than a
-    /// comparison of the scalars as written, which is the side to err on: a name refused costs a row
-    /// its name, and a prompt shown as one is what must not happen.
+    /// last word included; the spaces that leaves side by side are one, and none stands at the
+    /// start. Decomposing also puts a letter's accents in one order, which a cut between two of
+    /// them does not survive: that is why the comparison as written stays beside this one
+    /// (`opensThePrompt`). Refusing a name too often is the side to err on: a name refused costs a
+    /// row its name, and a prompt shown as one is what must not happen.
     nonisolated static func readForm(_ text: String) -> [Unicode.Scalar] {
         var read: [Unicode.Scalar] = []
         for scalar in text.lowercased().decomposedStringWithCanonicalMapping.unicodeScalars

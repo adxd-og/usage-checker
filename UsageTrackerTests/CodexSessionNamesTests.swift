@@ -311,6 +311,13 @@ final class CodexSessionNamesTests: XCTestCase {
         }
     }
 
+    /// Decomposing sorts a letter's accents, so a name cut between two of them that were typed in
+    /// another order is the prompt's opening only as it was written.
+    func testANameCutBetweenTwoAccentsOfALetterIsStillThePrompt() async throws {
+        let name = try await rowName(thread: "x\\u0315…", prompt: "x\\u0315\\u0300y and the rest")
+        XCTAssertNil(name)
+    }
+
     /// The same words in another case, or with a joiner after the last of them, are the same words.
     func testAPromptsOpeningInAnotherCaseOrWithAJoinerAfterItIsStillThePrompt() async throws {
         for thread in ["Read the ledger…", "READ THE LEDGER", "read the ledger\\u200c…", "read the ledger\\u200c"] {
