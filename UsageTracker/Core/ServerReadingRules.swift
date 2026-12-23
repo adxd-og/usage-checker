@@ -32,8 +32,8 @@ enum ServerReadingRules {
             id: service.id,
             displayName: service.displayName,
             icon: service.icon,
-            plan: service.plan,
-            accountLabel: service.accountLabel,
+            plan: service.plan.flatMap { TerminalString.name($0) },
+            accountLabel: service.accountLabel.flatMap { TerminalString.name($0) },
             buckets: service.buckets.compactMap { checked($0, now: now) },
             extraUsage: service.extraUsage,
             weekCost: service.weekCost.flatMap { $0.isFinite && $0 <= maximumWeekCost ? $0 : nil },
@@ -52,7 +52,7 @@ enum ServerReadingRules {
         guard bucket.utilization.isFinite else { return nil }
         return UsageBucket(
             id: bucket.id,
-            label: bucket.label,
+            label: TerminalString.name(bucket.label) ?? fallbackLabel(bucket.kind),
             utilization: bucket.utilization,
             resetsAt: reset(bucket.resetsAt, now: now),
             kind: bucket.kind,
@@ -71,5 +71,16 @@ enum ServerReadingRules {
     private static func reset(_ sent: Date, now: Date) -> Date {
         guard sent >= earliestDate, sent <= now.addingTimeInterval(furthestReset) else { return .distantFuture }
         return sent
+    }
+
+    /// What a window is called when its label has nothing to show: the app's own words for its
+    /// kind.
+    static func fallbackLabel(_ kind: BucketKind) -> String {
+        switch kind {
+        case .session: return "Current session"
+        case .weekly: return "Weekly"
+        case .modelSpecific: return "Model-specific"
+        case .other: return "Usage"
+        }
     }
 }

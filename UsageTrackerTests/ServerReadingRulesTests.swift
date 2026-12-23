@@ -184,4 +184,62 @@ final class ServerReadingRulesTests: XCTestCase {
             XCTAssertNil(read.services.last?.windows.first?.resetsAt, "\(seconds)")
         }
     }
+
+    // MARK: - C: names
+
+    func testWhatNobodySeesLeavesALabelAPlanAndAnAccountName() {
+        let service = checked(Fixture.snapshot(
+            id: "codex", plan: "\u{202E}Codex\u{1B} Pro", accountLabel: "someone@exam\u{200B}ple.com ",
+            buckets: [Fixture.bucket(id: "codex_extra", label: "GPT-5.3\u{202E} Code\u{200B}x\u{1B}[2J")],
+            at: now
+        ))
+        XCTAssertEqual(service.plan, "Codex Pro")
+        XCTAssertEqual(service.accountLabel, "someone@example.com")
+        XCTAssertEqual(service.buckets.map(\.label), ["GPT-5.3 Codex[2J"])
+    }
+
+    func testALabelWithNothingToShowIsNamedByItsKind() {
+        let expected: [(kind: BucketKind, label: String)] = [
+            (.session, "Current session"), (.weekly, "Weekly"), (.modelSpecific, "Model-specific"), (.other, "Usage"),
+        ]
+        for label in ["", "  ", "\u{202E}\u{200B}", "\u{200D}"] {
+            for one in expected {
+                XCTAssertEqual(checked(Fixture.bucket(id: "w", label: label, kind: one.kind))?.label, one.label)
+            }
+        }
+    }
+
+    func testAPlanAndAnAccountWithNothingToShowAreNone() {
+        let service = checked(Fixture.snapshot(plan: "\u{200B}", accountLabel: " \u{1B} ", at: now))
+        XCTAssertNil(service.plan)
+        XCTAssertNil(service.accountLabel)
+    }
+
+    func testNamesThatNeedTheirJoinersAreUnchanged() {
+        for label in ["می\u{200C}خواهم", "👩\u{200D}👩\u{200D}👧\u{200D}👦 team", "Größe 日本語"] {
+            let shown = checked(Fixture.bucket(id: "w", label: label))?.label
+            XCTAssertEqual(shown.map { Array($0.unicodeScalars) }, Array(label.unicodeScalars), label)
+        }
+    }
+
+    func testALongLabelPlanOrAccountIsCutToSixtyFourCharactersAndSaysSo() {
+        let whole = String(repeating: "x", count: 64)
+        let cut = String(repeating: "x", count: 63) + "…"
+        for (sent, shown) in [(whole, whole), (whole + "x", cut), (whole + "xxxxxx", cut)] {
+            let service = checked(Fixture.snapshot(
+                plan: sent, accountLabel: sent, buckets: [Fixture.bucket(id: "w", label: sent)], at: now
+            ))
+            XCTAssertEqual(service.plan, shown)
+            XCTAssertEqual(service.accountLabel, shown)
+            XCTAssertEqual(service.buckets.map(\.label), [shown])
+        }
+    }
+
+    /// History, the widget and the alerts are keyed by it.
+    func testAWindowsIDIsNeverTouched() {
+        for id in ["seven_day_\u{200B}", "mistral_te\u{202E}am", " spaced ", String(repeating: "x", count: 300)] {
+            let shown = checked(Fixture.bucket(id: id, label: "\u{200B}"))?.id
+            XCTAssertEqual(shown.map { Array($0.unicodeScalars) }, Array(id.unicodeScalars))
+        }
+    }
 }
