@@ -855,6 +855,44 @@ final class AgentSessionStoreTests: XCTestCase {
         )
     }
 
+    // MARK: - A start that comes while the agent works (spec 2026-12-23 backlog closure § P1)
+
+    /// A prompt can overtake its own start, and a compaction sends a start in the middle of a turn.
+    func testASessionStartDoesNotTakeAWorkingSessionBackToIdle() {
+        let words: [String?] = ["startup", "clear", "compact", "resume", "fork", nil]
+        for source in [AgentSource.claude, .codex] {
+            for began in words {
+                let store = makeStore()
+                store.apply(event(.promptSubmitted, source: source), now: t0)
+                store.apply(event(.sessionStart, source: source, startSource: began), now: at(1))
+                let label = "\(source) \(began ?? "no word")"
+                XCTAssertEqual(store.sessions.first?.state, .working, label)
+                XCTAssertEqual(store.sessions.first?.stateSince, t0, "one stretch of working, \(label)")
+            }
+        }
+    }
+
+    /// A working the scan guessed is no hook's word, and once a hook has spoken no scan takes it
+    /// back: there the start decides, as it does for a session that has finished.
+    func testASessionStartStillIdlesARowNoHookCalledWorking() {
+        let guessed = makeStore()
+        guessed.mergePassive([passive(state: .working, at: t0)], now: t0)
+        guessed.apply(event(.sessionStart, startSource: "resume"), now: at(1))
+        XCTAssertEqual(guessed.sessions.first?.state, .idle, "a row read from the log")
+
+        let lifted = makeStore()
+        lifted.apply(event(.codexTurnComplete, source: .codex), now: t0)
+        lifted.mergePassive([passive(source: .codex, state: .working, at: at(10))], now: at(20))
+        XCTAssertEqual(lifted.sessions.first?.workingFromScan, true)
+        lifted.apply(event(.sessionStart, source: .codex, startSource: "resume"), now: at(30))
+        XCTAssertEqual(lifted.sessions.first?.state, .idle, "a Codex row the scan lifted")
+
+        let finished = makeStore()
+        finished.apply(event(.stop), now: t0)
+        finished.apply(event(.sessionStart, startSource: "compact"), now: at(1))
+        XCTAssertEqual(finished.sessions.first?.state, .idle, "a finished one")
+    }
+
     // MARK: - pruneStale
 
     func testAStaleSessionWithADeadHostIsDropped() throws {
