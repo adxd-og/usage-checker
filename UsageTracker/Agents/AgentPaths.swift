@@ -54,6 +54,9 @@ enum AgentPaths {
     /// Not `settings.json`: MCP servers have never lived there.
     static var claudeConfigURL: URL { home.appendingPathComponent(".claude.json") }
     static var claudeProjectsURL: URL { home.appendingPathComponent(".claude/projects", isDirectory: true) }
+    /// ~/.claude/sessions — Claude Code's list of its running processes, one `<pid>.json` each.
+    /// It keeps key files there too: only `ClaudeSessionProcesses` reads this folder.
+    static var claudeSessionsURL: URL { home.appendingPathComponent(".claude/sessions", isDirectory: true) }
     static var codexConfigURL: URL { home.appendingPathComponent(".codex/config.toml") }
     /// ~/.codex/hooks.json — Codex CLI 0.153.4 reads hooks from here, in Claude's shape.
     static var codexHooksURL: URL { home.appendingPathComponent(".codex/hooks.json") }
