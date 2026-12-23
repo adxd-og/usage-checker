@@ -28,7 +28,8 @@ enum WidgetBridge {
     static func publish(
         _ services: [ServiceSnapshot], at date: Date, mode: PercentDisplay.Mode, polled: Set<String>?
     ) {
-        let snapshot = snapshot(from: services, at: date, mode: mode, polled: polled)
+        // `date` is the numbers' (`UsageSnapshot.fetchedAt`); the file's own age starts here.
+        let snapshot = snapshot(from: services, at: date, mode: mode, polled: polled, writtenAt: Date())
         let publication = publication(of: snapshot)
         guard shouldPublish(publication, lastPublished: lastPublished) else { return }
         let wrote = SharedWidgetStore.write(snapshot)
@@ -56,11 +57,12 @@ enum WidgetBridge {
     /// The file `publish` writes for one poll: how many providers are on and which, sorted,
     /// both from the one set the poll ran with.
     nonisolated static func snapshot(
-        from services: [ServiceSnapshot], at date: Date, mode: PercentDisplay.Mode, polled: Set<String>?
+        from services: [ServiceSnapshot], at date: Date, mode: PercentDisplay.Mode, polled: Set<String>?,
+        writtenAt: Date? = nil
     ) -> WidgetSnapshot {
         snapshot(
             from: services, at: date, mode: mode,
-            enabledProviders: polled?.count, enabledProviderIDs: polled.map { $0.sorted() }
+            enabledProviders: polled?.count, enabledProviderIDs: polled.map { $0.sorted() }, writtenAt: writtenAt
         )
     }
 
@@ -77,14 +79,15 @@ enum WidgetBridge {
     /// which only the real app can reach, so everything it decides is decided here.
     nonisolated static func snapshot(
         from services: [ServiceSnapshot], at date: Date, mode: PercentDisplay.Mode,
-        enabledProviders: Int? = nil, enabledProviderIDs: [String]? = nil
+        enabledProviders: Int? = nil, enabledProviderIDs: [String]? = nil, writtenAt: Date? = nil
     ) -> WidgetSnapshot {
         WidgetSnapshot(
             services: widgetServices(from: services),
             updatedAt: date,
             showsRemaining: mode == .remaining,
             enabledProviders: enabledProviders,
-            enabledProviderIDs: enabledProviderIDs
+            enabledProviderIDs: enabledProviderIDs,
+            writtenAt: writtenAt
         )
     }
 
@@ -101,7 +104,8 @@ enum WidgetBridge {
                         label: bucket.label,
                         percent: bucket.utilization,
                         resetsAt: bucket.resetsAt < .distantFuture ? bucket.resetsAt : nil,
-                        kind: bucket.kind.rawValue
+                        kind: bucket.kind.rawValue,
+                        asOf: bucket.asOf
                     )
                 }
                 // A spend limit is a real limit — the popover and notifications both
@@ -128,7 +132,11 @@ enum WidgetBridge {
                     spendLabel: spendLabel,
                     // Retained numbers go through unchanged; the flag is what lets the
                     // widget draw them as old rather than as current.
-                    isRetained: service.isRetained
+                    isRetained: service.isRetained,
+                    // When they were true and why they stopped, for the row that says so. A live
+                    // provider's entry has neither key.
+                    retainedAt: service.retainedAt,
+                    stateWord: service.isRetained ? RetainedCopy.chipText(for: service.state) : nil
                 )
             }
             // A signed-out provider would just clutter the widget.

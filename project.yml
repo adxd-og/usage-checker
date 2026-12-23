@@ -48,6 +48,10 @@ targets:
           - "**/*.entitlements"
       - path: UsageTrackerWidget/SharedWidgetData.swift
       - path: UsageTrackerWidget/ProviderIconView.swift
+      # The widget's rules, by path for the reason SharedWidgetData.swift is: the extension is
+      # its own module, and the test bundle reaches only what the app compiles.
+      - path: UsageTrackerWidget/WidgetLook.swift
+      - path: UsageTrackerWidget/WidgetCopy.swift
       # Design tokens, OMRing and BarSegment: pure SwiftUI, no AppKit, so the widget
       # extension can compile them too. Same trick as ProviderIconView.swift above —
       # the appex is its own module, so "shared" means compiled into both targets.
@@ -217,6 +221,9 @@ targets:
       # What every surface says with every provider off, by path for the same reason: the
       # widget says it in the app's words (spec 2026-10-25 § Package 1).
       - path: UsageTracker/Core/NothingOnCopy.swift
+      # "Last known" and the date after it, by path for the same reason: a retained provider's
+      # row says them in the tile's words (spec 2026-12-23 UX pass § U4).
+      - path: CLICore/RetainedStamp.swift
     settings:
       base:
         PRODUCT_NAME: UsageTrackerWidget

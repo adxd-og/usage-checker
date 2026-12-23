@@ -9,6 +9,11 @@ struct WidgetBucket: Codable, Equatable, Sendable, Identifiable {
     var resetsAt: Date? = nil
     /// "session" / "weekly" / "modelSpecific" / "other" — mirrors BucketKind.rawValue.
     var kind: String? = nil
+    /// When this window's own number was read, where Claude Code's status line fed it
+    /// (`UsageBucket.asOf`). nil for the provider's own fetch, which the provider's date or the
+    /// file's dates, and in a file 4.4.0 or older wrote. An optional, so the synthesized decoder
+    /// takes an absent key for nil; an older widget ignores the key.
+    var asOf: Date? = nil
 
     var isSession: Bool { kind == "session" }
     /// Promo pools stay visible in rows but never drive the widget's headline ring.
@@ -27,17 +32,26 @@ struct WidgetService: Codable, Equatable, Sendable, Identifiable {
     /// still decodes. nil for subscription accounts.
     var spendLabel: String? = nil
     /// The provider stopped reporting and these are its last known numbers, so the
-    /// widget dims them like every other surface. A property default is not a
+    /// widget dims its figures, rings and bars (a window Claude Code fed within the hour
+    /// stays live). A property default is not a
     /// *decoding* default for a non-optional field — the synthesized `init(from:)`
     /// would throw `keyNotFound` on a file an older build wrote — so the decoder
     /// below is what actually makes an old snapshot readable.
     var isRetained: Bool = false
+    /// When a retained provider's numbers were true (`ServiceSnapshot.retainedAt`). nil for a
+    /// live provider and in a file 4.4.0 or older wrote; decoded below as absent for the reason
+    /// `isRetained` is, and an older widget ignores the key.
+    var retainedAt: Date? = nil
+    /// Why they stopped, in the app's own word (`RetainedCopy.chipText`: "Not running"). The word
+    /// and not the state's raw value, so a state or a wording the app gains needs nothing here.
+    /// nil where `retainedAt` is.
+    var stateWord: String? = nil
 
     /// Spelled out rather than synthesized: the custom decoder below needs them, and
     /// pinning the names here means a renamed property can't silently orphan a key
     /// that is already on disk.
     enum CodingKeys: String, CodingKey {
-        case id, name, icon, plan, buckets, spendLabel, isRetained
+        case id, name, icon, plan, buckets, spendLabel, isRetained, retainedAt, stateWord
     }
 
     /// A provider with neither windows nor spend has nothing to draw.
@@ -80,6 +94,8 @@ extension WidgetService {
         self.buckets = try c.decodeIfPresent([WidgetBucket].self, forKey: .buckets) ?? []
         self.spendLabel = try c.decodeIfPresent(String.self, forKey: .spendLabel)
         self.isRetained = try c.decodeIfPresent(Bool.self, forKey: .isRetained) ?? false
+        self.retainedAt = try c.decodeIfPresent(Date.self, forKey: .retainedAt)
+        self.stateWord = try c.decodeIfPresent(String.self, forKey: .stateWord)
     }
 }
 
@@ -107,11 +123,19 @@ struct WidgetSnapshot: Codable, Equatable, Sendable {
     /// build wrote and before the first poll; decoded through the extension below for the
     /// reason `showsRemaining` is.
     var enabledProviderIDs: [String]? = nil
+    /// When the app wrote the file. Not `updatedAt`, which is the poll's date while any provider
+    /// answers and the newest kept reading when none does (`AppState.mergingPoll`). nil in a file
+    /// 4.4.0 or older wrote; decoded through the extension below for the reason `showsRemaining`
+    /// is, and an older extension ignores the key.
+    var writtenAt: Date? = nil
 
     /// Spelled out because the decoder below needs them.
     enum CodingKeys: String, CodingKey {
-        case services, updatedAt, showsRemaining, enabledProviders, enabledProviderIDs
+        case services, updatedAt, showsRemaining, enabledProviders, enabledProviderIDs, writtenAt
     }
+
+    /// What the file's age counts from: the write, or its numbers' date where it does not say.
+    var ageFrom: Date { writtenAt ?? updatedAt }
 
     /// What every ring and number in the extension reads.
     var mode: PercentDisplay.Mode { showsRemaining ? .remaining : .used }
@@ -165,6 +189,7 @@ extension WidgetSnapshot {
         self.showsRemaining = try c.decodeIfPresent(Bool.self, forKey: .showsRemaining) ?? false
         self.enabledProviders = try c.decodeIfPresent(Int.self, forKey: .enabledProviders)
         self.enabledProviderIDs = try c.decodeIfPresent([String].self, forKey: .enabledProviderIDs)
+        self.writtenAt = try c.decodeIfPresent(Date.self, forKey: .writtenAt)
     }
 }
 
@@ -228,6 +253,62 @@ enum WidgetEntryRules {
     /// says so instead.
     static func snapshot(read: WidgetSnapshot?, isPreview: Bool) -> WidgetSnapshot? {
         read ?? (isPreview ? .placeholder : nil)
+    }
+
+    /// The date of a single entry, for WidgetKit's snapshots. The sample's own when the sample
+    /// stands in: it is dated once per process, so against the clock it would turn old while
+    /// the gallery is open.
+    static func entryDate(read: WidgetSnapshot?, isPreview: Bool, now: Date) -> Date {
+        read == nil && isPreview ? WidgetSnapshot.placeholder.updatedAt : now
+    }
+
+    /// How far apart a fresh file's entries stand: the longest an age on screen can be behind.
+    static let entryStep: TimeInterval = 5 * 60
+
+    /// The most moments of the file's own that a timeline takes, the nearest first: with the
+    /// fourteen entries of a fresh file, twenty-four in all.
+    static let turnLimit = 10
+
+    /// When rows of these providers change by what the file says: a window's reset ("in 5m"
+    /// becomes "reset 13:00"), and the hour after a reading Claude Code fed for a provider that
+    /// has stopped reporting, when that row turns last known.
+    static func turns(_ services: [WidgetService]) -> [Date] {
+        services.flatMap { service in
+            service.buckets.flatMap { bucket -> [Date] in
+                let fedUntil = service.isRetained ? bucket.asOf?.addingTimeInterval(WidgetMoment.oldAfter) : nil
+                return [bucket.resetsAt, fedUntil].compactMap { $0 }
+            }
+        }
+    }
+
+    /// The dates at which a placed widget's picture changes with nobody to reload it: now, every
+    /// five minutes of the file's age ("Updated 25 min ago", "in 2h"), the hour at which it turns
+    /// old, and the next midnight, when "Last known 14:05" gains its day. Carried by the timeline
+    /// because WidgetKit reloads on a budget, every 15 to 60 minutes. The marks are the file's,
+    /// not the reload's, so the ages printed are round whenever the reload came. No file, nothing
+    /// to move: one entry.
+    /// `turns` are the file's own moments; those between now and the last entry join the marks.
+    static func entryDates(
+        now: Date, updatedAt: Date?, turns: [Date] = [], calendar: Calendar = .current
+    ) -> [Date] {
+        guard let updatedAt else { return [now] }
+        var dates = [now]
+        let turnsOld = updatedAt.addingTimeInterval(WidgetMoment.oldAfter)
+        if turnsOld > now {
+            dates += stride(from: entryStep, to: WidgetMoment.oldAfter, by: entryStep)
+                .map { updatedAt.addingTimeInterval($0) }
+                .filter { $0 > now }
+            dates.append(turnsOld)
+        }
+        // Last, unless it falls inside the hour: a retained row's date changes at it either way.
+        if let midnight = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: now)),
+           !dates.contains(midnight) {
+            dates.append(midnight)
+            dates.sort()
+        }
+        guard let last = dates.last else { return dates }
+        let own = Set(turns).filter { $0 > now && $0 < last && !dates.contains($0) }.sorted()
+        return (dates + own.prefix(turnLimit)).sorted()
     }
 
     /// One provider's widget: its numbers, or the line that says why there are none.
@@ -310,5 +391,113 @@ enum WidgetEntryRules {
         if let session { rows.append(session) }
         rows.append(contentsOf: others.prefix(max(0, limit - rows.count)))
         return Array(rows.prefix(limit))
+    }
+
+    /// The same rows at an entry's date. A single row prefers the windows whose reset is still
+    /// ahead: the percent of one that has started over is from before, and it would hide a live
+    /// week behind a session that has ended. With every counted window past its reset the rule
+    /// above decides alone. Two rows keep both, the passed one reworded (`rowNote`).
+    static func windowRows(of service: WidgetService, limit: Int, at moment: WidgetMoment) -> [WidgetBucket] {
+        let ahead = service.buckets.filter { !$0.isPromo && !hasReset($0, at: moment) }
+        guard limit == 1, !ahead.isEmpty else { return windowRows(of: service, limit: limit) }
+        let running = WidgetService(
+            id: service.id, name: service.name, icon: service.icon, plan: service.plan, buckets: ahead
+        )
+        return windowRows(of: running, limit: 1)
+    }
+
+    /// Whether a row's number is last known. A window that carries its own date (Claude Code's
+    /// status line fed it) is as old as that reading, whatever became of the provider's own fetch:
+    /// live for an hour. Any other row of a retained provider is last known. The popover's header
+    /// (`PopoverCopy.metaLine`) and the MCP answer (`MCPSummary.advice`) date such a window so too.
+    /// `bucket` is nil for a spend row.
+    static func isLastKnown(_ service: WidgetService, bucket: WidgetBucket?, at moment: WidgetMoment) -> Bool {
+        guard service.isRetained else { return false }
+        guard let readAt = bucket?.asOf else { return true }
+        return !moment.isRecent(readAt)
+    }
+
+    /// The window has started over since its number was read, at the entry's date. False for a
+    /// window without a reset and for a spend row.
+    static func hasReset(_ bucket: WidgetBucket?, at moment: WidgetMoment) -> Bool {
+        guard let resetsAt = bucket?.resetsAt else { return false }
+        return resetsAt <= moment.now
+    }
+
+    /// Whether a row's figure and bar, or the small widget's ring, are dimmed: its number is last
+    /// known, its window has reset since, or the whole file is old.
+    static func isDimmed(_ service: WidgetService, bucket: WidgetBucket?, at moment: WidgetMoment) -> Bool {
+        moment.isOld || hasReset(bucket, at: moment) || isLastKnown(service, bucket: bucket, at: moment)
+    }
+
+    /// When a last-known row's number was true and why the provider stopped: the window's own
+    /// date, or the provider's where it has none. nil while the row is live.
+    static func retainedNote(
+        _ service: WidgetService, bucket: WidgetBucket?, at moment: WidgetMoment,
+        calendar: Calendar = .current, locale: Locale = .current
+    ) -> WidgetNote? {
+        guard isLastKnown(service, bucket: bucket, at: moment) else { return nil }
+        return WidgetCopy.lastKnown(
+            at: bucket?.asOf ?? service.retainedAt, state: service.stateWord, now: moment.now,
+            calendar: calendar, locale: locale
+        )
+    }
+
+    /// What a row prints at its end: the countdown to its window's reset, "reset 13:00" once that
+    /// has passed (nil for a window without one and for a spend row), or, last known,
+    /// `retainedNote` in the reset's place — a reset it can no longer see is not worth a line
+    /// (spec 2026-12-23 § U4). An old file's rows print the same: a reset that is ahead is true
+    /// however old the file is.
+    static func rowNote(
+        _ service: WidgetService, bucket: WidgetBucket?, at moment: WidgetMoment,
+        calendar: Calendar = .current, locale: Locale = .current
+    ) -> WidgetNote? {
+        if let retained = retainedNote(service, bucket: bucket, at: moment, calendar: calendar, locale: locale) {
+            return retained
+        }
+        guard let resetsAt = bucket?.resetsAt else { return nil }
+        guard hasReset(bucket, at: moment) else { return WidgetNote(WidgetTime.until(resetsAt, now: moment.now)) }
+        return WidgetNote(WidgetCopy.reset(at: resetsAt, now: moment.now, calendar: calendar, locale: locale))
+    }
+
+    /// The line under the small widget's ring, which has neither rows nor a header: a last-known
+    /// number's date and reason; the file's own date once the file is old; "reset 13:00" once the
+    /// ring's window has reset, after that date where both hold. nil while the ring is live.
+    static func smallNote(
+        _ service: WidgetService, at moment: WidgetMoment,
+        calendar: Calendar = .current, locale: Locale = .current
+    ) -> WidgetNote? {
+        let bucket = service.headlineBucket
+        if let retained = retainedNote(service, bucket: bucket, at: moment, calendar: calendar, locale: locale) {
+            return retained
+        }
+        var reset: String?
+        if let resetsAt = bucket?.resetsAt, hasReset(bucket, at: moment) {
+            reset = WidgetCopy.reset(at: resetsAt, now: moment.now, calendar: calendar, locale: locale)
+        }
+        guard moment.isOld else { return reset.map { WidgetNote($0) } }
+        return WidgetCopy.lastKnown(at: moment.updatedAt, state: reset, now: moment.now, calendar: calendar, locale: locale)
+    }
+
+    /// The line that dates a widget's live numbers: at the medium's header, at the foot of the
+    /// large ones. nil when nothing listed is live: the file is written at each poll, so "Updated
+    /// just now" would stand beside numbers from yesterday, and their rows carry their own date.
+    /// In an old file it is "Last known 14:05": an age says less than the time of day.
+    static func updatedLine(
+        _ services: [WidgetService], at moment: WidgetMoment,
+        calendar: Calendar = .current, locale: Locale = .current
+    ) -> String? {
+        guard let readAt = newestLiveReading(services, at: moment) else { return nil }
+        guard moment.isOld else { return WidgetCopy.updated(WidgetMoment(updatedAt: readAt, now: moment.now)) }
+        return WidgetCopy.lastKnown(at: readAt, state: nil, now: moment.now, calendar: calendar, locale: locale).full
+    }
+
+    /// The date of the newest live number among them: the file's while a provider is live, else
+    /// that of the newest window Claude Code fed that is still fresh.
+    private static func newestLiveReading(_ services: [WidgetService], at moment: WidgetMoment) -> Date? {
+        if services.contains(where: { !$0.isRetained }) { return moment.updatedAt }
+        return services.flatMap { service in
+            service.buckets.filter { !isLastKnown(service, bucket: $0, at: moment) }.compactMap(\.asOf)
+        }.max()
     }
 }

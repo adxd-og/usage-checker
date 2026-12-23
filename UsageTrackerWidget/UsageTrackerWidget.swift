@@ -60,13 +60,16 @@ struct ProviderEntry: TimelineEntry {
     /// Which way this entry's numbers count. The extension cannot read the app's
     /// preferences, so the mode arrives with the snapshot it read off disk.
     let mode: PercentDisplay.Mode
+    /// What every time in the entry is measured from: its own date.
+    var moment: WidgetMoment { WidgetMoment(updatedAt: updatedAt, now: date) }
 }
 
-private func timelineEntries<E>(now: Date, make: (Date) -> E) -> Timeline<E> {
-    // Emit a few entries spaced 1 minute apart so "Updated Xm ago" text refreshes
-    // even if the main app hasn't fetched new data yet; then ask for a new timeline
-    // (the app's reloadAllTimelines() also triggers one whenever it polls).
-    let entries = (0..<6).map { make(now.addingTimeInterval(Double($0) * 60)) }
+private func timelineEntries<E>(now: Date, updatedAt: Date?, turns: [Date], make: (Date) -> E) -> Timeline<E> {
+    // The entries keep the ages true until the file turns old, and past it
+    // (`WidgetEntryRules.entryDates`). The policy asks for a new timeline sooner, in case the
+    // file has moved on without a reload reaching us (the app's reloadAllTimelines() asks for
+    // one whenever it polls); entries past the policy's date stand until WidgetKit grants it.
+    let entries = WidgetEntryRules.entryDates(now: now, updatedAt: updatedAt, turns: turns).map(make)
     return Timeline(entries: entries, policy: .after(now.addingTimeInterval(6 * 60)))
 }
 
@@ -74,17 +77,22 @@ struct ProviderTimelineProvider: AppIntentTimelineProvider {
     /// The one place sample numbers belong: WidgetKit draws this redacted while the
     /// real entry loads.
     func placeholder(in context: Context) -> ProviderEntry {
-        entry(for: .claude, at: Date(), from: .placeholder)
+        entry(for: .claude, at: WidgetSnapshot.placeholder.updatedAt, from: .placeholder)
     }
 
     func snapshot(for configuration: SelectProviderIntent, in context: Context) async -> ProviderEntry {
-        let snap = WidgetEntryRules.snapshot(read: SharedWidgetStore.read(), isPreview: context.isPreview)
-        return entry(for: configuration.provider, at: Date(), from: snap)
+        let read = SharedWidgetStore.read()
+        let snap = WidgetEntryRules.snapshot(read: read, isPreview: context.isPreview)
+        let date = WidgetEntryRules.entryDate(read: read, isPreview: context.isPreview, now: Date())
+        return entry(for: configuration.provider, at: date, from: snap)
     }
 
     func timeline(for configuration: SelectProviderIntent, in context: Context) async -> Timeline<ProviderEntry> {
         let snap = WidgetEntryRules.snapshot(read: SharedWidgetStore.read(), isPreview: false)
-        return timelineEntries(now: Date()) { entry(for: configuration.provider, at: $0, from: snap) }
+        let shown = snap?.service(id: configuration.provider.rawValue).map { [$0] } ?? []
+        return timelineEntries(now: Date(), updatedAt: snap?.ageFrom, turns: WidgetEntryRules.turns(shown)) {
+            entry(for: configuration.provider, at: $0, from: snap)
+        }
     }
 
     private func entry(for provider: ProviderChoice, at date: Date, from snap: WidgetSnapshot?) -> ProviderEntry {
@@ -94,7 +102,7 @@ struct ProviderTimelineProvider: AppIntentTimelineProvider {
             content: WidgetEntryRules.providerContent(
                 snap, providerID: provider.rawValue, providerName: provider.fallbackName
             ),
-            updatedAt: snap?.updatedAt ?? date,
+            updatedAt: snap?.ageFrom ?? date,
             mode: snap?.mode ?? .used
         )
     }
@@ -108,17 +116,22 @@ struct AllProvidersEntry: TimelineEntry {
 
 struct AllProvidersTimelineProvider: TimelineProvider {
     func placeholder(in context: Context) -> AllProvidersEntry {
-        AllProvidersEntry(date: Date(), snapshot: .placeholder)
+        AllProvidersEntry(date: WidgetSnapshot.placeholder.updatedAt, snapshot: .placeholder)
     }
 
     func getSnapshot(in context: Context, completion: @escaping (AllProvidersEntry) -> Void) {
-        let snap = WidgetEntryRules.snapshot(read: SharedWidgetStore.read(), isPreview: context.isPreview)
-        completion(AllProvidersEntry(date: Date(), snapshot: snap))
+        let read = SharedWidgetStore.read()
+        let snap = WidgetEntryRules.snapshot(read: read, isPreview: context.isPreview)
+        let date = WidgetEntryRules.entryDate(read: read, isPreview: context.isPreview, now: Date())
+        completion(AllProvidersEntry(date: date, snapshot: snap))
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<AllProvidersEntry>) -> Void) {
         let snap = WidgetEntryRules.snapshot(read: SharedWidgetStore.read(), isPreview: false)
-        completion(timelineEntries(now: Date()) { AllProvidersEntry(date: $0, snapshot: snap) })
+        let shown = snap.map(WidgetEntryRules.allProvidersShown) ?? []
+        completion(timelineEntries(now: Date(), updatedAt: snap?.ageFrom, turns: WidgetEntryRules.turns(shown)) {
+            AllProvidersEntry(date: $0, snapshot: snap)
+        })
     }
 }
 
@@ -157,7 +170,7 @@ struct AllProvidersWidget: Widget {
             kind: SharedWidgetStore.allProvidersWidgetKind,
             provider: AllProvidersTimelineProvider()
         ) { entry in
-            AllProvidersWidgetView(snapshot: entry.snapshot)
+            AllProvidersWidgetView(snapshot: entry.snapshot, now: entry.date)
                 .containerBackground(.regularMaterial, for: .widget)
         }
         .configurationDisplayName("All providers")
@@ -175,16 +188,12 @@ struct ProviderWidgetEntryView: View {
     var body: some View {
         switch entry.content {
         case .service(let service):
-            Group {
-                switch family {
-                case .systemSmall: SmallProviderView(service: service, mode: entry.mode)
-                case .systemMedium: MediumProviderView(service: service, updatedAt: entry.updatedAt, mode: entry.mode)
-                case .systemLarge: LargeProviderView(service: service, updatedAt: entry.updatedAt, mode: entry.mode)
-                default: SmallProviderView(service: service, mode: entry.mode)
-                }
+            switch family {
+            case .systemSmall: SmallProviderView(service: service, moment: entry.moment, mode: entry.mode)
+            case .systemMedium: MediumProviderView(service: service, moment: entry.moment, mode: entry.mode)
+            case .systemLarge: LargeProviderView(service: service, moment: entry.moment, mode: entry.mode)
+            default: SmallProviderView(service: service, moment: entry.moment, mode: entry.mode)
             }
-            // Last known, not current — same 55% the app uses.
-            .opacity(service.isRetained ? 0.55 : 1)
         case .message(let message):
             NoDataView(provider: entry.provider, message: message)
         }
@@ -202,10 +211,11 @@ struct NoDataView: View {
             ProviderIconView(serviceID: provider.rawValue, sfFallback: provider.fallbackIcon, size: 24)
                 .foregroundStyle(.secondary)
             Text(provider.fallbackName)
-                .font(.system(size: 12, weight: .semibold))
+                .font(.system(size: WidgetText.messageName.size, weight: .semibold))
+                .widgetInk(.messageName)
             Text(message)
-                .font(.system(size: 10))
-                .foregroundStyle(.secondary)
+                .font(.system(size: WidgetText.messageBody.size))
+                .widgetInk(.messageBody)
         }
     }
 }
@@ -214,33 +224,53 @@ struct NoDataView: View {
 
 struct SmallProviderView: View {
     let service: WidgetService
+    let moment: WidgetMoment
     let mode: PercentDisplay.Mode
 
     var body: some View {
+        VStack(spacing: WidgetLook.smallNoteGap) {
+            ring
+                .padding(WidgetLook.smallRingOverhang)
+            if let note = WidgetEntryRules.smallNote(service, at: moment) {
+                WidgetNoteFit(note: note) { text in
+                    if let text { WidgetNoteText(text: text) }
+                }
+            }
+        }
+    }
+
+    private var ring: some View {
         ZStack {
             OMRing(used: service.headlineBucket?.percent, mode: mode, size: .widget, showsLabel: false)
-            VStack(spacing: 0) {
+                .opacity(WidgetLook.figureOpacity(dimmed: isDimmed))
+            VStack(spacing: WidgetLook.smallStackSpacing) {
                 Text(service.name)
-                    .font(.system(size: 10, weight: .medium))
-                    .foregroundStyle(.secondary)
+                    .font(.system(size: WidgetText.smallName.size, weight: .medium))
+                    .widgetInk(.smallName)
                     .lineLimit(1)
                 Text(headlineText)
-                    .font(.system(size: service.headlineBucket == nil ? 20 : 34,
-                                  weight: .bold, design: .rounded))
-                    .foregroundStyle(.primary)
+                    .font(.system(size: headline.size, weight: .bold, design: .rounded))
+                    .widgetInk(headline, dimmed: isDimmed)
                     .monospacedDigit()
-                    .minimumScaleFactor(0.6)
+                    .minimumScaleFactor(WidgetText.headlineScale)
                     .lineLimit(1)
                 if let label = service.headlineBucket?.label {
                     Text(label)
-                        .font(.system(size: 8, weight: .medium))
-                        .foregroundStyle(.secondary)
+                        .font(.system(size: WidgetText.smallWindow.size, weight: .medium))
+                        .widgetInk(.smallWindow)
                         .lineLimit(1)
+                        .frame(maxWidth: WidgetLook.smallWindowWidth)
                 }
             }
             .padding(.horizontal, 22)
         }
     }
+
+    private var isDimmed: Bool {
+        WidgetEntryRules.isDimmed(service, bucket: service.headlineBucket, at: moment)
+    }
+
+    private var headline: WidgetText { service.headlineBucket == nil ? .smallSpend : .smallPercent }
 
     /// Percent when there's a window; the dollar figure when there isn't.
     private var headlineText: String {
@@ -253,17 +283,23 @@ struct SmallProviderView: View {
 
 struct MediumProviderView: View {
     let service: WidgetService
-    let updatedAt: Date
+    let moment: WidgetMoment
     let mode: PercentDisplay.Mode
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            ServiceHeader(service: service, updatedAt: updatedAt)
+            ServiceHeader(service: service, line: WidgetEntryRules.updatedLine([service], at: moment))
             ForEach(displayBuckets) { bucket in
-                WidgetBucketRow(bucket: bucket, mode: mode)
+                WidgetBucketRow(
+                    bucket: bucket, note: WidgetEntryRules.rowNote(service, bucket: bucket, at: moment), mode: mode,
+                    dimmed: WidgetEntryRules.isDimmed(service, bucket: bucket, at: moment)
+                )
             }
             if displayBuckets.isEmpty, let spend = service.spendLabel {
-                SpendRow(label: spend)
+                SpendRow(
+                    label: spend, note: WidgetEntryRules.rowNote(service, bucket: nil, at: moment),
+                    dimmed: WidgetEntryRules.isDimmed(service, bucket: nil, at: moment)
+                )
             }
         }
         .padding(14)
@@ -284,26 +320,35 @@ struct MediumProviderView: View {
 
 struct LargeProviderView: View {
     let service: WidgetService
-    let updatedAt: Date
+    let moment: WidgetMoment
     let mode: PercentDisplay.Mode
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            ServiceHeader(service: service, updatedAt: nil)
+            ServiceHeader(service: service, line: nil)
             Divider()
             ForEach(service.sessionBuckets.prefix(2)) { bucket in
-                WidgetBucketRow(bucket: bucket, mode: mode)
+                WidgetBucketRow(
+                    bucket: bucket, note: WidgetEntryRules.rowNote(service, bucket: bucket, at: moment), mode: mode,
+                    dimmed: WidgetEntryRules.isDimmed(service, bucket: bucket, at: moment)
+                )
             }
             ForEach(service.nonSessionBuckets.prefix(5)) { bucket in
-                WidgetBucketRow(bucket: bucket, mode: mode)
+                WidgetBucketRow(
+                    bucket: bucket, note: WidgetEntryRules.rowNote(service, bucket: bucket, at: moment), mode: mode,
+                    dimmed: WidgetEntryRules.isDimmed(service, bucket: bucket, at: moment)
+                )
             }
             if service.buckets.isEmpty, let spend = service.spendLabel {
-                SpendRow(label: spend)
+                SpendRow(
+                    label: spend, note: WidgetEntryRules.rowNote(service, bucket: nil, at: moment),
+                    dimmed: WidgetEntryRules.isDimmed(service, bucket: nil, at: moment)
+                )
             }
             Spacer()
-            Text("Updated \(WidgetTime.ago(updatedAt))")
-                .font(.system(size: 9))
-                .foregroundStyle(.tertiary)
+            if let line = WidgetEntryRules.updatedLine([service], at: moment) {
+                WidgetNoteText(text: line)
+            }
         }
         .padding(16)
     }
@@ -313,6 +358,7 @@ struct LargeProviderView: View {
 
 struct AllProvidersWidgetView: View {
     let snapshot: WidgetSnapshot?
+    let now: Date
 
     var body: some View {
         switch WidgetEntryRules.allProvidersContent(snapshot) {
@@ -324,8 +370,8 @@ struct AllProvidersWidgetView: View {
                     .font(.system(size: 22))
                     .foregroundStyle(.secondary)
                 Text(message)
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(.secondary)
+                    .font(.system(size: WidgetText.messageAlone.size, weight: .semibold))
+                    .widgetInk(.messageAlone)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
@@ -334,26 +380,33 @@ struct AllProvidersWidgetView: View {
     private func rows(_ snapshot: WidgetSnapshot) -> some View {
         let shown = WidgetEntryRules.allProvidersShown(snapshot)
         let windows = WidgetEntryRules.windowRowsPerProvider(shown: shown.count)
+        let moment = WidgetMoment(updatedAt: snapshot.ageFrom, now: now)
         return VStack(alignment: .leading, spacing: 10) {
             ForEach(shown) { service in
                 VStack(alignment: .leading, spacing: 6) {
-                    ServiceHeader(service: service, updatedAt: nil)
-                    ForEach(WidgetEntryRules.windowRows(of: service, limit: windows)) { bucket in
-                        WidgetBucketRow(bucket: bucket, mode: snapshot.mode, compact: true)
+                    ServiceHeader(service: service, line: nil)
+                    ForEach(WidgetEntryRules.windowRows(of: service, limit: windows, at: moment)) { bucket in
+                        WidgetBucketRow(
+                            bucket: bucket, note: WidgetEntryRules.rowNote(service, bucket: bucket, at: moment),
+                            mode: snapshot.mode, dimmed: WidgetEntryRules.isDimmed(service, bucket: bucket, at: moment),
+                            compact: true
+                        )
                     }
                     if service.buckets.isEmpty, let spend = service.spendLabel {
-                        SpendRow(label: spend, compact: true)
+                        SpendRow(
+                            label: spend, note: WidgetEntryRules.rowNote(service, bucket: nil, at: moment),
+                            dimmed: WidgetEntryRules.isDimmed(service, bucket: nil, at: moment), compact: true
+                        )
                     }
                 }
-                .opacity(service.isRetained ? 0.55 : 1)
                 if service.id != shown.last?.id {
                     Divider()
                 }
             }
             Spacer()
-            Text("Updated \(WidgetTime.ago(snapshot.updatedAt))")
-                .font(.system(size: 9))
-                .foregroundStyle(.tertiary)
+            if let line = WidgetEntryRules.updatedLine(shown, at: moment) {
+                WidgetNoteText(text: line)
+            }
         }
         .padding(16)
     }
@@ -361,134 +414,149 @@ struct AllProvidersWidgetView: View {
 
 // MARK: - Shared pieces
 
+/// A note in the widget's smallest line: a reset, a date, "Updated …". Never cut, never smaller,
+/// never dimmed.
+struct WidgetNoteText: View {
+    let text: String
+
+    var body: some View {
+        Text(text)
+            .font(.system(size: WidgetText.note.size))
+            .widgetInk(.note)
+            .lineLimit(1)
+            .fixedSize()
+    }
+}
+
+/// Draws a line with the longest form of its note that fits the width.
+struct WidgetNoteFit<Line: View>: View {
+    let note: WidgetNote?
+    @ViewBuilder let line: (String?) -> Line
+
+    var body: some View {
+        if let note {
+            ViewThatFits(in: .horizontal) {
+                line(note.full)
+                line(note.short)
+                line(note.shortest)
+            }
+        } else {
+            line(nil)
+        }
+    }
+}
+
 /// Stands in for a usage bar on pay-as-you-go accounts, which have no window to fill.
 struct SpendRow: View {
     let label: String
+    let note: WidgetNote?
+    /// `WidgetEntryRules.isDimmed`.
+    let dimmed: Bool
     var compact: Bool = false
 
     var body: some View {
-        Text(label)
-            .font(.system(size: compact ? 10 : 12, weight: .medium, design: .rounded))
-            .foregroundStyle(.secondary)
-            .monospacedDigit()
-            .lineLimit(1)
+        WidgetNoteFit(note: note) { note in
+            HStack(spacing: 8) {
+                Text(label)
+                    .font(.system(size: (compact ? WidgetText.compactSpend : WidgetText.spend).size, weight: .medium, design: .rounded))
+                    .widgetInk(compact ? .compactSpend : .spend, dimmed: dimmed)
+                    .monospacedDigit()
+                    .lineLimit(1)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                if let note { WidgetNoteText(text: note) }
+            }
+        }
     }
 }
 
 struct ServiceHeader: View {
     let service: WidgetService
-    let updatedAt: Date?
+    /// `WidgetEntryRules.updatedLine`; nil where the widget says it at its foot, or not at all.
+    let line: String?
 
     var body: some View {
         HStack(spacing: 6) {
             ProviderIconView(serviceID: service.id, sfFallback: service.icon, size: 13)
                 .foregroundStyle(.tint)
             Text(service.name)
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(.primary)
-            if let plan = service.plan {
-                Text(plan)
-                    .font(.system(size: 11))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-            }
-            Spacer()
-            if let updatedAt {
-                Text("Updated \(WidgetTime.ago(updatedAt))")
-                    .font(.system(size: 9))
-                    .foregroundStyle(.tertiary)
-            }
+                .font(.system(size: WidgetText.headerName.size, weight: .semibold))
+                .widgetInk(.headerName)
+                .lineLimit(1)
+                .layoutPriority(1)
+            // Takes what is left, empty or not, so the plan is what a long line cuts.
+            Text(service.plan ?? "")
+                .font(.system(size: WidgetText.headerPlan.size))
+                .widgetInk(.headerPlan)
+                .lineLimit(1)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            if let line { WidgetNoteText(text: line) }
         }
     }
 }
 
 struct WidgetBucketRow: View {
     let bucket: WidgetBucket
+    /// `WidgetEntryRules.rowNote`.
+    let note: WidgetNote?
     let mode: PercentDisplay.Mode
+    /// `WidgetEntryRules.isDimmed`.
+    let dimmed: Bool
     var compact: Bool = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: compact ? 2 : 4) {
-            HStack {
-                Text(bucket.label)
-                    .font(.system(size: compact ? 10 : 11, weight: .medium))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                Spacer()
-                Text(PercentDisplay.percentText(bucket.percent, mode: mode))
-                    .font(.system(size: compact ? 11 : 12, weight: .semibold, design: .rounded))
-                    .monospacedDigit()
-                    .foregroundStyle(.primary)
-                if let resets = bucket.resetsAt {
-                    Text(WidgetTime.until(resets))
-                        .font(.system(size: 9))
-                        .foregroundStyle(.tertiary)
-                }
-            }
+            WidgetNoteFit(note: note) { line($0) }
             BarSegment(used: bucket.percent, mode: mode, height: compact ? 5 : 6)
+                .opacity(WidgetLook.figureOpacity(dimmed: dimmed))
         }
     }
-}
 
-// MARK: - Helpers
-
-enum WidgetTime {
-    static func ago(_ date: Date) -> String {
-        let delta = max(0, Date().timeIntervalSince(date))
-        if delta < 5 { return "just now" }
-        if delta < 60 { return "\(Int(delta)) sec ago" }
-        if delta < 3600 {
-            let m = Int(delta / 60)
-            return "\(m) min ago"
+    private func line(_ note: String?) -> some View {
+        HStack(spacing: 8) {
+            Text(bucket.label)
+                .font(.system(size: (compact ? WidgetText.compactWindowLabel : WidgetText.windowLabel).size, weight: .medium))
+                .widgetInk(compact ? .compactWindowLabel : .windowLabel)
+                .lineLimit(1)
+                // The ideal width is what `ViewThatFits` counts; the row then gives the name
+                // everything the figure and the note leave.
+                .frame(minWidth: 0, idealWidth: WidgetLook.labelFloor, maxWidth: .infinity, alignment: .leading)
+            Text(PercentDisplay.percentText(bucket.percent, mode: mode))
+                .font(.system(size: (compact ? WidgetText.compactWindowFigure : WidgetText.windowFigure).size, weight: .semibold, design: .rounded))
+                .monospacedDigit()
+                .widgetInk(compact ? .compactWindowFigure : .windowFigure, dimmed: dimmed)
+                .fixedSize()
+            if let note { WidgetNoteText(text: note) }
         }
-        if delta < 24 * 3600 {
-            let h = Int(delta / 3600)
-            return "\(h)h ago"
-        }
-        let d = Int(delta / (24 * 3600))
-        return "\(d)d ago"
-    }
-
-    static func until(_ date: Date) -> String {
-        let delta = date.timeIntervalSinceNow
-        if delta <= 0 { return "now" }
-        if delta < 3600 { return "in \(Int(delta / 60))m" }
-        if delta < 24 * 3600 {
-            let h = Int(delta / 3600)
-            return "in \(h)h"
-        }
-        let d = Int(delta / (24 * 3600))
-        return "in \(d)d"
     }
 }
 
 #Preview("All providers") {
-    AllProvidersWidgetView(snapshot: .placeholder)
+    AllProvidersWidgetView(snapshot: .placeholder, now: WidgetSnapshot.placeholder.updatedAt)
         .frame(width: 338, height: 354)
         .background(.regularMaterial)
 }
 
 #Preview("Small") {
-    SmallProviderView(service: WidgetSnapshot.placeholder.services[0], mode: .used)
+    SmallProviderView(service: WidgetSnapshot.placeholder.services[0], moment: WidgetMoment(updatedAt: Date(), now: Date()), mode: .used)
         .frame(width: 158, height: 158)
         .background(.regularMaterial)
 }
 
 #Preview("Small — dark") {
-    SmallProviderView(service: WidgetSnapshot.placeholder.services[0], mode: .used)
+    SmallProviderView(service: WidgetSnapshot.placeholder.services[0], moment: WidgetMoment(updatedAt: Date(), now: Date()), mode: .used)
         .frame(width: 158, height: 158)
         .background(.regularMaterial)
         .preferredColorScheme(.dark)
 }
 
 #Preview("Medium") {
-    MediumProviderView(service: WidgetSnapshot.placeholder.services[0], updatedAt: Date(), mode: .used)
+    MediumProviderView(service: WidgetSnapshot.placeholder.services[0], moment: WidgetMoment(updatedAt: Date(), now: Date()), mode: .used)
         .frame(width: 338, height: 158)
         .background(.regularMaterial)
 }
 
 #Preview("Medium — dark") {
-    MediumProviderView(service: WidgetSnapshot.placeholder.services[0], updatedAt: Date(), mode: .used)
+    MediumProviderView(service: WidgetSnapshot.placeholder.services[0], moment: WidgetMoment(updatedAt: Date(), now: Date()), mode: .used)
         .frame(width: 338, height: 158)
         .background(.regularMaterial)
         .preferredColorScheme(.dark)
