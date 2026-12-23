@@ -264,13 +264,32 @@ enum WidgetEntryRules {
     /// How far apart a fresh file's entries stand: the longest an age on screen can be behind.
     static let entryStep: TimeInterval = 5 * 60
 
+    /// The most moments of the file's own that a timeline takes, the nearest first: with the
+    /// fourteen entries of a fresh file, twenty-four in all.
+    static let turnLimit = 10
+
+    /// When rows of these providers change by what the file says: a window's reset ("in 5m"
+    /// becomes "reset 13:00"), and the hour after a reading Claude Code fed for a provider that
+    /// has stopped reporting, when that row turns last known.
+    static func turns(_ services: [WidgetService]) -> [Date] {
+        services.flatMap { service in
+            service.buckets.flatMap { bucket -> [Date] in
+                let fedUntil = service.isRetained ? bucket.asOf?.addingTimeInterval(WidgetMoment.oldAfter) : nil
+                return [bucket.resetsAt, fedUntil].compactMap { $0 }
+            }
+        }
+    }
+
     /// The dates at which a placed widget's picture changes with nobody to reload it: now, every
     /// five minutes of the file's age ("Updated 25 min ago", "in 2h"), the hour at which it turns
     /// old, and the next midnight, when "Last known 14:05" gains its day. Carried by the timeline
     /// because WidgetKit reloads on a budget, every 15 to 60 minutes. The marks are the file's,
     /// not the reload's, so the ages printed are round whenever the reload came. No file, nothing
     /// to move: one entry.
-    static func entryDates(now: Date, updatedAt: Date?, calendar: Calendar = .current) -> [Date] {
+    /// `turns` are the file's own moments; those between now and the last entry join the marks.
+    static func entryDates(
+        now: Date, updatedAt: Date?, turns: [Date] = [], calendar: Calendar = .current
+    ) -> [Date] {
         guard let updatedAt else { return [now] }
         var dates = [now]
         let turnsOld = updatedAt.addingTimeInterval(WidgetMoment.oldAfter)
@@ -286,7 +305,9 @@ enum WidgetEntryRules {
             dates.append(midnight)
             dates.sort()
         }
-        return dates
+        guard let last = dates.last else { return dates }
+        let own = Set(turns).filter { $0 > now && $0 < last && !dates.contains($0) }.sorted()
+        return (dates + own.prefix(turnLimit)).sorted()
     }
 
     /// One provider's widget: its numbers, or the line that says why there are none.

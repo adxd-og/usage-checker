@@ -106,4 +106,62 @@ final class WidgetTimelineRulesTests: XCTestCase {
         XCTAssertEqual(dates, dates.sorted())
         XCTAssertEqual(dates.first, now)
     }
+
+    // MARK: - The moments the file itself names
+
+    private func session(resetsAt: Date? = nil, asOf: Date? = nil) -> WidgetBucket {
+        WidgetBucket(
+            id: "five_hour", label: "Current session", percent: 92, resetsAt: resetsAt, kind: "session", asOf: asOf
+        )
+    }
+
+    private func claude(_ buckets: [WidgetBucket], retained: Bool = false) -> WidgetService {
+        WidgetService(
+            id: "claude", name: "Claude", icon: "sparkles", plan: nil, buckets: buckets,
+            isRetained: retained, retainedAt: retained ? date(23, 9, 0) : nil
+        )
+    }
+
+    private func entries(at file: Date, turns: [Date]) -> [Date] {
+        WidgetEntryRules.entryDates(now: file, updatedAt: file, turns: turns, calendar: calendar)
+    }
+
+    func testAWindowTurnsOverAtItsReset() {
+        let file = date(23, 14, 5)
+        let window = session(resetsAt: date(23, 14, 17))
+        let shown = claude([window])
+        let dates = entries(at: file, turns: WidgetEntryRules.turns([shown]))
+        XCTAssertEqual(minutes(Array(dates.prefix(5)), after: file), [0, 5, 10, 12, 15])
+        XCTAssertEqual(dates.count, 15)
+        let notes = dates.prefix(5).map {
+            WidgetEntryRules.rowNote(
+                shown, bucket: window, at: WidgetMoment(updatedAt: file, now: $0), calendar: calendar, locale: locale
+            )?.full
+        }
+        XCTAssertEqual(notes, ["in 12m", "in 7m", "in 2m", "reset 14:17", "reset 14:17"])
+    }
+
+    func testOnlyAResetBeforeMidnightIsAnEntry() {
+        let file = date(23, 14, 5)
+        let windows = [date(23, 13, 0), date(23, 19, 0), date(24, 9, 0)].map { session(resetsAt: $0) }
+        let dates = entries(at: file, turns: WidgetEntryRules.turns([claude(windows)]))
+        XCTAssertEqual(Array(dates.suffix(3)), [date(23, 15, 5), date(23, 19, 0), date(24, 0, 0)])
+        XCTAssertEqual(dates.count, 15)
+    }
+
+    func testAFedReadingTurnsLastKnownAtItsOwnHour() {
+        let fed = session(asOf: date(23, 13, 33))
+        XCTAssertEqual(WidgetEntryRules.turns([claude([fed], retained: true)]), [date(23, 14, 33)])
+        XCTAssertEqual(WidgetEntryRules.turns([claude([fed])]), [], "the file dates a live provider's row")
+    }
+
+    func testATimelineHoldsTwentyFourEntriesAtMost() {
+        let file = date(23, 14, 5)
+        let turns = (1...40).map { file.addingTimeInterval(Double($0) * 61) }
+        let dates = entries(at: file, turns: Array(turns.reversed()))
+        XCTAssertEqual(dates.count, 24)
+        XCTAssertEqual(dates, Set(dates).sorted())
+        XCTAssertTrue(dates.contains(turns[9]), "the nearest ten")
+        XCTAssertFalse(dates.contains(turns[10]))
+    }
 }
