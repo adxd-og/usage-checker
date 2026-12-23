@@ -232,6 +232,8 @@ final class AgentSessionStore: ObservableObject {
             session.hasFinishedATurn = true
             session.attention = nil
             transition(&session, to: .done, now: now)
+        case .turnFailed, .interrupted, .limitResumed, .limitBack:
+            break // Known, and still without a state of their own (features 4.5 § F5).
         case .unknown:
             break // lastEventAt is already refreshed; the state is left alone.
         case .sessionEnd:

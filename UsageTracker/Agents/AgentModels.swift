@@ -69,6 +69,11 @@ struct AgentEvent: Equatable, Sendable {
         case permissionRequested, notificationPermission, notificationIdle
         case stop, sessionEnd
         case codexTurnComplete
+        /// The turn stopped on an API error (`StopFailure`), or the user interrupted it.
+        case turnFailed, interrupted
+        /// Claude Code went on after a usage limit had reset; or the limit reset while the Mac slept
+        /// and it waits for Enter.
+        case limitResumed, limitBack
         case unknown(String)
     }
 
@@ -103,6 +108,11 @@ struct AgentEvent: Equatable, Sendable {
     /// with `SessionStart` and `UserPromptSubmit`, and only when there is one; nil for every other
     /// event and for Codex.
     let sessionTitle: String?
+    /// What a failed turn stopped on (`TurnEndRules.errorKind`); nil for every other event.
+    let turnError: String?
+    /// How many tasks of each type still run in the background at a `Stop`
+    /// (`TurnEndRules.taskCounts`); empty for every other event and for Codex.
+    let backgroundTasks: [String: Int]
 
     init(
         source: AgentSource,
@@ -120,7 +130,9 @@ struct AgentEvent: Equatable, Sendable {
         receivedAt: Date,
         requestID: String? = nil,
         startSource: String? = nil,
-        sessionTitle: String? = nil
+        sessionTitle: String? = nil,
+        turnError: String? = nil,
+        backgroundTasks: [String: Int] = [:]
     ) {
         self.source = source
         self.kind = kind
@@ -138,6 +150,8 @@ struct AgentEvent: Equatable, Sendable {
         self.requestID = requestID
         self.startSource = startSource
         self.sessionTitle = sessionTitle
+        self.turnError = turnError
+        self.backgroundTasks = backgroundTasks
     }
 
     /// Whether this start lets the "finished" banner print the turns counted on its row. `startup`
