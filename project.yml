@@ -224,6 +224,9 @@ targets:
       # "Last known" and the date after it, by path for the same reason: a retained provider's
       # row says them in the tile's words (spec 2026-12-23 UX pass § U4).
       - path: CLICore/RetainedStamp.swift
+      # One way to write a length of time, by path again: the widget's "Updated 5m ago" and
+      # "in 2h" are the app's (§ U5).
+      - path: CLICore/DurationCopy.swift
     settings:
       base:
         PRODUCT_NAME: UsageTrackerWidget

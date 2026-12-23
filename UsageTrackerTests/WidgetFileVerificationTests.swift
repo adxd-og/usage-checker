@@ -63,7 +63,7 @@ final class WidgetFileVerificationTests: XCTestCase {
         let fresh = moment(file, after: 300)
         XCTAssertEqual(
             WidgetEntryRules.updatedLine(file.services, at: fresh, calendar: calendar, locale: locale),
-            "Updated 5 min ago"
+            "Updated 5m ago"
         )
         XCTAssertEqual(
             WidgetEntryRules.rowNote(claude, bucket: session, at: fresh, calendar: calendar, locale: locale),

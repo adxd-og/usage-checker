@@ -82,13 +82,13 @@ final class WidgetOldFileTests: XCTestCase {
         XCTAssertFalse(WidgetEntryRules.isDimmed(shown, bucket: nil, at: moment))
         XCTAssertNil(rowNote(shown, nil, moment))
         XCTAssertNil(WidgetEntryRules.smallNote(shown, at: moment, calendar: calendar, locale: locale))
-        XCTAssertEqual(line([shown], moment), "Updated 1 min ago")
+        XCTAssertEqual(line([shown], moment), "Updated 1m ago")
     }
 
     // MARK: - The line that dates the widget
 
     func testAnOldFileIsDatedInsteadOfUpdated() {
-        XCTAssertEqual(line([service("claude")], after(3_599)), "Updated 59 min ago")
+        XCTAssertEqual(line([service("claude")], after(3_599)), "Updated 59m ago")
         XCTAssertEqual(line([service("claude")], after(3_600)), "Last known 14:05")
         XCTAssertEqual(line([service("claude")], after(86_400)), "Last known 23 Dec, 14:05")
     }
