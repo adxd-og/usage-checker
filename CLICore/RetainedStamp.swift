@@ -30,10 +30,16 @@ enum RelativeStamp {
 /// dashboard, the menu bar and the status line say the same thing about the same
 /// state or they say nothing useful at all.
 ///
-/// Declared here with the one phrase that needs nothing but a date, so the CLI can say
-/// it. The chip, its suffix and the caption read `ServiceSnapshot`, an app type, and
-/// live in `UsageTracker/UI/RetainedCopy.swift` as an extension of this enum.
+/// Declared here with the words that need nothing but a date, so the CLI and the widget
+/// extension, which compiles this file by path, can say them. The chip, its suffix and the
+/// caption read `ServiceSnapshot`, an app type, and live in
+/// `UsageTracker/UI/RetainedCopy.swift` as an extension of this enum.
 enum RetainedCopy {
+    /// What a retained tile writes over its time, and a widget's row before it, instead of a
+    /// countdown to a reset they can no longer see (spec 2026-09-24 § Screens, "Popover · All":
+    /// a closed Antigravity shows "Last known 12:50", no "resets now").
+    static let lastKnownTitle = "Last known"
+
     /// "as of 14:05": when last-known numbers were true. The tile's chip suffix is this
     /// with a dot in front; the status line puts it in brackets after the number.
     static func asOf(

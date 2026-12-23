@@ -221,6 +221,9 @@ targets:
       # What every surface says with every provider off, by path for the same reason: the
       # widget says it in the app's words (spec 2026-10-25 § Package 1).
       - path: UsageTracker/Core/NothingOnCopy.swift
+      # "Last known" and the date after it, by path for the same reason: a retained provider's
+      # row says them in the tile's words (spec 2026-12-23 UX pass § U4).
+      - path: CLICore/RetainedStamp.swift
     settings:
       base:
         PRODUCT_NAME: UsageTrackerWidget
