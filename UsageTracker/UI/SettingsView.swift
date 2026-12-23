@@ -44,6 +44,11 @@ struct SettingsView: View {
         .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
         // The traffic lights inside the sidebar panel, as the mockups draw them.
         .background(WindowButtonsPlacement())
+        // Claude Code may have been updated since the launch, and every page's buttons write its hooks.
+        .background(WindowOpeningReader {
+            guard AgentHooksPrompt.claudeIsPresent() else { return }
+            Task { await ClaudeHookSupport.shared.refresh() }
+        })
         .onAppear(perform: applyPendingTab)
         // The window may already be open when the popover asks for a tab, in which case
         // onAppear has long since fired.
