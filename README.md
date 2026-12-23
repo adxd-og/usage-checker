@@ -337,9 +337,12 @@ the island footer or ⌘D.
   [How it works](#how-it-works)
 - **Insights**: days at limit in the last 7 days for every provider, this
   week vs last, the 30-day daily average, the biggest day, the most-used
-  model today, and what filled the current session window by project. A
-  quota-only provider shows its average daily peak, quota used per day and
-  busiest day and hour instead
+  model today, and what filled the current session window by project. For
+  Claude and Codex, where the tokens went in the last 30 days: the share of
+  their API-list-price cost that went to sub-agents, to rebuilding the cache
+  after a break (Codex's logs do not show it) and to re-reading context
+  above 200k tokens. A quota-only provider shows its average daily peak,
+  quota used per day and busiest day and hour instead
 - **Limits**: Claude and Codex. What filled a session or weekly window, by
   chat or project, in percent points with their dollars; use from
   claude.ai, the desktop app or another machine is Outside this Mac. Pick
