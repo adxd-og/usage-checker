@@ -395,6 +395,28 @@ final class AgentBlankLookingLinesTests: XCTestCase {
         XCTAssertEqual(banner(held(command, description: "Clear the build folder")), "“Clear the build folder”\n\(shown)")
     }
 
+    /// A code point no standard gives a character is drawn as a font pleases, or not at all:
+    /// "rm -rf bu", U+F85F, "ild" was drawn as "rm -rf build".
+    func testAPrivateUseOrUnassignedCodePointIsWrittenOut() {
+        XCTAssertEqual(AgentToolSummary.legible("rm -rf bu\u{F85F}ild"), #"rm -rf bu\u{F85F}ild"#)
+        XCTAssertEqual(AgentToolSummary.legible("a\u{E000}b"), #"a\u{E000}b"#, "private use")
+        XCTAssertEqual(AgentToolSummary.legible("a\u{F8FF}b"), #"a\u{F8FF}b"#, "the Apple logo is private use")
+        XCTAssertEqual(AgentToolSummary.legible("a\u{10FFFD}b"), #"a\u{10FFFD}b"#, "the last private plane")
+        XCTAssertEqual(AgentToolSummary.legible("a\u{378}b"), #"a\u{378}b"#, "unassigned")
+        XCTAssertEqual(AgentToolSummary.legible("a\u{E00}b"), #"a\u{E00}b"#, "unassigned, drawn as a blank")
+        XCTAssertEqual(AgentToolSummary.legible("a\u{FFFF}b"), #"a\u{FFFF}b"#, "a noncharacter")
+        XCTAssertEqual(AgentToolSummary.legibleName("al\u{F85F}pha"), #"al\u{F85F}pha"#, "in a name too")
+        XCTAssertEqual(AgentToolSummary.legible("naïve 日本 😀 ❤️"), "naïve 日本 😀 ❤️", "a character stays")
+    }
+
+    /// Such a code point has no ink: a selector after it has nothing to shape, and a space between
+    /// it and the line's end is at the edge.
+    func testACodePointThatIsNoCharacterIsNoInkForItsNeighbours() {
+        XCTAssertEqual(AgentToolSummary.legible("é\u{F85F}\u{FE0F}"), #"é\u{F85F}\u{FE0F}"#)
+        XCTAssertEqual(AgentToolSummary.legible("ls \u{A0}\u{F85F}"), #"ls \u{A0}\u{F85F}"#)
+        XCTAssertEqual(AgentToolSummary.leadingLines("ls\n\u{F85F}", limit: 3), ["ls", #"\u{F85F}"#])
+    }
+
     func testAJoinerOrASelectorWithNoCharacterToShapeIsWrittenOut() {
         let cases: [(text: String, shown: String, why: String)] = [
             ("\u{200D}é", #"\u{200D}é"#, "a joiner at a line's start"),

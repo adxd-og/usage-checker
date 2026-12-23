@@ -424,10 +424,11 @@ enum AgentToolSummary {
         return legible(String(line))
     }
 
-    /// What is written out wherever it stands: a scalar that draws nothing, save the tab, and save
-    /// the joiners and the variation selectors, which answer to `hasCharactersToShape`.
+    /// What is written out wherever it stands: a scalar that draws nothing, or one that no standard
+    /// gives a character (`hasNoCharacter`), save the tab, and save the joiners and the variation
+    /// selectors, which answer to `hasCharactersToShape`.
     private static func isHidden(_ scalar: Unicode.Scalar) -> Bool {
-        scalar != "\t" && drawsNothing(scalar) && !shapesItsNeighbours(scalar)
+        scalar != "\t" && (drawsNothing(scalar) || hasNoCharacter(scalar)) && !shapesItsNeighbours(scalar)
     }
 
     /// The scalars with no ink of their own, but for the spaces. First `TerminalString.isInvisible`:
@@ -444,6 +445,20 @@ enum AgentToolSummary {
             || scalar.value == 0x2800 || scalar.value == 0xFFFC || scalar.properties.isDefaultIgnorableCodePoint
     }
 
+    /// The code points no standard gives a character: private use (`Co`) and unassigned (`Cn`, the
+    /// noncharacters among them). What a font draws for one is its own affair: a box, an icon, or
+    /// nothing. Measured with Core Text in the row's fonts: of the 48 code points from U+F850 to
+    /// U+F87F, 30 leave no ink and 29 of those no advance either (the other 18 are a box), and
+    /// unassigned code points inside Thai, Mongolian, Yi and the Hebrew presentation forms (U+0E00,
+    /// U+181A, U+A48D, U+FB0F) are drawn as a blank. So none is trusted to be seen, the Apple logo
+    /// (U+F8FF) and a terminal font's icons included.
+    private static func hasNoCharacter(_ scalar: Unicode.Scalar) -> Bool {
+        switch scalar.properties.generalCategory {
+        case .privateUse, .unassigned: return true
+        default: return false
+        }
+    }
+
     /// The joiners and the variation selectors. They change how the characters beside them are
     /// drawn, so a run of them stays where it has characters to shape: an emoji or a Persian word
     /// written out would not be readable.
@@ -451,11 +466,11 @@ enum AgentToolSummary {
         TerminalString.joiners.contains(scalar.value) || scalar.properties.isVariationSelector
     }
 
-    /// Whether a scalar is drawn as it is, with ink of its own: no space, and none of
-    /// `drawsNothing`. The cut's mark has it, so a space or a joiner before the mark is inside its
-    /// line.
+    /// Whether a scalar is drawn as it is, with ink of its own: no space, none of `drawsNothing`
+    /// and none of `hasNoCharacter`. The cut's mark has it, so a space or a joiner before the mark
+    /// is inside its line.
     private static func hasInk(_ scalar: Unicode.Scalar) -> Bool {
-        !scalar.properties.isWhitespace && !drawsNothing(scalar)
+        !scalar.properties.isWhitespace && !drawsNothing(scalar) && !hasNoCharacter(scalar)
     }
 
     /// The first `limit` lines of a detail that are not blank (`isBlank`), each as `legible` writes
@@ -472,7 +487,8 @@ enum AgentToolSummary {
     /// - Two characters may go unseen: U+0020 and the tab.
     /// - One character breaks a line: LF. Every break between two of these lines is seen, drawn or
     ///   marked with `lineBreakMark`. A CR breaks nothing, before an LF too.
-    /// - Every other character is seen where it stands: drawn, or written out as its escape.
+    /// - Every other character is seen where it stands: drawn, or written out as its escape. A
+    ///   code point that is no character (private use, unassigned) is always written out.
     ///
     /// The limits:
     /// - Two commands that differ only in blank lines, in blanks at a line's end or in how many
