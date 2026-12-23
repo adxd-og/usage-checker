@@ -93,7 +93,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Once per install, for someone already running Claude Code without hooks:
         // its Enable action needs the category above to exist first.
         UsageNotifier.shared.promptForHooksIfNeeded()
-        UsageNotifier.shared.requestAuthorizationIfNeeded()
+        if NotificationLaunch.asksAtLaunch(hasSeenOnboarding: SettingsStore.shared.hasSeenOnboarding) {
+            UsageNotifier.shared.requestAuthorizationIfNeeded()
+        }
         scheduleOnboardingIfNeeded()
         island.openIfTheUpdateTookTheItem()
         replayObserver = NotificationCenter.default.addObserver(
