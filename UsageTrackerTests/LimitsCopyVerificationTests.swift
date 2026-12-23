@@ -2,7 +2,7 @@ import XCTest
 @testable import Omelette
 
 /// How the Limits tab spells its figures and cards, at the edges: limit-analytics spec
-/// (2026-10-16) § The tab, items 2 and 3 ("≈ 4.2%", "< 0.1%", "1% ≈ $62 · 130 M tokens",
+/// (2026-10-16) § The tab, items 2 and 3 ("≈ 4.2%", "< 0.1%", "1% ≈ $62 · 130M tokens",
 /// the budget link on Claude only) and § Accounts without percent windows (the Top card and
 /// Cost caption columns). Dollars are whole from $10 and carry cents below.
 final class LimitsCopyVerificationTests: XCTestCase {
@@ -79,16 +79,16 @@ final class LimitsCopyVerificationTests: XCTestCase {
     func testTokensReadByUnitFromAThousand() {
         XCTAssertEqual(LimitsCopy.tokens(0), "0")
         XCTAssertEqual(LimitsCopy.tokens(999), "999")
-        XCTAssertEqual(LimitsCopy.tokens(1_000), "1.0 k")
-        XCTAssertEqual(LimitsCopy.tokens(10_000), "10 k")
-        XCTAssertEqual(LimitsCopy.tokens(1_500_000), "1.5 M")
-        XCTAssertEqual(LimitsCopy.tokens(12_345_678), "12 M")
+        XCTAssertEqual(LimitsCopy.tokens(1_000), "1.0k")
+        XCTAssertEqual(LimitsCopy.tokens(10_000), "10k")
+        XCTAssertEqual(LimitsCopy.tokens(1_500_000), "1.5M")
+        XCTAssertEqual(LimitsCopy.tokens(12_345_678), "12M")
     }
 
     func testATokenCountStepsUpAUnitInsteadOfPrintingAThousandOfTheLowerOne() {
-        XCTAssertEqual(LimitsCopy.tokens(999_999), "1.0 M")
-        XCTAssertEqual(LimitsCopy.tokens(9_999), "10 k")
-        XCTAssertEqual(LimitsCopy.tokens(999_999_999), "1.0 B")
+        XCTAssertEqual(LimitsCopy.tokens(999_999), "1.0M")
+        XCTAssertEqual(LimitsCopy.tokens(9_999), "10k")
+        XCTAssertEqual(LimitsCopy.tokens(999_999_999), "1.0B")
     }
 
     func testAShareHalfwayBetweenTwoTenthsRoundsAwayFromZeroLikeStatusJSON() {
@@ -133,7 +133,7 @@ final class LimitsCopyVerificationTests: XCTestCase {
             card(.subscription, price: PercentPrice(dollars: 62.4, tokens: 130_000_000)).value, "1% ≈ $62"
         )
         XCTAssertEqual(
-            card(.subscription, price: PercentPrice(dollars: 62.4, tokens: 130_000_000)).detail, "≈ 130 M tokens"
+            card(.subscription, price: PercentPrice(dollars: 62.4, tokens: 130_000_000)).detail, "≈ 130M tokens"
         )
     }
 

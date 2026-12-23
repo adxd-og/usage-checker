@@ -168,8 +168,35 @@ final class TokenBreakdownTests: XCTestCase {
         XCTAssertEqual(TokenFormat.formatTokens(1_000), "1.0k")
         XCTAssertEqual(TokenFormat.formatTokens(12_345), "12.3k")
         XCTAssertEqual(TokenFormat.formatTokens(1_500_000), "1.5M")
-        XCTAssertEqual(TokenFormat.formatTokens(999_999_999), "1000.0M")
+        XCTAssertEqual(TokenFormat.formatTokens(999_999_999), "1.0B")
         XCTAssertEqual(TokenFormat.formatTokens(2_500_000_000), "2.5B")
+    }
+
+    /// Spec 2026-12-23 UX pass § U5, S33: a count that rounds to a thousand of a unit is one of
+    /// the next, never "1000.0k".
+    func testATokenCountStepsUpAUnitWhereItRoundsToAThousand() {
+        XCTAssertEqual(TokenFormat.formatTokens(999_949), "999.9k")
+        XCTAssertEqual(TokenFormat.formatTokens(999_950), "1.0M")
+        XCTAssertEqual(TokenFormat.formatTokens(999_949_999), "999.9M")
+        XCTAssertEqual(TokenFormat.formatTokens(999_950_000), "1.0B")
+    }
+
+    /// What stands after Limits' "≈": whole from ten of a unit, a tenth below.
+    func testAnEstimateIsNoMorePreciseThanItIs() {
+        XCTAssertEqual(TokenFormat.estimate(130_000_000.4), "130M")
+        XCTAssertEqual(TokenFormat.estimate(9_500_000), "9.5M")
+        XCTAssertEqual(TokenFormat.estimate(9_960), "10k", "measured after rounding")
+        XCTAssertEqual(TokenFormat.estimate(999_499), "999k")
+        XCTAssertEqual(TokenFormat.estimate(999_500), "1.0M", "a unit up, never 1000k")
+        XCTAssertEqual(TokenFormat.estimate(999.6), "1.0k")
+        XCTAssertEqual(TokenFormat.estimate(412.4), "412")
+        for count in [Double.infinity, .nan, 1e300] { XCTAssertEqual(TokenFormat.estimate(count), "–", "\(count)") }
+    }
+
+    func testARoundFigureDropsItsEmptyTenth() {
+        XCTAssertEqual(TokenFormat.tick(200_000), "200k")
+        XCTAssertEqual(TokenFormat.tick(2_500_000_000), "2.5B")
+        XCTAssertEqual(TokenFormat.tick(0), "0")
     }
 
     func testABreakdownSurvivesACodableRoundTrip() {

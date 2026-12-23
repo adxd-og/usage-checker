@@ -41,21 +41,9 @@ extension LimitsCopy {
         MoneyCopy.short(amount)
     }
 
-    /// "130 M", "9.5 M", "2.5 B", "84 k": a token count and its unit, whole from ten of a
-    /// unit, one decimal below, both measured after rounding ("10 k" for 9,999). A figure
-    /// that rounds to a thousand of a unit steps up to the next ("1.0 M", not "1000 k").
+    /// "130M", "84k": what a percent buys, an estimate worked out by a division.
     static func tokens(_ count: Double) -> String {
-        guard count.rounded() >= 1_000 else { return String(format: "%.0f", count) }
-        let units: [(scale: Double, name: String)] = [(1_000, "k"), (1_000_000, "M"), (1_000_000_000, "B")]
-        for (index, unit) in units.enumerated() {
-            let value = count / unit.scale
-            let tenths = (value * 10).rounded() / 10
-            let isWhole = tenths >= 10
-            let figure = isWhole ? value.rounded() : tenths
-            if figure >= 1_000, index < units.count - 1 { continue }
-            return String(format: isWhole ? "%.0f" : "%.1f", figure) + " " + unit.name
-        }
-        return String(format: "%.0f", count)
+        TokenFormat.estimate(count)
     }
 }
 
@@ -132,7 +120,7 @@ struct LimitsTopCardText: Equatable, Sendable {
     let value: String
     /// True for a figure, drawn large; false for "Not enough use yet".
     let valueIsFigure: Bool
-    /// Beside the figure: "≈ 130 M tokens".
+    /// Beside the figure: "≈ 130M tokens".
     let detail: String?
     /// Under the figure: what the dollars are. nil where they are the bill.
     let caption: String?
@@ -175,7 +163,7 @@ extension LimitsCopy {
         "\(PercentDisplay.wholePercent(1)) ≈ \(dollars(price.dollars))"
     }
 
-    /// "≈ 130 M tokens"
+    /// "≈ 130M tokens"
     static func priceTokens(_ price: PercentPrice) -> String {
         "≈ \(tokens(price.tokens)) tokens"
     }

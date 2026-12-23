@@ -3,7 +3,7 @@ import XCTest
 
 /// How the Limits tab spells its figures: spec
 /// `docs/superpowers/specs/2026-10-16-limit-analytics.md` § The tab ("≈ 4.2%", "Shares
-/// under 0.1% read '< 0.1%'", "1% ≈ $62 · 130 M tokens"; Outside this Mac is whole
+/// under 0.1% read '< 0.1%'", "1% ≈ $62 · 130M tokens"; Outside this Mac is whole
 /// points on Claude).
 final class LimitsCopyTests: XCTestCase {
     func testAShareReadsOneDecimalAfterAnApproximateSign() {
@@ -32,10 +32,10 @@ final class LimitsCopyTests: XCTestCase {
     }
 
     func testTokensCarryTheirUnit() {
-        XCTAssertEqual(LimitsCopy.tokens(130_000_000), "130 M")
-        XCTAssertEqual(LimitsCopy.tokens(9_500_000), "9.5 M")
-        XCTAssertEqual(LimitsCopy.tokens(2_500_000_000), "2.5 B")
-        XCTAssertEqual(LimitsCopy.tokens(84_000), "84 k")
+        XCTAssertEqual(LimitsCopy.tokens(130_000_000), "130M")
+        XCTAssertEqual(LimitsCopy.tokens(9_500_000), "9.5M")
+        XCTAssertEqual(LimitsCopy.tokens(2_500_000_000), "2.5B")
+        XCTAssertEqual(LimitsCopy.tokens(84_000), "84k")
         XCTAssertEqual(LimitsCopy.tokens(512), "512")
     }
 

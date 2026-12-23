@@ -3,7 +3,7 @@ import XCTest
 
 /// The Limits tab's first card per mode: spec
 /// `docs/superpowers/specs/2026-10-16-limit-analytics.md` § The tab, item 2 ("1% ≈ $62 ·
-/// 130 M tokens", "API-list prices, not your bill", "Not enough use yet") and § Accounts
+/// 130M tokens", "API-list prices, not your bill", "Not enough use yet") and § Accounts
 /// without percent windows, the Top card and Cost caption columns ("$412 of $500 budget"
 /// or "$412 in 7 days" with a link to the budget setting, Claude only; "$1,240 of $2,000
 /// this month"). The mockup's "since Mon 09:00" is the window's start. The budget link is
@@ -42,7 +42,7 @@ final class LimitsTopCardTests: XCTestCase {
             trailing: "since Tue 12:00",
             value: "1% ≈ $62",
             valueIsFigure: true,
-            detail: "≈ 130 M tokens",
+            detail: "≈ 130M tokens",
             caption: "API-list prices, not your bill",
             link: nil
         ))

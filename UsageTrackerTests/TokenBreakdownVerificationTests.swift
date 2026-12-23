@@ -181,10 +181,11 @@ final class TokenBreakdownVerificationTests: XCTestCase {
 
     // MARK: - TokenFormat boundary values (spec explicitly calls these out)
 
-    func testFormatTokensBoundaries() {
+    /// Spec 2026-12-23 UX pass § U5, S33 reversed the third line: until then it read "1000.0k".
+    func testACountThatRoundsToAThousandOfAUnitIsOneOfTheNextUnit() {
         XCTAssertEqual(TokenFormat.formatTokens(999), "999")
         XCTAssertEqual(TokenFormat.formatTokens(1_000), "1.0k")
-        XCTAssertEqual(TokenFormat.formatTokens(999_999), "1000.0k", "999_999 / 1000 rounds to 1000.0, not 1.0M")
+        XCTAssertEqual(TokenFormat.formatTokens(999_999), "1.0M")
         XCTAssertEqual(TokenFormat.formatTokens(1_000_000), "1.0M")
         XCTAssertEqual(TokenFormat.formatTokens(1_549_999), "1.5M")
     }

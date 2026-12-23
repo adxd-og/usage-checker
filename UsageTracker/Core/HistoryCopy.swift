@@ -31,9 +31,6 @@ extension HistoryCopy {
 // MARK: - Sessions card
 
 extension HistoryCopy {
-    /// The tokens axis' figures.
-    static let numberLocale = Locale(identifier: "en_US")
-
     /// "1,729": grouped as `MoneyCopy` groups the dollars beside it, whatever the Mac's
     /// region, so a count never reads differently from them.
     static func count(_ n: Int) -> String {
@@ -130,13 +127,7 @@ extension HistoryCopy {
 
     /// The tokens axis: "2.5B", "500M", "1.5M", "250k".
     static func tokenAxisLabel(_ value: Double) -> String {
-        func compact(_ v: Double) -> String {
-            v.formatted(.number.precision(.fractionLength(0...1)).locale(numberLocale))
-        }
-        if abs(value) >= 1_000_000_000 { return compact(value / 1_000_000_000) + "B" }
-        if abs(value) >= 1_000_000 { return compact(value / 1_000_000) + "M" }
-        if abs(value) >= 1_000 { return compact(value / 1_000) + "k" }
-        return compact(value)
+        TokenFormat.tick(value)
     }
 
     /// A cost bar's figure: whole dollars from $10 ("$1,352"), cents below.

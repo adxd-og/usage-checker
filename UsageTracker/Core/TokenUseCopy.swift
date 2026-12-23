@@ -28,7 +28,7 @@ enum TokenUseCopy {
 
     static let subAgents = "Sub-agents"
     static let rebuilds = "Rebuilding the cache after a break"
-    static let largeContext = "Re-reading context above \(TokenUseRules.largeContext / 1_000)k tokens"
+    static let largeContext = "Re-reading context above \(TokenFormat.tick(Double(TokenUseRules.largeContext))) tokens"
 
     /// The card's lines, in the spec's order. A line of nothing reads "0%"; the one for
     /// rebuilds is left out when the log carries no cache writes.
