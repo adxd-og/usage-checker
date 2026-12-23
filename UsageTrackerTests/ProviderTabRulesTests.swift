@@ -59,6 +59,12 @@ final class ProviderTabRulesTests: XCTestCase {
         XCTAssertEqual(PopoverView.creditRowValue(Fixture.cloudCredits, locale: us), "$231 / $250")
     }
 
+    /// Spec 2026-12-23 UX pass § U5, S33: what was spent to the cent, the limit in whole dollars.
+    func testTheExtraUsageRowReadsSpentOverItsLimit() {
+        let extra = ExtraUsage(isEnabled: true, monthlyLimit: 1_500, usedCredits: 431.26, utilization: 28.75)
+        XCTAssertEqual(PopoverView.extraUsageValue(extra), "$431.26 / $1,500")
+    }
+
     func testACreditRowsTooltipSaysWhenTheCreditsExpire() {
         XCTAssertEqual(
             PopoverView.creditRowHelp(Fixture.cloudCredits, now: october4, calendar: utcGB, locale: gb),

@@ -121,14 +121,13 @@ final class FloatingMiniLayoutVerificationTests: XCTestCase {
     // MARK: - CostCopy.lastSevenDays
 
     func testLastSevenDaysFormatsToTwoDecimalPlaces() {
-        let us = Locale(identifier: "en_US")
-        XCTAssertEqual(CostCopy.lastSevenDays(47.19, locale: us), "Last 7 days $47.19")
-        XCTAssertEqual(CostCopy.lastSevenDays(0.004, locale: us), "Last 7 days $0.00")
-        XCTAssertEqual(CostCopy.lastSevenDays(0.006, locale: us), "Last 7 days $0.01")
-        XCTAssertEqual(CostCopy.lastSevenDays(3, locale: us), "Last 7 days $3.00")
+        XCTAssertEqual(CostCopy.lastSevenDays(47.19), "Last 7 days $47.19")
+        XCTAssertEqual(CostCopy.lastSevenDays(0.004), "Last 7 days $0.00")
+        XCTAssertEqual(CostCopy.lastSevenDays(0.006), "Last 7 days $0.01")
+        XCTAssertEqual(CostCopy.lastSevenDays(3), "Last 7 days $3.00")
         // Session ruling 2026-09-24: the panel prints what the tile prints, so an
         // exact half cent rounds the way the tile's currency style rounds it.
-        XCTAssertEqual(CostCopy.lastSevenDays(0.005, locale: us), "Last 7 days " + OMCostTile.money(0.005, locale: us))
+        XCTAssertEqual(CostCopy.lastSevenDays(0.005), "Last 7 days " + MoneyCopy.cents(0.005))
     }
 
     func testLastSevenDaysHasNoApiEquivalentCaption() {
