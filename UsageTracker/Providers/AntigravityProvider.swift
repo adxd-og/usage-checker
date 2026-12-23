@@ -100,6 +100,8 @@ actor AntigravityProvider: UsageProvider {
     /// How many agy runs in a row have ended without a reading, however they ended. A reading
     /// clears it, and a launch starts from none.
     private var emptyAgyRuns = 0
+    /// Whether the last look found an agy (`currentAgyEvidence`).
+    private var agyWasFound = false
     /// When the local probe last answered. An agy reading older than that is never shown:
     /// it would put older numbers over newer ones the moment the app closes.
     private var localReadAt: Date?
@@ -280,9 +282,17 @@ actor AntigravityProvider: UsageProvider {
     }
 
     /// The evidence as this poll finds it: agy is looked for on every quiet poll. A provider
-    /// without an agy step has none.
+    /// without an agy step has none. An agy that was not there at the last look has not run
+    /// yet: its first run is due now (`startAgyRunIfDue`), whatever `agyMinInterval` says, and
+    /// no earlier run counts against it.
     private func currentAgyEvidence() -> AgyEvidence {
-        Self.agyEvidence(found: agyFetch != nil && agyIsInstalled(), emptyRuns: emptyAgyRuns)
+        let found = agyFetch != nil && agyIsInstalled()
+        if found, !agyWasFound {
+            agyStartedAt = nil
+            emptyAgyRuns = 0
+        }
+        agyWasFound = found
+        return Self.agyEvidence(found: found, emptyRuns: emptyAgyRuns)
     }
 
     /// Starts an agy run in the background when one is due: there is an agy step, no run is

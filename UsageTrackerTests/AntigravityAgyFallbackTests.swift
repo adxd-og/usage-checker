@@ -693,6 +693,39 @@ final class AntigravityAgyFallbackTests: XCTestCase {
         await provider.settleAgyRun()
     }
 
+    /// Session ruling of 2026-12-23: the poll that finds an agy the last one did not starts its
+    /// first run at once, and the runs that ended for want of one do not count against it.
+    func testAnAgyInstalledWhileBriocheRunsIsAskedAtTheNextPoll() async {
+        let lookups = Calls()
+        let agyCalls = Calls()
+        let output = AgyUsageFixture.proOutput
+        let provider = AntigravityProvider(
+            localFetch: { throw AntigravityStatusProbeError.missingCSRFToken },
+            remoteFetch: { throw AntigravityRemoteFetchError.notLoggedIn },
+            agyFetch: {
+                agyCalls.count += 1
+                if agyCalls.count <= 2 { throw AgyUsageError.notInstalled }
+                return output
+            },
+            agyIsInstalled: {
+                lookups.count += 1
+                return lookups.count > 2
+            }
+        )
+        var snapshots: [ServiceSnapshot] = []
+        // Two polls without an agy; it is there 60 s after the second.
+        for offset: TimeInterval in [0, 281, 341, 401] {
+            snapshots.append(await provider.fetch(now: t0.addingTimeInterval(offset)))
+            await provider.settleAgyRun()
+        }
+        XCTAssertEqual(snapshots.map(\.state), [.unavailable, .unavailable, .notRunning, .ok])
+        XCTAssertEqual(
+            snapshots.map(\.stateMessage),
+            [AntigravityProvider.agyMissingMessage, AntigravityProvider.agyMissingMessage, "Antigravity isn't running", nil]
+        )
+        XCTAssertEqual(agyCalls.count, 3, "the run that reads started 60 s after the last one")
+    }
+
     // MARK: - A web reading older than the app's own is not shown (ruling A9)
 
     /// Agy's rule for the web API's cached reading: numbers from before the app opened do
