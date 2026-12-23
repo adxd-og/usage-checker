@@ -88,6 +88,30 @@ enum AgentRowText {
         return isPast ? "\(phrase) ago" : "for \(phrase)"
     }
 
+    /// "1:45": how long a held request can still be answered here. Rounded up, so "0:00" is the
+    /// moment it goes back.
+    static func timeLeft(until expiry: Date, now: Date) -> String {
+        let seconds = secondsLeft(until: expiry, now: now)
+        return String(format: "%d:%02d", seconds / 60, seconds % 60)
+    }
+
+    /// The same where there is room for the word.
+    static func timeLeftLabel(until expiry: Date, now: Date) -> String {
+        "\(timeLeft(until: expiry, now: now)) left"
+    }
+
+    static func spokenTimeLeft(until expiry: Date, now: Date) -> String {
+        let seconds = secondsLeft(until: expiry, now: now)
+        var parts: [String] = []
+        if seconds >= 60 { parts.append(plural(seconds / 60, "minute")) }
+        if seconds % 60 > 0 || seconds == 0 { parts.append(plural(seconds % 60, "second")) }
+        return "\(parts.joined(separator: " ")) left to answer"
+    }
+
+    private static func secondsLeft(until expiry: Date, now: Date) -> Int {
+        max(0, Int(expiry.timeIntervalSince(now).rounded(.up)))
+    }
+
     static func sourceName(_ source: AgentSource) -> String {
         switch source {
         case .claude: return "Claude Code"
@@ -686,15 +710,33 @@ struct OMAgentRow: View {
         HStack(spacing: OMSpacing.s) {
             Button(AgentRowText.allowTitle, action: onAllow)
                 .buttonStyle(.omAccent(.small))
+                .fixedSize()
                 .accessibilityLabel(AgentRowText.answerLabel(AgentRowText.allowTitle, held: held, project: session.projectName))
                 .help(AgentRowText.allowHelp(session.source))
             Button(AgentRowText.denyTitle, action: onDeny)
                 .buttonStyle(.omCapsule(.small))
+                .fixedSize()
                 .accessibilityLabel(AgentRowText.answerLabel(AgentRowText.denyTitle, held: held, project: session.projectName))
                 .help(AgentRowText.denyHelp(session.source))
-            Spacer(minLength: 0)
+            if let held { timeLeft(until: held.expiresAt) }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.leading, heldInset)
+    }
+
+    /// Only this text is on the one-second clock, and only while a request is held.
+    private func timeLeft(until expiry: Date) -> some View {
+        TimelineView(.periodic(from: .now, by: 1)) { context in
+            ViewThatFits(in: .horizontal) {
+                Text(AgentRowText.timeLeftLabel(until: expiry, now: context.date))
+                Text(AgentRowText.timeLeft(until: expiry, now: context.date))
+            }
+            .font(.system(size: metrics.subtitleSize))
+            .monospacedDigit()
+            .lineLimit(1)
+            .foregroundStyle(.om(.secondary))
+            .accessibilityLabel(AgentRowText.spokenTimeLeft(until: expiry, now: context.date))
+        }
     }
 
     @ViewBuilder
