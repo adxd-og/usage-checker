@@ -68,7 +68,7 @@ final class KeepAwakeCopyTests: XCTestCase {
     }
 
     /// Spec 2026-12-23 backlog closure, P2 K3: a deadline further off than any mode can be reads
-    /// as the longest mode; the first of these used to read "8d", the last to stop the app.
+    /// as the longest mode; the first of these used to read "8 d", the last to stop the app.
     func testTheCountdownNeverReadsMoreThanTheLongestMode() {
         XCTAssertEqual(KeepAwakeCopy.remaining(691_140), "7d 23h")
         XCTAssertEqual(KeepAwakeCopy.remaining(691_141), "7d 23h")
