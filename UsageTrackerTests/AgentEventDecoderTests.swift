@@ -369,4 +369,30 @@ extension AgentEventDecoderTests {
         XCTAssertEqual(plan.toolSummary, "Plan ready for review: Rework the ring")
         XCTAssertEqual(plan.attention, .plan)
     }
+
+    // MARK: The session's own name (spec 2026-12-23 features 4.5 § F4)
+
+    func testAStartAndAPromptCarryTheNameTheUserGaveTheSession() throws {
+        for event in ["SessionStart", "UserPromptSubmit"] {
+            let named = try decode(AgentFixture.claude(event, extra: #""session_title":"auth refactor""#))
+            XCTAssertEqual(named.sessionTitle, "auth refactor", event)
+        }
+        let raw = try decode(AgentFixture.claude("UserPromptSubmit", extra: #""session_title":" auth\u202e  refactor\n""#))
+        XCTAssertEqual(raw.sessionTitle, "auth refactor", "cleaned where it enters")
+    }
+
+    func testNothingElseNamesASession() throws {
+        let title = #""session_title":"auth refactor""#
+        XCTAssertNil(try decode(AgentFixture.claude("Stop", extra: title)).sessionTitle)
+        XCTAssertNil(try decode(AgentFixture.claude("PreToolUse", extra: title + #","tool_name":"Read""#)).sessionTitle)
+        XCTAssertNil(try decode(AgentFixture.claude("SessionStart")).sessionTitle, "no key")
+        for value in ["null", "7", "\"\"", "\"\\u200b \""] {
+            let event = try decode(AgentFixture.claude("SessionStart", extra: #""session_title":"# + value))
+            XCTAssertNil(event.sessionTitle, value)
+        }
+        XCTAssertNil(
+            try decodeCodexHook(AgentFixture.codexHook("SessionStart", extra: title)).sessionTitle,
+            "Codex documents no such field"
+        )
+    }
 }

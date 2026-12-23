@@ -171,15 +171,22 @@ enum HookMain {
     /// `last_assistant_message`, `tool_response` or `prompt` no longer loses the event.
     static let keptPayloadKeys: Set<String> = [
         "hook_event_name", "session_id", "tool_name", "tool_input",
-        "notification_type", "agent_id", "cwd", "source",
+        "notification_type", "agent_id", "cwd", "source", "session_title",
         "type", "thread-id",
     ]
+
+    /// The longest `session_title` a shrunk payload keeps, in UTF-8 bytes. The app shows 80
+    /// characters of one; a longer one is dropped, so that the event still fits on the line.
+    static let maxSessionTitleBytes = 2_048
 
     /// Only past `maxLineBytes`: the read keys, with `tool_input` shrunk when there
     /// is one. A payload without `tool_input` does not gain one — a shrunk Stop must
     /// not show a tool summary or the truncation notice.
     static func shrinkingPayload(_ payload: [String: Any]) -> [String: Any] {
-        let kept = payload.filter { keptPayloadKeys.contains($0.key) }
+        var kept = payload.filter { keptPayloadKeys.contains($0.key) }
+        if (kept["session_title"] as? String).map({ $0.utf8.count <= maxSessionTitleBytes }) != true {
+            kept["session_title"] = nil
+        }
         return kept["tool_input"] == nil ? kept : shrinkingToolInput(kept)
     }
 

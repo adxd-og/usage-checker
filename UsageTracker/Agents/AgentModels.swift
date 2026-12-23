@@ -99,6 +99,10 @@ struct AgentEvent: Equatable, Sendable {
     /// `fork`, the agent's own word (`source` in Claude's payload and in Codex's). nil for every
     /// other event, and for a start that does not say.
     let startSource: String?
+    /// The name the user gave the session (`session_title`), cleaned and cut. Claude Code sends it
+    /// with `SessionStart` and `UserPromptSubmit`, and only when there is one; nil for every other
+    /// event and for Codex.
+    let sessionTitle: String?
 
     init(
         source: AgentSource,
@@ -115,7 +119,8 @@ struct AgentEvent: Equatable, Sendable {
         host: AgentHostInfo,
         receivedAt: Date,
         requestID: String? = nil,
-        startSource: String? = nil
+        startSource: String? = nil,
+        sessionTitle: String? = nil
     ) {
         self.source = source
         self.kind = kind
@@ -132,6 +137,7 @@ struct AgentEvent: Equatable, Sendable {
         self.receivedAt = receivedAt
         self.requestID = requestID
         self.startSource = startSource
+        self.sessionTitle = sessionTitle
     }
 
     /// Whether this start lets the "finished" banner print the turns counted on its row. `startup`

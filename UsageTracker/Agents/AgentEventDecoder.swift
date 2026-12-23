@@ -106,7 +106,9 @@ enum AgentEventDecoder {
             host: host,
             receivedAt: receivedAt,
             requestID: kind == .permissionRequested ? requestID : nil,
-            startSource: kind == .sessionStart ? payload["source"] as? String : nil
+            startSource: kind == .sessionStart ? payload["source"] as? String : nil,
+            sessionTitle: kind == .sessionStart || kind == .promptSubmitted
+                ? SessionTitle.clean(payload["session_title"] as? String) : nil
         )
     }
 
