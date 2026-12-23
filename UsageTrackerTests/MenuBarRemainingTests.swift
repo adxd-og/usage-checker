@@ -94,6 +94,25 @@ final class MenuBarRemainingTests: XCTestCase {
         """)
     }
 
+    /// Spec 2026-12-23 UX pass § U5, S31: the tooltip's age is every other surface's.
+    func testTheTooltipsAgeIsWrittenAsEverywhereElse() {
+        let now = moment(day: 5, hour: 17, minute: 40)
+        func lastLine(age: TimeInterval) -> String? {
+            let claude = Fixture.snapshot(
+                id: "claude", displayName: "Claude",
+                buckets: [Fixture.bucket(id: "five_hour", label: "Current session", percent: 42, kind: .session)],
+                at: now
+            )
+            return StatusBarController.tooltipText(
+                snapshot: snapshot([claude], at: now.addingTimeInterval(-age)), mode: .used,
+                now: now, calendar: calendar, locale: locale
+            ).components(separatedBy: "\n").last
+        }
+        XCTAssertEqual(lastLine(age: 40), "Updated 40s ago")
+        XCTAssertEqual(lastLine(age: 5 * 60), "Updated 5m ago")
+        XCTAssertEqual(lastLine(age: 65 * 60), "Updated 1h ago")
+    }
+
     func testTheTooltipReadsAsItAlwaysDidWhenTheSwitchIsOff() {
         let now = moment(day: 5, hour: 17, minute: 40)
         let claude = Fixture.snapshot(
