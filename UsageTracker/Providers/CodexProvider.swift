@@ -23,7 +23,15 @@ actor CodexProvider: UsageProvider {
     /// Used as the default for the settings toggle: on for machines that have
     /// signed into the Codex CLI at least once, off otherwise.
     static var isCodexInstalled: Bool {
-        FileManager.default.fileExists(atPath: NSHomeDirectory() + "/.codex/auth.json")
+        isCodexInstalled(
+            home: NSHomeDirectory(),
+            fileExists: { FileManager.default.fileExists(atPath: $0) }
+        )
+    }
+
+    /// The rule under `isCodexInstalled`, with the machine passed in.
+    static func isCodexInstalled(home: String, fileExists: (String) -> Bool) -> Bool {
+        fileExists(home + "/.codex/auth.json")
     }
 
     private static let icon = "chevron.left.forwardslash.chevron.right"
