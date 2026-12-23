@@ -11,23 +11,23 @@ final class ProviderGridWaitingDotTests: XCTestCase {
 
     func testAWaitingClaudeSessionLightsClaudeOnly() {
         let sessions = [session("a", .claude, .needsYou), session("b", .codex, .working)]
-        XCTAssertTrue(ProviderGridRules.showsWaitingDot(serviceID: "claude", sessions: sessions))
-        XCTAssertFalse(ProviderGridRules.showsWaitingDot(serviceID: "codex", sessions: sessions))
+        XCTAssertTrue(ProviderGridRules.showsWaitingDot(serviceID: "claude", waiting: AgentRoster.waiting(in: sessions)))
+        XCTAssertFalse(ProviderGridRules.showsWaitingDot(serviceID: "codex", waiting: AgentRoster.waiting(in: sessions)))
     }
 
     func testAWaitingCodexSessionLightsCodex() {
-        XCTAssertTrue(ProviderGridRules.showsWaitingDot(serviceID: "codex", sessions: [session("c", .codex, .needsYou)]))
+        XCTAssertTrue(ProviderGridRules.showsWaitingDot(serviceID: "codex", waiting: AgentRoster.waiting(in: [session("c", .codex, .needsYou)])))
     }
 
     func testWorkingDoneAndIdleSessionsLightNothing() {
         let sessions = [session("a", .claude, .working), session("b", .claude, .done), session("c", .claude, .idle)]
-        XCTAssertFalse(ProviderGridRules.showsWaitingDot(serviceID: "claude", sessions: sessions))
-        XCTAssertFalse(ProviderGridRules.showsWaitingDot(serviceID: "claude", sessions: []))
+        XCTAssertFalse(ProviderGridRules.showsWaitingDot(serviceID: "claude", waiting: AgentRoster.waiting(in: sessions)))
+        XCTAssertFalse(ProviderGridRules.showsWaitingDot(serviceID: "claude", waiting: AgentRoster.waiting(in: [])))
     }
 
     func testProvidersWithoutAgentsNeverLight() {
         let sessions = [session("a", .claude, .needsYou), session("b", .codex, .needsYou)]
-        XCTAssertFalse(ProviderGridRules.showsWaitingDot(serviceID: "antigravity", sessions: sessions))
-        XCTAssertFalse(ProviderGridRules.showsWaitingDot(serviceID: "grok", sessions: sessions))
+        XCTAssertFalse(ProviderGridRules.showsWaitingDot(serviceID: "antigravity", waiting: AgentRoster.waiting(in: sessions)))
+        XCTAssertFalse(ProviderGridRules.showsWaitingDot(serviceID: "grok", waiting: AgentRoster.waiting(in: sessions)))
     }
 }

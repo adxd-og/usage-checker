@@ -147,9 +147,9 @@ enum ProviderGridRules {
 
     /// A provider carries the needs-you dot while one of its own sessions waits for the
     /// user. Providers without an agent integration (Antigravity, Grok) never do.
-    static func showsWaitingDot(serviceID: String, sessions: [AgentSession]) -> Bool {
+    static func showsWaitingDot(serviceID: String, waiting: Set<AgentSource>) -> Bool {
         guard let source = AgentSource(rawValue: serviceID) else { return false }
-        return sessions.contains { $0.source == source && $0.state == .needsYou }
+        return waiting.contains(source)
     }
 
     /// A provider page's weekly-limits card (§ 3.3, decisions moved out of views).

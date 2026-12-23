@@ -137,11 +137,11 @@ final class ProviderGridRulesVerificationTests: XCTestCase {
             for state in AgentState.allCases {
                 let sessions = [Fixture.agentSession(sessionID: "s", source: source, state: state)]
                 XCTAssertEqual(
-                    ProviderGridRules.showsWaitingDot(serviceID: source.rawValue, sessions: sessions),
+                    ProviderGridRules.showsWaitingDot(serviceID: source.rawValue, waiting: AgentRoster.waiting(in: sessions)),
                     state == .needsYou, "\(source) \(state)"
                 )
                 let other: AgentSource = source == .claude ? .codex : .claude
-                XCTAssertFalse(ProviderGridRules.showsWaitingDot(serviceID: other.rawValue, sessions: sessions), "\(source) \(state) is not \(other)'s")
+                XCTAssertFalse(ProviderGridRules.showsWaitingDot(serviceID: other.rawValue, waiting: AgentRoster.waiting(in: sessions)), "\(source) \(state) is not \(other)'s")
             }
         }
     }
@@ -152,9 +152,9 @@ final class ProviderGridRulesVerificationTests: XCTestCase {
             Fixture.agentSession(sessionID: "b", source: .claude, state: .done),
             Fixture.agentSession(sessionID: "c", source: .claude, state: .needsYou),
         ]
-        XCTAssertTrue(ProviderGridRules.showsWaitingDot(serviceID: "claude", sessions: sessions))
-        XCTAssertFalse(ProviderGridRules.showsWaitingDot(serviceID: "anthropic-admin", sessions: sessions))
-        XCTAssertFalse(ProviderGridRules.showsWaitingDot(serviceID: "", sessions: sessions))
+        XCTAssertTrue(ProviderGridRules.showsWaitingDot(serviceID: "claude", waiting: AgentRoster.waiting(in: sessions)))
+        XCTAssertFalse(ProviderGridRules.showsWaitingDot(serviceID: "anthropic-admin", waiting: AgentRoster.waiting(in: sessions)))
+        XCTAssertFalse(ProviderGridRules.showsWaitingDot(serviceID: "", waiting: AgentRoster.waiting(in: sessions)))
     }
 
     // MARK: - Weekly rows

@@ -13,7 +13,11 @@ final class AgentSessionStore: ObservableObject {
 
     /// Sorted for display: `needsYou` first, then `working`, `done`, `idle`
     /// (`AgentState.rank`), and inside a group the most recently active first.
-    @Published private(set) var sessions: [AgentSession] = []
+    @Published private(set) var sessions: [AgentSession] = [] {
+        didSet { roster.update(sessions) }
+    }
+    /// The same list seen from far enough away to stand still during a tool call.
+    let roster = AgentRoster()
     /// When the last hook event of any kind arrived — Settings shows it as a
     /// liveness signal for the socket. Not published: it moves with every tool call, and each
     /// view that observes this store would redraw for it (UX pass 2026-12-23 § U1, O16).
