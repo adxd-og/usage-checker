@@ -31,6 +31,7 @@ struct AgentRowHold: Equatable {
         row.state = .done
         row.pendingPermissionID = nil
         row.attention = nil
+        row.turnEnd = nil
         return row
     }
 

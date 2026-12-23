@@ -17,7 +17,7 @@ enum IntegrationsSettingsCopy {
     static let claudeMCPCaption = "Read-only: get_usage, get_agents, get_sessions."
     static let codexHooksCaption = "Trust once with /hooks inside Codex."
 
-    static let claudeHooksHelp = "Eight hooks in ~/.claude/settings.json hand each event, prompts and tool input included, to Brioche, which reads it on this Mac and sends it to no server. Each chat's name and a short activity line go into Brioche's status file, and an agent that asks Brioche's MCP server receives them. All but the permission hook are async, so Claude Code does not wait for them. Brioche rewrites the file with sorted keys and two-space indentation and keeps the original as settings.json.omelette-backup."
+    static let claudeHooksHelp = "Hooks in ~/.claude/settings.json hand each event, prompts and tool input included, to Brioche, which reads it on this Mac and sends it to no server. Each chat's name and a short activity line go into Brioche's status file, and an agent that asks Brioche's MCP server receives them. While Allow / Deny is on, Claude Code waits for the permission hook, up to two minutes when the terminal is not in front. It also waits for the hook that reports an interrupt, where there is one, and that one answers at once. It waits for no other. Brioche rewrites the file with sorted keys and two-space indentation and keeps the original as settings.json.omelette-backup."
     static let codexHooksHelp = "Seven hooks in ~/.codex/hooks.json hand each event, prompts and tool input included, to Brioche, which reads it on this Mac and sends it to no server. Each chat's name and a short activity line go into Brioche's status file, and an agent that asks Brioche's MCP server receives them. Allow / Deny work as Claude Code's do. Codex runs a hook only after you trust it once: type /hooks inside Codex."
     static let codexNotifyHelp = "notify reports a finished turn, which the hooks do not cover. The line goes above the first [table] in ~/.codex/config.toml so it stays a top-level key."
     static var statusLineHelp: String { CommandLineSettingsText.statusLineCaption }
@@ -89,6 +89,13 @@ enum IntegrationsSettingsCopy {
         return line.isTrusted ? nil : SettingsCaption(text: line.text, token: .warning)
     }
 
+    /// Under Claude Code › Hooks when Claude Code knows more events than it was given or fewer, or an
+    /// older copy of it keeps some of them off.
+    static func claudeHooksOffer(installed: ClaudeHookTier?, allowed: ClaudeHookAllowance) -> SettingsCaption? {
+        guard let installed, let text = ClaudeHookOffer.text(installed: installed, allowed: allowed) else { return nil }
+        return SettingsCaption(text: text, token: installed > allowed.tier ? .warning : .secondary)
+    }
+
     /// Why Allow / Deny is doing nothing, from the broker's own truth table.
     static func permissionsNote(
         claude: HookInstallStatus,
@@ -150,6 +157,7 @@ struct IntegrationsSettingsView: View {
 
     @ObservedObject private var hotkeys = HotkeyStatus.shared
     @ObservedObject private var settings = SettingsStore.shared
+    @ObservedObject private var hookSupport = ClaudeHookSupport.shared
 
     private static let paths = IntegrationsPaths.live
 
@@ -166,6 +174,11 @@ struct IntegrationsSettingsView: View {
     /// The link the installers write. Empty before the first read: every button that uses it is
     /// off until then, and the previews say "Checking…".
     private var cliPath: String { status?.cliPath ?? "" }
+    private var hooksOffer: SettingsCaption? {
+        IntegrationsSettingsCopy.claudeHooksOffer(
+            installed: status?.hooks.claudeTier, allowed: hookSupport.allowed
+        )
+    }
 
     var body: some View {
         SettingsPage(tab: .integrations) {
@@ -188,8 +201,10 @@ struct IntegrationsSettingsView: View {
                 help: IntegrationsSettingsCopy.claudeHooksHelp,
                 status: status?.hooks.claudeHooks,
                 fileURL: AgentPaths.claudeSettingsURL,
-                preview: { AgentHooksInstaller.claudePreviewJSON(helperPath: helperPath) },
-                install: { try AgentHooksInstaller.installClaude(settingsURL: AgentPaths.claudeSettingsURL, helperPath: helperPath) },
+                note: hooksOffer,
+                offersUpdate: ClaudeHookOffer.hasUpdate(installed: status?.hooks.claudeTier, allowed: hookSupport.allowed),
+                preview: { AgentHooksInstaller.claudePreviewJSON(helperPath: helperPath, tier: hookSupport.allowed.tier) },
+                install: { try AgentHooksPrompt.installClaudeHooks() },
                 remove: { try AgentHooksInstaller.removeClaude(settingsURL: AgentPaths.claudeSettingsURL, helperPath: helperPath) }
             )
             installerRow(
@@ -348,6 +363,7 @@ struct IntegrationsSettingsView: View {
         fileURL: URL,
         note: SettingsCaption? = nil,
         noteAction: SettingsLinkAction? = nil,
+        offersUpdate: Bool = false,
         preview: @escaping () -> String,
         install: @escaping () throws -> Void,
         remove: @escaping () throws -> Void
@@ -367,7 +383,7 @@ struct IntegrationsSettingsView: View {
         ) {
             SettingsStatusLabel(status: IntegrationsSettingsCopy.installStatus(installed, isBusy: isBusy))
             if let installed {
-                if let installTitle = CommandLineSettingsText.installButtonTitle(installed) {
+                if let installTitle = CommandLineSettingsText.installButtonTitle(installed, offersUpdate: offersUpdate) {
                     Button(installTitle) { run(install, on: id) }
                         .buttonStyle(.settings)
                         .disabled(

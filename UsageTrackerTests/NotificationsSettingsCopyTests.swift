@@ -95,4 +95,14 @@ final class NotificationsSettingsCopyTests: XCTestCase {
         XCTAssertTrue(NotificationsSettingsCopy.doneHelp.contains("fire on every reply"))
         XCTAssertTrue(NotificationsSettingsCopy.quietHelp.contains("suppressed during quiet hours"))
     }
+
+    /// Spec 2026-12-23 features 4.5 § F5: two more banners live under this switch.
+    func testTheNeedsYouSwitchNamesTheErrorAndTheLimitThatIsBack() {
+        XCTAssertTrue(
+            NotificationsSettingsCopy.needsYouHelp.hasSuffix(
+                "The same switch, and the same way through quiet hours, covers a turn that stopped on an error and a usage limit that is back while Claude Code waits for Enter."
+            ),
+            NotificationsSettingsCopy.needsYouHelp
+        )
+    }
 }

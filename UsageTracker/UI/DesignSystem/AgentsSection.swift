@@ -211,7 +211,7 @@ struct AgentsSection: View {
             onDisclosure: { hold.disclosed(session.id, open: $0) },
             action: { Self.jump(to: session, onLanded: onJumpStarted?()) }
         )
-        .opacity(Self.rowOpacity(session.state))
+        .opacity(Self.rowOpacity(for: session))
     }
 
     /// A row's jump; with `onLanded`, told once the session's app is in front, never on failure.
@@ -329,6 +329,11 @@ extension AgentsSection {
 
     nonisolated static func sessionsCaption(_ count: Int) -> String {
         count == 1 ? "1 agent" : "\(count) agents"
+    }
+
+    /// A turn that stopped on an error is news, not finished work.
+    nonisolated static func rowOpacity(for session: AgentSession) -> Double {
+        session.turnEnd?.reason == .error ? 1 : rowOpacity(session.state)
     }
 
     /// Finished work stays readable but stops competing with live rows.

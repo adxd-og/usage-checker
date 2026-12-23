@@ -79,10 +79,21 @@ enum ClaudeBinaryLocator {
     /// one capture per launch, whatever came back.
     private static let capturedLoginPATH: [String]? = CodexBarCore.LoginShellPathCache.shared.currentOrCapture()
 
+    /// `claude` where it is usually put, without starting the login shell: the app's own PATH, the
+    /// two folders Claude Code's own installers use, then Homebrew's. nil when none of them holds one.
+    static func inKnownPlaces(
+        environment: [String: String], homeDirectory: String, isExecutable: (String) -> Bool
+    ) -> String? {
+        let own = (environment["PATH"] ?? "").split(separator: ":").map(String.init).filter { $0.hasPrefix("/") }
+        let folders = own + [homeDirectory + "/.local/bin", homeDirectory + "/.claude/local"]
+            + AgyCommand.homebrewFolders
+        return folders.map { ($0.hasSuffix("/") ? String($0.dropLast()) : $0) + "/claude" }.first(where: isExecutable)
+    }
+
     /// `claude` the way CodexBarCore resolves it (its override variable, the login shell's
     /// PATH, Omelette's PATH, the well-known install folders), minus the interactive-shell
     /// fallbacks: a lookup runs on every signed-out poll and must not start the user's shell.
-    private static func onLoginShellPATH() -> String? {
+    static func onLoginShellPATH() -> String? {
         CodexBarCore.BinaryLocator.resolveClaudeBinary(
             env: ProcessInfo.processInfo.environment,
             loginPATH: loginPATH(),

@@ -298,9 +298,29 @@ enum AgentRowText {
         return line.count <= 56 && !holdsARun && line.allSatisfy { (" "..."~").contains($0) }
     }
 
-    /// What the chevron opens: the held request's text, else the session's last tool's.
+    /// What ended the turn, or what the session still waits for. It takes the activity's place, which
+    /// is about the call before it (spec 2026-12-23 features 4.5 § F5).
+    static func reasonPhrase(
+        for session: AgentSession, now: Date = Date(), calendar: Calendar = .current, locale: Locale = .current
+    ) -> String? {
+        session.turnEnd.map {
+            TurnEndCopy.row(
+                $0.reason, error: $0.error, agents: $0.agents, resetsAt: $0.resetsAt,
+                now: now, calendar: calendar, locale: locale
+            )
+        }
+    }
+
+    /// Whether that phrase changes while nothing happens to the session: a limit's hour passes.
+    static func reasonMovesWithTheClock(_ session: AgentSession) -> Bool {
+        session.turnEnd?.resetsAt != nil
+    }
+
+    /// What the chevron opens: the held request's text, else the session's last tool's; nothing
+    /// under a reason.
     static func fullText(for session: AgentSession, look: AgentHeldLook?) -> String? {
         if let look { return look.fullText }
+        guard session.turnEnd == nil else { return nil }
         return detailIsExpandable(session.activityDetail) ? session.activityDetail : nil
     }
 
@@ -333,13 +353,19 @@ enum AgentRowText {
     /// provider, state, activity, how long it has been that way, and the session's CPU and
     /// memory when the row shows them.
     static func accessibilityLabel(
-        for session: AgentSession, now: Date = Date(), resources: String? = nil, look: AgentHeldLook? = nil
+        for session: AgentSession, now: Date = Date(), resources: String? = nil, look: AgentHeldLook? = nil,
+        calendar: Calendar = .current, locale: Locale = .current
     ) -> String {
         var parts = [session.projectName, session.name, sourceName(session.source), statePhrase(session.state)]
             .compactMap { $0 }
         let activity = session.activity?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         if let look {
             parts.append(look.spokenSummary)
+        } else if let end = session.turnEnd {
+            parts.append(TurnEndCopy.spoken(
+                end.reason, error: end.error, agents: end.agents, resetsAt: end.resetsAt,
+                now: now, calendar: calendar, locale: locale
+            ))
         } else if !activity.isEmpty {
             parts.append(session.isApproximate ? "approximately \(activity)" : activity)
         }
@@ -425,8 +451,9 @@ enum AgentRowText {
     /// The subtitle after the second line's badge: what the agent is doing, or nothing
     /// when it reported no activity — the state phrase would only repeat the badge
     /// (owner, 2026-11-02).
-    static func badgedSubtitle(for session: AgentSession, look: AgentHeldLook? = nil) -> String {
+    static func badgedSubtitle(for session: AgentSession, look: AgentHeldLook? = nil, now: Date = Date()) -> String {
         if let look { return look.summary }
+        if let reason = reasonPhrase(for: session, now: now) { return reason }
         let activity = session.activity?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         return activity.isEmpty ? "" : subtitle(for: session, showsState: false)
     }
@@ -441,8 +468,11 @@ enum AgentRowText {
     /// the line says it ("Done · Probe whether…") — except Needs you, which the badge
     /// already says. A waiting row with nothing to show names what it waits for instead of
     /// the state a second time.
-    static func rowSubtitle(for session: AgentSession, providerTab: Bool, look: AgentHeldLook? = nil) -> String {
+    static func rowSubtitle(
+        for session: AgentSession, providerTab: Bool, look: AgentHeldLook? = nil, now: Date = Date()
+    ) -> String {
         if let look { return look.summary }
+        if let reason = reasonPhrase(for: session, now: now) { return reason }
         let activity = session.activity?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         if session.state == .needsYou, activity.isEmpty { return needsYouReason(session.attention) }
         return subtitle(for: session, showsState: providerTab && titleBadge(session.state) == nil)
@@ -787,7 +817,7 @@ struct OMAgentRow: View {
                     .foregroundStyle(.om(.secondary))
                     .fixedSize()
             }
-            // Only the elapsed time is on a clock, so only it re-renders.
+            // The elapsed time is on a clock of its own, so nothing else re-renders with it.
             TimelineView(.periodic(from: .now, by: 30)) { context in
                 Text(AgentRowText.elapsed(since: session.stateSince, now: context.date, state: session.state))
                     .font(.system(size: metrics.subtitleSize))
@@ -803,7 +833,7 @@ struct OMAgentRow: View {
     /// before them, never the figures before the activity.
     private var secondLine: some View {
         HStack(spacing: 0) {
-            subtitleText
+            subtitle
                 .lineLimit(1)
                 .truncationMode(.tail)
             if let resources, !AgentRowText.resourcesInTrailingColumn(metrics) {
@@ -817,15 +847,28 @@ struct OMAgentRow: View {
         .font(.system(size: metrics.subtitleSize))
     }
 
+    /// "back 14:00" becomes "back since 14:00" while nothing happens to the session, so that line
+    /// alone is on the clock.
+    @ViewBuilder
+    private var subtitle: some View {
+        if AgentRowText.reasonMovesWithTheClock(session) {
+            TimelineView(.periodic(from: .now, by: 30)) { context in
+                subtitleText(now: context.date)
+            }
+        } else {
+            subtitleText(now: Date())
+        }
+    }
+
     /// The second line: "Needs you · Which option…" with the badge in the accent where
     /// the title has no room for it, otherwise the subtitle alone.
-    private var subtitleText: Text {
+    private func subtitleText(now: Date) -> Text {
         guard let badge = AgentRowText.subtitleBadge(session.state, metrics: metrics) else {
-            return Text(AgentRowText.rowSubtitle(for: session, providerTab: !showsProviderIcon, look: look))
+            return Text(AgentRowText.rowSubtitle(for: session, providerTab: !showsProviderIcon, look: look, now: now))
                 .foregroundStyle(.om(.secondary))
         }
         let badgeText = Text(badge).foregroundStyle(.om(.accentText)).fontWeight(.semibold)
-        let tail = AgentRowText.subtitleTail(AgentRowText.badgedSubtitle(for: session, look: look))
+        let tail = AgentRowText.subtitleTail(AgentRowText.badgedSubtitle(for: session, look: look, now: now))
         let tailText = Text(tail).foregroundStyle(.om(.secondary))
         return Text("\(badgeText)\(tailText)")
     }

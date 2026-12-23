@@ -159,4 +159,15 @@ final class CommandLineSettingsTextTests: XCTestCase {
         XCTAssertTrue(CommandLineSettingsText.mcpCaption.contains("each agent's project, chat name and activity line included"))
         XCTAssertTrue(CommandLineSettingsText.mcpCaption.contains("passes it on to its own model"))
     }
+
+    /// Spec 2026-12-23 features 4.5 § F5: an install that is current can still have more to gain.
+    func testAnOfferPutsUpdateBesideInstalledAndChangesNoOtherButton() {
+        XCTAssertEqual(CommandLineSettingsText.installButtonTitle(.installed, offersUpdate: true), "Update")
+        for status: HookInstallStatus in [.notInstalled, .outdated, .conflict("theirs")] {
+            XCTAssertEqual(
+                CommandLineSettingsText.installButtonTitle(status, offersUpdate: true),
+                CommandLineSettingsText.installButtonTitle(status)
+            )
+        }
+    }
 }

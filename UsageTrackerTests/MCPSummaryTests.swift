@@ -207,4 +207,40 @@ final class MCPSummaryTests: XCTestCase {
 
         XCTAssertTrue(text.contains("Claude's session window was 9999%+ used when last seen at 10:20"), text)
     }
+
+    // MARK: - What ended a turn (spec 2026-12-23 features 4.5 § F5)
+
+    private func agents(_ sessions: [StatusSnapshot.Session], services: [StatusSnapshot.Service] = []) -> String {
+        MCPSummary.agents(
+            snapshot: snapshot(services, agents: StatusSnapshot.Agents(needsYou: 1, working: 1, sessions: sessions)),
+            now: now, calendar: calendar, locale: locale
+        )
+    }
+
+    func testAReasonIsSaidInPlaceOfTheActivity() {
+        let text = agents([
+            StatusSnapshot.Session(id: "claude:a", project: "Usage tracker", state: "needsYou", activity: "Edit a.swift", reason: "limitBack"),
+            StatusSnapshot.Session(id: "claude:b", project: "Orion", state: "idle", activity: "Edit b.swift", reason: "error", error: "server_error"),
+            StatusSnapshot.Session(id: "claude:c", project: "Blog", state: "working", activity: nil, reason: "background"),
+            StatusSnapshot.Session(id: "claude:d", project: "Docs", state: "idle", activity: nil, reason: "interrupted"),
+        ])
+
+        XCTAssertEqual(text, "1 session needs a decision from you and 1 is working. Usage tracker — needs you: limit is back, press Enter in its terminal. Orion — idle: stopped (server error). Blog — working: waiting for background agents. Docs — idle: interrupted. Numbers as of 11:20.")
+    }
+
+    func testALimitSaysWhenItIsBackFromClaudesOwnWindow() {
+        let limited = StatusSnapshot.Session(id: "claude:a", project: "Orion", state: "idle", activity: nil, reason: "limit")
+        let full = [window("five_hour", "Session", 100, resetsIn: 100 * 60, kind: "session")]
+
+        XCTAssertTrue(agents([limited], services: [service(windows: full)]).contains("Orion — idle: usage limit, back 13:00."))
+        XCTAssertTrue(agents([limited], services: [service(id: "codex", name: "Codex", windows: full)]).contains("Orion — idle: rate limited."))
+        XCTAssertTrue(agents([limited]).contains("Orion — idle: rate limited."))
+    }
+
+    func testAReasonOfALaterVersionLeavesTheActivity() {
+        let text = agents([
+            StatusSnapshot.Session(id: "claude:a", project: "Orion", state: "idle", activity: "Edit a.swift", reason: "hibernating"),
+        ])
+        XCTAssertTrue(text.contains("Orion — idle: Edit a.swift."), text)
+    }
 }

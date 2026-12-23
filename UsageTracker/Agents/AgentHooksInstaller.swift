@@ -37,11 +37,12 @@ enum AgentHooksInstaller {
 
     // MARK: - Claude
 
-    /// The `hooks` fragment we own. Async everywhere so Claude Code never waits
-    /// on us; `PermissionRequest` is the single synchronous entry, and since 2.2.0
-    /// it is registered with a 150 s cap so Omelette can hold it while you decide.
+    /// The `hooks` fragment we own. Async so Claude Code never waits on us, but for
+    /// two entries: `Interrupt` (the full set), where Claude Code ignores `async`, and
+    /// `PermissionRequest`, the one it waits for an answer from, since 2.2.0
+    /// registered with a 150 s cap so Omelette can hold it while you decide.
     /// The chain is deliberate: the app releases at 120 s and the helper at 140 s,
-    /// so Claude Code's own timeout is never the one that fires. The two
+    /// so Claude Code's own timeout is never the one that fires. The
     /// `Notification` entries are literal matchers rather than one alternation,
     /// so each notification type we listen to is separately visible in the file.
     /// A Claude Code hook `command` is a shell command line, not an argv path,
@@ -52,7 +53,34 @@ enum AgentHooksInstaller {
         "'" + path.replacingOccurrences(of: "'", with: #"'\''"#) + "'"
     }
 
-    static func claudeTemplate(helperPath: String) -> [String: Any] {
+    /// The notices about a usage limit: Claude Code went on after it, waits for Enter after it, or
+    /// will not go on by itself.
+    private static let limitNotices = [
+        "quota_auto_resume_fired", "quota_auto_resume_stale", "quota_auto_resume_disabled",
+    ]
+
+    /// One set of hooks (`ClaudeHookTier`): the base one, and what each higher set adds.
+    static func claudeTemplate(helperPath: String, tier: ClaudeHookTier = .base) -> [String: Any] {
+        var hooks = claudeBaseTemplate(helperPath: helperPath)
+        let command = shellQuoted(helperPath)
+        func group(_ matcher: String, _ entry: [String: Any]) -> [String: Any] {
+            ["matcher": matcher, "hooks": [entry]]
+        }
+        if tier >= .errors {
+            let fireAndForget: [String: Any] = ["type": "command", "command": command, "async": true]
+            hooks["StopFailure"] = [group("", fireAndForget)]
+            var notices = hooks["Notification"] as? [[String: Any]] ?? []
+            notices += limitNotices.map { group($0, fireAndForget) }
+            hooks["Notification"] = notices
+        }
+        if tier >= .full {
+            // Claude Code ignores `async` here. The helper is gone within a second.
+            hooks["Interrupt"] = [group("", ["type": "command", "command": command, "timeout": 5])]
+        }
+        return hooks
+    }
+
+    private static func claudeBaseTemplate(helperPath: String) -> [String: Any] {
         let command = shellQuoted(helperPath)
         let fireAndForget: [String: Any] = ["type": "command", "command": command, "async": true]
         let blocking: [String: Any] = ["type": "command", "command": command, "timeout": 150]
@@ -72,24 +100,34 @@ enum AgentHooksInstaller {
     }
 
     /// Exactly what the Enable button will merge, for the Settings preview.
-    static func claudePreviewJSON(helperPath: String) -> String {
-        prettyJSON(["hooks": claudeTemplate(helperPath: helperPath)]) ?? "{}"
+    static func claudePreviewJSON(helperPath: String, tier: ClaudeHookTier = .base) -> String {
+        prettyJSON(["hooks": claudeTemplate(helperPath: helperPath, tier: tier)]) ?? "{}"
     }
 
     static func claudeStatus(settingsURL: URL, helperPath: String) -> HookInstallStatus {
-        hooksStatus(
-            url: settingsURL,
-            template: claudeTemplate(helperPath: helperPath),
-            unparsable: unparsableReason
-        )
+        claudeInstall(settingsURL: settingsURL, helperPath: helperPath).status
+    }
+
+    /// Any set of ours is a current install: a user whose Claude Code would take a higher one keeps
+    /// Allow / Deny until they press Update (`ClaudeHookOffer`).
+    static func claudeInstall(settingsURL: URL, helperPath: String) -> ClaudeHooksInstall {
+        guard let file = try? readSettings(settingsURL),
+              let hooks = try? hooksObject(in: file, url: settingsURL)
+        else { return ClaudeHooksInstall(status: .conflict(unparsableReason), tier: nil) }
+        let mine = ourEntries(in: hooks)
+        if mine.isEmpty { return ClaudeHooksInstall(status: .notInstalled, tier: nil) }
+        let tier = ClaudeHookTier.allCases.first {
+            mine == ourEntries(in: claudeTemplate(helperPath: helperPath, tier: $0))
+        }
+        return ClaudeHooksInstall(status: tier == nil ? .outdated : .installed, tier: tier)
     }
 
     /// Merges the template in, dropping any earlier version of ours first.
     /// Foreign keys, foreign events and foreign entries inside an event we also
     /// use all survive; the file comes back pretty-printed with sorted keys,
     /// which is why the original is copied to `.omelette-backup` beforehand.
-    static func installClaude(settingsURL: URL, helperPath: String) throws {
-        try mergeHooks(claudeTemplate(helperPath: helperPath), into: settingsURL)
+    static func installClaude(settingsURL: URL, helperPath: String, tier: ClaudeHookTier = .base) throws {
+        try mergeHooks(claudeTemplate(helperPath: helperPath, tier: tier), into: settingsURL)
     }
 
     /// Deletes exactly our entries. `helperPath` is part of the shared signature
@@ -128,9 +166,9 @@ enum AgentHooksInstaller {
         SettingsFile.canonicalJSON(object)
     }
 
-    /// Whether the entries of ours in `url` are exactly `template`'s. Shared by
-    /// Claude's settings.json and Codex's hooks.json: the two files hold the same
-    /// `hooks` object, so everything below this line is one implementation.
+    /// Whether the entries of ours in `url` are exactly `template`'s: Codex's hooks.json, which has
+    /// one set (`claudeInstall` compares with three). Everything below this line is one
+    /// implementation for both files, which hold the same `hooks` object.
     private static func hooksStatus(url: URL, template: [String: Any], unparsable: String) -> HookInstallStatus {
         guard let file = try? readSettings(url),
               let hooks = try? hooksObject(in: file, url: url) else { return .conflict(unparsable) }

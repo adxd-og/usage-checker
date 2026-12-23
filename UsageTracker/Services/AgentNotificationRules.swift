@@ -21,6 +21,7 @@ enum AgentNotificationRules {
     /// app can withdraw it by name once the session stops waiting.
     static let needsYouPrefix = "agent-needsyou-"
     static let donePrefix = "agent-done-"
+    static let stoppedPrefix = "agent-stopped-"
     /// A notification body is one line in Notification Centre. The system truncates
     /// past that anyway; our own ellipsis lands on a nicer boundary than theirs.
     static let maxBodyLength = 120
@@ -166,12 +167,23 @@ enum AgentNotificationRules {
         donePrefix + session.id
     }
 
+    static func stoppedIdentifier(for session: AgentSession) -> String {
+        stoppedPrefix + session.id
+    }
+
+    /// What the banner of a turn that stopped on an error says, under `attentionTitle`; nil for any
+    /// other end.
+    static func stoppedBody(for session: AgentSession) -> String? {
+        guard let end = session.turnEnd, end.reason == .error else { return nil }
+        return TurnEndCopy.stopped(error: end.error)
+    }
+
     /// The session id an identifier was built from, or nil when the notification is
     /// not one of ours (threshold and summary alerts carry a UUID). Session ids
     /// contain a colon — `claude:abc-123` — so a known prefix is stripped rather
     /// than the string split on a separator.
     static func sessionID(fromIdentifier identifier: String) -> String? {
-        for prefix in [needsYouPrefix, donePrefix] where identifier.hasPrefix(prefix) {
+        for prefix in [needsYouPrefix, donePrefix, stoppedPrefix] where identifier.hasPrefix(prefix) {
             let id = String(identifier.dropFirst(prefix.count))
             return id.isEmpty ? nil : id
         }
@@ -256,9 +268,10 @@ enum AgentNotificationRules {
 
     /// The tool the session is blocked on — "Bash: xcodegen generate". A needsYou
     /// that arrived as a `Notification` hook rather than `PermissionRequest` has no
-    /// tool input, hence the fallback sentence.
+    /// tool input, hence the fallback sentence. A limit that is back is blocked on nothing but Enter.
     static func body(for session: AgentSession) -> String {
-        truncate(session.activity ?? "Waiting for your approval.")
+        if session.turnEnd?.reason == .limitBack { return TurnEndCopy.limitBack }
+        return truncate(session.activity ?? "Waiting for your approval.")
     }
 
     /// What the turn did and how many turns the session took. The number stands only when the
@@ -280,6 +293,12 @@ enum AgentNotificationRules {
     static func truncate(_ text: String, limit: Int = maxBodyLength) -> String {
         guard text.count > limit else { return text }
         return String(text.prefix(limit - 1)) + "…"
+    }
+
+    /// Sessions whose "stopped" banner should come down: the row is there and says something else by
+    /// now. One that is gone keeps its banner, which is all that is left to say what happened.
+    static func resumedSessionIDs(stopped: Set<String>, sessions: [AgentSession]) -> Set<String> {
+        stopped.intersection(sessions.filter { $0.turnEnd?.reason != .error }.map(\.id))
     }
 
     /// Sessions whose banner should come down: every id we banner-ed that is no

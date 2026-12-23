@@ -172,12 +172,35 @@ enum HookMain {
     static let keptPayloadKeys: Set<String> = [
         "hook_event_name", "session_id", "tool_name", "tool_input",
         "notification_type", "agent_id", "cwd", "source", "session_title",
-        "type", "thread-id",
+        "type", "thread-id", "error", "reason", "background_tasks",
     ]
 
     /// The longest `session_title` a shrunk payload keeps, in UTF-8 bytes. The app shows 80
     /// characters of one; a longer one is dropped, so that the event still fits on the line.
     static let maxSessionTitleBytes = 2_048
+
+    /// The longest `error` or `reason` a shrunk payload keeps, in UTF-8 bytes: Claude Code's are one
+    /// word.
+    static let maxWordBytes = 64
+    /// How many types of background task a shrunk payload counts, and how long a type's name may be.
+    static let maxTaskTypes = 16
+    static let maxTaskTypeBytes = 64
+    /// The `status` of a task that has ended, as the app's `TurnEndRules.endedTaskStatus`.
+    static let endedTaskStatus = "completed"
+
+    /// `background_tasks` as a count per type: a task carries its description and its whole command,
+    /// and the app asks only how many agents still run.
+    static func taskCounts(_ value: Any?) -> [String: Int] {
+        var counts: [String: Int] = [:]
+        for task in value as? [Any] ?? [] {
+            guard let task = task as? [String: Any], let type = task["type"] as? String, !type.isEmpty,
+                  type.utf8.count <= maxTaskTypeBytes, (task["status"] as? String) != endedTaskStatus,
+                  counts[type] != nil || counts.count < maxTaskTypes
+            else { continue }
+            counts[type, default: 0] += 1
+        }
+        return counts
+    }
 
     /// Only past `maxLineBytes`: the read keys, with `tool_input` shrunk when there
     /// is one. A payload without `tool_input` does not gain one — a shrunk Stop must
@@ -187,6 +210,11 @@ enum HookMain {
         if (kept["session_title"] as? String).map({ $0.utf8.count <= maxSessionTitleBytes }) != true {
             kept["session_title"] = nil
         }
+        for key in ["error", "reason"] where (kept[key] as? String).map({ $0.utf8.count <= maxWordBytes }) != true {
+            kept[key] = nil
+        }
+        let tasks = taskCounts(kept["background_tasks"])
+        kept["background_tasks"] = tasks.isEmpty ? nil : tasks
         return kept["tool_input"] == nil ? kept : shrinkingToolInput(kept)
     }
 

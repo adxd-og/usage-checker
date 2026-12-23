@@ -180,7 +180,14 @@ final class IntegrationsSettingsCopyTests: XCTestCase {
             XCTAssertTrue(words.contains("an agent that asks Brioche's MCP server receives them"), words)
             XCTAssertFalse(words.contains("sent anywhere"), words)
         }
-        XCTAssertTrue(IntegrationsSettingsCopy.claudeHooksHelp.contains("All but the permission hook are async, so Claude Code does not wait for them."))
+    }
+
+    /// Spec 2026-12-23 features 4.5 § F5: Claude Code ignores `async` on the interrupt's hook, so it
+    /// waits for that one too. True with each of the three sets.
+    func testTheHooksHelpSaysWhatClaudeCodeWaitsFor() {
+        let words = IntegrationsSettingsCopy.claudeHooksHelp
+        XCTAssertTrue(words.contains("While Allow / Deny is on, Claude Code waits for the permission hook, up to two minutes when the terminal is not in front. It also waits for the hook that reports an interrupt, where there is one, and that one answers at once. It waits for no other."), words)
+        XCTAssertFalse(words.contains("none of them but the permission hook"), words)
     }
 
     /// Spec 2026-12-23 UX pass § U3, O26: until the first read lands a row claims nothing.
@@ -204,5 +211,39 @@ final class IntegrationsSettingsCopyTests: XCTestCase {
     func testThePreviewNamesNothingUntilTheFirstRead() {
         XCTAssertEqual(IntegrationsSettingsCopy.preview(isRead: false) { "brioche mcp" }, "Checking…")
         XCTAssertEqual(IntegrationsSettingsCopy.preview(isRead: true) { "brioche mcp" }, "brioche mcp")
+    }
+
+    // MARK: Newer hooks (spec 2026-12-23 features 4.5 § F5)
+
+    /// Something to gain is no warning; hooks that Claude Code complains about at every start are one.
+    /// The row's status stays "Installed" either way.
+    func testTheHooksRowSaysWhatAnUpdateWouldChange() {
+        func allowed(_ version: String) -> ClaudeHookAllowance {
+            ClaudeHookAllowance(copies: [.init(place: "in the Claude app", version: ClaudeVersion(version))])
+        }
+        XCTAssertEqual(
+            IntegrationsSettingsCopy.claudeHooksOffer(installed: .base, allowed: allowed("2.1.357")),
+            SettingsCaption(text: "Update to show errors and interrupts", token: .secondary)
+        )
+        XCTAssertEqual(
+            IntegrationsSettingsCopy.claudeHooksOffer(installed: .full, allowed: allowed("2.1.90")),
+            SettingsCaption(
+                text: "Claude Code 2.1.90 does not know all of these hooks. Update writes the ones it knows.",
+                token: .warning
+            )
+        )
+        XCTAssertNil(IntegrationsSettingsCopy.claudeHooksOffer(installed: .full, allowed: allowed("2.1.357")))
+        XCTAssertNil(IntegrationsSettingsCopy.claudeHooksOffer(installed: nil, allowed: allowed("2.1.357")))
+    }
+
+    /// Eight, nine or ten, by Claude Code's version (`ClaudeHookTier`).
+    func testNoWordsCountClaudeCodesHooks() {
+        for words in [IntegrationsSettingsCopy.claudeHooksHelp, OnboardingCopy.agentsDescription] {
+            XCTAssertTrue(words.contains("~/.claude/settings.json"), words)
+            for number in ["seven", "eight", "nine", "ten"] {
+                let counts = words.range(of: "\\b\(number)\\b", options: [.regularExpression, .caseInsensitive])
+                XCTAssertNil(counts, "\(number): \(words)")
+            }
+        }
     }
 }

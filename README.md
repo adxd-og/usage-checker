@@ -212,15 +212,24 @@ sessions you already have running.
   Idle*, with the project, the chat's own name when it has one (yours, or
   the one the CLI made up) and what it's doing. The longest wait is on top, and
   no row moves up or shrinks while the pointer is over the list
+- **What ended a turn** (Claude Code): a row says "Usage limit · back 14:00"
+  ("back since 14:00" once that hour has passed), "Stopped: server error" or
+  "Interrupted" instead of staying *Working*, and "Waiting for 2 background
+  agents" while agents it started still run. Needs Claude Code 2.1.78 for
+  errors and limits, 2.1.145 for the agents, 2.1.234 for a limit that is back
+  and a turn that goes on after it, 2.1.335 for interrupts. Kept in memory
+  only: after a relaunch of Brioche the row comes back without it
 - **CPU and memory per session**: what each session running in a terminal
   costs the Mac, its tools' builds and tests included. The island adds
   "212% · 3.4 GB" to a row from 50% of one core or 4 GB up, but not to a row that
   needs you; the Agents tab shows both for every such session. 100% is one
   core, as in Activity Monitor, or the whole Mac (Settings → Menu bar →
   Agents). A session in an IDE panel shows nothing
-- **Needs you** covers three things: a permission request, a question
-  (`AskUserQuestion`), or a plan waiting for approval. Each shows the real
-  text (the question's options, the plan's opening lines), one click away
+- **Needs you** covers four things: a permission request, a question
+  (`AskUserQuestion`), a plan waiting for approval, or a usage limit that reset
+  while the Mac slept, when Claude Code waits for Enter. The first three show
+  the real text (the question's options, the plan's opening lines), one click
+  away
 - **Allow / Deny** from the notification and from the session's row, when
   its terminal isn't in front. The row shows the first three lines of what
   will run, with the agent's own description in quotes, and says when a
@@ -241,12 +250,19 @@ sessions you already have running.
   waits: another app that uses one of the combinations does not get it
   meanwhile. One that has reserved it for itself keeps it, and Settings says so
   beside the switch
-- **Hooks for both CLIs**: eight Claude Code hooks in
-  `~/.claude/settings.json`, seven Codex hooks in `~/.codex/hooks.json`,
+- **Hooks for both CLIs**: Claude Code hooks in `~/.claude/settings.json` (for
+  eight events, nine from Claude Code 2.1.78 on, ten from 2.1.335 on), hooks for
+  seven Codex events in `~/.codex/hooks.json`,
   installed with one click (to see the exact text first, right-click the row in
   Settings → Integrations and choose **Copy what will be written**).
   Codex refuses a hook until you trust it once with `/hooks` inside Codex;
-  Settings → Integrations says when that's still outstanding
+  Settings → Integrations says when that's still outstanding. It offers
+  **Update** when your Claude Code knows more events than it was given, or
+  fewer, and names an older second copy that keeps some of them off. That goes
+  by the copies Brioche can find (the command and the Claude app's own; it asks
+  your login shell for the command only when none of the usual folders has it
+  and the answer could change which hooks you get), not by an editor
+  extension's
 - **Jump to the tab**: clicking a row brings its terminal back. Terminal and
   iTerm2 select the exact tab; tmux brings the attached client's window
   forward and selects the session, window and pane; cmux selects the exact
@@ -319,7 +335,7 @@ it on to its own model like anything else it reads.
 | Tool | Arguments | Returns |
 |---|---|---|
 | `get_usage` | none | every provider's windows, resets and costs |
-| `get_agents` | none | which agents are working or waiting on you, the chat's own name when it has one (`title`), and each terminal session's CPU (`cpuPercent`, per core) and memory (`memoryBytes`) |
+| `get_agents` | none | which agents are working or waiting on you, the chat's own name when it has one (`title`), what ended its last turn when that was no ordinary finish (`reason`, `error`), and each terminal session's CPU (`cpuPercent`, per core) and memory (`memoryBytes`) |
 | `get_sessions` | `provider` (`claude`, `codex` or `mistral`, optional), `limit` (1-15, default 10) | the recent chats: title, project, last active, turns, tokens, cost, sub-agent count, and each chat's share of the current limit windows (`sessionShare`, `weekShare`) or of the budget or spend limit (`budgetShare`) |
 
 - One-click install for Claude Code (adds `brioche` to `~/.claude.json`)
@@ -401,8 +417,10 @@ Next: [Notifications](#notifications).
 - **Session-timing alerts**: "burning fast" (would hit the limit before
   the window resets) and "resets soon"
 - **Daily summary**: wake up to "Yesterday: $4.20 across 23 turns"
-- **Agent banners**: "needs you" (ignores quiet hours by default, opt-out)
-  and "finished a turn" (opt-in), each naming its source ("Claude Code" or
+- **Agent banners**: "needs you" (ignores quiet hours by default, opt-out; a
+  turn that stopped on an error sends one too, until its session goes on) and
+  "finished a turn" (opt-in; three seconds after a Claude Code turn, unless it
+  goes on), each naming its source ("Claude Code" or
   "Codex")
 - **When macOS blocks them**, delivers them without a banner or was never
   asked, Settings → Notifications says so and has the button for it
@@ -595,6 +613,13 @@ keep their tokens.
   transcripts in its own project folder under `~/.claude/projects` are
   removed; Claude Code's own bookkeeping (`history.jsonl`, `sessions/`, a
   `.claude.json` backup) stays
+- Reads which version of Claude Code is installed, at launch and each time
+  Settings opens, to know which hooks it may be given: from the path of the
+  command in its usual folders and of the Claude app's own copy, or by running
+  `claude --version` when the path doesn't say. When none of those folders has
+  the command, it starts your login shell, once per launch, to ask for its
+  `PATH`, unless the Claude app's own copy may be given only the eight events
+  every version knows: no other copy changes that
 - Agent status comes from a tiny `omelette-hook` helper inside the app that
   Claude Code and Codex run on their hook events. It hands each event to
   Brioche, prompts and tool input included, over a local Unix socket that only
@@ -606,7 +631,9 @@ keep their tokens.
   - `status.json` (below), for the sessions listed there: the session's id, the
     project's name, the chat's own name when it has one, the state and one
     activity line about the latest tool call, at most 80 characters (a command,
-    a file's name, a search pattern, a question or a plan's title, for example)
+    a file's name, a search pattern, a question or a plan's title, for example),
+    and what ended the last turn or what the session still waits for (`limit`,
+    `limitBack`, `interrupted`, `background`, or `error` with its kind)
   - `worktrees.json`: the full path of a git worktree a session ran in, with
     the same folder in its repository, kept 366 days after its last use
   - `agent-sessions.jsonl`: of a finished session, the agent, its id, the

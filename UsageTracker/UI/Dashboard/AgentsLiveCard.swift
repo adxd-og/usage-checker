@@ -152,7 +152,7 @@ struct AgentsLiveCard: View {
             action: { SessionActivator.jump(to: session) }
         )
         .padding(.vertical, AgentsLayout.liveRowOuterPadding)
-        .opacity(AgentsSection.rowOpacity(session.state))
+        .opacity(AgentsSection.rowOpacity(for: session))
     }
 }
 

@@ -27,14 +27,18 @@ struct IntegrationsPaths: Sendable {
 /// The small files the hooks live in, re-read every two seconds while the page is up.
 struct IntegrationsHookStatus: Equatable, Sendable {
     let claudeHooks: HookInstallStatus
+    /// Which set of hooks that is; nil unless it is exactly one (`ClaudeHooksInstall`).
+    let claudeTier: ClaudeHookTier?
     let codexNotify: HookInstallStatus
     let codexHooks: HookInstallStatus
     let codexTrust: AgentHooksInstaller.CodexTrustStatus
 
     static func read(paths: IntegrationsPaths) -> IntegrationsHookStatus {
         let helper = paths.helperLink.path
+        let claude = AgentHooksInstaller.claudeInstall(settingsURL: paths.claudeSettings, helperPath: helper)
         return IntegrationsHookStatus(
-            claudeHooks: AgentHooksInstaller.claudeStatus(settingsURL: paths.claudeSettings, helperPath: helper),
+            claudeHooks: claude.status,
+            claudeTier: claude.tier,
             codexNotify: AgentHooksInstaller.codexStatus(configURL: paths.codexConfig, helperPath: helper),
             codexHooks: AgentHooksInstaller.codexHooksStatus(hooksURL: paths.codexHooks, helperPath: helper),
             codexTrust: AgentHooksInstaller.codexTrust(configURL: paths.codexConfig, hooksURL: paths.codexHooks)

@@ -83,8 +83,15 @@ enum AgentEventDecoder {
             switch payload["notification_type"] as? String {
             case "permission_prompt": kind = .notificationPermission
             case "idle_prompt": kind = .notificationIdle
+            case "quota_auto_resume_fired": kind = .limitResumed
+            case "quota_auto_resume_stale": kind = .limitBack
             case let other: kind = .unknown("Notification:\(other ?? "")")
             }
+        case "StopFailure": kind = .turnFailed
+        case "Interrupt":
+            kind = TurnEndRules.isUsersInterrupt(
+                source: payload["source"] as? String, reason: payload["reason"] as? String
+            ) ? .interrupted : .turnCut
         case "Stop": kind = .stop
         case "SessionEnd": kind = .sessionEnd
         default: kind = .unknown(name)
@@ -108,7 +115,9 @@ enum AgentEventDecoder {
             requestID: kind == .permissionRequested ? requestID : nil,
             startSource: kind == .sessionStart ? payload["source"] as? String : nil,
             sessionTitle: kind == .sessionStart || kind == .promptSubmitted
-                ? SessionTitle.clean(payload["session_title"] as? String) : nil
+                ? SessionTitle.clean(payload["session_title"] as? String) : nil,
+            turnError: kind == .turnFailed ? TurnEndRules.errorKind(payload["error"] as? String) : nil,
+            backgroundTasks: kind == .stop ? TurnEndRules.taskCounts(payload["background_tasks"]) : [:]
         )
     }
 

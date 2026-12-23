@@ -81,4 +81,17 @@ final class IntegrationsStatusTests: XCTestCase {
         try AgentHooksInstaller.installClaude(settingsURL: paths.claudeSettings, helperPath: paths.helperLink.path)
         XCTAssertEqual(IntegrationsHookStatus.read(paths: paths).claudeHooks, .installed)
     }
+
+    /// Spec 2026-12-23 features 4.5 § F5: the page says what an update would add.
+    func testTheHookReadSaysWhichSetIsInstalled() throws {
+        XCTAssertNil(IntegrationsHookStatus.read(paths: paths).claudeTier)
+        for tier in ClaudeHookTier.allCases {
+            try AgentHooksInstaller.installClaude(
+                settingsURL: paths.claudeSettings, helperPath: paths.helperLink.path, tier: tier
+            )
+            let status = IntegrationsHookStatus.read(paths: paths)
+            XCTAssertEqual(status.claudeHooks, .installed)
+            XCTAssertEqual(status.claudeTier, tier)
+        }
+    }
 }

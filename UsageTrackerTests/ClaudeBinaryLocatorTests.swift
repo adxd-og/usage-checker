@@ -83,4 +83,28 @@ final class ClaudeBinaryLocatorTests: XCTestCase {
         XCTAssertFalse(ClaudeBinaryLocator.isNewer([2, 1], than: [2, 1, 0]), "a missing part is zero")
         XCTAssertFalse(ClaudeBinaryLocator.isNewer([2, 0, 9], than: [2, 1]))
     }
+
+    /// Spec 2026-12-23 features 4.5 § F5: where Claude Code is looked for without starting the user's
+    /// login shell.
+    func testTheKnownPlacesAreAskedInOrderAndARelativeOneNever() {
+        var asked: [String] = []
+        func found(_ copies: Set<String>, PATH: String? = "/usr/bin:/custom/bin/:bin") -> String? {
+            asked = []
+            return ClaudeBinaryLocator.inKnownPlaces(
+                environment: PATH.map { ["PATH": $0] } ?? [:], homeDirectory: "/Users/tester",
+                isExecutable: { asked.append($0); return copies.contains($0) }
+            )
+        }
+        let places = [
+            "/usr/bin/claude", "/custom/bin/claude", "/Users/tester/.local/bin/claude",
+            "/Users/tester/.claude/local/claude", "/opt/homebrew/bin/claude", "/usr/local/bin/claude",
+        ]
+        XCTAssertNil(found([]))
+        XCTAssertEqual(asked, places)
+        for index in places.indices {
+            XCTAssertEqual(found(Set(places[index...])), places[index])
+        }
+        XCTAssertNil(found([], PATH: nil))
+        XCTAssertEqual(asked, Array(places.dropFirst(2)))
+    }
 }

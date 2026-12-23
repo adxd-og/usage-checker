@@ -177,13 +177,33 @@ enum MCPSummary {
             return "No agent session is running. \(stampText)"
         }
         var sentences = [countPhrase(needsYou: agents.needsYou, working: agents.working)]
+        let resetsAt = limitBack(snapshot, now: now)
         for session in agents.sessions {
-            let what = session.activity.map { ": \($0)" } ?? ""
+            // What ended the turn says more than the tool call before it. A reason this build does
+            // not know says nothing.
+            let reason = session.reason.flatMap { TurnEndReason(rawValue: $0) }.map {
+                TurnEndCopy.mcp(
+                    $0, error: session.error, resetsAt: resetsAt, now: now, calendar: calendar, locale: locale
+                )
+            }
+            let what = (reason ?? session.activity).map { ": \($0)" } ?? ""
             let who = SessionCopy.liveLabel(project: session.project, name: session.title)
             sentences.append("\(who) — \(stateWord(session.state))\(what).")
         }
         sentences.append(stampText)
         return sentences.joined(separator: " ")
+    }
+
+    /// When Claude's used-up limit is back, from the file's own windows: the rows' rule.
+    static func limitBack(_ snapshot: StatusSnapshot, now: Date) -> Date? {
+        LimitBackRules.back(
+            (snapshot.service(id: "claude")?.windows ?? []).map {
+                LimitBackRules.Window(
+                    percent: $0.percent, resetsAt: $0.resetsAt, kind: $0.kind, isBonusPool: $0.isBonusPool
+                )
+            },
+            now: now
+        )
     }
 
     static func countPhrase(needsYou: Int, working: Int) -> String {

@@ -38,6 +38,8 @@ final class AgentSessionStore: ObservableObject {
     var onNeedsYou: ((AgentSession) -> Void)?
     /// Fires when a session *enters* `done`, same once-per-episode rule.
     var onDone: ((AgentSession) -> Void)?
+    /// Fires when a turn stopped on an API error that is no usage limit, once per turn.
+    var onStopped: ((AgentSession) -> Void)?
 
     var needsYouCount: Int { sessions.reduce(0) { $0 + ($1.state == .needsYou ? 1 : 0) } }
     var workingCount: Int { sessions.reduce(0) { $0 + ($1.state == .working ? 1 : 0) } }
@@ -70,6 +72,14 @@ final class AgentSessionStore: ObservableObject {
     /// beside the rows: the passive scan makes its rows anew and a session can start after the poll
     /// that read its name.
     private var logNames: [String: ChatName] = [:]
+    /// When Claude's used-up limit is back, as of the last snapshot (`applyLimitReset`). Kept beside
+    /// the rows: a turn can stop before the poll that reads the window full, and after it.
+    private var limitResetsAt: Date?
+    /// `AgentSession.id` → when the helper stamped the event that ended its last turn. Claude Code's
+    /// rows only; the next prompt forgets it.
+    private var turnEndedAt: [String: Date] = [:]
+    /// And when it stamped the last prompt, the start of the turn that runs.
+    private var turnStartedAt: [String: Date] = [:]
     /// Matches the passive scan's `recentWindow`: once the file has aged out of
     /// the scan there is nothing left to suppress.
     static let endedTombstoneTTL: TimeInterval = 30 * 60
@@ -125,7 +135,7 @@ final class AgentSessionStore: ObservableObject {
         var session = existing
         session.pendingPermissionID = nil
         let isItsWait = subagentAskedAt.map { session.stateSince >= $0 } ?? true
-        if session.state == .needsYou, session.attention == nil, isItsWait {
+        if session.state == .needsYou, session.attention == nil, session.turnEnd == nil, isItsWait {
             transition(&session, to: .working, now: now)
         }
         guard Self.showsAChange(from: existing, to: session) else { return }
@@ -158,6 +168,14 @@ final class AgentSessionStore: ObservableObject {
         // An event we don't model, for a session we've never seen, tells us nothing
         // worth a row — all we would have is an id.
         if case .unknown = event.kind, existing == nil { return }
+        // Hooks are async: the last tool call's event can arrive after the event that ended its
+        // turn, and that one after the next prompt. The session was heard from, and that is all a
+        // late event says.
+        if existing != nil, TurnEndRules.isLate(event, startedAt: turnStartedAt[id], endedAt: turnEndedAt[id]) {
+            heardAt[id] = now
+            return
+        }
+        rememberTurn(event, of: id)
 
         var session = existing ?? makeSession(from: event, now: now)
         let previousState: AgentState? = existing?.state
@@ -185,16 +203,24 @@ final class AgentSessionStore: ObservableObject {
 
         switch event.kind {
         case .sessionStart:
+            // What the session waited for can be over with the process it waited in.
+            let endsTheWait = session.turnEnd.map {
+                TurnEndRules.startEnds($0.reason, source: event.startSource)
+            } ?? false
+            if endsTheWait { Self.setTurnEnd(nil, on: &session, now: now) }
             // A prompt can overtake its own start, and a compaction sends one in the middle of a
             // turn: the agent works on.
-            if !Self.aHookSaidWorking(existing) { transition(&session, to: .idle, now: now) }
+            if endsTheWait || !Self.aHookSaidWorking(existing) { transition(&session, to: .idle, now: now) }
         case .promptSubmitted:
             session.turns += 1
             session.activity = nil
             session.activityDetail = nil
             session.attention = nil
+            Self.setTurnEnd(nil, on: &session, now: now)
             transition(&session, to: .working, now: now)
         case .toolStarted, .toolFinished:
+            // The agent works, whatever ended the turn before.
+            Self.setTurnEnd(nil, on: &session, now: now)
             // A held request owns the row the same way an open question does. Tool
             // calls arrive *during* a hold — Claude Code runs pre-approved ones, and
             // a parallel subagent shares the session id — and rewriting the row would
@@ -218,20 +244,56 @@ final class AgentSessionStore: ObservableObject {
             // A session waiting on a question keeps showing the question: anything
             // else the agent runs meanwhile is its own business, not the answer.
         case .permissionRequested, .notificationPermission:
+            Self.setTurnEnd(nil, on: &session, now: now)
             Self.applyActivity(event, to: &session)
             transition(&session, to: .needsYou, now: now)
         case .notificationIdle:
             // "Waiting for your input" fires 60 seconds into an open question. It is
             // the same wait said again, so a session that is asking something stays
             // in `needsYou` — going idle would withdraw the banner and hide the row
-            // while the terminal still has the prompt up.
-            if session.attention == nil {
+            // while the terminal still has the prompt up. A reason is not over either: the row goes
+            // on to say why it is idle, or waits for an Enter nobody has pressed. A wait for
+            // background agents is: Claude Code's documentation says that since 2.1.288 it sends the
+            // notice only while none of them runs, which nobody has seen live yet. An older one may
+            // send it while they still run, and the row then stops saying that it waits for them.
+            if session.turnEnd?.reason == .background { Self.setTurnEnd(nil, on: &session, now: now) }
+            if session.attention == nil, session.turnEnd == nil {
                 transition(&session, to: .idle, now: now)
             }
         case .stop, .codexTurnComplete:
             session.hasFinishedATurn = true
             session.attention = nil
-            transition(&session, to: .done, now: now)
+            if TurnEndRules.holdsFinished(tasks: event.backgroundTasks) {
+                // Claude Code goes on when they end: "finished" is for the Stop after that.
+                let agents = TurnEndRules.backgroundAgents(in: event.backgroundTasks)
+                transition(&session, to: .working, now: now)
+                Self.setTurnEnd(AgentTurnEnd(reason: .background, agents: agents), on: &session, now: now)
+            } else {
+                Self.setTurnEnd(nil, on: &session, now: now)
+                transition(&session, to: .done, now: now)
+            }
+        case .turnFailed:
+            // Over as surely as after a Stop, for the count of turns too.
+            session.hasFinishedATurn = true
+            session.attention = nil
+            transition(&session, to: .idle, now: now)
+            Self.setTurnEnd(TurnEndRules.failed(error: event.turnError), on: &session, now: now)
+            // An hour that has passed is the last limit's: the poll that says so is still to come.
+            if let limitResetsAt, limitResetsAt > now { session = dated(session) }
+        case .limitResumed:
+            Self.setTurnEnd(nil, on: &session, now: now)
+            transition(&session, to: .working, now: now)
+        case .limitBack:
+            // The Mac slept through the reset: Claude Code goes on after an Enter in its terminal.
+            transition(&session, to: .needsYou, now: now)
+            Self.setTurnEnd(AgentTurnEnd(reason: .limitBack), on: &session, now: now)
+        case .interrupted, .turnCut:
+            session.hasFinishedATurn = true
+            session.attention = nil
+            transition(&session, to: .idle, now: now)
+            // Only the user's own interrupt is worth a word.
+            let end = event.kind == .interrupted ? AgentTurnEnd(reason: .interrupted) : nil
+            Self.setTurnEnd(end, on: &session, now: now)
         case .unknown:
             break // lastEventAt is already refreshed; the state is left alone.
         case .sessionEnd:
@@ -260,6 +322,9 @@ final class AgentSessionStore: ObservableObject {
             case .done: onDone?(session)
             case .working, .idle: break
             }
+        }
+        if event.kind == .turnFailed, session.turnEnd?.reason == .error, existing?.turnEnd != session.turnEnd {
+            onStopped?(session)
         }
     }
 
@@ -331,6 +396,23 @@ final class AgentSessionStore: ObservableObject {
     private func named(_ row: AgentSession) -> AgentSession {
         var row = row
         row.name = AgentNameRules.name(hook: hookNames[row.id], log: logNames[row.id])
+        return row
+    }
+
+    /// What the snapshot says about the limit a turn stopped on. Like a name, it is no news of the
+    /// session: nothing is notified and no time moves. A snapshot with no full window takes nothing
+    /// back: the row goes on to say since when the limit is back (`TurnEndCopy`).
+    func applyLimitReset(_ resetsAt: Date?) {
+        limitResetsAt = resetsAt
+        let rows = sessions.map(dated)
+        guard Self.showsAChange(from: sessions, to: rows) else { return }
+        publish(rows)
+    }
+
+    private func dated(_ row: AgentSession) -> AgentSession {
+        guard row.turnEnd?.reason == .limit, let limitResetsAt else { return row }
+        var row = row
+        row.turnEnd?.resetsAt = limitResetsAt
         return row
     }
 
@@ -486,6 +568,25 @@ final class AgentSessionStore: ObservableObject {
         session.stateSince = now
     }
 
+    private func rememberTurn(_ event: AgentEvent, of id: String) {
+        guard event.source == .claude else { return }
+        switch event.kind {
+        case .promptSubmitted:
+            turnStartedAt[id] = event.receivedAt
+            turnEndedAt.removeValue(forKey: id)
+        case .stop, .turnFailed, .interrupted, .turnCut: turnEndedAt[id] = event.receivedAt
+        default: break
+        }
+    }
+
+    /// The reason beside the state. The time on the row counts from what the row says, so it starts
+    /// over when another reason comes or one goes; another count of agents or another reset time is
+    /// the same reason.
+    private static func setTurnEnd(_ end: AgentTurnEnd?, on session: inout AgentSession, now: Date) {
+        if session.turnEnd?.reason != end?.reason { session.stateSince = now }
+        session.turnEnd = end
+    }
+
     /// Whether a hook, not the passive scan, put this row in `working`. Asked of the row as it was
     /// before the event: `apply` has already made the new one the hook's.
     private static func aHookSaidWorking(_ row: AgentSession?) -> Bool {
@@ -513,6 +614,8 @@ final class AgentSessionStore: ObservableObject {
     private func publish(_ rows: [AgentSession]) {
         let ids = Set(rows.map(\.id))
         heardAt = heardAt.filter { ids.contains($0.key) }
+        turnEndedAt = turnEndedAt.filter { ids.contains($0.key) }
+        turnStartedAt = turnStartedAt.filter { ids.contains($0.key) }
         sessions = rows.map(heard).sorted(by: Self.displayOrder)
     }
 

@@ -21,7 +21,10 @@ final class UsageNotifier: NSObject {
     /// persisted: a banner does not survive a relaunch, so neither should the
     /// record of it.
     private var notifiedNeedsYou: Set<String> = []
+    /// The same for the "stopped" banner of a turn that ended on an error.
+    private var notifiedStopped: Set<String> = []
     private var agentSessionsObserver: AnyCancellable?
+    private lazy var finishedBanners = FinishedBanners(send: { [weak self] in self?.agentDone($0) })
 
     /// The broker whose held requests this notifier banners. Injected in
     /// `startAgentNotifications` so a caller can hand in another one; `.shared`
@@ -525,12 +528,17 @@ final class UsageNotifier: NSObject {
             self?.agentNeedsYou(session)
         }
         store.onDone = { [weak self] session in
-            self?.agentDone(session)
+            self?.finishedBanners.finished(session)
+        }
+        store.onStopped = { [weak self] session in
+            self?.agentStopped(session)
         }
         // The store announces a session *entering* `needsYou`; nothing announces it
         // leaving, so the leaving edge is diffed out of the published list.
         agentSessionsObserver = store.$sessions.sink { [weak self] sessions in
             self?.clearResolvedNeedsYou(in: sessions)
+            self?.finishedBanners.follow(sessions)
+            self?.clearResumedStops(in: sessions)
         }
 
         // The broker is `@MainActor` like this object, so these are plain calls too.
@@ -632,6 +640,28 @@ final class UsageNotifier: NSObject {
         )
     }
 
+    /// A turn that stopped on an error waits for the user as much as a question does: the same
+    /// switch and the same way through quiet hours. The session's next turn takes it down
+    /// (`clearResumedStops`).
+    private func agentStopped(_ session: AgentSession) {
+        guard let body = AgentNotificationRules.stoppedBody(for: session),
+              AgentNotificationRules.shouldNotifyNeedsYou(
+                  notifyEnabled: SettingsStore.shared.agentsNotifyNeedsYou,
+                  bypassQuietHours: SettingsStore.shared.agentsNeedsYouBypassQuietHours,
+                  isQuietHours: isInQuietHours(),
+                  permissionPending: false
+              )
+        else { return }
+        fire(
+            title: AgentNotificationRules.attentionTitle(for: session),
+            body: body,
+            identifier: AgentNotificationRules.stoppedIdentifier(for: session),
+            category: Self.agentNeedsYouCategory,
+            timeSensitive: true
+        )
+        notifiedStopped.insert(session.id)
+    }
+
     /// A request the broker decided to hold. It follows the "needs you" toggle and
     /// its quiet-hours escape hatch, because it *is* that interruption — with two
     /// buttons on it. `permissionPending: false` is not a contradiction: the flag
@@ -714,6 +744,17 @@ final class UsageNotifier: NSObject {
         notifiedNeedsYou.subtract(resolved)
         UNUserNotificationCenter.current().removeDeliveredNotifications(
             withIdentifiers: resolved.map { AgentNotificationRules.needsYouPrefix + $0 }
+        )
+    }
+
+    /// Takes down the "stopped" banner of a session that went on. The store publishes the failed row
+    /// before it calls `onStopped`, so a banner is never taken for an answered one.
+    private func clearResumedStops(in sessions: [AgentSession]) {
+        let resumed = AgentNotificationRules.resumedSessionIDs(stopped: notifiedStopped, sessions: sessions)
+        guard !resumed.isEmpty else { return }
+        notifiedStopped.subtract(resumed)
+        UNUserNotificationCenter.current().removeDeliveredNotifications(
+            withIdentifiers: resumed.map { AgentNotificationRules.stoppedPrefix + $0 }
         )
     }
 
