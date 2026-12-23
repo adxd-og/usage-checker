@@ -242,4 +242,41 @@ final class ServerReadingRulesTests: XCTestCase {
             XCTAssertEqual(shown.map { Array($0.unicodeScalars) }, Array(id.unicodeScalars))
         }
     }
+
+    // MARK: - Dollars that are no number
+
+    func testACreditPoolWithoutItsDollarsIsDroppedAndTheOthersStay() {
+        for broken in [
+            CreditPool(usedDollars: .infinity, limitDollars: 1e308), CreditPool(usedDollars: 5, limitDollars: .nan),
+        ] {
+            let service = Fixture.snapshot(
+                buckets: [Fixture.bucket(id: "iguana_necktie", percent: 92, credit: broken), Fixture.cloudCredits],
+                at: now
+            )
+            XCTAssertEqual(checked(service).buckets, [Fixture.cloudCredits])
+        }
+    }
+
+    func testAWindowKeepsItsPercentWithoutAnAllowanceThatIsNoNumber() {
+        let window = checked(Fixture.bucket(
+            id: "mistral_vibe", label: "Vibe", percent: 5, kind: .weekly,
+            allowance: CreditPool(usedDollars: .infinity, limitDollars: 1e308)
+        ))
+        XCTAssertEqual(window, Fixture.bucket(id: "mistral_vibe", label: "Vibe", percent: 5, kind: .weekly))
+    }
+
+    func testASpendLimitKeepsItsDollarsWhenItsPercentIsNoNumber() {
+        func limit(_ percent: Double, used: Double = 5) -> ExtraUsage {
+            ExtraUsage(isEnabled: true, monthlyLimit: 50, usedCredits: used, utilization: percent)
+        }
+        let expected: [(sent: Double, shown: Double)] = [
+            (-.infinity, 0), (.nan, 0), (.infinity, 100), (10, 10), (104, 104), (-3, -3),
+        ]
+        for one in expected {
+            XCTAssertEqual(
+                checked(Fixture.snapshot(extraUsage: limit(one.sent), at: now)).extraUsage, limit(one.shown), "\(one.sent)"
+            )
+        }
+        XCTAssertNil(checked(Fixture.snapshot(extraUsage: limit(10, used: .infinity), at: now)).extraUsage)
+    }
 }

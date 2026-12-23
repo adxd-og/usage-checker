@@ -35,7 +35,7 @@ enum ServerReadingRules {
             plan: service.plan.flatMap { TerminalString.name($0) },
             accountLabel: service.accountLabel.flatMap { TerminalString.name($0) },
             buckets: service.buckets.compactMap { checked($0, now: now) },
-            extraUsage: service.extraUsage,
+            extraUsage: service.extraUsage.flatMap { checked($0) },
             weekCost: service.weekCost.flatMap { $0.isFinite && $0 <= maximumWeekCost ? $0 : nil },
             state: service.state,
             stateMessage: service.stateMessage,
@@ -47,9 +47,11 @@ enum ServerReadingRules {
     }
 
     /// One window, or nil when its percent is no number: `JSONEncoder` refuses one, and the
-    /// whole file with it. A finite percent stays as sent; a spend limit can read 104 %.
+    /// whole file with it. A finite percent stays as sent; a spend limit can read 104 %. A
+    /// credit pool goes with its dollars: it is drawn by them, and a bare percent would lead
+    /// the headline as a limit. Any other window only loses its allowance.
     private static func checked(_ bucket: UsageBucket, now: Date) -> UsageBucket? {
-        guard bucket.utilization.isFinite else { return nil }
+        guard bucket.utilization.isFinite, bucket.credit.map(isFinite) ?? true else { return nil }
         return UsageBucket(
             id: bucket.id,
             label: TerminalString.name(bucket.label) ?? fallbackLabel(bucket.kind),
@@ -60,7 +62,7 @@ enum ServerReadingRules {
             credit: bucket.credit,
             source: bucket.source,
             asOf: bucket.asOf,
-            allowance: bucket.allowance
+            allowance: bucket.allowance.flatMap { isFinite($0) ? $0 : nil }
         )
     }
 
@@ -82,5 +84,24 @@ enum ServerReadingRules {
         case .modelSpecific: return "Model-specific"
         case .other: return "Usage"
         }
+    }
+
+    /// Whether a pool's dollars are numbers.
+    private static func isFinite(_ pool: CreditPool) -> Bool {
+        pool.usedDollars.isFinite && pool.limitDollars.isFinite
+    }
+
+    /// The spend limit. Its dollars are the reading and its percent the bar beside them, so a
+    /// percent that is no number goes to the end of the bar it overflowed to and the dollars
+    /// stay; without the dollars there is nothing to show.
+    private static func checked(_ limit: ExtraUsage) -> ExtraUsage? {
+        guard limit.monthlyLimit.isFinite, limit.usedCredits.isFinite else { return nil }
+        guard !limit.utilization.isFinite else { return limit }
+        return ExtraUsage(
+            isEnabled: limit.isEnabled,
+            monthlyLimit: limit.monthlyLimit,
+            usedCredits: limit.usedCredits,
+            utilization: limit.utilization > 0 ? 100 : 0
+        )
     }
 }

@@ -7,6 +7,19 @@ import XCTest
 final class ProviderCoordinatorTests: XCTestCase {
     private let now = Date(timeIntervalSince1970: 1_793_100_000)
 
+    /// For the test that writes files.
+    private var directory: URL!
+
+    override func setUpWithError() throws {
+        directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("ProviderCoordinatorTests-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    }
+
+    override func tearDownWithError() throws {
+        try? FileManager.default.removeItem(at: directory)
+    }
+
     /// What was asked, in the order it was asked. An actor: the coordinator asks its
     /// providers at the same time.
     private actor Asked {
@@ -129,5 +142,47 @@ final class ProviderCoordinatorTests: XCTestCase {
                 XCTAssertEqual(service.buckets.map(\.windowLength), [nil], service.id)
             }
         }
+    }
+
+    /// From the server's bytes to the disk: figures that overflow as they are worked out used to
+    /// keep both files from being written, for every provider in them.
+    func testBothFilesAreWrittenWhenAServersDollarsOverflow() async throws {
+        let usage = try ClaudeOAuthProvider.usage(fromPayload: Data("""
+        {
+          "five_hour": {"utilization": 42.0, "resets_at": null},
+          "iguana_necktie": {"utilization": 1e10, "resets_at": null, "limit_dollars": 1e308},
+          "extra_usage": {"is_enabled": true, "monthly_limit": 1, "used_credits": -1e308}
+        }
+        """.utf8))
+        XCTAssertEqual(usage.buckets.last?.credit?.usedDollars, .infinity)
+        let sent = try XCTUnwrap(usage.extraUsage)
+        XCTAssertEqual(sent.utilization, -.infinity)
+
+        let answer = Fixture.snapshot(id: "claude", buckets: usage.buckets, extraUsage: sent, at: now)
+        var asked = fetches(Asked())
+        asked.claude = { _ in answer }
+        let poll = await ProviderCoordinator(fetches: asked).snapshot(
+            polled: ["claude", "codex"], adminKey: nil, betaHeader: "", preferAdmin: false, now: now
+        )
+
+        let statusURL = directory.appendingPathComponent("status.json")
+        let lastKnownURL = directory.appendingPathComponent("last-known.json")
+        await StatusFileWriter(fileURL: statusURL, minimumInterval: 0).write(
+            StatusFileWriter.build(services: poll.services, costs: [:], agents: .none, now: now), now: now
+        )
+        await LastKnownStore(fileURL: lastKnownURL).remember(poll.services)
+
+        XCTAssertTrue(FileManager.default.fileExists(atPath: statusURL.path), "status.json")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: lastKnownURL.path), "last-known.json")
+        let status = try StatusFile.decoder.decode(StatusSnapshot.self, from: Data(contentsOf: statusURL))
+        XCTAssertEqual(status.services.map(\.id), ["claude", "codex"])
+        XCTAssertEqual(status.services.first?.windows.map(\.id), ["five_hour", "extra_usage"])
+        XCTAssertEqual(status.services.first?.windows.map(\.percent), [42, 0])
+        let stored = await LastKnownStore(fileURL: lastKnownURL).load(now: now)
+        XCTAssertEqual(Set(stored.keys), ["claude", "codex"])
+        XCTAssertEqual(stored["claude"]?.buckets.map(\.id), ["five_hour"])
+        XCTAssertEqual(stored["claude"]?.extraUsage, ExtraUsage(
+            isEnabled: true, monthlyLimit: sent.monthlyLimit, usedCredits: sent.usedCredits, utilization: 0
+        ))
     }
 }
