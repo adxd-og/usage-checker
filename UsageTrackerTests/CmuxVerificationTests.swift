@@ -25,7 +25,9 @@ final class CmuxVerificationTests: XCTestCase {
     /// A 5 s timeout, so riding it out is told apart from a loaded machine's slow syscall.
     func testAMissingSocketPathFailsWithoutWaitingOutTheTimeout() {
         let start = Date()
-        let sent = CmuxSocket.send(lines: ["{}"], to: "/tmp/omelette-verify-no-cmux-\(UUID().uuidString).sock", timeout: 5)
+        let nobody = FileManager.default.temporaryDirectory
+            .appendingPathComponent("cmux-verify-none-\(UUID().uuidString.prefix(8)).sock").path
+        let sent = CmuxSocket.send(lines: ["{}"], to: [nobody], timeout: 5)
         let elapsed = Date().timeIntervalSince(start)
         XCTAssertFalse(sent)
         XCTAssertLessThan(elapsed, 4, "a socket that isn't there must fail at once, not ride out the timeout")
@@ -57,7 +59,7 @@ final class CmuxVerificationTests: XCTestCase {
         defer { unlink(path) }
 
         let start = Date()
-        let sent = CmuxSocket.send(lines: ["{}"], to: path, timeout: 5)
+        let sent = CmuxSocket.send(lines: ["{}"], to: [path], timeout: 5)
         let elapsed = Date().timeIntervalSince(start)
         XCTAssertFalse(sent)
         XCTAssertLessThan(elapsed, 4, "a refused connection must not wait out the timeout: \(elapsed)s")
@@ -72,7 +74,7 @@ final class CmuxVerificationTests: XCTestCase {
         defer { listener.close() }
 
         let start = Date()
-        let sent = CmuxSocket.send(lines: CmuxRPC.requests(workspace: UUID(), surface: UUID()), to: listener.path, timeout: 5)
+        let sent = CmuxSocket.send(lines: CmuxRPC.requests(workspace: UUID(), surface: UUID()), to: [listener.path], timeout: 5)
         let elapsed = Date().timeIntervalSince(start)
 
         XCTAssertTrue(sent)

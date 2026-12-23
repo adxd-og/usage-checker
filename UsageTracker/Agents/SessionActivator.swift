@@ -23,7 +23,9 @@ enum SessionActivator {
     struct CmuxTarget: Equatable {
         let workspace: UUID
         let surface: UUID
-        let socketPath: String
+        /// What the shell exported; nil when it exported none. `CmuxSocket.paths` says
+        /// where else to look.
+        let socketPath: String?
     }
 
     /// A cmux session: the helper found both ids in the shell's environment. The
@@ -35,8 +37,26 @@ enum SessionActivator {
         guard let workspace = host.cmuxWorkspace.flatMap({ UUID(uuidString: $0) }),
               let surface = host.cmuxSurface.flatMap({ UUID(uuidString: $0) })
         else { return nil }
-        let socket = host.cmuxSocket.flatMap { $0.isEmpty ? nil : $0 } ?? CmuxSocket.defaultPath
+        let socket = host.cmuxSocket.flatMap { $0.isEmpty ? nil : $0 }
         return CmuxTarget(workspace: workspace, surface: surface, socketPath: socket)
+    }
+
+    /// What a click asks cmux, and where it looks for cmux, in order.
+    struct CmuxRequest: Equatable, Sendable {
+        let lines: [String]
+        let paths: [String]
+    }
+
+    /// nil without an address: there is nothing to ask for.
+    static func cmuxRequest(
+        for target: CmuxTarget?,
+        home: URL = FileManager.default.homeDirectoryForCurrentUser
+    ) -> CmuxRequest? {
+        guard let target else { return nil }
+        return CmuxRequest(
+            lines: CmuxRPC.requests(workspace: target.workspace, surface: target.surface),
+            paths: CmuxSocket.paths(reported: target.socketPath, home: home)
+        )
     }
 
     /// The helper found both ids in the shell's environment, whatever they look like. cmux
@@ -149,11 +169,8 @@ enum SessionActivator {
             // selection has to happen before the window comes forward or the user
             // watches the wrong tab appear and then swap. Without an address there is
             // nothing to ask for.
-            if let target {
-                CmuxSocket.send(
-                    lines: CmuxRPC.requests(workspace: target.workspace, surface: target.surface),
-                    to: target.socketPath
-                )
+            if let request = cmuxRequest(for: target) {
+                CmuxSocket.send(lines: request.lines, to: request.paths)
             }
             return await activate(pid: session.host.pid, bundleID: session.host.bundleID)
         case .tmux(let target):

@@ -61,18 +61,42 @@ final class CmuxJumpTests: XCTestCase {
         )
     }
 
-    func testAMissingSocketPathFallsBackToCmuxsDefault() {
+    func testAMissingOrEmptySocketPathIsNoneReported() throws {
+        for socket in [nil, ""] {
+            let target = try XCTUnwrap(SessionActivator.cmuxTarget(
+                for: host(workspace: workspace.uuidString, surface: surface.uuidString, socket: socket)
+            ))
+            XCTAssertNil(target.socketPath)
+        }
+    }
+
+    /// The shell's own socket first, then cmux's default since it left /tmp, then the one before.
+    func testTheSocketIsLookedForInThreePlacesInOrder() {
+        let home = URL(fileURLWithPath: "/tmp/home", isDirectory: true)
         XCTAssertEqual(
-            SessionActivator.cmuxTarget(
-                for: host(workspace: workspace.uuidString, surface: surface.uuidString, socket: nil)
-            )?.socketPath,
-            "/tmp/cmux.sock"
+            CmuxSocket.paths(reported: "/tmp/x.sock", home: home),
+            ["/tmp/x.sock", "/tmp/home/.local/state/cmux/cmux.sock", "/tmp/cmux.sock"]
         )
         XCTAssertEqual(
-            SessionActivator.cmuxTarget(
-                for: host(workspace: workspace.uuidString, surface: surface.uuidString, socket: "")
-            )?.socketPath,
-            CmuxSocket.defaultPath
+            CmuxSocket.paths(reported: nil, home: home),
+            ["/tmp/home/.local/state/cmux/cmux.sock", "/tmp/cmux.sock"]
+        )
+    }
+
+    /// What a click on a cmux session sends, and where it looks for cmux.
+    func testAClickAsksForItsTabInEachOfCmuxsPlaces() {
+        let target = SessionActivator.cmuxTarget(
+            for: host(workspace: workspace.uuidString, surface: surface.uuidString, socket: "/tmp/x.sock")
+        )
+        XCTAssertEqual(
+            SessionActivator.cmuxRequest(for: target, home: URL(fileURLWithPath: "/tmp/home", isDirectory: true)),
+            SessionActivator.CmuxRequest(
+                lines: [
+                    #"{"id":1,"method":"workspace.select","params":{"workspace_id":"\#(workspace.uuidString)"}}"#,
+                    #"{"id":2,"method":"surface.focus","params":{"surface_id":"\#(surface.uuidString)"}}"#,
+                ],
+                paths: ["/tmp/x.sock", "/tmp/home/.local/state/cmux/cmux.sock", "/tmp/cmux.sock"]
+            )
         )
     }
 
@@ -131,7 +155,7 @@ final class CmuxJumpTests: XCTestCase {
         defer { listener.close() }
 
         XCTAssertTrue(CmuxSocket.send(lines: CmuxRPC.requests(workspace: workspace, surface: surface),
-                                      to: listener.path))
+                                      to: [listener.path]))
 
         let received = try XCTUnwrap(listener.wait(timeout: 2))
         XCTAssertEqual(
@@ -144,17 +168,46 @@ final class CmuxJumpTests: XCTestCase {
 
     func testNothingListeningIsNotAnError() {
         // cmux not running is the normal case for everyone who does not use it.
-        XCTAssertFalse(CmuxSocket.send(lines: ["{}"], to: socketPath("nobody")))
+        XCTAssertFalse(CmuxSocket.send(lines: ["{}"], to: [socketPath("nobody"), socketPath("nobody-else")]))
+    }
+
+    func testTheNextPathIsTriedWhenNothingListensAtTheFirst() throws {
+        let cmux = try FakeCmux(path: socketPath("cmux"))
+        defer { cmux.close() }
+        let lines = CmuxRPC.requests(workspace: workspace, surface: surface)
+
+        XCTAssertTrue(CmuxSocket.send(lines: lines, to: [socketPath("nobody"), cmux.path]))
+
+        XCTAssertEqual(cmux.wait(timeout: 2), lines.map { $0 + "\n" }.joined())
+    }
+
+    /// What takes the connection is cmux, also when it refuses: nobody else is asked.
+    func testTheFirstPathThatTakesTheConnectionIsTheOnlyOneAsked() throws {
+        let first = try FakeCmux(
+            path: socketPath("first"),
+            answers: ["ERROR: Access denied - only processes started inside cmux can connect\n"],
+            hangsUp: true
+        )
+        defer { first.close() }
+        let second = try FakeCmux(path: socketPath("second"))
+        defer { second.close() }
+
+        _ = CmuxSocket.send(
+            lines: CmuxRPC.requests(workspace: workspace, surface: surface), to: [first.path, second.path]
+        )
+
+        XCTAssertNotNil(first.wait(timeout: 2))
+        XCTAssertNil(second.wait(timeout: 0.2))
     }
 
     func testNoLinesIsANoOp() {
-        XCTAssertFalse(CmuxSocket.send(lines: [], to: socketPath("nobody")))
+        XCTAssertFalse(CmuxSocket.send(lines: [], to: [socketPath("nobody")]))
     }
 
     func testAnImpossiblySocketPathIsRefusedRatherThanTruncated() {
         // sun_path holds 103 bytes; a longer path would be silently cut and could
         // name someone else's socket.
-        XCTAssertFalse(CmuxSocket.send(lines: ["{}"], to: socketPath(String(repeating: "x", count: 200))))
+        XCTAssertFalse(CmuxSocket.send(lines: ["{}"], to: [socketPath(String(repeating: "x", count: 200))]))
     }
 }
 
