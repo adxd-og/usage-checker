@@ -41,6 +41,16 @@ enum InsightsMetrics {
     static let stripColumnGap: CGFloat = 24
     static let stripDividerWidth: CGFloat = 1
 
+    // MARK: - Where the tokens went
+
+    /// Between the card's header, its rows and its caption.
+    static let tokenUseSpacing: CGFloat = 10
+    /// A row's columns, `projectColumnGap` apart: name, share, then dollars or a count. They
+    /// take 468 pt and keep to the left, so a figure stays beside its name on a wide window.
+    static let tokenUseNameWidth: CGFloat = 270
+    static let tokenUseShareWidth: CGFloat = 56
+    static let tokenUseDetailWidth: CGFloat = 110
+
     // MARK: - Session window
 
     static let sessionCardVerticalPadding: CGFloat = 22
