@@ -21,8 +21,18 @@ final class PopoverCopyIslandTests: XCTestCase {
 
     func testTheCannotRefreshNoticeSaysWhenTheDataIsFrom() {
         XCTAssertEqual(
-            PopoverCopy.staleNotice(fetchedAt: october4, calendar: utc, locale: Locale(identifier: "en_GB")),
+            PopoverCopy.staleNotice(fetchedAt: october4, now: october4, calendar: utc, locale: Locale(identifier: "en_GB")),
             "Can't refresh — showing data from 12:00"
+        )
+    }
+
+    /// Spec 2026-12-23 UX pass § U2, O24: "from 12:00" on numbers from yesterday read as today's.
+    func testTheNoticeNamesTheDayWhenTheDataIsNotTodays() {
+        XCTAssertEqual(
+            PopoverCopy.staleNotice(
+                fetchedAt: october4, now: october4.addingTimeInterval(86_400), calendar: utc, locale: Locale(identifier: "en_GB")
+            ),
+            "Can't refresh — showing data from 4 Oct, 12:00"
         )
     }
 

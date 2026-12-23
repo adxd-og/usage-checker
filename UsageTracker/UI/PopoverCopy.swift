@@ -68,13 +68,12 @@ enum PopoverCopy {
     /// The cannot-refresh notice's tooltip when the failed refresh left no error message.
     static let staleNoticeFallback = "The last refresh attempt failed."
 
-    /// "Can't refresh — showing data from 12:50": the numbers on screen are the last good
-    /// ones, from then.
-    static func staleNotice(fetchedAt: Date, calendar: Calendar = .current, locale: Locale = .current) -> String {
-        let time = fetchedAt.formatted(Date.FormatStyle(
-            date: .omitted, time: .shortened, locale: locale, calendar: calendar, timeZone: calendar.timeZone
-        ))
-        return "Can't refresh — showing data from \(time)"
+    /// "Can't refresh — showing data from 12:50", or "… from 4 Oct, 12:50" on another day: the
+    /// numbers on screen are the last good ones, from then.
+    static func staleNotice(
+        fetchedAt: Date, now: Date = Date(), calendar: Calendar = .current, locale: Locale = .current
+    ) -> String {
+        "Can't refresh — showing data from \(RelativeStamp.asOf(fetchedAt, now: now, calendar: calendar, locale: locale))"
     }
 
     /// The notice's tooltip: why the refresh failed, when the poll said something.
