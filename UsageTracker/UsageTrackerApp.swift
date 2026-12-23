@@ -100,6 +100,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Delegate and category first: an authorization prompt can be answered, and
         // a notification acted on, before the next statement would have run.
         UsageNotifier.shared.startAgentNotifications()
+        // Which hooks the installed Claude Code may get. The buttons that write them give it the
+        // base set until the answer is here.
+        if AgentHooksPrompt.claudeIsPresent() {
+            Task { await ClaudeHookSupport.shared.refresh() }
+        }
         // The permission, once the tour is over, then the hooks offer for someone already
         // running Claude Code without them: its Enable action needs the category above.
         let hasSeenOnboarding = SettingsStore.shared.hasSeenOnboarding
