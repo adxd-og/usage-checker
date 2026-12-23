@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import SwiftUI
 import XCTest
 @testable import Omelette
@@ -37,10 +38,22 @@ private final class LoopSleeps: @unchecked Sendable {
 /// (`PopoverView.ResourceWatch`, `AgentsHistoryView.ResourceWatch`) runs as SwiftUI runs it, in
 /// an `NSHostingView` inside a window that is never shown: attaching the view is its appearance,
 /// replacing the window's content its disappearance, and the Agents tab's visibility is reported
-/// through the reader view its watch installs. The whole views are not hosted: the island's keep
-/// awake card asks the keep-awake daemon, and the Agents tab loads the real session history.
+/// through the reader view its watch installs. The Agents tab is also hosted whole, over a log
+/// and a monitor of the test's own (spec 2026-12-23 backlog closure § P1, A3). The island is not:
+/// its keep awake card asks the keep-awake daemon.
 final class AgentResourceWatchTests: XCTestCase {
     private typealias F = AgentProcessFixture
+    private var directory: URL!
+
+    override func setUpWithError() throws {
+        directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("AgentResourceWatchTests-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    }
+
+    override func tearDownWithError() throws {
+        try? FileManager.default.removeItem(at: directory)
+    }
 
     /// A monitor over a fake machine with one live session on a tab, its first loop asleep at
     /// the 30 s cadence.
@@ -156,5 +169,42 @@ final class AgentResourceWatchTests: XCTestCase {
         reader.onChange = nil
         await restart(sleeps, atSleep: 3, "the tab left the window") { window.contentView = NSView() }
         XCTAssertEqual(monitor.cadence, 30, "the tab is gone")
+    }
+
+    /// The tab as the dashboard builds it. The tests above host the watch alone, so they stay
+    /// green if the tab stops applying it; this one does not.
+    @MainActor
+    func testTheAgentsTabHostedWholeHoldsTheFastCadenceWhileItsWindowIsVisible() async throws {
+        let log = directory.appendingPathComponent("agent-sessions.jsonl")
+        try AgentHistoryStore(fileURL: log).append(AgentSessionRecord(
+            id: "claude:hosted", source: .claude, project: "alpha",
+            startedAt: F.t0, endedAt: F.t0.addingTimeInterval(60), turns: 2, needsYouCount: 0
+        ))
+        // The records land in the shared dashboard state: a log that is not there empties it.
+        let missing = directory.appendingPathComponent("missing.jsonl")
+        addTeardownBlock { await DashboardState.shared.refreshAgentHistory(historyURL: missing) }
+        let loaded = expectation(description: "the tab read the log it was given")
+        let records = DashboardState.shared.$agentRecords
+            .filter { $0.map(\.id) == ["claude:hosted"] }
+            .first()
+            .sink { _ in loaded.fulfill() }
+        defer { records.cancel() }
+
+        let sleeps = LoopSleeps()
+        let monitor = await monitorSampling(sleeps)
+        defer { monitor.update(sessions: []) }
+        let window = host(AgentsHistoryView(dashboard: .shared, monitor: monitor, historyURL: log))
+        defer { window.close() }
+        await fulfillment(of: [loaded], timeout: 5)
+        let reader = try XCTUnwrap(
+            window.contentView.flatMap(Self.reader(under:)), "the tab applies its watch"
+        )
+        XCTAssertEqual(monitor.cadence, 30, "a window never shown is not visible")
+
+        await restart(sleeps, atSleep: 2, "the window showed") { reader.onChange?(true) }
+        XCTAssertEqual(monitor.cadence, 5, "the window is visible")
+        await restart(sleeps, atSleep: 3, "the tab left the window") { window.contentView = NSView() }
+        XCTAssertEqual(monitor.cadence, 30, "the tab is gone")
+        XCTAssertEqual(sleeps.intervals, [30, 5, 30])
     }
 }
