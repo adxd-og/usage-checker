@@ -97,12 +97,12 @@ final class KeepAwakeWireFormatTests: XCTestCase {
     }
 
     /// Why a new way to end is a new reason and never a new state: a state whose key is not
-    /// idle, armed or ended does not read, and the file around it reads as nothing, the flag it
-    /// owned included.
-    func testAStateThisBuildDoesNotKnowReadsAsNothing() throws {
+    /// idle, armed or ended does not read. In the file it reads as none, and the claim on the flag
+    /// beside it stays (spec 2026-12-23 backlog closure, P2 K1; 4.4.0 lost it with the state).
+    func testAStateThisBuildDoesNotKnowReadsAsNoneAndTheClaimBesideItStays() throws {
         XCTAssertNil(KeepAwakeCoding.decode(KeepAwakeState.self, from: Data(#"{"paused":{}}"#.utf8)))
         try writeFile(#"{"ownsFlag":true,"state":{"paused":{}},"version":1}"#)
         XCTAssertNil(stateFile.load())
-        XCTAssertFalse(stateFile.loadOwnsFlag())
+        XCTAssertTrue(stateFile.loadOwnsFlag())
     }
 }

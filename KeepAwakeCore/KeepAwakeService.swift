@@ -104,7 +104,8 @@ struct KeepAwakeMachine: Sendable {
 ///    1 when the flag may still be on, so that launchd restarts a still-loaded job and its
 ///    start clears again (the file says the helper owns the flag, rule 11).
 /// 11. Start (reviewer V3, superseding review C5's "always clear"). The flag is read first.
-///    The file says whether it is the helper's: an armed mode, a sleep owed (rule 5), or
+///    The file says whether it is the helper's: an armed mode, also one whose fields cannot be
+///    read (backlog closure spec 2026-12-23, P2 K1), a sleep owed (rule 5), or
 ///    `ownsFlag` — the helper set it, or may have, and never saw it read clear (rule 10's
 ///    exit 1, a clear that failed before a crash). The helper's flag is cleared and, set with
 ///    the lid closed, slept from; a set flag that is not its own (another app, `pmset` by
@@ -188,8 +189,12 @@ actor KeepAwakeService {
         let before = engine.state
         // A sleep the last daemon still owed (W1): the forced apply below pays it or drops it.
         sleepOwed = stateFile.loadSleepOwed()
+        // An armed state that cannot be read is an armed state all the same (rule 11). What stands
+        // in for its fields is read by nobody: a start ends an armed mode as restarted.
+        let persisted = stateFile.load()
+            ?? (stateFile.loadArmedClaim() ? KeepAwakeState.armed(deadline: now, floorEnabled: true) : nil)
         let output = engine.start(
-            persisted: stateFile.load(),
+            persisted: persisted,
             ownsFlag: stateFile.loadOwnsFlag() || sleepOwed,
             flagWasSet: flagWasSet,
             now: now,

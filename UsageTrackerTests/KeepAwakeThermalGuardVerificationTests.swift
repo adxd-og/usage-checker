@@ -770,16 +770,17 @@ final class KeepAwakeThermalGuardWireVerificationTests: XCTestCase {
     }
 
     /// The tolerance is for the reason only: every state above still fails, in a bare state, in
-    /// a reply and in the file (which then reads as nothing, as before), exactly as 4.3.0 did.
-    func testTheToleranceStopsAtTheReasonEverythingElseStillFailsAsItDidBefore() throws {
+    /// a reply and in the file, exactly as 4.3.0 did. The flag and the sleep owed beside it in the
+    /// file survive since the backlog closure (spec 2026-12-23, P2 K1).
+    func testTheToleranceStopsAtTheReasonAndTheFileKeepsItsClaimsBesideAStateThatFails() throws {
         for json in rejectedStates {
             XCTAssertNil(KeepAwakeCoding.decode(KeepAwakeState.self, from: Data(json.utf8)), json)
             XCTAssertNil(KeepAwakeCoding.decode(KeepAwakeReply.self, from: Data(#"{"state":\#(json)}"#.utf8)), "reply: \(json)")
             XCTAssertNil(legacyDecode(KeepAwakeLegacy.State.self, Data(json.utf8)), "4.3.0 read it, so the line must move: \(json)")
             try Data(#"{"ownsFlag":true,"sleepOwed":true,"state":\#(json),"version":1}"#.utf8).write(to: stateFile.url)
             XCTAssertNil(stateFile.load(), json)
-            XCTAssertFalse(stateFile.loadOwnsFlag(), json)
-            XCTAssertFalse(stateFile.loadSleepOwed(), json)
+            XCTAssertTrue(stateFile.loadOwnsFlag(), json)
+            XCTAssertTrue(stateFile.loadSleepOwed(), json)
         }
     }
 
