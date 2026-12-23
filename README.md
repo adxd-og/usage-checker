@@ -541,7 +541,8 @@ keep their tokens.
 - Agent status comes from a tiny `omelette-hook` helper inside the app that
   Claude Code and Codex run on their hook events. It hands each event to
   Brioche, prompts and tool input included, over a local Unix socket that only
-  your account can open (0600, 64 KB cap). Brioche itself sends none of it off
+  your account can open (0600, 64 KB cap: a larger event goes shortened,
+  without its prompt and with its tool input cut). Brioche itself sends none of it off
   your Mac. In memory it keeps what its rows and banners show and which
   terminal to jump to. In `~/Library/Application Support/UsageTracker/` it
   writes:
