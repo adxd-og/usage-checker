@@ -58,7 +58,8 @@ enum ModelsDevPricing {
 
     /// v4 adds the Mistral family and its names (v3 added xai + google). Each name bump
     /// forces a refetch over the previous cache, which would otherwise linger a full day
-    /// missing what the new version reads.
+    /// missing what the new version reads. Until that fetch answers, the previous version's
+    /// file still prices (`newestOlderCache`). The name must keep its `-v<n>`.
     static let cacheFileName = "models-dev-pricing-v4.json"
 
     /// Not private: the default argument of `ModelsDevRefresher.init`.
@@ -271,6 +272,38 @@ enum ModelsDevPricing {
         )
     }
 
+    /// The version in a cache file's name, `models-dev-pricing-v<n>.json`; nil for any other name.
+    static func cacheVersion(ofFileNamed name: String) -> Int? {
+        let prefix = "models-dev-pricing-v", suffix = ".json"
+        guard name.hasPrefix(prefix), name.hasSuffix(suffix) else { return nil }
+        let digits = name.dropFirst(prefix.count).dropLast(suffix.count)
+        // Written back, so "04" or "+4", which no version of the app ever wrote, is no version.
+        guard let version = Int(digits), version > 0, String(version) == digits else { return nil }
+        return version
+    }
+
+    /// The files earlier versions left beside `cacheURL`, newest first (spec 2026-12-23 backlog
+    /// closure § P5, item 11). Never a higher version's: another build owns it. None when
+    /// `cacheURL`'s own name carries no version.
+    static func olderCaches(than cacheURL: URL) -> [URL] {
+        guard let current = cacheVersion(ofFileNamed: cacheURL.lastPathComponent) else { return [] }
+        let folder = cacheURL.deletingLastPathComponent()
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
+        return names
+            .compactMap { name in cacheVersion(ofFileNamed: name).map { (name: name, version: $0) } }
+            .filter { $0.version < current }
+            .sorted { $0.version > $1.version }
+            .map { folder.appendingPathComponent($0.name) }
+    }
+
+    /// The newest of them that opens, through the same guard as the current file (`readCache`).
+    static func newestOlderCache(than cacheURL: URL) -> Cache? {
+        for url in olderCaches(than: cacheURL) {
+            if let cache = readCache(at: url) { return cache }
+        }
+        return nil
+    }
+
     static func writeCache(_ cache: Cache, to url: URL) {
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
@@ -279,9 +312,11 @@ enum ModelsDevPricing {
     }
 
     /// The Mistral family to load and to cache after a fetch: the answer's, or, when the
-    /// answer carries none, the one already on disk. models.dev answering without the family
-    /// (renamed, dropped, a partial file) must not unprice every vibe session until the next
-    /// answer that has it; a failed fetch already keeps the old table.
+    /// answer carries none, the one in this version's file. models.dev answering without the
+    /// family (renamed, dropped, a partial file) must not unprice every vibe session until the
+    /// next answer that has it; a failed fetch already keeps the old table. An older version's
+    /// rows are never handed in: a version is raised because the old file lacks something this
+    /// one reads, and written here they would count as this version's.
     static func familyToKeep(
         fetched: [String: MistralModelPricing.Model], cached: [String: MistralModelPricing.Model]?
     ) -> [String: MistralModelPricing.Model] {
@@ -303,6 +338,10 @@ actor ModelsDevRefresher {
     private let fetch: @Sendable () async throws -> ModelsDevPricing.Table
     private var nextAttemptAt: Date = .distantPast
     private var inFlight = false
+    /// Whether this run has had a table of this version, from models.dev or from this version's
+    /// file. From then on no older version's file is read: the table in memory is newer, also
+    /// when this version's file could not be written or has stopped opening.
+    private var hasCurrentTable = false
 
     init(
         cacheURL: URL = ModelsDevPricing.defaultCacheURL,
@@ -331,20 +370,28 @@ actor ModelsDevRefresher {
     }
 
     private func check(now: Date) async -> ModelsDevPricing.Outcome {
-        let cached = ModelsDevPricing.readCache(at: cacheURL)
-        if let cache = cached {
-            ModelPricing.updateDynamic(cache.prices)
-            MistralModelPricing.update(cache.mistral ?? [:])
-            if now.timeIntervalSince(cache.fetchedAt) < ModelsDevPricing.maxCacheAge {
-                NSLog("[UT] models.dev pricing: %d models from cache", cache.prices.count)
+        let current = ModelsDevPricing.readCache(at: cacheURL)
+        if let current {
+            hasCurrentTable = true
+            ModelPricing.updateDynamic(current.prices)
+            loadFamily(current.mistral)
+            if now.timeIntervalSince(current.fetchedAt) < ModelsDevPricing.maxCacheAge {
+                NSLog("[UT] models.dev pricing: %d models from cache", current.prices.count)
                 return .freshCache
             }
+        } else if !hasCurrentTable, let older = ModelsDevPricing.newestOlderCache(than: cacheURL) {
+            // The first check after an update that raised the version finds no file of its own.
+            // The last version's prices serve as an expired copy, so the fetch below still
+            // happens, and provisionally, so what they price is priced again at its answer.
+            ModelPricing.updateDynamic(older.prices, provisional: true)
+            loadFamily(older.mistral)
         }
         do {
             let table = try await fetch()
-            let mistral = ModelsDevPricing.familyToKeep(fetched: table.mistral, cached: cached?.mistral)
+            hasCurrentTable = true
+            let mistral = ModelsDevPricing.familyToKeep(fetched: table.mistral, cached: current?.mistral)
             ModelPricing.updateDynamic(table.prices)
-            MistralModelPricing.update(mistral)
+            loadFamily(mistral)
             ModelsDevPricing.writeCache(
                 ModelsDevPricing.Cache(fetchedAt: now, prices: table.prices, mistral: mistral), to: cacheURL
             )
@@ -355,5 +402,14 @@ actor ModelsDevRefresher {
             NSLog("[UT] models.dev pricing fetch failed: %@", String(describing: error))
             return .failed
         }
+    }
+
+    /// Puts a Mistral family in memory; an empty one replaces nothing. An older version's rows,
+    /// which are never written to this version's file, thus price vibe's sessions for as long as
+    /// this run lasts or until models.dev sends the family. Its dollars are worked out when
+    /// asked (`VibeUsageAggregator`), so nothing priced from older rows is kept.
+    private func loadFamily(_ family: [String: MistralModelPricing.Model]?) {
+        guard let family, !family.isEmpty else { return }
+        MistralModelPricing.update(family)
     }
 }
