@@ -223,6 +223,9 @@ final class SettingsStoreTests: XCTestCase {
             XCTAssertEqual(LimitAlertSettings(settings), expected)
             settings[keyPath: one.stored] = false
         }
+        settings.threshold80 = 70
+        settings.threshold95 = 90
+        XCTAssertEqual([LimitAlertSettings(settings).firstWarning, LimitAlertSettings(settings).finalWarning], [70, 90])
     }
 
     @MainActor

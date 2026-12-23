@@ -6,6 +6,9 @@ struct LimitAlertSettings: Equatable, Sendable {
     var limits = false
     /// "Tell me when a limit is about to reset or is back".
     var reset = false
+    /// The two warnings, in used percent. Whatever is stored, the step reads it into its range.
+    var firstWarning = SettingsStore.Defaults.threshold80
+    var finalWarning = SettingsStore.Defaults.threshold95
 
     /// Whether the timing alerts are offered: only to someone who wants to hear of limits at all.
     /// The page shows their section by it, the notifier sends by it.
@@ -18,7 +21,9 @@ extension LimitAlertSettings {
     init(_ settings: SettingsStore) {
         self.init(
             limits: settings.notificationsEnabled,
-            reset: settings.resetAlertsEnabled
+            reset: settings.resetAlertsEnabled,
+            firstWarning: settings.firstWarning,
+            finalWarning: settings.finalWarning
         )
     }
 }
@@ -26,6 +31,8 @@ extension LimitAlertSettings {
 /// A limit alert to send now, and the window it is about.
 struct LimitAlert: Equatable, Sendable {
     enum Kind: Equatable, Sendable {
+        /// The window crossed one of the two warnings, `level` in used percent.
+        case crossed(level: Int, isFinal: Bool)
         /// The window ran out and can be used again.
         case isBack
     }
@@ -45,6 +52,12 @@ struct LimitAlert: Equatable, Sendable {
     var others: [UsageBucket] = []
     /// What is still at its limit, in the order a row's "back 14:00" asks (`LimitBackRules`).
     var standing: [Standing] = []
+
+    /// Whether it plays the critical sound: the final warning alone.
+    var isCritical: Bool {
+        if case .crossed(_, let isFinal) = kind { return isFinal }
+        return false
+    }
 }
 
 /// A window that stood at its limit, kept until its return was told. The dates are seconds since
@@ -146,23 +159,49 @@ extension LimitBackRules.Window {
     }
 }
 
-/// The limit alerts a session window's last half hour cannot give (spec 2026-12-23 features 4.5
-/// § F6). Pure: the stored marks and one poll's services go in, the alerts to send and the marks to
-/// keep come out.
+/// The limit alerts of one poll: the two warnings, and those a session window's last half hour
+/// cannot give (spec 2026-12-23 features 4.5 § F6). Pure: the stored marks and the poll's services go
+/// in, the alerts to send and the marks to keep come out. The session's two nudges read the history
+/// and stay with `UsageNotifier.evaluatePacing`.
 enum LimitAlertRules {
     /// A window that ran out is back below this, by the whole percent shown: the margin the
     /// warnings are armed again with.
     static let backBelow = 100 - UsageNotifier.rearmMargin
 
-    /// One poll. Without a network it reads nothing new, so nothing is sent and nothing cleared.
+    /// One poll. Without a network no timing alert is sent and no mark moves.
     static func take(
         _ services: [ServiceSnapshot], fired: FiredAlerts, now: Date, isOnline: Bool, inQuiet: Bool,
         canDeliver: Bool, settings: LimitAlertSettings
     ) -> (alerts: [LimitAlert], fired: FiredAlerts) {
-        guard isOnline else { return ([], fired) }
         var next = fired
-        let alerts = timing(services, fired: &next, now: now, canSpeak: canDeliver && !inQuiet, wanted: settings)
+        // In quiet hours the levels are not looked at, so a warning comes when they end.
+        var alerts = settings.limits && !inQuiet
+            ? warnings(services, fired: &next, now: now, canDeliver: canDeliver, settings: settings) : []
+        if isOnline {
+            alerts += timing(services, fired: &next, now: now, canSpeak: canDeliver && !inQuiet, wanted: settings)
+        }
         return (alerts, next)
+    }
+
+    private static func warnings(
+        _ services: [ServiceSnapshot], fired next: inout FiredAlerts, now: Date, canDeliver: Bool,
+        settings: LimitAlertSettings
+    ) -> [LimitAlert] {
+        let final = WarningThresholds.final(stored: settings.finalWarning)
+        let first = WarningThresholds.first(stored: settings.firstWarning, final: final)
+        var alerts: [LimitAlert] = []
+        for service in UsageNotifier.alertableServices(services, now: now) {
+            for window in UsageNotifier.watchableBuckets(for: service) {
+                guard let level = next.threshold(
+                    "\(service.id):\(window.id)", percent: window.clampedPercent, mid: first, high: final,
+                    canDeliver: canDeliver
+                ) else { continue }
+                alerts.append(LimitAlert(
+                    kind: .crossed(level: level, isFinal: level >= final), service: service.displayName, window: window
+                ))
+            }
+        }
+        return alerts
     }
 
     /// `canSpeak` is false in quiet hours and while macOS would not show a banner: an alert then

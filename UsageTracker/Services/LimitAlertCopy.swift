@@ -8,6 +8,15 @@ enum LimitAlertCopy {
         calendar: Calendar = .current, locale: Locale = .current
     ) -> (title: String, body: String) {
         switch alert.kind {
+        case .crossed(let level, _):
+            return (
+                UsageNotifier.thresholdTitle(
+                    service: alert.service, window: alert.window.label, level: level, mode: mode
+                ),
+                UsageNotifier.thresholdBody(
+                    percent: alert.window.clampedPercent, resetsAt: alert.window.resetsAt, mode: mode, now: now
+                )
+            )
         case .isBack:
             return isBack(alert, mode: mode, now: now, calendar: calendar, locale: locale)
         }

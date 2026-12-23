@@ -46,7 +46,9 @@ final class LimitAlertRulesTests: XCTestCase {
             [claude], fired: fired, now: time(at), isOnline: isOnline, inQuiet: inQuiet, canDeliver: true, settings: wanted
         )
         fired = taken.fired
-        return taken.alerts.map(said)
+        // The two warnings are `LimitAlertStepTests`' business.
+        fired.levels = [:]
+        return taken.alerts.filter { if case .crossed = $0.kind { return false } else { return true } }.map(said)
     }
 
     /// "Claude · A + B; C until 48h": every window it is about, and what it names as still out.

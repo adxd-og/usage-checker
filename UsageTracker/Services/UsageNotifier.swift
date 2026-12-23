@@ -121,32 +121,6 @@ final class UsageNotifier: NSObject {
         let inQuiet = isInQuietHours(at: now)
         let canDeliver = await access.read().canDeliver
 
-        // Threshold notifications
-        if SettingsStore.shared.notificationsEnabled && !inQuiet {
-            let thresholdHigh = SettingsStore.shared.finalWarning
-            let thresholdMid = SettingsStore.shared.firstWarning
-
-            for service in Self.alertableServices(snapshot.services, now: now) {
-                for bucket in Self.watchableBuckets(for: service) {
-                    guard let level = fired.threshold(
-                        "\(service.id):\(bucket.id)", percent: bucket.clampedPercent,
-                        mid: thresholdMid, high: thresholdHigh, canDeliver: canDeliver
-                    ) else { continue }
-                    fire(
-                        title: Self.thresholdTitle(
-                            service: service.displayName, window: bucket.label, level: level,
-                            mode: SettingsStore.shared.percentMode
-                        ),
-                        body: Self.thresholdBody(
-                            percent: bucket.clampedPercent, resetsAt: bucket.resetsAt,
-                            mode: SettingsStore.shared.percentMode, now: now
-                        ),
-                        critical: level >= thresholdHigh
-                    )
-                }
-            }
-        }
-
         // Before the pacing below, which leaves a window that ran out to this step.
         let settings = SettingsStore.shared
         let limits = LimitAlertRules.take(
@@ -156,7 +130,7 @@ final class UsageNotifier: NSObject {
         fired = limits.fired
         for alert in limits.alerts {
             let banner = LimitAlertCopy.banner(alert, mode: settings.percentMode, now: now)
-            fire(title: banner.title, body: banner.body)
+            fire(title: banner.title, body: banner.body, critical: alert.isCritical)
         }
 
         await evaluatePacing(snapshot: snapshot, now: now, inQuiet: inQuiet, canDeliver: canDeliver)

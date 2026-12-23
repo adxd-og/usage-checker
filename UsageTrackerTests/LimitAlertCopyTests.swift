@@ -35,6 +35,13 @@ final class LimitAlertCopyTests: XCTestCase {
         LimitAlertCopy.banner(alert, mode: mode, now: now, calendar: Self.utc, locale: Locale(identifier: "en_GB"))
     }
 
+    func testAWarningNamesTheLevelThatWasCrossedAndTheFigure() {
+        let warning = alert(.crossed(level: 80, isFinal: false), percent: 82, resetsIn: 4_200)
+        XCTAssertEqual(words(warning).title, "Claude — All models at 80% used")
+        XCTAssertEqual(words(warning).body, "Currently 82% used. Resets in 1h 10m.")
+        XCTAssertEqual(words(warning, mode: .remaining).title, "Claude — All models at 20% left")
+    }
+
     func testWhatIsStillAtItsLimitFollowsTheFigure() {
         var back = alert(.isBack, percent: 0)
         back.standing = [LimitAlert.Standing(label: "Fable only", back: now.addingTimeInterval(3 * 86_400))]
