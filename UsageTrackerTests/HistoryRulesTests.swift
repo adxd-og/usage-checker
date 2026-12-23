@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 @testable import Omelette
 
@@ -35,6 +36,19 @@ final class HistoryRulesRangeTests: XCTestCase {
 
     func testFiveHoursSetOnAgentsShowsAsADay() {
         XCTAssertEqual(HistoryRules.offeredRange(.fiveHours), .oneDay)
+    }
+
+    @MainActor private final class Shared { var range: TimeRange = .fiveHours }
+
+    /// Spec 2026-12-23 UX pass § U3, O36: History wrote its day over Agents' 5h just by opening.
+    @MainActor func testHistoryShowsADayForFiveHoursAndWritesOnlyWhatIsPicked() {
+        let shared = Shared()
+        let history = SessionHistoryView.rangeBinding(Binding(get: { shared.range }, set: { shared.range = $0 }))
+        XCTAssertEqual(history.wrappedValue, .oneDay)
+        XCTAssertEqual(shared.range, .fiveHours)
+        history.wrappedValue = .thirtyDays
+        XCTAssertEqual(shared.range, .thirtyDays)
+        XCTAssertEqual(history.wrappedValue, .thirtyDays)
     }
 }
 

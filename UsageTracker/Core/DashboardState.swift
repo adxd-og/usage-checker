@@ -377,7 +377,8 @@ final class DashboardState: ObservableObject {
         tokenUse = use
     }
 
-    /// The selected provider's chats over the selected range.
+    /// The selected provider's chats over the range History shows
+    /// (`HistoryRules.offeredRange`: a day for Agents' 5h).
     ///
     /// Cached per `(provider, range, ingest stamp)`, because the range picker is a
     /// control the user clicks: switching from 7d to 30d and back must not re-enter the
@@ -395,18 +396,18 @@ final class DashboardState: ObservableObject {
             if canPublish(pass) { sessions = [] }
             return
         }
-        let range = self.range
+        let range = HistoryRules.offeredRange(self.range)
         let stamp = cliBreakdown?.updatedAt ?? .distantPast
         let key = SessionCacheKey(service: pass.service, range: range, updatedAt: stamp)
         if let cached = sessionCache[key] {
-            if canPublish(pass), self.range == range { sessions = cached }
+            if canPublish(pass), HistoryRules.offeredRange(self.range) == range { sessions = cached }
             return
         }
         // The days History's chart draws, so the list holds no chat from a day the chart
         // leaves out (`sessionsWindow`).
         let window = Self.sessionsWindow(range: range, now: Date(), calendar: .current)
         let loaded = await aggregator.sessions(from: window.lowerBound, to: window.upperBound)
-        guard canPublish(pass), self.range == range else { return }
+        guard canPublish(pass), HistoryRules.offeredRange(self.range) == range else { return }
         // One provider and one ingest stamp at a time: a refresh has moved every
         // range's numbers, and a provider switch already threw its published list away.
         sessionCache = sessionCache.filter { $0.key.service == pass.service && $0.key.updatedAt == stamp }
