@@ -193,8 +193,11 @@ final class AgentSessionStore: ObservableObject {
             session.activity = nil
             session.activityDetail = nil
             session.attention = nil
+            Self.setTurnEnd(nil, on: &session, now: now)
             transition(&session, to: .working, now: now)
         case .toolStarted, .toolFinished:
+            // The agent works, whatever ended the turn before.
+            Self.setTurnEnd(nil, on: &session, now: now)
             // A held request owns the row the same way an open question does. Tool
             // calls arrive *during* a hold — Claude Code runs pre-approved ones, and
             // a parallel subagent shares the session id — and rewriting the row would
@@ -218,6 +221,7 @@ final class AgentSessionStore: ObservableObject {
             // A session waiting on a question keeps showing the question: anything
             // else the agent runs meanwhile is its own business, not the answer.
         case .permissionRequested, .notificationPermission:
+            Self.setTurnEnd(nil, on: &session, now: now)
             Self.applyActivity(event, to: &session)
             transition(&session, to: .needsYou, now: now)
         case .notificationIdle:
@@ -231,8 +235,15 @@ final class AgentSessionStore: ObservableObject {
         case .stop, .codexTurnComplete:
             session.hasFinishedATurn = true
             session.attention = nil
+            Self.setTurnEnd(nil, on: &session, now: now)
             transition(&session, to: .done, now: now)
-        case .turnFailed, .interrupted, .limitResumed, .limitBack:
+        case .turnFailed:
+            // Over as surely as after a Stop, for the count of turns too.
+            session.hasFinishedATurn = true
+            session.attention = nil
+            transition(&session, to: .idle, now: now)
+            Self.setTurnEnd(TurnEndRules.failed(error: event.turnError), on: &session, now: now)
+        case .interrupted, .limitResumed, .limitBack:
             break // Known, and still without a state of their own (features 4.5 § F5).
         case .unknown:
             break // lastEventAt is already refreshed; the state is left alone.
@@ -486,6 +497,14 @@ final class AgentSessionStore: ObservableObject {
         guard session.state != state else { return }
         session.state = state
         session.stateSince = now
+    }
+
+    /// The reason beside the state. The time on the row counts from what the row says, so it starts
+    /// over when another reason comes or one goes; another count of agents or another reset time is
+    /// the same reason.
+    private static func setTurnEnd(_ end: AgentTurnEnd?, on session: inout AgentSession, now: Date) {
+        if session.turnEnd?.reason != end?.reason { session.stateSince = now }
+        session.turnEnd = end
     }
 
     /// Whether a hook, not the passive scan, put this row in `working`. Asked of the row as it was

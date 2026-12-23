@@ -34,7 +34,6 @@ final class TurnEndGapTests: XCTestCase {
     }
 
     func testATurnThatStopsOnALimitDoesNotStayWorking() throws {
-        XCTExpectFailure("StopFailure is an unknown event")
         let store = makeStore()
         try send(CapturedTurn.prompt, at: 1, to: store)
         try send(DocumentedTurn.failed("rate_limit"), at: 5, to: store)

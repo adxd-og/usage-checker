@@ -169,6 +169,18 @@ struct AgentEvent: Equatable, Sendable {
     }
 }
 
+/// What ended a Claude Code session's last turn, or what the session still waits for. It stands
+/// beside the state; `TurnEndCopy` has the words.
+struct AgentTurnEnd: Equatable, Sendable {
+    let reason: TurnEndReason
+    /// For `.error`: the kind Claude Code named (`TurnEndRules.errorKind`).
+    var error: String? = nil
+    /// For `.background`: how many agents still run.
+    var agents: Int = 0
+    /// For `.limit`: when it is back, where Claude's windows say (`LimitReset`).
+    var resetsAt: Date? = nil
+}
+
 struct AgentSession: Identifiable, Equatable, Sendable {
     let id: String                   // "\(source.rawValue):\(sessionID)"
     let sessionID: String
@@ -215,6 +227,9 @@ struct AgentSession: Identifiable, Equatable, Sendable {
     /// The session's own name, shown after the project (`AgentNameRules`). nil when nobody has
     /// named it. Never in a banner, which macOS shows on a locked screen. Only the store sets it.
     var name: String? = nil
+    /// Why the session is in this state when its last turn did not end in the usual way. nil for
+    /// Codex. Only the store sets it.
+    var turnEnd: AgentTurnEnd? = nil
 
     static func makeID(source: AgentSource, sessionID: String) -> String {
         "\(source.rawValue):\(sessionID)"

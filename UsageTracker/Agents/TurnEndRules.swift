@@ -19,6 +19,11 @@ enum TurnEndRules {
         error == "rate_limit" ? .limit : .error
     }
 
+    static func failed(error: String?) -> AgentTurnEnd {
+        let kind = reason(error: error)
+        return AgentTurnEnd(reason: kind, error: kind == .error ? error ?? unknownError : nil)
+    }
+
     /// `StopFailure`'s `error` as Claude Code writes it, else `unknownError`: it goes into
     /// `status.json`, so nothing but such a word passes.
     static func errorKind(_ raw: String?) -> String {
