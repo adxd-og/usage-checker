@@ -68,6 +68,8 @@ final class SettingsStoreTests: XCTestCase {
         s.earsEnabled = !SettingsStore.Defaults.earsEnabled
         s.petChoice = PetChoice(animal: "raccoon", palette: "brown")
         s.agentsCPUScale = .wholeMac
+        s.answerHotkeysEnabled = !SettingsStore.Defaults.answerHotkeysEnabled
+        s.islandHotkeyEnabled = !SettingsStore.Defaults.islandHotkeyEnabled
 
         // Preferences that live outside this object but are still preferences. Written
         // by key rather than through the state objects, so the scramble doesn't kick off
@@ -129,6 +131,8 @@ final class SettingsStoreTests: XCTestCase {
         XCTAssertEqual(s.petEnabled, SettingsStore.Defaults.petEnabled, message)
         XCTAssertEqual(s.earsEnabled, SettingsStore.Defaults.earsEnabled, message)
         XCTAssertEqual(s.petChoice, SettingsStore.Defaults.petChoice, message)
+        XCTAssertEqual(s.answerHotkeysEnabled, SettingsStore.Defaults.answerHotkeysEnabled, message)
+        XCTAssertEqual(s.islandHotkeyEnabled, SettingsStore.Defaults.islandHotkeyEnabled, message)
 
         XCTAssertEqual(DashboardState.shared.selectedService, DashboardState.defaultService, message)
         XCTAssertNil(UserDefaults.standard.string(forKey: "selectedProviderTab"), message)
@@ -250,6 +254,24 @@ final class SettingsStoreTests: XCTestCase {
             settings.agentsAnswerPermissions,
             "the presence rule is what makes this safe to default on: a request is only held when the terminal isn't in front"
         )
+    }
+
+    /// Features 4.5 § F7: a key that answers from any app is off until someone turns it on.
+    @MainActor
+    func testTheKeyboardSwitchesAreOffUntilTurnedOn() {
+        let settings = SettingsStore.shared
+        settings.resetToDefaults()
+        XCTAssertFalse(settings.answerHotkeysEnabled)
+        XCTAssertFalse(settings.islandHotkeyEnabled)
+        XCTAssertNil(UserDefaults.standard.object(forKey: SettingsStore.answerHotkeysEnabledKey))
+        XCTAssertNil(UserDefaults.standard.object(forKey: SettingsStore.islandHotkeyEnabledKey))
+
+        settings.answerHotkeysEnabled = true
+        XCTAssertTrue(UserDefaults.standard.bool(forKey: SettingsStore.answerHotkeysEnabledKey))
+        XCTAssertFalse(UserDefaults.standard.bool(forKey: SettingsStore.islandHotkeyEnabledKey))
+        settings.islandHotkeyEnabled = true
+        XCTAssertTrue(UserDefaults.standard.bool(forKey: SettingsStore.islandHotkeyEnabledKey))
+        settings.resetToDefaults()
     }
 
     /// The hooks prompt is one-time in both directions: "Not now" is final, and a

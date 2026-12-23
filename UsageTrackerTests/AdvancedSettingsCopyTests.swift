@@ -103,7 +103,7 @@ final class AdvancedSettingsCopyTests: XCTestCase {
         }
         XCTAssertEqual(
             AdvancedSettingsCopy.resetConfirmMessage,
-            "These go back to their defaults: which providers are tracked, the refresh interval, the menu bar, how percentages and CPU are shown, the island on displays without a notch, the pet and the ears, every alert with its thresholds and quiet hours, answering permission requests, keep awake's switches and last duration, the weekly budget with the Admin API preference and the beta flag, the Dashboard's provider with the Limits tab's window and grouping, the welcome tour and the offer to install the hooks. Launch at login, update checks, the integrations, where the windows are and the Dashboard's other view choices stay as they are. Your saved Admin API key is not touched."
+            "These go back to their defaults: which providers are tracked, the refresh interval, the menu bar, how percentages and CPU are shown, the island on displays without a notch, the pet and the ears, every alert with its thresholds and quiet hours, answering permission requests, the keyboard shortcuts, keep awake's switches and last duration, the weekly budget with the Admin API preference and the beta flag, the Dashboard's provider with the Limits tab's window and grouping, the welcome tour and the offer to install the hooks. Launch at login, update checks, the integrations, where the windows are and the Dashboard's other view choices stay as they are. Your saved Admin API key is not touched."
         )
     }
 
