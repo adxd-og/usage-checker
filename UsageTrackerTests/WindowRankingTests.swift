@@ -150,6 +150,14 @@ final class WindowRankingTests: XCTestCase {
         XCTAssertNil(WindowRanking.remainingText(until: .distantFuture, now: now))
     }
 
+    /// Spec 2026-12-23 UX pass § U5, S31: the tile counts down in `DurationCopy`'s words.
+    func testATilesCountdownIsWrittenAsEveryOtherLengthOfTime() {
+        let now = Date(timeIntervalSince1970: 1_000_000)
+        XCTAssertEqual(WindowRanking.remainingText(until: now.addingTimeInterval(30), now: now), "1m left")
+        XCTAssertEqual(WindowRanking.remainingText(until: now.addingTimeInterval(2 * 3_600), now: now), "2h left")
+        XCTAssertEqual(WindowRanking.remainingText(until: now.addingTimeInterval(86_400), now: now), "1d left")
+    }
+
     // MARK: cost tile
     func testCostTotalAndBreakdown() {
         let services = [

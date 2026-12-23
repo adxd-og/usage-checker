@@ -82,16 +82,7 @@ enum WindowRanking {
         guard resetsAt < .distantFuture else { return nil }
         let delta = resetsAt.timeIntervalSince(now)
         if delta <= 0 { return "resets now" }
-        let f = DateComponentsFormatter()
-        f.allowedUnits = [.day, .hour, .minute]
-        f.maximumUnitCount = 2
-        f.unitsStyle = .abbreviated
-        // The app's strings are English; pinning the locale keeps "2h 15m" stable
-        // on non-English machines (and makes the unit test deterministic).
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.locale = Locale(identifier: "en_US_POSIX")
-        f.calendar = calendar
-        return f.string(from: delta).map { "\($0) left" }
+        return "\(DurationCopy.compact(delta)) left"
     }
 
 
