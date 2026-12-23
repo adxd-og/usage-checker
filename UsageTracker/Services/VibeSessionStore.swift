@@ -63,6 +63,9 @@ enum VibeSessionStore {
         var size: UInt64
         /// Another inode under the same name is another file.
         var inode: UInt64
+        /// Whether `offset` is inside a line longer than a piece, whose rest is still to be passed
+        /// over (`take`). The one time `offset` is not at the start of a line.
+        var isInsideLongLine = false
     }
 
     /// One read of a session directory.
@@ -73,7 +76,8 @@ enum VibeSessionStore {
         /// By segment file name, one for every segment this read opened. A segment vibe has pruned
         /// since the last read is not among them.
         let cursors: [String: SegmentCursor]
-        /// Journal bytes only: `CURRENT`, `meta.json` and the generations are small and read whole.
+        /// Journal bytes only, each once whatever the pieces: `CURRENT`, `meta.json` and the
+        /// generations are small and read whole.
         let bytesRead: Int
     }
 
@@ -82,6 +86,10 @@ enum VibeSessionStore {
     /// envelope lines 2.5 MB (10 KB on average, 68 KB at most, since each carries the step's
     /// `append_entry`), so only those lines are parsed.
     static let setEnvelopeMarker = Data(#""set_envelope""#.utf8)
+
+    /// The most of a segment held at once, 32 MiB. A segment on this Mac reaches 13 MB, so one
+    /// piece takes it whole; one of gigabytes is read in as many as it needs.
+    static let largestPiece = 32 * 1024 * 1024
 
     // MARK: - A directory
 
@@ -92,7 +100,10 @@ enum VibeSessionStore {
 
     /// Each generation's snapshot, and each journal segment's steps past its cursor in `cursors`
     /// (from the start without one), sorted by moment, a tie keeping the smaller total first.
-    static func read(_ directory: URL, after cursors: [String: SegmentCursor]) -> Reading {
+    /// `pieceSize` is the tests' to make small.
+    static func read(
+        _ directory: URL, after cursors: [String: SegmentCursor], pieceSize: Int = largestPiece
+    ) -> Reading {
         guard let current = try? Data(contentsOf: directory.appendingPathComponent("CURRENT")) else {
             return Reading(contents: .unknownStore(nil), cursors: [:], bytesRead: 0)
         }
@@ -112,7 +123,7 @@ enum VibeSessionStore {
         var bytesRead = 0
         for segment in children(of: directory.appendingPathComponent("journal")) where segment.pathExtension == "jsonl" {
             let name = segment.lastPathComponent
-            guard let tail = Self.tail(of: segment, after: cursors[name]) else { continue }
+            guard let tail = Self.tail(of: segment, after: cursors[name], pieceSize: pieceSize) else { continue }
             all += tail.points
             stopped[name] = tail.cursor
             bytesRead += tail.bytesRead
@@ -124,30 +135,73 @@ enum VibeSessionStore {
     /// One segment from its cursor to its end: from the start when there is no cursor, when the
     /// name now leads to another file, or when the file is shorter than it was. Size and inode are
     /// the opened file's own, so a segment replaced meanwhile cannot lend its size to another. nil
-    /// when it cannot be opened or read; it is then read from the start next time.
+    /// when it is no regular file, or cannot be opened or read; it is then read from the start
+    /// next time.
+    ///
+    /// Read in pieces of `pieceSize` bytes, one held at a time. What follows a piece's last newline
+    /// is read again with the next piece.
     private static func tail(
-        of segment: URL, after cursor: SegmentCursor?
+        of segment: URL, after cursor: SegmentCursor?, pieceSize: Int
     ) -> (points: [Point], cursor: SegmentCursor, bytesRead: Int)? {
-        guard let handle = try? FileHandle(forReadingFrom: segment) else { return nil }
+        guard let (handle, info) = openRegularFile(segment) else { return nil }
         defer { try? handle.close() }
-        var info = stat()
-        guard fstat(handle.fileDescriptor, &info) == 0 else { return nil }
         let inode = UInt64(info.st_ino)
-        var start: UInt64 = 0
+        var reached = SegmentCursor(offset: 0, size: 0, inode: inode)
         if let cursor, cursor.inode == inode, UInt64(max(0, info.st_size)) >= cursor.size {
-            start = cursor.offset
+            reached = cursor
         }
+        let start = reached.offset
+        var points: [Point] = []
+        var isFull = true
         do {
-            try handle.seek(toOffset: start)
-            let data = try handle.readToEnd() ?? Data()
-            let whole = wholeLines(of: data)
-            let cursor = SegmentCursor(
-                offset: start + UInt64(whole.consumed), size: start + UInt64(data.count), inode: inode
-            )
-            return (whole.points, cursor, data.count)
+            while isFull {
+                try autoreleasepool {
+                    try handle.seek(toOffset: reached.offset)
+                    let piece = try handle.read(upToCount: pieceSize) ?? Data()
+                    isFull = piece.count == pieceSize
+                    points += take(piece, isFull: isFull, movingTo: &reached)
+                }
+            }
         } catch {
             return nil
         }
+        return (points, reached, Int(reached.size - start))
+    }
+
+    /// The steps in the whole lines of `piece`, read from `cursor`, which moves to after its last
+    /// newline. A full piece without one is part of a line longer than a piece, which carries no
+    /// step worth reading: the cursor passes over it, and over the rest of that line up to its
+    /// newline when a later piece brings it.
+    private static func take(_ piece: Data, isFull: Bool, movingTo cursor: inout SegmentCursor) -> [Point] {
+        cursor.size = cursor.offset + UInt64(piece.count)
+        var lines = piece
+        if cursor.isInsideLongLine, let newline = piece.firstIndex(of: 0x0A) {
+            lines = piece[(newline + 1)...]
+            cursor.offset += UInt64(piece.count - lines.count)
+            cursor.isInsideLongLine = false
+        }
+        let whole = wholeLines(of: lines)
+        cursor.offset += UInt64(whole.consumed)
+        if isFull, whole.consumed == 0, lines.count == piece.count {
+            cursor.offset = cursor.size
+            cursor.isInsideLongLine = true
+        }
+        return whole.points
+    }
+
+    /// `url` open for reading, and what `fstat` says of it; nil for anything but a regular file or
+    /// a link to one. `O_NONBLOCK`: opening a FIFO would wait for a writer, and the aggregator
+    /// waits for this read.
+    private static func openRegularFile(_ url: URL) -> (handle: FileHandle, info: stat)? {
+        let descriptor = open(url.path, O_RDONLY | O_NONBLOCK | O_CLOEXEC)
+        guard descriptor >= 0 else { return nil }
+        let handle = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
+        var info = stat()
+        guard fstat(descriptor, &info) == 0, info.st_mode & S_IFMT == S_IFREG else {
+            try? handle.close()
+            return nil
+        }
+        return (handle, info)
     }
 
     /// The steps in `data`'s whole lines, and how many bytes those lines take: up to the last
