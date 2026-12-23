@@ -258,8 +258,13 @@ final class AgentSessionStore: ObservableObject {
             // The Mac slept through the reset: Claude Code goes on after an Enter in its terminal.
             transition(&session, to: .needsYou, now: now)
             Self.setTurnEnd(AgentTurnEnd(reason: .limitBack), on: &session, now: now)
-        case .interrupted:
-            break // Known, and still without a state of their own (features 4.5 § F5).
+        case .interrupted, .turnCut:
+            session.hasFinishedATurn = true
+            session.attention = nil
+            transition(&session, to: .idle, now: now)
+            // Only the user's own interrupt is worth a word.
+            let end = event.kind == .interrupted ? AgentTurnEnd(reason: .interrupted) : nil
+            Self.setTurnEnd(end, on: &session, now: now)
         case .unknown:
             break // lastEventAt is already refreshed; the state is left alone.
         case .sessionEnd:

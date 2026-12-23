@@ -67,4 +67,16 @@ final class TurnEndDecoderTests: XCTestCase {
         XCTAssertEqual(try codex("Interrupt").kind, .unknown("Interrupt"))
         XCTAssertEqual(try codex("Stop", #""background_tasks":[{"type":"subagent"}]"#).backgroundTasks, [:])
     }
+
+    /// The sources and reasons of the hook page (§ Interrupt input).
+    func testOnlyTheUsersInterruptIsInterrupted() throws {
+        for reason in ["stop", "permission_denied", "other"] {
+            XCTAssertEqual(try decode(DocumentedTurn.interrupt(source: "user", reason: reason)).kind, .interrupted, reason)
+        }
+        XCTAssertEqual(try decode(DocumentedTurn.interrupt(source: "user", reason: "rewind")).kind, .turnCut)
+        for source in ["session", "system", "a word of a later version"] {
+            XCTAssertEqual(try decode(DocumentedTurn.interrupt(source: source)).kind, .turnCut, source)
+        }
+        XCTAssertEqual(try decode(AgentFixture.claude("Interrupt")).kind, .interrupted, "no source is the user's")
+    }
 }

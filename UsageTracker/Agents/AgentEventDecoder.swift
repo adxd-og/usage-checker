@@ -88,7 +88,10 @@ enum AgentEventDecoder {
             case let other: kind = .unknown("Notification:\(other ?? "")")
             }
         case "StopFailure": kind = .turnFailed
-        case "Interrupt": kind = .interrupted
+        case "Interrupt":
+            kind = TurnEndRules.isUsersInterrupt(
+                source: payload["source"] as? String, reason: payload["reason"] as? String
+            ) ? .interrupted : .turnCut
         case "Stop": kind = .stop
         case "SessionEnd": kind = .sessionEnd
         default: kind = .unknown(name)

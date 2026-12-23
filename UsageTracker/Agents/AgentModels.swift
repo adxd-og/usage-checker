@@ -71,6 +71,9 @@ struct AgentEvent: Equatable, Sendable {
         case codexTurnComplete
         /// The turn stopped on an API error (`StopFailure`), or the user interrupted it.
         case turnFailed, interrupted
+        /// Something else stopped it: Claude in another session, a hook or a permission check, or a
+        /// rewind (`TurnEndRules.isUsersInterrupt`).
+        case turnCut
         /// Claude Code went on after a usage limit had reset; or the limit reset while the Mac slept
         /// and it waits for Enter.
         case limitResumed, limitBack

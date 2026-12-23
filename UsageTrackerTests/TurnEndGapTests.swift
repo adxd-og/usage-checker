@@ -41,7 +41,6 @@ final class TurnEndGapTests: XCTestCase {
     }
 
     func testAnInterruptedTurnDoesNotStayWorking() throws {
-        XCTExpectFailure("Interrupt is an unknown event")
         let store = makeStore()
         try send(CapturedTurn.prompt, at: 1, to: store)
         try send(DocumentedTurn.interrupt(), at: 5, to: store)

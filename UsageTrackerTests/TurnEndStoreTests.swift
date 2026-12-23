@@ -225,4 +225,42 @@ final class TurnEndStoreTests: XCTestCase {
         XCTAssertEqual(try row(limited).state, .idle)
         XCTAssertEqual(try row(limited).turnEnd?.reason, .limit)
     }
+
+    // MARK: Interrupted
+
+    func testAnInterruptedTurnIsIdleSaysSoAndSendsNoBanner() throws {
+        let store = makeStore()
+        var told = 0
+        store.onNeedsYou = { _ in told += 1 }
+        store.onDone = { _ in told += 1 }
+        send(.promptSubmitted, at: 1, to: store)
+        send(.toolStarted, at: 2, tool: "Bash", to: store)
+        send(.interrupted, at: 5, to: store)
+        XCTAssertEqual(try row(store).state, .idle)
+        XCTAssertEqual(try row(store).turnEnd, AgentTurnEnd(reason: .interrupted))
+        XCTAssertEqual(told, 0)
+    }
+
+    func testAnInterruptClearsAnOpenQuestion() throws {
+        let store = makeStore()
+        send(.promptSubmitted, at: 1, to: store)
+        send(.toolStarted, at: 2, tool: "AskUserQuestion", attention: .question(count: 1, multiSelect: false), to: store)
+        XCTAssertEqual(try row(store).state, .needsYou)
+        send(.interrupted, at: 5, to: store)
+        XCTAssertEqual(try row(store).state, .idle)
+        XCTAssertNil(try row(store).attention)
+    }
+
+    func testATurnThatSomethingElseCutIsIdleWithoutTheWord() throws {
+        let store = makeStore()
+        var told = 0
+        store.onNeedsYou = { _ in told += 1 }
+        store.onDone = { _ in told += 1 }
+        send(.promptSubmitted, at: 1, to: store)
+        send(.toolStarted, at: 2, tool: "Bash", to: store)
+        send(.turnCut, at: 5, to: store)
+        XCTAssertEqual(try row(store).state, .idle)
+        XCTAssertNil(try row(store).turnEnd)
+        XCTAssertEqual(told, 0)
+    }
 }

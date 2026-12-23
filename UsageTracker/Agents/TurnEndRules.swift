@@ -33,6 +33,13 @@ enum TurnEndRules {
         return raw
     }
 
+    /// Whether an `Interrupt` is the user's own, by its `source` and `reason`. Claude Code writes
+    /// `user` also when nobody said who asked, so a missing one is the user's too. A rewind takes the
+    /// turn back: there is nothing left to have been interrupted.
+    static func isUsersInterrupt(source: String?, reason: String?) -> Bool {
+        (source ?? "user") == "user" && reason != "rewind"
+    }
+
     /// Hooks are async: a tool event the helper stamped before the event that ended the turn can
     /// still arrive after it.
     static func isLate(eventAt: Date, endedAt: Date?) -> Bool {
