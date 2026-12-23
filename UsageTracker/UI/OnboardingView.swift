@@ -48,6 +48,7 @@ struct OnboardingView: View {
     }
 
     private let totalPages = OnboardingPage.allCases.count
+    private var currentPage: OnboardingPage { OnboardingPage(rawValue: page) ?? .ready }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -71,17 +72,17 @@ struct OnboardingView: View {
             Divider()
 
             HStack {
-                if page > 0 {
+                if OnboardingRules.showsBack(page: currentPage) {
                     Button("Back") {
                         withAnimation { page -= 1 }
                     }
                     .glassButtonStyle()
-                } else {
-                    Button("Skip") {
-                        onFinish()
-                    }
-                    .glassButtonStyle()
-                    .foregroundStyle(.secondary)
+                }
+                if OnboardingRules.showsSkip(page: currentPage) {
+                    Button("Skip", action: onFinish)
+                        .keyboardShortcut(OnboardingRules.skipShortcut)
+                        .glassButtonStyle()
+                        .foregroundStyle(.secondary)
                 }
 
                 Spacer()
@@ -90,14 +91,12 @@ struct OnboardingView: View {
                     Button("Continue") {
                         withAnimation { page += 1 }
                     }
-                    .keyboardShortcut(.return)
+                    .keyboardShortcut(OnboardingRules.forwardShortcut)
                     .glassProminentButtonStyle()
                 } else {
-                    Button("Start tracking") {
-                        onFinish()
-                    }
-                    .keyboardShortcut(.return)
-                    .glassProminentButtonStyle()
+                    Button("Start tracking", action: onFinish)
+                        .keyboardShortcut(OnboardingRules.forwardShortcut)
+                        .glassProminentButtonStyle()
                 }
             }
             .padding(.horizontal, 24)
