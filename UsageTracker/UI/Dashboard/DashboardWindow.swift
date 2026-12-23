@@ -85,6 +85,9 @@ struct DashboardWindow: View {
         // The traffic lights inside the sidebar panel, as the mockups draw them; the
         // hidden title bar alone leaves them straddling its top edge.
         .background(WindowButtonsPlacement())
+        // A double-click on the top strip zooms the window, as on any title bar: the
+        // hidden one leaves the strip to the content, which only moves the window.
+        .background(TitleBarDoubleClick())
         .background { tabShortcuts }
         // The poll path no longer pushes the full history into DashboardState —
         // while the window is on screen, each snapshot triggers the reload here.
