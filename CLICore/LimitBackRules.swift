@@ -18,14 +18,19 @@ enum LimitBackRules {
 
     /// nil when no window stands at 100% with a reset to come.
     static func back(_ windows: [Window], now: Date) -> Date? {
-        let full = windows.filter { !$0.isBonusPool && $0.percent >= 100 }
-        for kinds in tiers {
-            let resets = full.filter { kinds.contains($0.kind ?? "other") }
-                .compactMap(\.resetsAt)
-                .filter { $0 > now && $0 < Date.distantFuture.addingTimeInterval(-1) }
-            if let latest = resets.max() { return toTheMinute(latest) }
-        }
-        return nil
+        let full = windows.compactMap { standing($0, now: now) }
+        guard let first = full.map({ $0.tier }).min() else { return nil }
+        return full.filter { $0.tier == first }.map { $0.back }.max()
+    }
+
+    /// Where a window that stands at 100% with a reset to come is in that order, and when it is
+    /// back; nil for any other.
+    static func standing(_ window: Window, now: Date) -> (tier: Int, back: Date)? {
+        guard !window.isBonusPool, window.percent >= 100,
+              let reset = window.resetsAt, reset > now, reset < Date.distantFuture.addingTimeInterval(-1),
+              let tier = tiers.firstIndex(where: { $0.contains(window.kind ?? "other") })
+        else { return nil }
+        return (tier, toTheMinute(reset))
     }
 
     /// Claude's reset time moves by a fraction of a second between polls.

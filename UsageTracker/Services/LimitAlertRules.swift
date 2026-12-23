@@ -1,0 +1,211 @@
+import Foundation
+
+/// The switches of Settings › Notifications that govern the limit alerts.
+struct LimitAlertSettings: Equatable, Sendable {
+    /// "Notify when limits get close".
+    var limits = false
+    /// "Tell me when a limit is about to reset or is back".
+    var reset = false
+
+    /// Whether the timing alerts are offered: only to someone who wants to hear of limits at all.
+    /// The page shows their section by it, the notifier sends by it.
+    var offersTiming: Bool { limits }
+    var isBack: Bool { offersTiming && reset }
+}
+
+/// A limit alert to send now, and the window it is about.
+struct LimitAlert: Equatable, Sendable {
+    enum Kind: Equatable, Sendable {
+        /// The window ran out and can be used again.
+        case isBack
+    }
+
+    /// A limit of the provider that is still used up, and when it is back.
+    struct Standing: Equatable, Sendable {
+        let label: String
+        let back: Date
+    }
+
+    let kind: Kind
+    /// The provider's name.
+    let service: String
+    /// The window it is about; the first of them where several came back.
+    let window: UsageBucket
+    /// The other windows of the provider that came back in the same poll.
+    var others: [UsageBucket] = []
+    /// What is still at its limit, in the order a row's "back 14:00" asks (`LimitBackRules`).
+    var standing: [Standing] = []
+}
+
+/// A window that stood at its limit, kept until its return was told. The dates are seconds since
+/// 1970, as the preferences keep them.
+struct UsedUpMark: Equatable, Sendable {
+    /// When the window was to reset; nil when no reading at the limit has named a time.
+    var resetsAt: TimeInterval?
+    /// The date of the reading that had it at its limit.
+    var seenAt: TimeInterval
+    /// The date of the first reading below the limit since, while the reset is still ahead.
+    var belowAt: TimeInterval?
+    /// Set while a return waits to be told: the whole percent shown when the window came back.
+    var waitsWith: Double?
+    /// The next reset the readings have named while the return waits.
+    var nextResetsAt: TimeInterval?
+
+    /// How long after its reset a return is still news.
+    static let memory: TimeInterval = 8 * 24 * 3600
+    /// How long a fall ahead of the reset has to stand before it is believed: Codex can answer 0%
+    /// for a window that is still full. The counterpart of `ProviderWatch.settle`.
+    static let fallStands: TimeInterval = 5 * 60
+
+    /// The mark after one more reading at the limit. It stays as it is while the reading says the
+    /// same, so the preferences are not written at every poll.
+    static func seen(_ old: UsedUpMark?, resetsAt: Date, readAt: Date) -> UsedUpMark {
+        let reset: TimeInterval? = resetsAt < .distantFuture ? resetsAt.timeIntervalSince1970 : nil
+        if let old, old.belowAt == nil, old.waitsWith == nil {
+            guard let reset else { return old }
+            if let known = old.resetsAt, abs(known - reset) < FiredAlerts.windowMatchTolerance { return old }
+        }
+        return UsedUpMark(resetsAt: reset ?? old?.resetsAt, seenAt: readAt.timeIntervalSince1970)
+    }
+
+    /// Whether a reading below the limit means that the window is back. One taken after the reset
+    /// is enough; ahead of it, or with no reset known, one `fallStands` newer than the first has to
+    /// agree.
+    mutating func isBack(readAt: Date, now: Date) -> Bool {
+        let read = readAt.timeIntervalSince1970, clock = now.timeIntervalSince1970
+        // A stored date the clock has not reached was written by a clock that ran ahead: any reading
+        // is newer than that one.
+        guard read > seenAt || clock < seenAt else { return false }
+        if let resetsAt, read >= resetsAt { return true }
+        guard let first = belowAt, first <= clock else {
+            belowAt = read
+            return false
+        }
+        return read - first >= Self.fallStands
+    }
+
+    /// Whether a return that waited is still news: nobody has used the window since, and it has not
+    /// reset once more.
+    func isStillNews(percent: Int, now: Date) -> Bool {
+        Double(percent) <= waitsWith ?? 0 && now.timeIntervalSince1970 < nextResetsAt ?? .infinity
+    }
+
+    /// Notes the window's next reset once a reading names one, where it is not the one known.
+    mutating func noteNextReset(_ resetsAt: Date, now: Date) {
+        guard resetsAt > now, resetsAt < .distantFuture else { return }
+        let reset = resetsAt.timeIntervalSince1970
+        if let known = nextResetsAt, abs(known - reset) < FiredAlerts.windowMatchTolerance { return }
+        nextResetsAt = reset
+    }
+
+    func isForgotten(now: Date) -> Bool {
+        now.timeIntervalSince1970 > max(resetsAt ?? seenAt, seenAt) + Self.memory
+    }
+}
+
+extension LimitBackRules.Window {
+    /// A window of the app's own snapshot, as the rule asks for it.
+    init(_ window: UsageBucket) {
+        self.init(
+            percent: window.utilization, resetsAt: window.resetsAt, kind: window.kind.rawValue,
+            isBonusPool: window.isBonusPool
+        )
+    }
+}
+
+/// The limit alerts a session window's last half hour cannot give (spec 2026-12-23 features 4.5
+/// § F6). Pure: the stored marks and one poll's services go in, the alerts to send and the marks to
+/// keep come out.
+enum LimitAlertRules {
+    /// A window that ran out is back below this, by the whole percent shown: the margin the
+    /// warnings are armed again with.
+    static let backBelow = 100 - UsageNotifier.rearmMargin
+
+    /// One poll. Without a network it reads nothing new, so nothing is sent and nothing cleared.
+    static func take(
+        _ services: [ServiceSnapshot], fired: FiredAlerts, now: Date, isOnline: Bool, inQuiet: Bool,
+        canDeliver: Bool, settings: LimitAlertSettings
+    ) -> (alerts: [LimitAlert], fired: FiredAlerts) {
+        guard isOnline else { return ([], fired) }
+        var next = fired
+        let alerts = timing(services, fired: &next, now: now, canSpeak: canDeliver && !inQuiet, wanted: settings)
+        return (alerts, next)
+    }
+
+    /// `canSpeak` is false in quiet hours and while macOS would not show a banner: an alert then
+    /// waits, and is sent later if it is still true. A window nobody can speak for now fires nothing
+    /// and clears nothing.
+    private static func timing(
+        _ services: [ServiceSnapshot], fired next: inout FiredAlerts, now: Date, canSpeak: Bool,
+        wanted: LimitAlertSettings
+    ) -> [LimitAlert] {
+        var alerts: [LimitAlert] = []
+        next.usedUp = next.usedUp.filter { !$0.value.isForgotten(now: now) }
+
+        for service in services {
+            guard let current = UsageNotifier.alertable(service, now: now) else { continue }
+            // The pay-as-you-go budget is a sum the user set: it neither runs out nor comes back.
+            let windows = UsageNotifier.watchableBuckets(for: current)
+                .filter { $0.id != AppState.payAsYouGoBudgetBucketID }
+            let back = returned(
+                windows, of: current, marks: &next.usedUp, now: now, canSpeak: canSpeak, isWanted: wanted.isBack
+            )
+            if let window = back.first {
+                alerts.append(LimitAlert(
+                    kind: .isBack, service: service.displayName, window: window, others: Array(back.dropFirst()),
+                    standing: standing(of: service, now: now)
+                ))
+            }
+        }
+        return alerts
+    }
+
+    /// The windows to call back now, in the provider's order. A window at its limit is marked
+    /// whatever may be said: that it ran out is a fact.
+    private static func returned(
+        _ windows: [UsageBucket], of service: ServiceSnapshot, marks: inout [String: UsedUpMark],
+        now: Date, canSpeak: Bool, isWanted: Bool
+    ) -> [UsageBucket] {
+        var back: [UsageBucket] = []
+        for window in windows {
+            let key = "\(service.id):\(window.id)"
+            let readAt = window.asOf ?? service.fetchedAt
+            if LimitStatusCopy.isUsedUp(window) {
+                marks[key] = UsedUpMark.seen(marks[key], resetsAt: window.resetsAt, readAt: readAt)
+                continue
+            }
+            guard var mark = marks[key] else { continue }
+            let percent = PercentDisplay.whole(window.clampedPercent) ?? 0
+            if mark.waitsWith == nil {
+                guard percent < backBelow else { continue }
+                let isBack = mark.isBack(readAt: readAt, now: now)
+                marks[key] = mark
+                guard isBack else { continue }
+                mark.waitsWith = Double(percent)
+            }
+            // Told, switched off, or used since: each settles the mark. Switching on later must not
+            // announce an old return.
+            marks[key] = nil
+            guard isWanted, mark.isStillNews(percent: percent, now: now) else { continue }
+            if canSpeak {
+                back.append(window)
+            } else {
+                mark.noteNextReset(window.resetsAt, now: now)
+                marks[key] = mark
+            }
+        }
+        return back
+    }
+
+    /// What is still at its limit, last-known windows included: the set and the order of a row's
+    /// "back 14:00", so a row and a banner cannot disagree.
+    private static func standing(of service: ServiceSnapshot, now: Date) -> [LimitAlert.Standing] {
+        let out: [(label: String, tier: Int, back: Date)] = service.buckets.compactMap { window in
+            LimitBackRules.standing(LimitBackRules.Window(window), now: now)
+                .map { (label: window.label, tier: $0.tier, back: $0.back) }
+        }
+        return out
+            .sorted { $0.tier == $1.tier ? $0.back > $1.back : $0.tier < $1.tier }
+            .map { LimitAlert.Standing(label: $0.label, back: $0.back) }
+    }
+}

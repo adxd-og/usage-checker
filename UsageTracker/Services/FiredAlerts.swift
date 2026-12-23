@@ -9,6 +9,9 @@ struct FiredAlerts: Equatable, Sendable {
     /// The window each time-based alert last fired for, by its reset time: a poll does not repeat
     /// the nudge, a new window can nudge again.
     var windows: [String: Double] = [:]
+    /// The windows that stood at their limit and have not been told to be back, by
+    /// "provider:window" (`LimitAlertRules`).
+    var usedUp: [String: UsedUpMark] = [:]
 
     /// Two reset times this close are the same window. The stamp is a double that round-trips
     /// through the preferences plist and comes from a server field that nothing stops from moving
