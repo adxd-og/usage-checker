@@ -60,7 +60,7 @@ extension OMAgentsPill {
                 return Appearance(
                     dot: OMAgentColor.needsYou,
                     textColor: OMAgentColor.needsYou,
-                    text: "\(needsYou) needs you",
+                    text: NeedsYouCopy.count(needsYou),
                     accessibilityLabel: label
                 )
             }
@@ -85,7 +85,7 @@ extension OMAgentsPill {
         static func accessibilityText(needsYou: Int, total: Int) -> String {
             let sessions = total == 1 ? "1 agent session" : "\(total) agent sessions"
             guard needsYou > 0 else { return sessions }
-            return "\(sessions), \(needsYou) \(needsYou == 1 ? "needs" : "need") you"
+            return "\(sessions), \(NeedsYouCopy.count(needsYou))"
         }
     }
 }

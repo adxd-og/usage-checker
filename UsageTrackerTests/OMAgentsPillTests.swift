@@ -38,7 +38,7 @@ final class OMAgentsPillAppearanceTests: XCTestCase {
 
     func testTheWaitingCountIsSpelledOutForEveryCount() {
         // Mockup option B: the amber state always says what it wants from you.
-        XCTAssertEqual(make(needsYou: 3, working: 0, total: 3)?.text, "3 needs you")
+        XCTAssertEqual(make(needsYou: 3, working: 0, total: 3)?.text, "3 need you")
     }
 
     func testTheAccessibilityLabelNamesTotalAndWaitingSessions() {

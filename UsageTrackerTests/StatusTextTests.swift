@@ -192,7 +192,7 @@ final class StatusTextTests: XCTestCase {
     func testTheAgentsLineDropsWhicheverHalfIsZero() {
         XCTAssertEqual(StatusText.agentsLine(.init(needsYou: 1, working: 2, sessions: [])), "Agents: 1 needs you, 2 working")
         XCTAssertEqual(StatusText.agentsLine(.init(needsYou: 0, working: 3, sessions: [])), "Agents: 3 working")
-        XCTAssertEqual(StatusText.agentsLine(.init(needsYou: 2, working: 0, sessions: [])), "Agents: 2 needs you")
+        XCTAssertEqual(StatusText.agentsLine(.init(needsYou: 2, working: 0, sessions: [])), "Agents: 2 need you")
         XCTAssertNil(StatusText.agentsLine(.none), "nothing running is not worth a line")
     }
 
