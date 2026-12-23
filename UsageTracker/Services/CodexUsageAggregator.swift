@@ -856,6 +856,22 @@ actor CodexUsageAggregator: CostLogAggregating {
         names[sessionID] ?? firstPrompts[sessionID]?.text
     }
 
+    /// The names of the index, by thread id, which is the `session_id` Codex's hooks send. Not the
+    /// first prompts, as in `JSONLAggregator.chatNames()`, nor a name that is one.
+    func chatNames() -> [String: ChatName] {
+        names
+            .filter { chat, name in !Self.opensThePrompt(name, prompt: firstPrompts[chat]?.text) }
+            .mapValues { ChatName(generated: $0) }
+    }
+
+    /// Codex names a thread by its first words until it has a better name: that is the user's text,
+    /// whole or cut and marked. A prompt that was not read refuses nothing.
+    nonisolated static func opensThePrompt(_ name: String, prompt: String?) -> Bool {
+        guard let prompt else { return false }
+        let mark = ["…", "..."].first(where: name.hasSuffix) ?? ""
+        return TerminalString.clean(prompt).hasPrefix(name.dropLast(mark.count))
+    }
+
     private func ingest(_ turns: [Turn]) {
         let recentCutoff = Date().addingTimeInterval(-recentWindow)
         for turn in turns {

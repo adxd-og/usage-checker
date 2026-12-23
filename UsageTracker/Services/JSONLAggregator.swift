@@ -1268,6 +1268,15 @@ actor JSONLAggregator: CostLogAggregating {
         customTitles[chat] ?? titles[chat] ?? firstPrompts[chat]
     }
 
+    /// The names the log gives its chats, by session id, which is the id Claude Code's hooks send.
+    /// Not the first prompts: a live row and `status.json` say these (spec 2026-12-23 features 4.5
+    /// § F4).
+    func chatNames() -> [String: ChatName] {
+        var names = titles.mapValues { ChatName(generated: $0) }
+        for (chat, title) in customTitles { names[chat, default: ChatName()].custom = title }
+        return names
+    }
+
     // MARK: - Day tiers
 
     /// The zone moved: `calendar` bins every day from now on. The bin cache forgets its
