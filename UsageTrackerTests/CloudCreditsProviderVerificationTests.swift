@@ -103,7 +103,7 @@ final class CloudCreditsProviderVerificationTests: XCTestCase {
         // Never leads, whatever its percent.
         let service = Fixture.snapshot(buckets: all)
         XCTAssertEqual(service.headlinePercent, 69, accuracy: 1e-9)
-        XCTAssertNotNil(PopoverView.creditRowValue(pool, locale: Locale(identifier: "en_US")))
+        XCTAssertNotNil(PopoverView.creditRowValue(pool))
     }
 
     func testAFundedPoolWithNoUsedDollarsKeyAtAllIsACreditPoolToo() throws {

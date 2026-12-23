@@ -214,7 +214,7 @@ final class StatusBarController: NSObject {
                 // says what the Claude tab's row says, "$231 / $250", in either mode.
                 if let credit = b.credit {
                     let dollars = CreditCopy.value(
-                        usedDollars: credit.usedDollars, limitDollars: credit.limitDollars, locale: locale
+                        usedDollars: credit.usedDollars, limitDollars: credit.limitDollars
                     )
                     lines.append("  \(b.label): \(dollars)")
                     continue

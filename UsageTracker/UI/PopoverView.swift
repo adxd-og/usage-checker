@@ -292,11 +292,11 @@ struct PopoverView: View {
         "\(MoneyCopy.cents(extra.usedCredits)) / \(MoneyCopy.whole(extra.monthlyLimit))"
     }
 
-    /// A credit row's value: `"$231 / $250"`, used over limit in whole dollars, the
-    /// extra-usage row's currency style. nil for a bucket that is not a credit pool.
-    nonisolated static func creditRowValue(_ bucket: UsageBucket, locale: Locale = .current) -> String? {
+    /// A credit row's value: `"$231 / $250"`, used over limit in whole dollars. nil for a
+    /// bucket that is not a credit pool.
+    nonisolated static func creditRowValue(_ bucket: UsageBucket) -> String? {
         guard let credit = bucket.credit else { return nil }
-        return CreditCopy.value(usedDollars: credit.usedDollars, limitDollars: credit.limitDollars, locale: locale)
+        return CreditCopy.value(usedDollars: credit.usedDollars, limitDollars: credit.limitDollars)
     }
 
     /// A credit row's tooltip: `"Expires 5 Nov, 7:59"`. A pool's reset is when its

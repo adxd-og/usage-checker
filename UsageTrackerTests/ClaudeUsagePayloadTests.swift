@@ -256,7 +256,7 @@ final class ClaudeUsagePayloadTests: XCTestCase {
         let pool = try XCTUnwrap(buckets.first)
         XCTAssertEqual(pool.utilization, 40)
         XCTAssertEqual(pool.credit, CreditPool(usedDollars: 100, limitDollars: 250))
-        XCTAssertEqual(PopoverView.creditRowValue(pool, locale: Locale(identifier: "en_US")), "$100 / $250")
+        XCTAssertEqual(PopoverView.creditRowValue(pool), "$100 / $250")
     }
 
     func testAFundedPoolNeverBecomesAWeeklyLimitWhateverItsKeyLooksLike() throws {
