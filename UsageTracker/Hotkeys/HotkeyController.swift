@@ -80,6 +80,17 @@ final class HotkeyController {
         island.sink { [weak self] in self?.islandSwitched($0) }.store(in: &observers)
     }
 
+    /// Answers through the broker, and returns the line it left for the request's row: what became of
+    /// it, whatever the key asked for. nil when that line is about another request, or there is none.
+    static func answer(
+        _ request: PendingPermission, _ decision: PermissionDecision,
+        broker: PermissionBroker, traces: AgentRowTraces
+    ) -> AgentRowTrace? {
+        broker.answer(id: request.id, decision)
+        let trace = traces.bySession[request.sessionID]
+        return trace?.request?.id == request.id ? trace : nil
+    }
+
     // MARK: - Edges
 
     private func pendingChanged(_ requests: [PendingPermission]) {
