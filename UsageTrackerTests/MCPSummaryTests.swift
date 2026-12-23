@@ -162,6 +162,21 @@ final class MCPSummaryTests: XCTestCase {
         XCTAssertEqual(text, "1 session needs a decision from you and 2 are working. Usage tracker — needs you: Remove build artifacts. Orion — working. Numbers as of 11:20.")
     }
 
+    func testANamedSessionIsCalledByItsProjectAndThenItsName() {
+        let text = MCPSummary.agents(
+            snapshot: snapshot([], agents: StatusSnapshot.Agents(
+                needsYou: 1, working: 1,
+                sessions: [
+                    StatusSnapshot.Session(id: "claude:a", project: "Usage tracker", state: "needsYou", activity: "Remove build artifacts", title: "auth refactor"),
+                    StatusSnapshot.Session(id: "claude:b", project: "Orion", state: "working", activity: nil),
+                ]
+            )),
+            now: now, calendar: calendar, locale: locale
+        )
+
+        XCTAssertEqual(text, "1 session needs a decision from you and 1 is working. Usage tracker · auth refactor — needs you: Remove build artifacts. Orion — working. Numbers as of 11:20.")
+    }
+
     func testAQuietMachineSaysNothingIsRunning() {
         let text = MCPSummary.agents(snapshot: snapshot([]), now: now, calendar: calendar, locale: locale)
         XCTAssertEqual(text, "No agent session is running. Numbers as of 11:20.")

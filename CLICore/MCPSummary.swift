@@ -179,7 +179,8 @@ enum MCPSummary {
         var sentences = [countPhrase(needsYou: agents.needsYou, working: agents.working)]
         for session in agents.sessions {
             let what = session.activity.map { ": \($0)" } ?? ""
-            sentences.append("\(session.project) — \(stateWord(session.state))\(what).")
+            let who = SessionCopy.liveLabel(project: session.project, name: session.title)
+            sentences.append("\(who) — \(stateWord(session.state))\(what).")
         }
         sentences.append(stampText)
         return sentences.joined(separator: " ")

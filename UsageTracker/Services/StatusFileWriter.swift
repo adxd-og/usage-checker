@@ -54,7 +54,8 @@ actor StatusFileWriter {
                     id: session.id,
                     project: session.projectName,
                     state: session.state.rawValue,
-                    activity: session.activity
+                    activity: session.activity,
+                    title: session.name
                 )
             }
         }
