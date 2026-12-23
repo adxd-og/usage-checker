@@ -549,6 +549,12 @@ keep their tokens.
   30 s, every 5 s while the island or the Agents tab is open, never while no
   session has a terminal. Two totals per session come out of it; no process
   names or command lines are read for it
+- On each poll, for Claude Code sessions active in the last 30 minutes, reads
+  Claude Code's own list of its running processes in `~/.claude/sessions`: from
+  each `<process id>.json` it takes only the session id, the process id and
+  when the process started, to find the terminal of a session Brioche has had
+  no hook event from yet, as after a restart. The key files in the same folder
+  are never opened
 - Keep awake's helper, `omelette-keepawake`, runs as root under launchd once
   you approve it in Login Items. It answers only Brioche signed by the same
   developer team, runs nothing but `/usr/bin/pmset`, reads the lid, the power
