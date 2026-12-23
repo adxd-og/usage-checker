@@ -201,7 +201,8 @@ The island doubles as a control panel for the Claude Code and Codex
 sessions you already have running.
 
 - **Live sessions**: every session, grouped *Needs you / Working / Done /
-  Idle*, with the project and what it's doing
+  Idle*, with the project and what it's doing. The longest wait is on top, and
+  no row moves up or shrinks while the pointer is over the list
 - **CPU and memory per session**: what each session running in a terminal
   costs the Mac, its tools' builds and tests included. The island adds
   "212% · 3.4 GB" to a row from 50% of one core or 4 GB up, but not to a row that
@@ -212,9 +213,14 @@ sessions you already have running.
   (`AskUserQuestion`), or a plan waiting for approval. Each shows the real
   text (the question's options, the plan's opening lines), one click away
 - **Allow / Deny** from the notification and from the session's row, when
-  its terminal isn't in front. Held for two minutes, then released
-  untouched to the terminal if you don't answer; when the terminal is
-  already in front, the CLI just asks there
+  its terminal isn't in front. The row shows the first three lines of what
+  will run, with the agent's own description in quotes, and says when a
+  command runs outside the sandbox or in the background. Held for two minutes,
+  with the time left beside the buttons, then released untouched to the
+  terminal if you don't answer; when the terminal is already in front, the CLI
+  just asks there. Right after a request appears or the list moves, the two
+  buttons wait half a second, so a click can't land on a request you haven't
+  read
 - **Hooks for both CLIs**: eight Claude Code hooks in
   `~/.claude/settings.json`, seven Codex hooks in `~/.codex/hooks.json`,
   installed with one click (to see the exact text first, right-click the row in
@@ -227,7 +233,10 @@ sessions you already have running.
   workspace and surface over its own socket once you let it
   ([Requirements](#requirements)), and only comes to the front until then;
   Ghostty, Warp, kitty, Alacritty, WezTerm, VS Code, VS Code Insiders, Cursor
-  and Windsurf all come to the front
+  and Windsurf all come to the front. When the terminal is gone or isn't known,
+  the project folder opens in Finder and the row says so. When cmux comes
+  forward without selecting the tab, the row says it once, and its tooltip after
+  that
 
 Finished chats live in the dashboard's [History tab](#dashboard); the
 Agents tab shows the same live rows full width.
@@ -574,9 +583,10 @@ keep their tokens.
 
   A banner, filed with macOS under the session's or the request's id, shows the
   project's name and the activity line. One that asks for permission also names
-  the tool and adds the first line of what is behind it (the command, a file's
-  full path, an MCP call's arguments); one about a question or a plan adds the
-  options or the opening lines. That text is at most 200 characters, and macOS
+  the tool and adds what is behind it: a command's lines, or the first of them
+  under the agent's description, a file's full path, an MCP call's arguments.
+  One about a question or a plan adds the options or the opening lines. That
+  text is cut at about 200 characters, and macOS
   keeps it as it keeps any delivered notification. When a permission request is
   held, the system log gets the first eight characters of the session's id.
   From a hook event Brioche never writes the prompt itself or the contents a
