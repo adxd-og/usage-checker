@@ -137,9 +137,10 @@ enum AgentRowText {
 
     /// Whether the row offers the chevron that expands the full text. A detail that
     /// only repeats the summary is already nil by the time it gets here
-    /// (`AgentToolSummary`), so this is the blank check and nothing more.
+    /// (`AgentToolSummary`), so this is the blank check and nothing more: a detail of spaces, tabs
+    /// and line feeds has nothing to open, and one of any other character has.
     static func detailIsExpandable(_ activityDetail: String?) -> Bool {
-        !(activityDetail?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "").isEmpty
+        !AgentToolSummary.trimmedDetail(activityDetail).isEmpty
     }
 
     static let allowTitle = "Allow"

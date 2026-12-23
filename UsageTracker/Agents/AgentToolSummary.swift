@@ -297,7 +297,7 @@ enum AgentToolSummary {
             .map { titleLine(String($0)) }
             .first(where: { !$0.isEmpty }) ?? ""
         let headline = title.isEmpty ? "Plan ready for review" : "Plan ready for review: \(title)"
-        let hasText = !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        let hasText = !trimmedDetail(text).isEmpty
         return ToolSummary(
             headline: cap(headline, maxHeadlineLength),
             detail: hasText ? cap(text, maxDetailLength) : nil,
@@ -352,10 +352,12 @@ enum AgentToolSummary {
     static let excerptLines = 3
 
     /// `text` as a person can check it before pressing Allow: a scalar that would not be drawn, or
-    /// would draw the line in another order, is written out as "\u{1B}". The joiners, the variation
-    /// selectors and every space but U+0020 are written out only on a line that draws nothing; on
-    /// any other they stay (`isHidden`). LF breaks a line; tabs and U+0020 stay. A CR is written
-    /// out, before an LF too: a shell takes it as the last character of its line.
+    /// would draw the line in another order, is written out as "\u{1B}" (`isHidden`). LF breaks a
+    /// line; tabs and U+0020 stay. A CR is written out, before an LF too: a shell takes it as the
+    /// last character of its line. Any other space stays between two characters of its line that
+    /// have ink, where it reads as a gap, and is written out before the first of them and after
+    /// the last, where nothing would show it. The joiners and the variation selectors are written
+    /// out only on a line with no ink but the cut's mark.
     static func legible(_ text: String) -> String {
         text.unicodeScalars
             .split(separator: "\n", omittingEmptySubsequences: false)
@@ -364,10 +366,15 @@ enum AgentToolSummary {
     }
 
     private static func legibleLine(_ line: Substring.UnicodeScalarView) -> String {
-        let isSeen = drawsSomething(line)
+        let first = line.firstIndex(where: hasInk), last = line.lastIndex(where: hasInk)
+        // The cut's mark is ink, and nothing for a joiner to shape.
+        let hasNothingToShape = !line.contains { hasInk($0) && $0 != cutMark }
         var out = String.UnicodeScalarView()
-        for scalar in line {
-            if isHidden(scalar) || (!isSeen && !isSpaceOrTab(scalar) && scalar != cutMark) {
+        for index in line.indices {
+            let scalar = line[index]
+            let isInside = first.map { $0 < index } == true && last.map { index < $0 } == true
+            let isEdgeSpace = scalar.properties.isWhitespace && !isSpaceOrTab(scalar) && !isInside
+            if isHidden(scalar) || isEdgeSpace || (hasNothingToShape && shapesItsNeighbours(scalar)) {
                 out.append(contentsOf: "\\u{\(String(scalar.value, radix: 16, uppercase: true))}".unicodeScalars)
             } else {
                 out.append(scalar)
@@ -419,10 +426,10 @@ enum AgentToolSummary {
         TerminalString.joiners.contains(scalar.value) || scalar.properties.isVariationSelector
     }
 
-    /// Whether anything of a line is drawn as it is. A line of spaces and scalars that draw nothing
-    /// has no ink, and nothing on it for a joiner to shape. The cut's mark is not the line's ink.
-    private static func drawsSomething(_ line: Substring.UnicodeScalarView) -> Bool {
-        line.contains { !$0.properties.isWhitespace && !drawsNothing($0) && $0 != cutMark }
+    /// Whether a scalar is drawn as it is, with ink of its own: no space, and none of
+    /// `drawsNothing`. The cut's mark has it, so a space before the mark is inside its line.
+    private static func hasInk(_ scalar: Unicode.Scalar) -> Bool {
+        !scalar.properties.isWhitespace && !drawsNothing(scalar)
     }
 
     /// The first `limit` lines that are not blank (`isBlank`), each `legible`. A line that only
@@ -437,8 +444,9 @@ enum AgentToolSummary {
     /// that differ only in blank lines, or in blanks at a line's end, read the same, though a shell
     /// can tell them apart: an empty line ends a heredoc whose delimiter is empty, and a backslash
     /// before a trailing space continues nothing. What holds:
-    /// - No character but a space or a tab goes unseen. On a line that draws something, any other
-    ///   space looks like a space, and a joiner or a variation selector shows in its neighbours only.
+    /// - No character but a space or a tab goes unseen. Any other space looks like a space between
+    ///   two characters with ink and is written out at a line's edge, and on a line with ink a
+    ///   joiner or a variation selector shows in its neighbours only.
     /// - Every break between two of these lines is seen: drawn, or marked with `lineBreakMark`.
     /// - Blanks cannot push text out of these lines or behind the cut, and a cut is marked.
     static func leadingLines(_ detail: String?, limit: Int) -> [String] {
@@ -447,7 +455,7 @@ enum AgentToolSummary {
         for raw in detail.unicodeScalars.split(separator: "\n") where !isBlank(raw) {
             let indent = lines.isEmpty ? 0 : min(raw.prefix(while: isSpaceOrTab).count, maxExcerptIndent)
             let line = legibleLine(joiningBlankRuns(raw)[...])
-            lines.append(String(repeating: " ", count: indent) + line.trimmingCharacters(in: .whitespaces))
+            lines.append(String(repeating: " ", count: indent) + line)
             if lines.count == limit { break }
         }
         return lines

@@ -367,6 +367,16 @@ final class AgentAttentionNotificationCopyTests: XCTestCase {
         XCTAssertEqual(body, "Rework the ring\nStep one.\nStep two.", "the subtitle already said a plan is ready")
     }
 
+    /// A plan's lines are a detail: spaces and tabs come off their edges, and no other character.
+    func testOnlySpacesAndTabsComeOffAPlansLines() {
+        let body = AgentNotificationRules.attentionBody(
+            headline: "Plan ready for review: Rework the ring",
+            detail: "# Rework the ring\n \t\n\u{A0}\n\t Step one. \nStep two.",
+            attention: .plan
+        )
+        XCTAssertEqual(body, "Rework the ring\n\u{A0}\nStep one.")
+    }
+
     func testABodyWithNothingToAddFallsBackToTheSentence() {
         // "Question for you" is the headline a payload with no question text gets;
         // once the subtitle's words come off there is nothing left to say.

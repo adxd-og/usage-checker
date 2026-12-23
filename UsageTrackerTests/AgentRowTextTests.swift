@@ -138,6 +138,10 @@ final class AgentRowTextTests: XCTestCase {
         XCTAssertFalse(AgentRowText.detailIsExpandable(nil))
         XCTAssertFalse(AgentRowText.detailIsExpandable(""))
         XCTAssertFalse(AgentRowText.detailIsExpandable("   \n "))
+        XCTAssertFalse(AgentRowText.detailIsExpandable(" \t\n\n\t "))
+        XCTAssertTrue(AgentRowText.detailIsExpandable("\u{A0}"), "any other space is a character of the detail")
+        XCTAssertTrue(AgentRowText.detailIsExpandable(" \u{200B}\n"))
+        XCTAssertTrue(AgentRowText.detailIsExpandable(" \r\n"), "and so is a carriage return")
     }
 
     func testTheRowsControlsHaveTheirWordsInOnePlace() {

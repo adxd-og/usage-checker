@@ -205,7 +205,8 @@ enum AgentNotificationRules {
     }
 
     /// The question or the plan title, then what the terminal is offering: the first
-    /// three options of a question, or the two lines of plan under its title.
+    /// three options of a question, or the two lines of plan under its title. A plan's line
+    /// loses the spaces and tabs at its ends, and one of nothing else is no line.
     ///
     /// The subtitle above has already said "Plan ready for review" / "Has a question
     /// for you", so the headline's own version of those words comes off first — a
@@ -219,7 +220,7 @@ enum AgentNotificationRules {
             extra = Array(lines.filter { $0.hasPrefix("• ") }.prefix(3))
         case .plan:
             extra = Array(
-                lines.map { $0.trimmingCharacters(in: .whitespaces) }
+                lines.map { AgentToolSummary.trimmedDetail($0) }
                     .filter { !$0.isEmpty }
                     .dropFirst()
                     .prefix(2)

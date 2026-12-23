@@ -263,9 +263,9 @@ final class AgentBlankLookingLinesTests: XCTestCase {
     func testACallOfAFunctionNamedByASpaceIsALine() {
         for (space, escape) in [("\u{3000}", #"\u{3000}"#), ("\u{A0}", #"\u{A0}"#)] {
             let request = held("\(space)() { echo RAN; }\n\(space)")
-            XCTAssertEqual(banner(request), "() { echo RAN; } ⏎ \(escape)")
-            XCTAssertEqual(AgentRowText.heldLook(of: request).excerpt, "() { echo RAN; }\n\(escape)")
-            XCTAssertEqual(AgentRowText.heldCall(request), "Bash: () { echo RAN; }, more lines follow")
+            XCTAssertEqual(banner(request), "\(escape)() { echo RAN; } ⏎ \(escape)")
+            XCTAssertEqual(AgentRowText.heldLook(of: request).excerpt, "\(escape)() { echo RAN; }\n\(escape)")
+            XCTAssertEqual(AgentRowText.heldCall(request), "Bash: \(escape)() { echo RAN; }, more lines follow")
         }
     }
 
@@ -297,6 +297,85 @@ final class AgentBlankLookingLinesTests: XCTestCase {
             XCTAssertTrue(excerpt.hasPrefix(#"\u{A0}\u{A0}"#), excerpt)
             XCTAssertTrue(excerpt.hasSuffix("…"), excerpt)
         }
+    }
+
+    // MARK: A space at a line's edge
+
+    /// Foundation's trim took these off a line's edges, and a shell runs another name.
+    func testASpaceOtherThanTheBlanksIsWrittenOutAtALinesEdge() {
+        let cases: [(command: String, lines: [String])] = [
+            ("\u{A0}rm -rf ~", [#"\u{A0}rm -rf ~"#]),
+            ("ls\n\u{3000}rm -rf ~", ["ls", #"\u{3000}rm -rf ~"#]),
+            ("rm -rf build\u{A0}", [#"rm -rf build\u{A0}"#]),
+            ("ls\n \u{2003}\t\u{A0} rm -rf ~ \u{A0}\t", ["ls", #" \u{2003} \u{A0} rm -rf ~ \u{A0}"#]),
+        ]
+        for (command, lines) in cases {
+            let request = held(command)
+            let look = AgentRowText.heldLook(of: request)
+            XCTAssertEqual(look.excerpt, lines.joined(separator: "\n"), command)
+            XCTAssertEqual(AgentRowText.heldCall(request).hasPrefix("Bash: \(lines[0])"), true, command)
+            let oneLine = lines.map { $0.trimmingCharacters(in: [" "]) }.joined(separator: " ⏎ ")
+            XCTAssertEqual(banner(request), oneLine, command)
+            XCTAssertEqual(banner(held(command, description: "Say hello")).hasPrefix("“Say hello”\n\(lines[0])"), true, command)
+        }
+        XCTAssertEqual(AgentRowText.heldLook(of: held("\u{A0}rm -rf ~")).fullText, #"\u{A0}rm -rf ~"#)
+        XCTAssertEqual(AgentRowText.heldLook(of: held("ls\n\u{3000}rm -rf ~")).fullText, "ls\n\\u{3000}rm -rf ~")
+        XCTAssertEqual(AgentRowText.heldLook(of: held("rm -rf build\u{A0}")).fullText, #"rm -rf build\u{A0}"#)
+        XCTAssertEqual(
+            AgentToolSummary.legible("ls\n \u{2003}\t\u{A0} rm -rf ~ \u{A0}\t"), "ls\n \\u{2003}\t\\u{A0} rm -rf ~ \\u{A0}\t",
+            "the full text keeps the blanks between them"
+        )
+    }
+
+    /// It reads as a gap there: a line is not written out for one.
+    func testASpaceOtherThanTheBlanksInsideALineStays() {
+        let request = held("rm -rf a\u{A0}b")
+        XCTAssertEqual(AgentRowText.heldLook(of: request).excerpt, "rm -rf a\u{A0}b")
+        XCTAssertEqual(AgentRowText.heldLook(of: request).fullText, "rm -rf a\u{A0}b")
+        XCTAssertEqual(banner(request), "rm -rf a b")
+        XCTAssertEqual(AgentToolSummary.legible("a\u{3000}\u{A0}b \u{2003} c"), "a\u{3000}\u{A0}b \u{2003} c")
+    }
+
+    /// The edge is where the line's ink ends: what draws nothing does not make a space an inner one.
+    func testASpaceBehindAHiddenCharacterAtALinesEdgeIsWrittenOut() {
+        XCTAssertEqual(AgentToolSummary.legible("\u{200B}\u{A0}rm\u{A0}\u{200B}"), #"\u{200B}\u{A0}rm\u{A0}\u{200B}"#)
+        XCTAssertEqual(AgentToolSummary.excerpt("\u{200B}\u{A0}rm\u{A0}\u{200B}"), #"\u{200B}\u{A0}rm\u{A0}\u{200B}"#)
+    }
+
+    /// The cut's mark is drawn after it: a text that is cut is marked, whatever fills it.
+    func testASpaceBeforeTheCutsMarkIsInsideItsLine() {
+        let cut = String(repeating: "x", count: 4_094) + "\u{3000}xx"
+        XCTAssertEqual(AgentRowText.heldLook(of: held(cut)).fullText?.hasSuffix("x\u{3000}…"), true)
+        let spaces = String(repeating: "\u{3000}", count: 4_200)
+        XCTAssertEqual(AgentRowText.heldLook(of: held(spaces)).fullText?.hasSuffix(#"\u{3000}\u{3000}…"#), true, "with no ink before it, it is at the edge")
+    }
+
+    func testEveryOtherSpaceIsWrittenOutAtTheStartAndAtTheEndOfALine() {
+        let others = (UInt32(0)...0x10FFFF).compactMap(Unicode.Scalar.init).filter {
+            $0.properties.isWhitespace && ![" ", "\t", "\n", "\r"].contains($0)
+        }
+        XCTAssertEqual(others.count, 21)
+        for space in others {
+            let escape = "\\u{\(String(space.value, radix: 16, uppercase: true))}"
+            for (command, shown) in [("\(space)rm -rf ~", "\(escape)rm -rf ~"), ("rm -rf ~\(space)", "rm -rf ~\(escape)")] {
+                XCTAssertEqual(AgentToolSummary.legible(command), shown, escape)
+                XCTAssertEqual(AgentToolSummary.leadingLines("ls\n\(command)", limit: .max), ["ls", shown], escape)
+                let request = held(command)
+                XCTAssertEqual(AgentRowText.heldLook(of: request).excerpt, shown, escape)
+                XCTAssertEqual(AgentRowText.heldLook(of: request).fullText, shown, escape)
+                XCTAssertEqual(banner(request), shown, escape)
+                XCTAssertEqual(AgentRowText.heldCall(request), "Bash: \(shown)", escape)
+            }
+        }
+    }
+
+    /// A plan is held like a command, and its text is a detail.
+    func testAPlanOfOtherSpacesOnlyKeepsItsText() {
+        let plan = AgentToolSummary.make(toolName: "ExitPlanMode", toolInput: ["plan": "\u{A0}\n"])
+        XCTAssertEqual(plan?.detail, "\u{A0}\n")
+        XCTAssertEqual(AgentToolSummary.excerpt(plan?.detail), #"\u{A0}"#)
+        XCTAssertNotNil(AgentToolSummary.make(toolName: "ExitPlanMode", toolInput: ["plan": "\u{200B}"])?.detail)
+        XCTAssertNil(AgentToolSummary.make(toolName: "ExitPlanMode", toolInput: ["plan": " \t\n"])?.detail)
     }
 
     // MARK: Every place with Allow
