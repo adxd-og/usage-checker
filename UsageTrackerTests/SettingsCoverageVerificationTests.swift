@@ -54,6 +54,8 @@ final class SettingsCoverageVerificationTests: XCTestCase {
         "notificationsEnabled": "NotificationsSettingsView.swift",
         "threshold80": "NotificationsSettingsView.swift",
         "threshold95": "NotificationsSettingsView.swift",
+        // Since spec 2026-12-23 UX pass § U2, O12.
+        "providerProblemsEnabled": "NotificationsSettingsView.swift",
         "paceAlertsEnabled": "NotificationsSettingsView.swift",
         "paceAlertLeadMinutes": "NotificationsSettingsView.swift",
         "resetAlertsEnabled": "NotificationsSettingsView.swift",

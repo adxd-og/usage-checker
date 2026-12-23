@@ -59,6 +59,7 @@ final class SettingsStore: ObservableObject {
         static let notificationsEnabled = true
         static let threshold80 = 80
         static let threshold95 = 95
+        static let providerProblemsEnabled = true
         static let paceAlertsEnabled = true
         static let paceAlertLeadMinutes = 45
         static let resetAlertsEnabled = true
@@ -161,6 +162,8 @@ final class SettingsStore: ObservableObject {
     /// Where "near the limit" starts everywhere (spec 2026-12-23 UX pass § U2, O31): the final
     /// warning, in used percent.
     var finalWarningPercent: Double { Double(threshold95) }
+    /// One notification when a provider's sign-in expires or it cannot be read (`ProviderWatch`).
+    @AppStorage("providerProblemsEnabled") var providerProblemsEnabled: Bool = Defaults.providerProblemsEnabled
     /// "At this pace you'll run out before the window resets."
     @AppStorage("paceAlertsEnabled") var paceAlertsEnabled: Bool = Defaults.paceAlertsEnabled
     /// How far ahead the pace alert warns, in minutes.

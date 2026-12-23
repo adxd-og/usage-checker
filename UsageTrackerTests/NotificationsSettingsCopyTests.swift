@@ -51,6 +51,17 @@ final class NotificationsSettingsCopyTests: XCTestCase {
         XCTAssertNil(note(23, enabled: false))
     }
 
+    /// Spec 2026-12-23 UX pass § U2, O12.
+    @MainActor
+    func testProviderProblemsIsOnUntilItIsSwitchedOff() {
+        XCTAssertTrue(SettingsStore.Defaults.providerProblemsEnabled)
+        XCTAssertEqual(NotificationsSettingsCopy.providerProblemsTitle, "Provider problems")
+        XCTAssertEqual(
+            NotificationsSettingsCopy.providerProblemsCaption,
+            "Once, when a sign-in expires or a provider can't be read: its limits are not being watched."
+        )
+    }
+
     func testTheLeadTimesAreThe2xChoices() {
         XCTAssertEqual(NotificationsSettingsCopy.leadOptions, [
             .init(minutes: 15, label: "15 min"),

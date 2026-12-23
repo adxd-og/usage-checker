@@ -99,6 +99,9 @@ extension SettingsResetCategory {
                 SettingsResetItem("notificationsEnabled") { $0.notificationsEnabled = Defaults.notificationsEnabled },
                 SettingsResetItem("threshold80") { $0.threshold80 = Defaults.threshold80 },
                 SettingsResetItem("threshold95") { $0.threshold95 = Defaults.threshold95 },
+                SettingsResetItem("providerProblemsEnabled") {
+                    $0.providerProblemsEnabled = Defaults.providerProblemsEnabled
+                },
                 SettingsResetItem("paceAlertsEnabled") { $0.paceAlertsEnabled = Defaults.paceAlertsEnabled },
                 SettingsResetItem("paceAlertLeadMinutes") { $0.paceAlertLeadMinutes = Defaults.paceAlertLeadMinutes },
                 SettingsResetItem("resetAlertsEnabled") { $0.resetAlertsEnabled = Defaults.resetAlertsEnabled },

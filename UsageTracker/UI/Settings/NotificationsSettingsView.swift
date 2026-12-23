@@ -13,6 +13,9 @@ enum NotificationsSettingsCopy {
     static let firstWarningTitle = "First warning"
     static let finalWarningTitle = "Final warning"
     static let limitsFooter = "One notification per window when it crosses a threshold."
+    static let providerProblemsTitle = "Provider problems"
+    static let providerProblemsCaption =
+        "Once, when a sign-in expires or a provider can't be read: its limits are not being watched."
 
     static let timingHeader = "Session timing"
     static let paceTitle = "Warn when the session is burning fast"
@@ -133,6 +136,7 @@ struct NotificationsSettingsView: View {
                 accessRow(warning)
             }
             limits
+            providerProblems
             timing
             agents
             quietHours
@@ -188,6 +192,16 @@ struct NotificationsSettingsView: View {
                     )
                 }
             }
+        }
+    }
+
+    private var providerProblems: some View {
+        SettingsSection {
+            SettingsSwitchRow(
+                title: NotificationsSettingsCopy.providerProblemsTitle,
+                caption: NotificationsSettingsCopy.providerProblemsCaption,
+                isOn: $settings.providerProblemsEnabled
+            )
         }
     }
 

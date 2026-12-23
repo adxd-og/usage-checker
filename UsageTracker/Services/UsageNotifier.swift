@@ -147,7 +147,7 @@ final class UsageNotifier: NSObject {
 
         let problems = providerWatch.take(
             snapshot.services, now: now, isOnline: isOnline,
-            speaks: !inQuiet && canDeliver
+            speaks: SettingsStore.shared.providerProblemsEnabled && !inQuiet && canDeliver
         )
         if let banner = problems.banner {
             fire(

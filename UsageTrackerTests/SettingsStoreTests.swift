@@ -38,6 +38,7 @@ final class SettingsStoreTests: XCTestCase {
         s.notificationsEnabled = !SettingsStore.Defaults.notificationsEnabled
         s.threshold80 = 55
         s.threshold95 = 99
+        s.providerProblemsEnabled = !SettingsStore.Defaults.providerProblemsEnabled
         s.paceAlertsEnabled = !SettingsStore.Defaults.paceAlertsEnabled
         s.paceAlertLeadMinutes = 15
         s.resetAlertsEnabled = !SettingsStore.Defaults.resetAlertsEnabled
@@ -101,6 +102,7 @@ final class SettingsStoreTests: XCTestCase {
         XCTAssertEqual(s.notificationsEnabled, SettingsStore.Defaults.notificationsEnabled, message)
         XCTAssertEqual(s.threshold80, SettingsStore.Defaults.threshold80, message)
         XCTAssertEqual(s.threshold95, SettingsStore.Defaults.threshold95, message)
+        XCTAssertEqual(s.providerProblemsEnabled, SettingsStore.Defaults.providerProblemsEnabled, message)
         XCTAssertEqual(s.paceAlertsEnabled, SettingsStore.Defaults.paceAlertsEnabled, message)
         XCTAssertEqual(s.paceAlertLeadMinutes, SettingsStore.Defaults.paceAlertLeadMinutes, message)
         XCTAssertEqual(s.resetAlertsEnabled, SettingsStore.Defaults.resetAlertsEnabled, message)
