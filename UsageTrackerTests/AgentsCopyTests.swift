@@ -31,7 +31,7 @@ final class AgentsCopyTests: XCTestCase {
     // MARK: Link
 
     func testTheLinkNamesWhereEveryFinishedSessionIsListed() {
-        XCTAssertEqual(AgentsCopy.historyLink, "All sessions in History")
+        XCTAssertEqual(AgentsCopy.historyLink, "All chats in History")
     }
 
     func testTheChevronBelongsToTheLinkStyleNotTheCopy() {

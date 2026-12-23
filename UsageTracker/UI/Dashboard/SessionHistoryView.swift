@@ -260,7 +260,7 @@ enum HistoryChartMode: String, CaseIterable, Identifiable {
         switch self {
         case .cost: return "Cost"
         case .tokens: return "Tokens"
-        case .sessions: return "Sessions"
+        case .sessions: return "Chats"
         }
     }
 }

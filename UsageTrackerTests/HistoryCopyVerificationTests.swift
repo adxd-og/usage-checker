@@ -36,7 +36,7 @@ final class HistoryCopyVerificationTests: XCTestCase {
 
     func testQuotaOnlyNoteHasAGenericFallbackForAnyOtherProvider() {
         let text = HistoryCopy.quotaOnlyNote(provider: "codex")
-        XCTAssertTrue(text.hasSuffix("so there are no costs or sessions here. Quota over time is charted instead."))
+        XCTAssertTrue(text.hasSuffix("so there are no costs or chats here. Quota over time is charted instead."))
     }
 
     // MARK: - daysAtLimit

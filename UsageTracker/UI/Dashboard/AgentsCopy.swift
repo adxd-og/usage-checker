@@ -28,5 +28,5 @@ enum AgentsCopy {
     static let liveEmpty = AgentListCopy.empty
 
     /// The link at the Live card's trailing edge. The chevron is `OMLinkButtonStyle`'s.
-    static let historyLink = "All sessions in History"
+    static let historyLink = "All chats in History"
 }

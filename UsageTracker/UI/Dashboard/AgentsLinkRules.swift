@@ -1,6 +1,6 @@
 import Foundation
 
-/// Where "All sessions in History ›" goes (liquid-glass spec § Screens, "Agents";
+/// Where "All chats in History ›" goes (liquid-glass spec § Screens, "Agents";
 /// § Principles 4; ruling R4, 2026-09-25). Always History, which owns the per-session
 /// list. History is about one provider, so a filter on Claude or Codex takes that
 /// provider along, and All leaves the dashboard's provider as it is. An agent source's

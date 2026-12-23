@@ -70,8 +70,10 @@ final class HistoryCopyControlsTests: XCTestCase {
 /// The Sessions card's words (`Dashboard-History-Cost`, `-Chats`). The 2.x "top spend"
 /// and "exec" chips become words on the project line (spec § Principles 2).
 final class HistoryCopySessionsTests: XCTestCase {
-    func testTheCardIsCalledSessions() {
-        XCTAssertEqual(HistoryCopy.sessionsTitle, "Sessions")
+    /// Spec 2026-12-23 UX pass § U5, S37: a conversation is a chat; the five-hour window is the
+    /// session.
+    func testTheCardIsCalledChats() {
+        XCTAssertEqual(HistoryCopy.sessionsTitle, "Chats")
     }
 
     func testACutListSaysHowManyOfHowMany() {
@@ -84,7 +86,7 @@ final class HistoryCopySessionsTests: XCTestCase {
     }
 
     func testTheColumnsAreTheMockupsFive() {
-        XCTAssertEqual(HistoryCopy.sessionColumns, ["Session", "Last active", "Turns", "Tokens", "Cost"])
+        XCTAssertEqual(HistoryCopy.sessionColumns, ["Chat", "Last active", "Turns", "Tokens", "Cost"])
     }
 
     func testCountsAreGroupedTheWayTheDollarsAre() {
@@ -203,7 +205,7 @@ final class HistoryCopyChartTests: XCTestCase {
 
     func testAnEmptyChartSaysSoAndAsksForARun() {
         XCTAssertEqual(HistoryCopy.emptyChartTitle, "No CLI usage in this range")
-        XCTAssertEqual(HistoryCopy.emptyChartHint(command: "codex"), "Run a `codex` session to start collecting data")
+        XCTAssertEqual(HistoryCopy.emptyChartHint(command: "codex"), "Run `codex` to start collecting data")
     }
 }
 
@@ -248,7 +250,7 @@ final class HistoryCopyQuotaNoteTests: XCTestCase {
     func testAntigravitySaysItKeepsNoTokenLog() {
         XCTAssertEqual(
             HistoryCopy.quotaOnlyNote(provider: "antigravity"),
-            "Antigravity keeps no local token log, so there are no costs or sessions here. Quota over time is charted instead."
+            "Antigravity keeps no local token log, so there are no costs or chats here. Quota over time is charted instead."
         )
     }
 
@@ -257,14 +259,14 @@ final class HistoryCopyQuotaNoteTests: XCTestCase {
     func testTheRemovedGeminiIDIsNamedFromItsIDLikeAnyOther() {
         XCTAssertEqual(
             HistoryCopy.quotaOnlyNote(provider: "gemini"),
-            "Gemini keeps no local token log, so there are no costs or sessions here. Quota over time is charted instead."
+            "Gemini keeps no local token log, so there are no costs or chats here. Quota over time is charted instead."
         )
     }
 
     func testAnyOtherProviderIsNamedFromItsID() {
         XCTAssertEqual(
             HistoryCopy.quotaOnlyNote(provider: "new_thing"),
-            "New Thing keeps no local token log, so there are no costs or sessions here. Quota over time is charted instead."
+            "New Thing keeps no local token log, so there are no costs or chats here. Quota over time is charted instead."
         )
     }
 }

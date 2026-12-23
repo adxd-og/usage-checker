@@ -47,7 +47,7 @@ final class GeminiRemovalCopyAndSettingsVerificationTests: XCTestCase {
     func testQuotaOnlyNoteForGeminiMatchesTheGenericFormulaWithItsOwnPrettifiedLabel() {
         let label = QuotaAnalytics.prettifiedLabel(for: "gemini")
         XCTAssertEqual(label, "Gemini")
-        let expected = "\(label) keeps no local token log, so there are no costs or sessions here. Quota over time is charted instead."
+        let expected = "\(label) keeps no local token log, so there are no costs or chats here. Quota over time is charted instead."
         XCTAssertEqual(HistoryCopy.quotaOnlyNote(provider: "gemini"), expected)
 
         // The removed provider's own sentence must be gone, not merely rephrased.
@@ -58,14 +58,14 @@ final class GeminiRemovalCopyAndSettingsVerificationTests: XCTestCase {
 
         // Same formula as an arbitrary unrecognised id, modulo the label.
         let otherLabel = QuotaAnalytics.prettifiedLabel(for: "some-made-up-provider-id")
-        let otherExpected = "\(otherLabel) keeps no local token log, so there are no costs or sessions here. Quota over time is charted instead."
+        let otherExpected = "\(otherLabel) keeps no local token log, so there are no costs or chats here. Quota over time is charted instead."
         XCTAssertEqual(HistoryCopy.quotaOnlyNote(provider: "some-made-up-provider-id"), otherExpected)
     }
 
     func testQuotaOnlyNoteForAntigravityKeepsItsOwnSentence() {
         XCTAssertEqual(
             HistoryCopy.quotaOnlyNote(provider: "antigravity"),
-            "Antigravity keeps no local token log, so there are no costs or sessions here. Quota over time is charted instead."
+            "Antigravity keeps no local token log, so there are no costs or chats here. Quota over time is charted instead."
         )
     }
 

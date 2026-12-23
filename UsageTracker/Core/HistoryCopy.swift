@@ -28,7 +28,7 @@ extension HistoryCopy {
     static let modePickerLabel = "Unit"
 }
 
-// MARK: - Sessions card
+// MARK: - Chats card
 
 extension HistoryCopy {
     /// "1,729": grouped as `MoneyCopy` groups the dollars beside it, whatever the Mac's
@@ -37,7 +37,9 @@ extension HistoryCopy {
         n.formatted(.number.locale(MoneyCopy.locale))
     }
 
-    static let sessionsTitle = "Sessions"
+    /// A conversation is a chat on every page; "session" is the five-hour window and what runs is
+    /// an agent (spec 2026-12-23 UX pass § U5, S37).
+    static let sessionsTitle = "Chats"
 
     /// "4 of 103" while the list is cut, "103" when it is all of them.
     static func sessionCount(shown: Int, total: Int) -> String {
@@ -45,7 +47,7 @@ extension HistoryCopy {
     }
 
     /// The column titles, in the order the wide row draws them.
-    static let sessionColumns = ["Session", "Last active", "Turns", "Tokens", "Cost"]
+    static let sessionColumns = ["Chat", "Last active", "Turns", "Tokens", "Cost"]
 
     /// The line under a chat's name: its project, then what 2.x wore as chips — the
     /// chat is on the list for what it cost, or an agent drove it (`exec`).
@@ -147,7 +149,7 @@ extension HistoryCopy {
     static let emptyChartTitle = "No CLI usage in this range"
 
     static func emptyChartHint(command: String) -> String {
-        "Run a `\(command)` session to start collecting data"
+        "Run `\(command)` to start collecting data"
     }
 }
 
@@ -216,7 +218,7 @@ extension HistoryCopy {
     /// Why a provider's History has a quota chart and nothing else. `provider` is the
     /// service id: the reason differs per provider (`DashboardState.costSource`).
     static func quotaOnlyNote(provider: String) -> String {
-        let rest = "so there are no costs or sessions here. Quota over time is charted instead."
+        let rest = "so there are no costs or chats here. Quota over time is charted instead."
         switch provider {
         case "antigravity":
             return "Antigravity keeps no local token log, \(rest)"
