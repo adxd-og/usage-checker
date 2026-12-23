@@ -445,6 +445,18 @@ enum AgentToolSummary {
             || scalar.value == 0x2800 || scalar.value == 0xFFFC || scalar.properties.isDefaultIgnorableCodePoint
     }
 
+    /// Those of `drawsNothing`, `TerminalString.isInvisible` apart, that stand where a letter would
+    /// and leave a blank: the two symbols, the Hangul fillers (letters by category) and the reserved
+    /// code points. In a name each is a space (`SessionTitle.words`). The rest are the marks, which
+    /// hang on the letter before them, and the joiners (`Cf`): they are part of a word.
+    static func drawsABlank(_ scalar: Unicode.Scalar) -> Bool {
+        guard !scalar.isASCII, drawsNothing(scalar), !TerminalString.isInvisible(scalar) else { return false }
+        switch scalar.properties.generalCategory {
+        case .nonspacingMark, .format: return false
+        default: return true
+        }
+    }
+
     /// The code points no standard gives a character: private use (`Co`) and unassigned (`Cn`, the
     /// noncharacters among them). What a font draws for one is its own affair: a box, an icon, or
     /// nothing. Measured with Core Text in the row's fonts: of the 48 code points from U+F850 to

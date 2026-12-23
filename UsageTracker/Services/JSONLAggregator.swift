@@ -156,10 +156,10 @@ enum SessionTitle {
 
     /// Every name a CLI gives a chat comes through here where it enters: Claude Code's titles, in
     /// the log and in a hook, Codex's `thread_name`, vibe's title. What does not show goes
-    /// (`TerminalString`), whitespace is one space, and a name past `limit` is cut and marked. nil
-    /// when nothing is left to see, letters and symbols that draw nothing included
-    /// (`AgentToolSummary.drawsNothing`). A name cleaned before comes back as it is (spec
-    /// 2026-12-23 features 4.5 § F4).
+    /// (`TerminalString`), whitespace and what draws a blank is one space (`words`), and a name past
+    /// `limit` is cut and marked. nil when nothing is left to see, a joiner or a mark that draws
+    /// nothing included (`AgentToolSummary.drawsNothing`). A name cleaned before comes back as it is
+    /// (spec 2026-12-23 features 4.5 § F4).
     static func clean(_ raw: String?) -> String? {
         // `TerminalString.clean` writes "?" for a string that shows nothing; here that is no name.
         guard let raw, TerminalString.name(raw) != nil else { return nil }
@@ -169,10 +169,13 @@ enum SessionTitle {
     }
 
     /// The whole text `clean` cuts a name from: what does not show goes first, then every run of
-    /// whitespace is one space. A Codex name is compared with the first prompt in this form, both of
-    /// them (`CodexUsageAggregator.opensThePrompt`). Cleaning again what shows something changes nothing.
+    /// whitespace, and of what draws a blank (`AgentToolSummary.drawsABlank`), is one space. A Codex
+    /// name is compared with the first prompt in this form, both of them
+    /// (`CodexUsageAggregator.opensThePrompt`). Cleaning again what shows something changes nothing.
     static func words(_ raw: String) -> String {
-        TerminalString.clean(raw).split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
+        let spaced = TerminalString.clean(raw).unicodeScalars.map { AgentToolSummary.drawsABlank($0) ? " " : $0 }
+        return String(String.UnicodeScalarView(spaced))
+            .split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
     }
 
     /// The first human prompt as a name. `message.content` is a plain string in every

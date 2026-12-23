@@ -106,6 +106,34 @@ final class JSONLChatNamesTests: XCTestCase {
         XCTAssertEqual(SessionTitle.clean("fix a" + String(repeating: "\u{0301}", count: 5_000)), "fix…")
     }
 
+    /// The Hangul fillers, the blank Braille pattern, the object replacement character and a code point
+    /// reserved for more of the kind: they draw nothing, and stand where a letter would.
+    func testWhatDrawsABlankInANameIsASpace() {
+        for blank in ["\u{3164}", "\u{FFA0}", "\u{115F}", "\u{1160}", "\u{2800}", "\u{FFFC}", "\u{2065}"] {
+            let what = "U+" + String(blank.unicodeScalars.first!.value, radix: 16, uppercase: true)
+            for (raw, name) in [
+                (String(repeating: blank, count: 80) + "ring", "ring"),
+                (String(repeating: blank, count: 40) + "Fix the ring", "Fix the ring"),
+                ("Fix\(blank)the \(blank)\(blank) ring \(blank)", "Fix the ring"),
+                (String(repeating: blank, count: 80), nil),
+            ] {
+                XCTAssertEqual(SessionTitle.clean(raw), name, what)
+                XCTAssertEqual(SessionTitle.clean(name), name, "a cleaned name comes back as it is")
+            }
+        }
+    }
+
+    /// The joiners, the variation selectors and the combining grapheme joiner draw nothing either, but
+    /// they belong to the letter or the emoji beside them.
+    func testAJoinerInsideAWordStaysWhereItIs() {
+        for name in ["Fix the 👩\u{200D}💻 ring ❤\u{FE0F}", "می\u{200C}خواهم", "c\u{034F}h"] {
+            XCTAssertEqual(SessionTitle.clean(name), name)
+        }
+        XCTAssertEqual(
+            SessionTitle.clean("\u{2800}👩\u{200D}💻\u{3164}❤\u{FE0F}\u{3164}"), "👩\u{200D}💻 ❤\u{FE0F}"
+        )
+    }
+
     func testATitleInTheLogIsCleaned() async throws {
         try write([turn(in: chat), aiTitle("Fix\\u202e the\\u001b[31m ring", chat: chat)], chat: chat)
         let log = log()

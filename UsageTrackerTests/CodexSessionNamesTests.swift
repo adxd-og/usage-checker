@@ -265,6 +265,7 @@ final class CodexSessionNamesTests: XCTestCase {
             ("a tab and a line break", "read\\tthe\\n\\nledger"),
             ("an invisible character between two line breaks", "read the\\n\\u200b\\nledger"),
             ("a control character", "read the \\u0007 ledger"),
+            ("a blank Braille pattern", "read the \\u2800 ledger"),
         ] {
             let prompt = opening + " and say what is left"
             for thread in [opening + "…", opening + "...", prompt] {
