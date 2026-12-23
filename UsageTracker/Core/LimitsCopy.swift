@@ -525,9 +525,9 @@ extension LimitsCopy {
         "+" + PercentDisplay.tenths(points, dropsZero: true)
     }
 
-    /// "0.7": one series' points in a half hour.
+    /// "0.7": one series' points in a half hour, rounded as `binRise` above them is.
     static func binPoints(_ points: Double) -> String {
-        String(format: "%.1f", points)
+        PercentDisplay.tenths(points, bare: true)
     }
 
     /// Under the bars: "14:00" for a session, "Mon 12 Oct" for a week, "12 Oct" for a

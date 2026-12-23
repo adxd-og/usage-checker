@@ -153,6 +153,34 @@ final class LimitsTimelineTests: XCTestCase {
         XCTAssertEqual(LimitsCopy.binPoints(0.7), "0.7")
     }
 
+    /// Spec 2026-12-23 UX pass § U5: one rounding for every figure, a half away from zero, so a
+    /// part's points read as the percent above them does, no number included.
+    func testAPartsPointsAreRoundedAsTheRiseAboveThem() {
+        let cases: [(points: Double, text: String)] = [
+            (0.25, "0.3"), (0.05, "0.1"), (0.35, "0.4"), (0.04, "0.0"), (-0.25, "-0.3"), (-0.05, "-0.1"),
+            (0.95, "1.0"), (9.95, "10.0"), (0, "0.0"), (2, "2.0"),
+            (1e19, "10000000000000000000.0"), (.infinity, "–"), (-.infinity, "–"), (.nan, "–"),
+        ]
+        for one in cases {
+            XCTAssertEqual(LimitsCopy.binPoints(one.points), one.text, "\(one.points)")
+        }
+    }
+
+    func testAHalfHourOfOneProjectReadsTheSameInItsRowAsInItsHeadline() throws {
+        let timeline = LimitsRules.timeline(
+            of: share([chat("c1", project: "p1", points: 0.25)], bins: [
+                LimitBinShare(start: week.start, delta: 0.25, chats: ["c1": 0.25], outside: 0),
+            ]),
+            serviceID: "claude", projectName: named
+        )
+        let tooltip = LimitsRules.timelineTooltip(
+            for: try XCTUnwrap(timeline.bars.first), in: timeline, now: at("2026-10-16T12:00:00Z"),
+            calendar: calendar, locale: locale
+        )
+        XCTAssertEqual(tooltip.headline, "+0.3%")
+        XCTAssertEqual(tooltip.rows.map(\.value), ["0.3"])
+    }
+
     func testACardIsBuiltAgainForAShareCutAgainUnderTheSameQuery() {
         // The window open now, cut again after an ingest: a new half hour moved, the query
         // (provider, window, period, measure) is the same.

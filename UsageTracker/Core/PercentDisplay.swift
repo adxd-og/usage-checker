@@ -68,12 +68,13 @@ enum PercentDisplay {
     }
 
     /// "4.2%", "5.0%": a percent to one decimal, for a share of a limit, a half away from zero as
-    /// everywhere; "–" when it is no number. `dropsZero` writes a whole one without the decimal: "1%".
-    static func tenths(_ percent: Double, dropsZero: Bool = false) -> String {
+    /// everywhere; "–" when it is no number. `dropsZero` writes a whole one without the decimal: "1%";
+    /// `bare` leaves the sign out, for a figure under a percent that carries it: "0.7".
+    static func tenths(_ percent: Double, dropsZero: Bool = false, bare: Bool = false) -> String {
         let tenths = (percent * 10).rounded() / 10
         guard tenths.isFinite else { return "–" }
         let text = String(format: "%.1f", tenths)
-        return (dropsZero && text.hasSuffix(".0") ? String(text.dropLast(2)) : text) + "%"
+        return (dropsZero && text.hasSuffix(".0") ? String(text.dropLast(2)) : text) + (bare ? "" : "%")
     }
 
     /// "42%" / "58% left" — for text with no gauge next to it: the menu bar tooltip,
