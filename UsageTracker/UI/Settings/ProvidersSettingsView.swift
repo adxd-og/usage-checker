@@ -112,27 +112,31 @@ enum ProvidersSettingsCopy {
         service?.isRetained == true
     }
 
-    /// What Claude's row offers beside its switch (spec 2026-10-25 § Package 2): Sign in while
-    /// Claude is on and not signed in or expired, the install link when no Claude Code is on this
-    /// Mac. nil for every other row, for Claude off or reading fine, and for the keychain cases,
-    /// whose button is in Settings › Advanced.
+    /// What Claude's row offers beside its switch: the Sign in button while Claude is on and not
+    /// signed in or expired, the install link when no Claude Code is on this Mac, the grant button
+    /// while macOS keeps the sign-in from Brioche (spec 2026-12-23 UX pass § U3, O11). nil for every
+    /// other row, for Claude off or reading fine, and for a sign-in that cannot be read.
     static func claudeAction(
         for provider: Provider, service: ServiceSnapshot?, isEnabled: Bool, binaryFound: Bool
     ) -> ClaudeRecovery? {
         guard provider.id == claudeID, isEnabled,
               let recovery = ClaudeSignInCopy.recovery(for: service, binaryFound: binaryFound),
-              recovery == .signIn || recovery == .install
+              recovery != .noAction
         else { return nil }
         return recovery
     }
 
-    /// The line under Claude's status after a Sign in click: amber when it did not start. Only
-    /// beside the button or link it came from.
-    static func claudeNote(_ note: ClaudeSignInNote?, action: ClaudeRecovery?) -> SettingsCaption? {
-        guard action != nil, let note else { return nil }
+    /// The line under Claude's status after a click: what the sign-in or the keychain request left,
+    /// amber when it failed. Only beside the button it came from.
+    static func claudeNote(
+        _ note: ClaudeSignInNote?, action: ClaudeRecovery?, keychain: ClaudeKeychainAccessModel.Phase = .idle
+    ) -> SettingsCaption? {
+        guard let action else { return nil }
+        if action == .keychainAccess { return AdvancedSettingsCopy.keychainNote(keychain) }
         switch note {
-        case .pending: return SettingsCaption(text: ClaudeSignInCopy.pendingLine, token: .secondary)
-        case .failed: return SettingsCaption(text: ClaudeSignInCopy.noteText(note), token: .warning)
+        case nil: return nil
+        case .pending?: return SettingsCaption(text: ClaudeSignInCopy.pendingLine, token: .secondary)
+        case .failed(let detail)?: return SettingsCaption(text: ClaudeSignInCopy.launchFailure(detail), token: .warning)
         }
     }
 
@@ -169,6 +173,7 @@ struct ProvidersSettingsView: View {
     @ObservedObject private var state = AppState.shared
     /// Claude's Sign in: whether a `claude` is on this Mac, and what the last click did.
     @ObservedObject private var claudeSignIn = ClaudeSignInModel.shared
+    @ObservedObject private var keychainAccess = ClaudeKeychainAccessModel.shared
 
     var body: some View {
         let snapshot = state.snapshot
@@ -213,7 +218,9 @@ struct ProvidersSettingsView: View {
                     }
                 }
                 SettingsStatusLabel(status: status)
-                if let note = ProvidersSettingsCopy.claudeNote(claudeSignIn.note, action: claudeAction) {
+                if let note = ProvidersSettingsCopy.claudeNote(
+                    claudeSignIn.note, action: claudeAction, keychain: keychainAccess.phase
+                ) {
                     SettingsCaptionText(caption: note)
                 }
             }
@@ -234,6 +241,17 @@ struct ProvidersSettingsView: View {
                 } else if claudeAction == .install {
                     Link(ClaudeSignInCopy.installLinkTitle, destination: ClaudeSignInCopy.installURL)
                         .font(.system(size: ProvidersSettingsCopy.sourceSize))
+                } else if claudeAction == .keychainAccess {
+                    if keychainAccess.isAsking {
+                        ProgressView()
+                            .controlSize(.small)
+                            .accessibilityLabel(AdvancedSettingsCopy.keychainAsking)
+                    }
+                    Button(ClaudeSignInCopy.grantButton) {
+                        Task { await keychainAccess.requestAccess() }
+                    }
+                    .buttonStyle(.settings)
+                    .disabled(keychainAccess.isAsking)
                 }
                 if let toggle {
                     SettingsSwitch(label: ProvidersSettingsCopy.switchLabel(provider.name), isOn: toggle)

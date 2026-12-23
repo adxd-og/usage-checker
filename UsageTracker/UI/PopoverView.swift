@@ -1289,7 +1289,7 @@ private struct ServiceStateLabel: View {
     @State private var showsStateHelp = false
     /// Claude's Sign in: whether a `claude` is on this Mac, and what the last click did.
     @ObservedObject private var claudeSignIn = ClaudeSignInModel.shared
-    @Environment(\.openSettings) private var openSettings
+    @ObservedObject private var keychainAccess = ClaudeKeychainAccessModel.shared
 
     var body: some View {
         if let help = stateHelp {
@@ -1382,13 +1382,24 @@ private struct ServiceStateLabel: View {
             Link(ClaudeSignInCopy.installLinkTitle, destination: ClaudeSignInCopy.installURL)
                 .font(.caption)
         case .keychainAccess:
-            Button(ClaudeSignInCopy.advancedButton) {
-                SettingsRoute.shared.pendingTab = SettingsTab.advanced.rawValue
-                NSApp.activate(ignoringOtherApps: true)
-                openSettings()
-                showsStateHelp = false
+            HStack(spacing: 8) {
+                Button(ClaudeSignInCopy.grantButton) {
+                    Task { await keychainAccess.requestAccess() }
+                }
+                .controlSize(.small)
+                .disabled(keychainAccess.isAsking)
+                if keychainAccess.isAsking {
+                    ProgressView()
+                        .controlSize(.small)
+                        .accessibilityLabel(AdvancedSettingsCopy.keychainAsking)
+                }
             }
-            .controlSize(.small)
+            if let result = AdvancedSettingsCopy.keychainNote(keychainAccess.phase) {
+                Text(result.text)
+                    .font(.caption)
+                    .foregroundStyle(.om(result.token))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         case .noAction:
             EmptyView()
         }

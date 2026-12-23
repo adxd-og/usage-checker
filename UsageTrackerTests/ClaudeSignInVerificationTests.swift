@@ -526,7 +526,7 @@ final class ClaudeSignInVerificationTests: XCTestCase {
         XCTAssertNil(ClaudeSignInCopy.help(for: codex, binaryFound: true, note: nil))
     }
 
-    func testClaudesRowNeverOffersKeychainOrNothingToDo() throws {
+    func testClaudesRowOffersTheWayOutThatFits() throws {
         let claude = try XCTUnwrap(ProvidersSettingsCopy.listed.first { $0.id == ProvidersSettingsCopy.claudeID })
         let reasons: [SignedOutReason?] = [nil, .notFound, .expired, .denied, .unreadable]
         for reason in reasons {
@@ -537,10 +537,12 @@ final class ClaudeSignInVerificationTests: XCTestCase {
                             for: claude, service: signedOut(reason, keptNumbers: kept), isEnabled: enabled, binaryFound: binaryFound
                         )
                         let label = "\(String(describing: reason)) binary \(binaryFound) enabled \(enabled) kept \(kept)"
-                        XCTAssertTrue(action == nil || action == .signIn || action == .install, label)
-                        if !enabled { XCTAssertNil(action, label) }
-                        if reason == .denied || reason == .unreadable { XCTAssertNil(action, label) }
-                        if enabled, reason != .denied, reason != .unreadable {
+                        XCTAssertNotEqual(action, .noAction, label)
+                        if !enabled || reason == .unreadable {
+                            XCTAssertNil(action, label)
+                        } else if reason == .denied {
+                            XCTAssertEqual(action, .keychainAccess, label)
+                        } else {
                             XCTAssertEqual(action, binaryFound ? .signIn : .install, label)
                         }
                     }
