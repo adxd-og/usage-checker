@@ -22,6 +22,7 @@ final class UsageNotifier: NSObject {
     /// record of it.
     private var notifiedNeedsYou: Set<String> = []
     private var agentSessionsObserver: AnyCancellable?
+    private lazy var finishedBanners = FinishedBanners(send: { [weak self] in self?.agentDone($0) })
 
     /// The broker whose held requests this notifier banners. Injected in
     /// `startAgentNotifications` so a caller can hand in another one; `.shared`
@@ -525,12 +526,13 @@ final class UsageNotifier: NSObject {
             self?.agentNeedsYou(session)
         }
         store.onDone = { [weak self] session in
-            self?.agentDone(session)
+            self?.finishedBanners.finished(session)
         }
         // The store announces a session *entering* `needsYou`; nothing announces it
         // leaving, so the leaving edge is diffed out of the published list.
         agentSessionsObserver = store.$sessions.sink { [weak self] sessions in
             self?.clearResolvedNeedsYou(in: sessions)
+            self?.finishedBanners.follow(sessions)
         }
 
         // The broker is `@MainActor` like this object, so these are plain calls too.

@@ -85,6 +85,15 @@ enum TurnEndRules {
         return counts.filter { $0.value > 0 }.mapValues { min($0, mostTasks) }
     }
 
+    /// How long "finished" waits. Claude Code's list of background tasks can be empty while a
+    /// finished one is queued, and the turn then goes on by itself. Codex sends no such list.
+    static func finishedDelay(for source: AgentSource) -> TimeInterval {
+        switch source {
+        case .claude: 3
+        case .codex: 0
+        }
+    }
+
     static func backgroundAgents(in tasks: [String: Int]) -> Int {
         agentTaskTypes.reduce(0) { $0 + min(max(tasks[$1] ?? 0, 0), mostTasks) }
     }
