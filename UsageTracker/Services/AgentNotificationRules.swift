@@ -1,5 +1,12 @@
 import Foundation
 
+/// What the banner with Allow and Deny says.
+struct PermissionBanner: Equatable, Sendable {
+    let title: String
+    let subtitle: String
+    let body: String
+}
+
 /// Which agent events may page the user, what the banner is filed under, and what
 /// it says.
 ///
@@ -61,7 +68,7 @@ enum AgentNotificationRules {
     /// is a whole sentence pushes the project name out of the banner, and the project
     /// is the part that says *which* agent this is.
     static func permissionTitle(projectName: String, source: AgentSource) -> String {
-        "\(projectName) · \(AgentRowText.sourceName(source))"
+        "\(AgentToolSummary.legibleName(projectName)) · \(AgentRowText.sourceName(source))"
     }
 
     /// The agent's name as a banner says it. `AgentRowText.sourceName` says the same
@@ -76,7 +83,8 @@ enum AgentNotificationRules {
     /// "Wants to run Bash", "Wants to use Notion". An MCP tool's name is a wire
     /// identifier — the server is the part a person recognises. A request that *is* a
     /// question or a plan says so instead: Allow there means "go ahead and ask me in
-    /// the terminal", which naming the tool would not convey.
+    /// the terminal", which naming the tool would not convey. The names are made legible, so
+    /// none can hide or reorder the marks after it.
     static func permissionSubtitle(toolName: String?, attention: AgentAttention? = nil) -> String {
         switch attention {
         case .question:
@@ -86,23 +94,63 @@ enum AgentNotificationRules {
         case nil:
             break
         }
-        let tool = toolName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let tool = AgentToolSummary.trimmedName(toolName)
         guard !tool.isEmpty else { return "Wants to run a tool" }
         if let parts = AgentToolSummary.mcpParts(tool) {
-            return "Wants to use \(AgentToolSummary.mcpServerName(parts.server))"
+            return "Wants to use \(AgentToolSummary.legibleName(AgentToolSummary.mcpServerName(parts.server)))"
         }
-        return "Wants to run \(tool)"
+        return "Wants to run \(AgentToolSummary.legibleName(tool))"
     }
 
-    /// The summary, and the first line of the full text under it when that says
-    /// something the summary does not — the description, then the command.
-    static func permissionBody(headline: String?, detail: String?) -> String {
-        let head = headline?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        guard !head.isEmpty else { return "Waiting for your approval." }
-        guard let first = firstLine(detail), first != head else {
-            return truncate(head, limit: maxPermissionBodyLength)
+    /// The banner's second line: the sentence, and what changes how the call runs.
+    static func permissionSubtitle(
+        toolName: String?, attention: AgentAttention? = nil, marks: AgentRunMarks
+    ) -> String {
+        let sentence = permissionSubtitle(toolName: toolName, attention: attention)
+        return marks.words.map { "\(sentence) · \($0)" } ?? sentence
+    }
+
+    /// The summary, and under it the first line of the full text when that says something the
+    /// summary does not. A command nobody described is its own summary: every line of it, on one
+    /// line with "⏎" where it breaks and nowhere else. Whatever does not fit is marked "…", because
+    /// a banner carries Allow and Allow runs all of it. A description is in quotation marks: those
+    /// are the agent's words, the line under them is what runs, and the marks take nothing from its
+    /// room. A headline is one line, so nothing in it can stand where that line does. With no
+    /// headline, or one a name shows nothing of (a command of carriage returns alone), the lines
+    /// of the full text stand alone, and the sentence only where there are none.
+    static func permissionBody(headline: String?, detail: String?, isDescription: Bool = false) -> String {
+        let head = AgentToolSummary.trimmedName(headline)
+        guard !head.isEmpty else {
+            return AgentToolSummary.oneLine(detail).map { truncate($0, limit: maxPermissionBodyLength) }
+                ?? "Waiting for your approval."
         }
-        return truncate(head + "\n" + first, limit: maxPermissionBodyLength)
+        let words = AgentToolSummary.legibleName(AgentToolSummary.writingOutMarks(head))
+        if !isDescription, AgentToolSummary.headline(head, opens: detail) {
+            return truncate(AgentToolSummary.oneLine(detail) ?? words, limit: maxPermissionBodyLength)
+        }
+        var lines = [isDescription ? AgentRowText.quoted(words) : words]
+        if let opening = AgentToolSummary.openingLine(detail) { lines.append(opening) }
+        return truncate(lines.joined(separator: "\n"), limit: maxPermissionBodyLength + (isDescription ? 2 : 0))
+    }
+
+    /// The whole banner of a held request. The project name and the agent's name are the
+    /// session's, not the payload's. A request whose session we somehow do not know still has to
+    /// name something, and its id carries the source ("codex:<uuid>").
+    nonisolated static func permissionBanner(
+        for pending: PendingPermission, projectName: String?, source: AgentSource?
+    ) -> PermissionBanner {
+        PermissionBanner(
+            title: permissionTitle(
+                projectName: projectName ?? "An agent",
+                source: source ?? (pending.sessionID.hasPrefix("codex:") ? .codex : .claude)
+            ),
+            subtitle: permissionSubtitle(
+                toolName: pending.toolName, attention: pending.attention, marks: pending.runMarks
+            ),
+            body: permissionBody(
+                headline: pending.toolSummary, detail: pending.detail, isDescription: pending.summaryIsDescription
+            )
+        )
     }
 
     /// "Finished" is opt-in and stays inside quiet hours like every usage alert.
@@ -130,8 +178,9 @@ enum AgentNotificationRules {
         return nil
     }
 
+    /// "Usage tracker needs you": the state's one name. The body says what for.
     static func title(for session: AgentSession) -> String {
-        "\(session.projectName) needs your approval"
+        "\(session.projectName) needs you"
     }
 
     static func doneTitle(for session: AgentSession) -> String {
@@ -156,7 +205,8 @@ enum AgentNotificationRules {
     }
 
     /// The question or the plan title, then what the terminal is offering: the first
-    /// three options of a question, or the two lines of plan under its title.
+    /// three options of a question, or the two lines of plan under its title. A plan's line
+    /// loses the spaces and tabs at its ends, and one of nothing else is no line.
     ///
     /// The subtitle above has already said "Plan ready for review" / "Has a question
     /// for you", so the headline's own version of those words comes off first — a
@@ -170,7 +220,7 @@ enum AgentNotificationRules {
             extra = Array(lines.filter { $0.hasPrefix("• ") }.prefix(3))
         case .plan:
             extra = Array(
-                lines.map { $0.trimmingCharacters(in: .whitespaces) }
+                lines.map { AgentToolSummary.trimmedDetail($0) }
                     .filter { !$0.isEmpty }
                     .dropFirst()
                     .prefix(2)
@@ -186,7 +236,7 @@ enum AgentNotificationRules {
     /// spaces?" → "Tabs or spaces?". A headline that was *only* those words leaves
     /// nothing, and the body starts with the lines under it instead.
     static func attentionLead(headline: String?, attention: AgentAttention) -> String {
-        let head = headline?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let head = AgentToolSummary.trimmedName(headline)
         guard !head.isEmpty else { return "" }
         let prefixes: [String]
         let bare: [String]
@@ -202,16 +252,6 @@ enum AgentNotificationRules {
             return String(head.dropFirst(prefix.count))
         }
         return bare.contains(head) ? "" : head
-    }
-
-    /// The first line with anything on it, trimmed. nil when there is none.
-    private static func firstLine(_ text: String?) -> String? {
-        guard let text else { return nil }
-        for line in text.split(separator: "\n", omittingEmptySubsequences: false) {
-            let trimmed = line.trimmingCharacters(in: .whitespaces)
-            if !trimmed.isEmpty { return trimmed }
-        }
-        return nil
     }
 
     /// The tool the session is blocked on — "Bash: xcodegen generate". A needsYou

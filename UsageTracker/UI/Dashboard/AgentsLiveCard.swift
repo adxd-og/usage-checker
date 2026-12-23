@@ -18,9 +18,23 @@ struct AgentsLiveCard: View {
     var scale: AgentCPUScale = .perCore
     /// `ProcessInfo.activeProcessorCount`, read by the host: Whole Mac divides by it.
     var cores: Int = 1
+    /// Which list this is (`AgentsHistoryView.listScope`): the frozen order belongs to one.
+    var scope: String = "all"
     /// The link's action. The host owns it: it knows the source filter, and the provider
     /// switch goes through `DashboardState` (`AgentsLinkRules`).
     let onShowHistory: () -> Void
+
+    /// The held requests, for the rows that offer Allow and Deny.
+    @ObservedObject private var broker = PermissionBroker.shared
+    /// What became of the last requests, for two seconds.
+    @ObservedObject private var traces = AgentRowTraces.shared
+    /// The rows' order while the pointer is over them. The source filter can change under a pointer
+    /// that has not moved (⌘1 to ⌘3), and every choice of it starts with the live order (`scope`).
+    @State private var hold = AgentRowHold()
+    /// Each row's height as last laid out, by session id: what the row keeps under the pointer.
+    @State private var rowHeights: [String: CGFloat] = [:]
+    /// Which requests' buttons answer already.
+    @State private var arming = AgentArming()
 
     /// Rows from both sources can mix here (the filter's All), so each wears its logo.
     nonisolated static let showsProviderIcon = true
@@ -28,8 +42,8 @@ struct AgentsLiveCard: View {
     /// The mockup draws these rows a size up from the popover's (28 pt logo, 13.5 pt title).
     nonisolated static let rowMetrics: OMAgentRowMetrics = .dashboard
 
-    /// State order (needs you, working, done, idle), most recent first inside each
-    /// state: the popover's All tab, whichever source the filter shows. The CPU and memory
+    /// State order (needs you with the longest wait first, then working, done, idle, each most
+    /// recent first): the popover's All tab, whichever source the filter shows. The CPU and memory
     /// figures a row prints never move it.
     nonisolated static func rows(_ sessions: [AgentSession]) -> [AgentSession] {
         AgentsSection.rows(sessions, grouped: true)
@@ -86,13 +100,29 @@ struct AgentsLiveCard: View {
                 .padding(.vertical, AgentsLayout.liveRowPadding)
                 .frame(maxWidth: .infinity, alignment: .leading)
         } else {
-            let rows = Self.rows(sessions)
+            let live = Self.rows(sessions)
+            let rows = hold.rows(live: live, scope: scope)
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(Array(rows.enumerated()), id: \.element.id) { index, session in
                     if index > 0 { hairline }
                     row(session)
+                        // Under the pointer a row may grow and does not shrink (`AgentRowHold`).
+                        .frame(minHeight: hold.floor(session.id, scope: scope), alignment: .top)
+                        .onGeometryChange(for: CGFloat.self) { proxy in
+                            proxy.size.height
+                        } action: { height in
+                            hold.measured(session.id, from: rowHeights[session.id], to: height)
+                            rowHeights[session.id] = height
+                        }
                 }
             }
+            .onHover { inside in hold.pointer(inside: inside, live: live, scope: scope, heights: rowHeights) }
+            .onChange(of: live) { _, live in hold.changed(live: live, scope: scope, heights: rowHeights) }
+            .onChange(of: scope) { _, scope in hold.changed(live: live, scope: scope, heights: rowHeights) }
+            // The heights of sessions that have gone are never read again.
+            .onChange(of: rows.map(\.id)) { _, ids in rowHeights = rowHeights.filter { ids.contains($0.key) } }
+            .modifier(AgentArmingClock(rows: AgentArming.rows(rows, heights: rowHeights), arming: $arming))
+            .onDisappear { hold = AgentRowHold() }
         }
     }
 
@@ -111,8 +141,13 @@ struct AgentsLiveCard: View {
             showsProviderIcon: Self.showsProviderIcon,
             metrics: Self.rowMetrics,
             resources: Self.resourceText(for: session, figures: figures, scale: scale, cores: cores),
-            onAllow: { AgentsSection.answer(session, .allow) },
-            onDeny: { AgentsSection.answer(session, .deny) },
+            held: broker.pending(for: session.id),
+            trace: traces.bySession[session.id],
+            isArmed: arming.isArmed(session.pendingPermissionID),
+            missedTab: traces.missedTabs.contains(session.id),
+            onAllow: { AgentsSection.answer(session, .allow, arming: &arming) },
+            onDeny: { AgentsSection.answer(session, .deny, arming: &arming) },
+            onDisclosure: { hold.disclosed(session.id, open: $0) },
             action: { SessionActivator.jump(to: session) }
         )
         .padding(.vertical, AgentsLayout.liveRowOuterPadding)

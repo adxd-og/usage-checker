@@ -1,5 +1,31 @@
 import SwiftUI
 
+/// The state dot's shape, so a state reads without its colour (UX pass 2026-12-23 § U1, S7).
+enum AgentDotShape: Equatable, Sendable {
+    case filled, check, ring
+}
+
+/// What a row shows while a request is held (UX pass 2026-12-23 § U1, O1). Read from the hold
+/// itself: the session's `activity` can still be the previous tool's.
+struct AgentHeldLook: Equatable, Sendable {
+    /// The second line.
+    let summary: String
+    /// The same for VoiceOver, which reads no quotation marks.
+    let spokenSummary: String
+    /// Up to three lines of what Allow allows, over the buttons.
+    let excerpt: String?
+    /// What the chevron opens; nil when the excerpt is all there is.
+    let fullText: String?
+    /// What changes how the call runs, right over the buttons.
+    var marks: String? = nil
+}
+
+/// The row's last line: the buttons while a request is held, or what became of the last one.
+struct AgentRowFoot: Equatable, Sendable {
+    let showsButtons: Bool
+    let line: String?
+}
+
 /// Pure text rules for an agent row. They live outside the view so the wording
 /// and the clock arithmetic are unit-tested instead of eyeballed in a preview.
 enum AgentRowText {
@@ -23,7 +49,7 @@ enum AgentRowText {
 
     static func statePhrase(_ state: AgentState) -> String {
         switch state {
-        case .needsYou: return "Needs approval"
+        case .needsYou: return NeedsYouCopy.state
         case .working: return "Working"
         case .done: return "Done"
         case .idle: return "Idle"
@@ -68,6 +94,30 @@ enum AgentRowText {
         return isPast ? "\(phrase) ago" : "for \(phrase)"
     }
 
+    /// "1:45": how long a held request can still be answered here. Rounded up, so "0:00" is the
+    /// moment it goes back.
+    static func timeLeft(until expiry: Date, now: Date) -> String {
+        let seconds = secondsLeft(until: expiry, now: now)
+        return String(format: "%d:%02d", seconds / 60, seconds % 60)
+    }
+
+    /// The same where there is room for the word.
+    static func timeLeftLabel(until expiry: Date, now: Date) -> String {
+        "\(timeLeft(until: expiry, now: now)) left"
+    }
+
+    static func spokenTimeLeft(until expiry: Date, now: Date) -> String {
+        let seconds = secondsLeft(until: expiry, now: now)
+        var parts: [String] = []
+        if seconds >= 60 { parts.append(plural(seconds / 60, "minute")) }
+        if seconds % 60 > 0 || seconds == 0 { parts.append(plural(seconds % 60, "second")) }
+        return "\(parts.joined(separator: " ")) left to answer"
+    }
+
+    private static func secondsLeft(until expiry: Date, now: Date) -> Int {
+        max(0, Int(expiry.timeIntervalSince(now).rounded(.up)))
+    }
+
     static func sourceName(_ source: AgentSource) -> String {
         switch source {
         case .claude: return "Claude Code"
@@ -87,9 +137,176 @@ enum AgentRowText {
 
     /// Whether the row offers the chevron that expands the full text. A detail that
     /// only repeats the summary is already nil by the time it gets here
-    /// (`AgentToolSummary`), so this is the blank check and nothing more.
+    /// (`AgentToolSummary`), so this is the blank check and nothing more: a detail of spaces, tabs
+    /// and line feeds has nothing to open, and one of any other character has.
     static func detailIsExpandable(_ activityDetail: String?) -> Bool {
-        !(activityDetail?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "").isEmpty
+        !AgentToolSummary.trimmedDetail(activityDetail).isEmpty
+    }
+
+    static let allowTitle = "Allow"
+    static let denyTitle = "Deny"
+
+    static func allowHelp(_ source: AgentSource) -> String {
+        "Answers \(sourceName(source)) with allow, once, for this tool call"
+    }
+
+    static func denyHelp(_ source: AgentSource) -> String {
+        "Answers \(sourceName(source)) with deny for this one tool call; the session carries on"
+    }
+
+    /// As much of a command's first line as a button reads out.
+    static let maxSpokenCall = 200
+
+    /// The call a button answers: "Bash: npm test", "Edit a.swift", "Notion: create page". Never the
+    /// agent's description of it, which can say anything. The tool's name goes in front only where
+    /// the words do not say what is being done, and what is not read out is said to be there. The
+    /// text's first line is the call where the headline is not: under a description, where the
+    /// headline only opens the text, and where a name shows nothing of it.
+    static func heldCall(_ held: PendingPermission?) -> String {
+        let tool = AgentToolSummary.legibleName(AgentToolSummary.trimmedName(held?.toolName))
+        let headline = AgentToolSummary.trimmedName(held?.toolSummary)
+        let isDescribed = held?.summaryIsDescription == true
+        var call = isDescribed ? "" : AgentToolSummary.legibleName(headline)
+        var rest = ""
+        let lines = AgentToolSummary.leadingLines(held?.detail, limit: 2)
+        let textIsTheCall = isDescribed || headline.isEmpty || AgentToolSummary.headline(headline, opens: held?.detail)
+        if let first = lines.first, textIsTheCall {
+            call = String(first.prefix(maxSpokenCall))
+            if first.count > maxSpokenCall { rest += ", the line goes on" }
+            if lines.count > 1 { rest += ", more lines follow" }
+        }
+        guard !call.isEmpty else { return tool.isEmpty ? "this tool call" : tool }
+        let saysItself = tool.isEmpty || tool == "apply_patch"
+            || AgentToolSummary.mcpParts(tool) != nil || call.hasPrefix("\(tool) ")
+        return (saysItself ? call : "\(tool): \(call)") + rest
+    }
+
+    /// "Allow Bash: npm test, in Usage tracker". A description comes last and is said to be the
+    /// agent's.
+    static func answerLabel(_ verb: String, held: PendingPermission?, project: String) -> String {
+        let marks = held?.runMarks.words.map { ", \($0)" } ?? ""
+        let label = "\(verb) \(heldCall(held))\(marks), in \(AgentToolSummary.legibleName(project))"
+        guard let held, held.summaryIsDescription else { return label }
+        let words = AgentToolSummary.legibleName(AgentToolSummary.trimmedName(held.toolSummary))
+        return words.isEmpty ? label : "\(label); in its own words, \(words)"
+    }
+
+    /// What VoiceOver hears a double-tap on the row's text does.
+    static func jumpHint(for session: AgentSession) -> String {
+        opensTheFolder(session)
+            ? "Opens the project folder in Finder"
+            : "Brings the window running this session to the front"
+    }
+
+    /// The same two, with what this session's last jump left undone.
+    static func jumpHelp(for session: AgentSession, missedTab: Bool) -> String {
+        noting(missedTab, after: jumpHelp(for: session))
+    }
+
+    static func jumpHint(for session: AgentSession, missedTab: Bool) -> String {
+        noting(missedTab, after: jumpHint(for: session))
+    }
+
+    private static func noting(_ missedTab: Bool, after words: String) -> String {
+        missedTab ? "\(words). Last time \(AgentRowTraceRules.text(.withoutTab))" : words
+    }
+
+    /// No terminal is known for this row: one the scan found, or hooks that named none. A click can
+    /// only open its folder. tmux is taken to be there, so nothing touches the disk for a tooltip.
+    static func opensTheFolder(_ session: AgentSession) -> Bool {
+        SessionActivator.route(for: session.host, tmuxBinaryExists: { _ in true }) == .finder
+    }
+
+    /// The chevron's tooltip and VoiceOver label.
+    static func disclosureLabel(expanded: Bool) -> String {
+        expanded ? "Hide the full text" : "Show the full text"
+    }
+
+    /// The agent's own words, marked as such: a description can say anything, and Allow runs
+    /// the command under it.
+    static func quoted(_ words: String) -> String { "“\(words)”" }
+
+    /// A held request in the row's words, and what changes how it runs.
+    static func heldLook(of request: PendingPermission) -> AgentHeldLook {
+        var look = wordsLook(of: request)
+        look.marks = request.runMarks.words
+        return look
+    }
+
+    private static func wordsLook(of request: PendingPermission) -> AgentHeldLook {
+        let headline = AgentToolSummary.trimmedName(request.toolSummary)
+        let words = AgentToolSummary.legibleName(headline)
+        let excerpt = AgentToolSummary.excerpt(request.detail)
+        let fullText = heldFullText(request.detail)
+        let asks = AgentToolSummary.legible(
+            AgentNotificationRules.permissionSubtitle(toolName: request.toolName, attention: request.attention)
+        )
+        guard !words.isEmpty else {
+            return AgentHeldLook(summary: asks, spokenSummary: asks, excerpt: excerpt, fullText: fullText)
+        }
+        if request.summaryIsDescription {
+            let spoken = "in its own words, \(words)"
+            let tool = AgentToolSummary.legibleName(AgentToolSummary.trimmedName(request.toolName))
+            guard excerpt == nil, !tool.isEmpty else {
+                return AgentHeldLook(summary: quoted(words), spokenSummary: spoken, excerpt: excerpt, fullText: fullText)
+            }
+            return AgentHeldLook(
+                summary: "\(tool): \(quoted(words))", spokenSummary: "\(tool), \(spoken)", excerpt: nil, fullText: nil
+            )
+        }
+        guard let excerpt else {
+            // The headline is all there is to run: it goes where three lines of it fit, by the rule
+            // a detail's lines go there, and keeps its own.
+            return AgentHeldLook(
+                summary: asks, spokenSummary: asks, excerpt: AgentToolSummary.excerpt(headline),
+                fullText: heldFullText(headline)
+            )
+        }
+        let line = AgentToolSummary.headline(headline, opens: request.detail) ? asks : words
+        return AgentHeldLook(summary: line, spokenSummary: line, excerpt: excerpt, fullText: fullText)
+    }
+
+    /// The look of this row's own hold, or of the one its line is about; nil when it has neither,
+    /// or when the hold at hand is not the one the row's buttons answer.
+    static func heldLook(
+        for session: AgentSession, held: PendingPermission?, trace: AgentRowTrace? = nil
+    ) -> AgentHeldLook? {
+        if let held, held.id == session.pendingPermissionID { return heldLook(of: held) }
+        guard session.pendingPermissionID == nil else { return nil }
+        return trace?.request.map(heldLook(of:))
+    }
+
+    /// A hold beats the line of the one before it; a jump's line stands under the buttons.
+    static func foot(showsButtons: Bool, trace: AgentRowTrace?) -> AgentRowFoot {
+        let shown = trace.flatMap { showsButtons && AgentRowTraceRules.endsAHold($0.kind) ? nil : $0 }
+        return AgentRowFoot(showsButtons: showsButtons, line: shown.map { AgentRowTraceRules.text($0.kind) })
+    }
+
+    /// What the chevron opens for a held request's text, or for the headline that is all there is
+    /// to run. nil when it holds nothing but spaces, tabs and line feeds, and when the row's three
+    /// lines are certain to hold it.
+    private static func heldFullText(_ text: String?) -> String? {
+        guard let text, !AgentToolSummary.trimmedDetail(text).isEmpty, !isAllThere(text) else { return nil }
+        return AgentToolSummary.legible(text)
+    }
+
+    /// Whether the row's three lines are certain to hold `text`: one line, whatever line feeds stand
+    /// around it, of at most 56 printable ASCII characters, no two spaces in a row. The island's
+    /// narrowest row fits 28 of the 11 pt monospaced ones on a line (192 pt, 6.80 pt a character),
+    /// and a text that needs a fourth line is longer than twice that, wherever its words break. Any
+    /// other character can be drawn wider, a CR is written out, a tab is a space in the excerpt,
+    /// and so is a run of spaces, which inside quotes is part of a word.
+    private static func isAllThere(_ text: String) -> Bool {
+        let lines = text.unicodeScalars.split(separator: "\n")
+        guard lines.count == 1, let line = lines.first else { return false }
+        let holdsARun = zip(line, line.dropFirst()).contains { $0 == " " && $1 == " " }
+        return line.count <= 56 && !holdsARun && line.allSatisfy { (" "..."~").contains($0) }
+    }
+
+    /// What the chevron opens: the held request's text, else the session's last tool's.
+    static func fullText(for session: AgentSession, look: AgentHeldLook?) -> String? {
+        if let look { return look.fullText }
+        return detailIsExpandable(session.activityDetail) ? session.activityDetail : nil
     }
 
     /// What clicking the row does. A question or a plan can only be answered where it
@@ -98,20 +315,24 @@ enum AgentRowText {
     /// Allow only lets the agent put the question up; the answer is still typed in
     /// the terminal, and the row has to say which of the two the buttons do.
     static func jumpHelp(for session: AgentSession) -> String {
-        guard session.attention != nil else { return "Jump to \(session.projectName)" }
-        guard session.pendingPermissionID == nil else {
+        if session.attention != nil, session.pendingPermissionID != nil {
             return "Allow lets the agent ask; then answer in the terminal"
         }
-        return "Click to go to the terminal and answer"
+        if opensTheFolder(session) { return "Opens the project folder: its terminal isn't known" }
+        return session.attention == nil ? "Jump to \(session.projectName)" : "Click to go to the terminal and answer"
     }
 
     /// One sentence carrying everything the row shows visually: project,
     /// provider, state, activity, how long it has been that way, and the session's CPU and
     /// memory when the row shows them.
-    static func accessibilityLabel(for session: AgentSession, now: Date = Date(), resources: String? = nil) -> String {
+    static func accessibilityLabel(
+        for session: AgentSession, now: Date = Date(), resources: String? = nil, look: AgentHeldLook? = nil
+    ) -> String {
         var parts = [session.projectName, sourceName(session.source), statePhrase(session.state)]
         let activity = session.activity?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        if !activity.isEmpty {
+        if let look {
+            parts.append(look.spokenSummary)
+        } else if !activity.isEmpty {
             parts.append(session.isApproximate ? "approximately \(activity)" : activity)
         }
         parts.append(spokenElapsed(since: session.stateSince, now: now, state: session.state))
@@ -127,7 +348,7 @@ enum AgentRowText {
     /// from the mockup since 2026-11-02 by the owner's decision (narrow column) and
     /// opens the second line with it (`titleBadge(_:metrics:)`, `subtitleBadge`).
     static func titleBadge(_ state: AgentState) -> String? {
-        state == .needsYou ? "Needs you" : nil
+        state == .needsYou ? NeedsYouCopy.state : nil
     }
 
     /// The accent word on the title after the project: Needs you in the dashboard's
@@ -168,9 +389,10 @@ enum AgentRowText {
     }
 
     /// The subtitle after the second line's badge: what the agent is doing, or nothing
-    /// when it reported no activity — the state phrase ("Needs approval") would only
-    /// repeat the badge (owner, 2026-11-02).
-    static func badgedSubtitle(for session: AgentSession) -> String {
+    /// when it reported no activity — the state phrase would only repeat the badge
+    /// (owner, 2026-11-02).
+    static func badgedSubtitle(for session: AgentSession, look: AgentHeldLook? = nil) -> String {
+        if let look { return look.summary }
         let activity = session.activity?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         return activity.isEmpty ? "" : subtitle(for: session, showsState: false)
     }
@@ -183,9 +405,23 @@ enum AgentRowText {
 
     /// The row's second line. A provider tab has no logo to set the state against, so
     /// the line says it ("Done · Probe whether…") — except Needs you, which the badge
-    /// already says.
-    static func rowSubtitle(for session: AgentSession, providerTab: Bool) -> String {
-        subtitle(for: session, showsState: providerTab && titleBadge(session.state) == nil)
+    /// already says. A waiting row with nothing to show names what it waits for instead of
+    /// the state a second time.
+    static func rowSubtitle(for session: AgentSession, providerTab: Bool, look: AgentHeldLook? = nil) -> String {
+        if let look { return look.summary }
+        let activity = session.activity?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if session.state == .needsYou, activity.isEmpty { return needsYouReason(session.attention) }
+        return subtitle(for: session, showsState: providerTab && titleBadge(session.state) == nil)
+    }
+
+    /// Why the session waits. With no question and no plan it is a permission: the store moves a
+    /// row to `needsYou` for nothing else.
+    static func needsYouReason(_ attention: AgentAttention?) -> String {
+        switch attention {
+        case .question: return "Waiting for your answer"
+        case .plan: return "Waiting for you to read its plan"
+        case nil: return "Waiting for your approval"
+        }
     }
 
     /// The state dot: yolk when it needs you, blue while it works, green when the turn
@@ -208,6 +444,18 @@ enum AgentRowText {
         case .done, .idle: nil
         }
     }
+
+    /// Filled while something runs or waits, a check when the turn is done, a ring when idle.
+    static func dotShape(_ state: AgentState) -> AgentDotShape {
+        switch state {
+        case .needsYou, .working: .filled
+        case .done: .check
+        case .idle: .ring
+        }
+    }
+
+    /// The idle ring's line, inside the dot's diameter.
+    static let dotRingWidth: CGFloat = 2
 
     private static func isFinished(_ state: AgentState) -> Bool {
         state == .done || state == .idle
@@ -262,12 +510,22 @@ struct OMAgentRow: View {
     /// The session's CPU and memory as the host's rule wrote them (`AgentResourceCopy`); nil
     /// shows nothing. Where they go is `AgentRowText.resourcesInTrailingColumn(metrics)`.
     var resources: String? = nil
+    /// The request held for this session (`PermissionBroker.pending(for:)`): what Allow allows.
+    var held: PendingPermission? = nil
+    /// What became of the session's last request (`AgentRowTraces.bySession`).
+    var trace: AgentRowTrace? = nil
+    /// Whether the buttons are drawn as answering (`AgentArming`). The press asks for itself.
+    var isArmed: Bool = true
+    /// This session's last jump brought cmux forward without its tab (`AgentRowTraces.missedTabs`).
+    var missedTab: Bool = false
     /// Called by the row's **Allow** / **Deny**. Defaults do nothing so previews and
     /// any host that does not deal in permissions can ignore them. They precede
     /// `action`, which is why every call site passes `action:` by name: an unlabeled
     /// trailing closure would be matched against `onAllow` first.
     var onAllow: () -> Void = {}
     var onDeny: () -> Void = {}
+    /// Told when the user opens (true) or closes the full text.
+    var onDisclosure: (Bool) -> Void = { _ in }
     let action: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -299,12 +557,19 @@ struct OMAgentRow: View {
         leadingWidth(showsProviderIcon: showsProviderIcon, metrics: metrics) + leadingSpacing
     }
 
+    /// Where the held block starts. In the island's half column (220 pt) the space under the text
+    /// is too narrow for the buttons and their clock, so it starts at the row's edge.
+    nonisolated static func heldInset(showsProviderIcon: Bool, metrics: OMAgentRowMetrics = .popover) -> CGFloat {
+        metrics == .dashboard ? textInset(showsProviderIcon: showsProviderIcon, metrics: metrics) : 0
+    }
+
     private var showsPermission: Bool {
         AgentRowText.permissionButtonsVisible(
             pendingPermissionID: session.pendingPermissionID,
             source: session.source
         )
     }
+    private var foot: AgentRowFoot { AgentRowText.foot(showsButtons: showsPermission, trace: trace) }
 
     @State private var expanded = false
     @State private var detailHeight: CGFloat = 0
@@ -315,13 +580,14 @@ struct OMAgentRow: View {
     nonisolated static let detailLineHeight: CGFloat = 13
     nonisolated static var detailMaxHeight: CGFloat { detailLineHeight * CGFloat(detailVisibleLines) }
 
-    private var showsDetail: Bool {
-        AgentRowText.detailIsExpandable(session.activityDetail)
-    }
+    private var look: AgentHeldLook? { AgentRowText.heldLook(for: session, held: held, trace: trace) }
 
     private var textInset: CGFloat { Self.textInset(showsProviderIcon: showsProviderIcon, metrics: metrics) }
+    private var heldInset: CGFloat { Self.heldInset(showsProviderIcon: showsProviderIcon, metrics: metrics) }
 
     var body: some View {
+        let look = self.look
+        let fullText = AgentRowText.fullText(for: session, look: look)
         VStack(alignment: .leading, spacing: Self.lineSpacing) {
             // The jump target is the row's text, not the whole row: the chevron and
             // the buttons must not be nested inside another button, or which one
@@ -332,29 +598,31 @@ struct OMAgentRow: View {
                 }
                 .buttonStyle(.plain)
                 .focusEffectDisabled()
-                .help(AgentRowText.jumpHelp(for: session))
+                .help(AgentRowText.jumpHelp(for: session, missedTab: missedTab))
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel(AgentRowText.accessibilityLabel(for: session, resources: resources))
-                .accessibilityHint("Brings the window running this session to the front")
+                .accessibilityLabel(AgentRowText.accessibilityLabel(for: session, resources: resources, look: look))
+                .accessibilityHint(AgentRowText.jumpHint(for: session, missedTab: missedTab))
                 .accessibilityAddTraits(.isButton)
 
-                if showsDetail { disclosure }
+                if fullText != nil { disclosure }
             }
 
-            if expanded, showsDetail, let detail = session.activityDetail {
-                detailBlock(detail)
+            if expanded, let fullText {
+                detailBlock(fullText, inset: look == nil ? textInset : heldInset)
+            } else if let excerpt = look?.excerpt {
+                excerptBlock(excerpt)
             }
+            if let marks = look?.marks { marksLine(marks) }
 
-            if showsPermission {
-                permissionLine
-            }
+            if foot.showsButtons { permissionLine }
+            if let line = foot.line { footLine(line) }
         }
         .padding(.horizontal, Self.horizontalPadding)
         .padding(.vertical, Self.verticalPadding)
         .frame(maxWidth: .infinity, alignment: .leading)
         // The row grows by a line when a request arrives and shrinks when it is
         // answered; without this the list jumps. Reduce Motion gets the jump.
-        .animation(reduceMotion ? nil : .smooth(duration: 0.18), value: showsPermission)
+        .animation(reduceMotion ? nil : .smooth(duration: 0.18), value: foot)
         .animation(reduceMotion ? nil : .smooth(duration: 0.18), value: expanded)
     }
 
@@ -362,7 +630,9 @@ struct OMAgentRow: View {
     /// session, and nothing about it is worth persisting.
     private var disclosure: some View {
         Button {
-            expanded.toggle()
+            let open = !expanded
+            expanded = open
+            onDisclosure(open)
         } label: {
             Image(systemName: "chevron.down")
                 .font(.system(size: 10, weight: .semibold))
@@ -373,13 +643,13 @@ struct OMAgentRow: View {
         }
         .buttonStyle(.omBareIcon)
         .focusEffectDisabled()
-        .help(expanded ? "Hide the full text" : "Show the full text")
-        .accessibilityLabel(expanded ? "Hide the full text" : "Show the full text")
+        .help(AgentRowText.disclosureLabel(expanded: expanded))
+        .accessibilityLabel(AgentRowText.disclosureLabel(expanded: expanded))
     }
 
     /// The whole command, path or plan. Monospaced because most of it is code, and
     /// selectable because the point of showing it is being able to take it.
-    private func detailBlock(_ detail: String) -> some View {
+    private func detailBlock(_ detail: String, inset: CGFloat) -> some View {
         ScrollView(.vertical) {
             Text(detail)
                 .font(.system(size: 11, design: .monospaced))
@@ -398,7 +668,30 @@ struct OMAgentRow: View {
         .frame(height: min(detailHeight > 0 ? detailHeight : Self.detailMaxHeight, Self.detailMaxHeight))
         .scrollIndicators(detailHeight > Self.detailMaxHeight ? .automatic : .never)
         .scrollDisabled(detailHeight <= Self.detailMaxHeight)
-        .padding(.leading, textInset)
+        .padding(.leading, inset)
+    }
+
+    /// What Allow allows, without a click: up to three drawn lines, selectable, in the text
+    /// colour because it is the part to read. The chevron swaps it for the whole text.
+    private func excerptBlock(_ excerpt: String) -> some View {
+        Text(excerpt)
+            .font(.system(size: 11, design: .monospaced))
+            .foregroundStyle(.om(.text))
+            .lineLimit(AgentToolSummary.excerptLines)
+            .truncationMode(.tail)
+            .textSelection(.enabled)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.leading, heldInset)
+    }
+
+    /// How the call runs when it is not the usual way: over the buttons, in the text colour.
+    private func marksLine(_ marks: String) -> some View {
+        Text(marks)
+            .font(.system(size: metrics.subtitleSize, weight: .semibold))
+            .foregroundStyle(.om(.text))
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.leading, heldInset)
     }
 
     private var summaryLine: some View {
@@ -451,11 +744,11 @@ struct OMAgentRow: View {
     /// the title has no room for it, otherwise the subtitle alone.
     private var subtitleText: Text {
         guard let badge = AgentRowText.subtitleBadge(session.state, metrics: metrics) else {
-            return Text(AgentRowText.rowSubtitle(for: session, providerTab: !showsProviderIcon))
+            return Text(AgentRowText.rowSubtitle(for: session, providerTab: !showsProviderIcon, look: look))
                 .foregroundStyle(.om(.secondary))
         }
         let badgeText = Text(badge).foregroundStyle(.om(.accentText)).fontWeight(.semibold)
-        let tail = AgentRowText.subtitleTail(AgentRowText.badgedSubtitle(for: session))
+        let tail = AgentRowText.subtitleTail(AgentRowText.badgedSubtitle(for: session, look: look))
         let tailText = Text(tail).foregroundStyle(.om(.secondary))
         return Text("\(badgeText)\(tailText)")
     }
@@ -478,22 +771,52 @@ struct OMAgentRow: View {
         .font(.system(size: metrics.titleSize, weight: .semibold))
     }
 
-    /// The held request, answerable here. Deliberately plain: the tool it wants to
-    /// run is already the subtitle above, and a second copy of it would push the
-    /// buttons off a 360 pt popover.
+    /// The held request, answerable here, under the lines that say what it is.
     private var permissionLine: some View {
         HStack(spacing: OMSpacing.s) {
-            Button("Allow", action: onAllow)
+            Button(AgentRowText.allowTitle, action: onAllow)
                 .buttonStyle(.omAccent(.small))
-                .accessibilityLabel("Allow \(session.projectName) to run this tool")
-                .help("Answers Claude Code with allow, once, for this tool call")
-            Button("Deny", action: onDeny)
+                .fixedSize()
+                .opacity(AgentArmingRules.opacity(isArmed: isArmed))
+                .accessibilityValue(AgentArmingRules.spokenState(isArmed: isArmed))
+                .accessibilityLabel(AgentRowText.answerLabel(AgentRowText.allowTitle, held: held, project: session.projectName))
+                .help(AgentRowText.allowHelp(session.source))
+            Button(AgentRowText.denyTitle, action: onDeny)
                 .buttonStyle(.omCapsule(.small))
-                .accessibilityLabel("Deny \(session.projectName) this tool")
-                .help("Refuses this one tool call; the session carries on")
-            Spacer(minLength: 0)
+                .fixedSize()
+                .opacity(AgentArmingRules.opacity(isArmed: isArmed))
+                .accessibilityValue(AgentArmingRules.spokenState(isArmed: isArmed))
+                .accessibilityLabel(AgentRowText.answerLabel(AgentRowText.denyTitle, held: held, project: session.projectName))
+                .help(AgentRowText.denyHelp(session.source))
+            if let held { timeLeft(until: held.expiresAt) }
         }
-        .padding(.leading, textInset)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.leading, heldInset)
+    }
+
+    /// As tall as the buttons it replaces, so the row under it stays where it is.
+    private func footLine(_ line: String) -> some View {
+        Text(line)
+            .font(.system(size: metrics.subtitleSize, weight: .medium))
+            .foregroundStyle(.om(.text))
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, minHeight: OMButtonRules.height(.small), alignment: .leading)
+            .padding(.leading, heldInset)
+    }
+
+    /// Only this text is on the one-second clock, and only while a request is held.
+    private func timeLeft(until expiry: Date) -> some View {
+        TimelineView(.periodic(from: .now, by: 1)) { context in
+            ViewThatFits(in: .horizontal) {
+                Text(AgentRowText.timeLeftLabel(until: expiry, now: context.date))
+                Text(AgentRowText.timeLeft(until: expiry, now: context.date))
+            }
+            .font(.system(size: metrics.subtitleSize))
+            .monospacedDigit()
+            .lineLimit(1)
+            .foregroundStyle(.om(.secondary))
+            .accessibilityLabel(AgentRowText.spokenTimeLeft(until: expiry, now: context.date))
+        }
     }
 
     @ViewBuilder
@@ -524,7 +847,7 @@ struct OMAgentRow: View {
     }
 }
 
-/// The state as a colour (`AgentRowText.dotToken`). Standing alone it wears the 3 pt
+/// The state as a colour (`AgentRowText.dotToken`) and a shape (`dotShape`). Standing alone it wears the 3 pt
 /// halo a live state has (`haloToken`); as a badge on a logo it wears a ring in the
 /// window colour instead. No pulse: the mockups' halo is still, and a halo is not motion.
 private struct AgentStateDot: View {
@@ -533,8 +856,7 @@ private struct AgentStateDot: View {
     var isBadge: Bool = false
 
     var body: some View {
-        Circle()
-            .fill(.om(AgentRowText.dotToken(state)))
+        mark
             .frame(width: diameter, height: diameter)
             .background {
                 if isBadge {
@@ -547,6 +869,23 @@ private struct AgentStateDot: View {
                         .padding(-OMAgentRow.haloWidth)
                 }
             }
+    }
+
+    @ViewBuilder
+    private var mark: some View {
+        let colour = AgentRowText.dotToken(state)
+        switch AgentRowText.dotShape(state) {
+        case .filled:
+            Circle().fill(.om(colour))
+        case .ring:
+            Circle().strokeBorder(.om(colour), lineWidth: AgentRowText.dotRingWidth)
+        case .check:
+            Image(systemName: "checkmark")
+                .resizable()
+                .scaledToFit()
+                .fontWeight(.heavy)
+                .foregroundStyle(.om(colour))
+        }
     }
 }
 

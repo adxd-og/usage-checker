@@ -125,7 +125,7 @@ final class AgentSessionStoreTests: XCTestCase {
         XCTAssertEqual(session?.state, .working)
         XCTAssertEqual(session?.stateSince, t0, "an unknown event is not a state change")
         XCTAssertEqual(session?.activity, "Bash: xcodegen generate")
-        XCTAssertEqual(session?.lastEventAt, at(60))
+        XCTAssertEqual(session?.lastEventAt, at(5), "nothing on the row changed: its time comes with the next publish")
         XCTAssertEqual(store.lastEventAt, at(60))
     }
 

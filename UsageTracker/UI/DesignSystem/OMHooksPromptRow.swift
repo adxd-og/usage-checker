@@ -4,7 +4,7 @@ import SwiftUI
 /// list until it is answered. It says what will be written and where to undo it,
 /// because the click writes to a file Brioche does not own — and "Not now" is a
 /// real answer: the row never comes back on its own. A group card like the agents
-/// below it; Enable is a glass capsule, because Allow is the popover's one filled
+/// below it; Install hooks is a glass capsule, because Allow is the popover's one filled
 /// control.
 struct OMHooksPromptRow: View {
     let onEnable: () -> Void
@@ -38,10 +38,10 @@ struct OMHooksPromptRow: View {
                     .foregroundStyle(.om(.secondary))
                     .fixedSize(horizontal: false, vertical: true)
                 HStack(spacing: OMSpacing.s) {
-                    Button("Enable", action: onEnable)
+                    Button(AgentListCopy.installHooks, action: onEnable)
                         .buttonStyle(.omCapsule(Self.enableButtonSize))
-                        .help("Writes Brioche's hooks into ~/.claude/settings.json")
-                    Button("Not now", action: onDismiss)
+                        .help(AgentListCopy.installHooksPromptHelp)
+                    Button(AgentListCopy.notNow, action: onDismiss)
                         .buttonStyle(.omText)
                         .font(.system(size: 12.5))
                         .foregroundStyle(.om(.secondary))

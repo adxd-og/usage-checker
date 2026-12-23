@@ -193,4 +193,16 @@ final class OmeletteHookOversizedPayloadTests: XCTestCase {
         XCTAssertEqual(event.kind, .sessionStart)
         XCTAssertEqual(event.startSource, "clear")
     }
+
+    /// UX pass 2026-12-23 § U1, O1: the marks stand beside Allow however long the command is.
+    func testAnOversizedCommandKeepsTheFlagsThatChangeHowItRuns() throws {
+        try startServer()
+        let payload = AgentFixture.claude(
+            "PreToolUse",
+            extra: #""tool_name":"Bash","tool_input":{"command":"\#(bulk)","dangerouslyDisableSandbox":true,"run_in_background":true}"#
+        )
+
+        XCTAssertEqual(try runHelper(stdin: payload), 0)
+        XCTAssertEqual(try onlyEvent().toolRunMarks, AgentRunMarks(sandboxOff: true, inBackground: true))
+    }
 }

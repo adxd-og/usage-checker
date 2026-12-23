@@ -60,7 +60,12 @@ extension HistoryCopy {
     }
 
     static func turns(_ n: Int) -> String {
-        n == 1 ? "1 turn" : "\(count(n)) turns"
+        turns(figure: count(n))
+    }
+
+    /// The same for a figure already written ("1", "1,729"), as a table's cell holds it.
+    static func turns(figure: String) -> String {
+        figure == "1" ? "1 turn" : "\(figure) turns"
     }
 
     /// A narrow row's figures, folded onto one line under the name.
@@ -91,7 +96,7 @@ extension HistoryCopy {
 
     /// A sub-agent row in a narrow list: the columns after the name, blanks dropped.
     static func agentCaption(_ row: HistoryAgentRow) -> String {
-        [row.model, row.effort, "\(row.turns) turns", row.tokens]
+        [row.model, row.effort, turns(figure: row.turns), row.tokens]
             .filter { !$0.isEmpty }
             .joined(separator: " · ")
     }

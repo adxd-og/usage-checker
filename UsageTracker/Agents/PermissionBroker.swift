@@ -19,6 +19,10 @@ struct PendingPermission: Identifiable, Equatable, Sendable {
     let attention: AgentAttention?
     let receivedAt: Date
     let expiresAt: Date
+    /// `toolSummary` is the agent's own description of the call, not Brioche's reading of it.
+    var summaryIsDescription = false
+    /// What changes how the call runs, for the words beside Allow.
+    var runMarks = AgentRunMarks()
 }
 
 /// Why a hold ended. Passed to `PermissionBroker.onResolved` once the request has
@@ -60,6 +64,7 @@ final class PermissionBroker: ObservableObject {
     private struct Held {
         let reply: AgentReply
         let host: AgentHostInfo
+        let isSubagent: Bool
         var expiry: Task<Void, Never>?
     }
     private var held: [String: Held] = [:]
@@ -69,6 +74,7 @@ final class PermissionBroker: ObservableObject {
     private let featureEnabled: @MainActor () -> Bool
     private let holdWindow: TimeInterval
     private let recheckInterval: TimeInterval
+    private let traces: AgentRowTraces
 
     /// `featureEnabled` is `@MainActor` so the default (a static of this class) and
     /// test closures reading main-actor state pass without losing the actor; it is
@@ -78,13 +84,15 @@ final class PermissionBroker: ObservableObject {
         presence: PresenceMonitor = .shared,
         featureEnabled: @escaping @MainActor () -> Bool = PermissionBroker.featureIsUsable,
         holdWindow: TimeInterval = PermissionBroker.holdWindow,
-        recheckInterval: TimeInterval = 1
+        recheckInterval: TimeInterval = 1,
+        traces: AgentRowTraces = .shared
     ) {
         self.store = store
         self.presence = presence
         self.featureEnabled = featureEnabled
         self.holdWindow = holdWindow
         self.recheckInterval = recheckInterval
+        self.traces = traces
         presence.onActivation = { [weak self] front in
             self?.hostActivated(front)
         }
@@ -181,9 +189,10 @@ final class PermissionBroker: ObservableObject {
         let request = PendingPermission(
             id: id, sessionID: sessionID, toolName: event.toolName, toolSummary: event.toolSummary,
             detail: event.toolDetail, attention: event.attention,
-            receivedAt: now, expiresAt: now.addingTimeInterval(holdWindow)
+            receivedAt: now, expiresAt: now.addingTimeInterval(holdWindow),
+            summaryIsDescription: event.toolSummaryIsDescription, runMarks: event.toolRunMarks
         )
-        held[id] = Held(reply: reply, host: host, expiry: nil)
+        held[id] = Held(reply: reply, host: host, isSubagent: event.isSubagent, expiry: nil)
         pending.insert(request, at: 0)
         store.setPendingPermission(id: id, for: sessionID)
         reply.onPeerClosed { [weak self] in
@@ -220,10 +229,10 @@ final class PermissionBroker: ObservableObject {
     }
 
     /// User action. Idempotent: a second click, or a click after expiry, does nothing.
-    func answer(id: String, _ decision: PermissionDecision) {
+    func answer(id: String, _ decision: PermissionDecision, now: Date = Date()) {
         guard held[id] != nil else { return }
         answeredCount += 1
-        resolve(id: id, decision: decision, as: .answered(decision))
+        resolve(id: id, decision: decision, as: .answered(decision), now: now)
     }
 
     /// No decision — the user went back to the terminal. Idempotent.
@@ -266,18 +275,29 @@ final class PermissionBroker: ObservableObject {
 
     /// Consumes the id: sends (at most once — `AgentReply` is idempotent too), cancels
     /// the expiry, drops the row, clears the store field, and only then tells the UI.
-    private func resolve(id: String, decision: PermissionDecision?, as resolution: PermissionResolution) {
+    private func resolve(
+        id: String, decision: PermissionDecision?, as resolution: PermissionResolution, now: Date = Date()
+    ) {
         guard let entry = held.removeValue(forKey: id),
               let index = pending.firstIndex(where: { $0.id == id }) else { return }
         entry.expiry?.cancel()
         entry.reply.send(decision)
         let request = pending.remove(at: index)
-        store.setPendingPermission(id: nil, for: request.sessionID)
+        switch resolution {
+        case .answered:
+            store.requestAnswered(
+                for: request.sessionID, subagentAskedAt: entry.isSubagent ? request.receivedAt : nil, now: now
+            )
+        case .releasedForPresence, .expired:
+            // Nobody answered: the agent asks in the terminal, and the session still waits.
+            store.setPendingPermission(id: nil, for: request.sessionID)
+        }
         if held.isEmpty {
             presenceRecheck?.cancel()
             presenceRecheck = nil
         }
         NSLog("[UT] permission resolved request=%@ %@", String(id.prefix(8)), String(describing: resolution))
+        traces.show(AgentRowTrace(kind: AgentRowTraceRules.kind(resolution), request: request), for: request.sessionID)
         onResolved?(request, resolution)
     }
 }

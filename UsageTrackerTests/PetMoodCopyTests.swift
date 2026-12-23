@@ -40,10 +40,10 @@ final class PetMoodCopyTests: XCTestCase {
     }
 
     func testOneWaitingAgentIsNamedAndSeveralAreCounted() {
-        XCTAssertEqual(line(.needsYou([waiting("Usage tracker")])), "Usage tracker is waiting")
+        XCTAssertEqual(line(.needsYou([waiting("Usage tracker")])), "Usage tracker needs you")
         let three = [waiting("Usage tracker"), waiting("Orion Gate", id: "s2"), waiting("Movie", id: "s3")]
-        XCTAssertEqual(line(.needsYou(three)), "3 waiting")
-        XCTAssertEqual(line(.needsYou([waiting("  ")])), "An agent is waiting")
+        XCTAssertEqual(line(.needsYou(three)), "3 need you")
+        XCTAssertEqual(line(.needsYou([waiting("  ")])), "An agent needs you")
     }
 
     func testASignedOutClaudeSaysItsSignInLine() {
@@ -88,8 +88,8 @@ final class PetMoodCopyTests: XCTestCase {
     }
 
     func testVoiceOverHearsWhoWhatAndWhatADoubleTapDoes() throws {
-        XCTAssertEqual(label(.needsYou([waiting("Usage tracker")])), "Cat: Usage tracker is waiting, double-tap to go to it")
-        XCTAssertEqual(label(.needsYou([waiting("A"), waiting("B", id: "s2")])), "Cat: 2 agents are waiting, double-tap to see them")
+        XCTAssertEqual(label(.needsYou([waiting("Usage tracker")])), "Cat: Usage tracker needs you, double-tap to go to it")
+        XCTAssertEqual(label(.needsYou([waiting("A"), waiting("B", id: "s2")])), "Cat: 2 agents need you, double-tap to see them")
         XCTAssertEqual(label(.claudeSignedOut(.signIn)), "Cat: Claude is signed out, double-tap to sign in")
         XCTAssertEqual(label(.claudeSignedOut(.install)), "Cat: Claude Code isn't installed, double-tap to install it")
         XCTAssertEqual(label(.claudeSignedOut(.keychainAccess)), "Cat: Claude needs keychain access, double-tap to open Advanced settings")

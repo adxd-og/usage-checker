@@ -3,6 +3,7 @@ import XCTest
 
 final class AgentRowTextTests: XCTestCase {
     private let now = Date(timeIntervalSince1970: 1_700_000_000)
+    private let iTerm = AgentHostInfo(pid: 4242, bundleID: "com.googlecode.iterm2", tty: "/dev/ttys004")
     private func at(_ minutesAgo: Double) -> Date { now.addingTimeInterval(-minutesAgo * 60) }
 
     // MARK: subtitle
@@ -13,7 +14,7 @@ final class AgentRowTextTests: XCTestCase {
     }
 
     func testSubtitleFallsBackToTheStatePhrase() {
-        XCTAssertEqual(AgentRowText.subtitle(for: Fixture.agentSession(state: .needsYou)), "Needs approval")
+        XCTAssertEqual(AgentRowText.subtitle(for: Fixture.agentSession(state: .needsYou)), "Needs you")
         XCTAssertEqual(AgentRowText.subtitle(for: Fixture.agentSession(state: .working)), "Working")
         XCTAssertEqual(AgentRowText.subtitle(for: Fixture.agentSession(state: .done)), "Done")
         XCTAssertEqual(AgentRowText.subtitle(for: Fixture.agentSession(state: .idle)), "Idle")
@@ -31,13 +32,24 @@ final class AgentRowTextTests: XCTestCase {
     }
 
     /// Provider-tab rows have no group heading above them, so the state is spelled
-    /// out in front of the activity (mockup: "Needs approval · Bash: xcodegen generate").
+    /// out in front of the activity (mockup: "Needs you · Bash: xcodegen generate").
     func testProviderTabRowsPrefixTheStateToTheActivity() {
         let session = Fixture.agentSession(state: .needsYou, activity: "Bash: xcodegen generate")
-        XCTAssertEqual(AgentRowText.subtitle(for: session, showsState: true), "Needs approval · Bash: xcodegen generate")
+        XCTAssertEqual(AgentRowText.subtitle(for: session, showsState: true), "Needs you · Bash: xcodegen generate")
         XCTAssertEqual(AgentRowText.subtitle(for: Fixture.agentSession(state: .working), showsState: true), "Working")
         let scanned = Fixture.agentSession(state: .working, activity: "Edit: A.swift", isApproximate: true)
         XCTAssertEqual(AgentRowText.subtitle(for: scanned, showsState: true), "≈ Working · Edit: A.swift")
+    }
+
+    /// The title of the dashboard's row already says "Needs you" (UX pass 2026-12-23 § U1, S20):
+    /// with nothing else to show, the second line names the reason.
+    func testAWaitingRowWithNoActivityNamesTheReasonUnderTheTitle() {
+        var waiting = Fixture.agentSession(state: .needsYou)
+        XCTAssertEqual(AgentRowText.rowSubtitle(for: waiting, providerTab: false), "Waiting for your approval")
+        waiting.attention = .question(count: 1, multiSelect: false)
+        XCTAssertEqual(AgentRowText.rowSubtitle(for: waiting, providerTab: false), "Waiting for your answer")
+        waiting.attention = .plan
+        XCTAssertEqual(AgentRowText.rowSubtitle(for: waiting, providerTab: true), "Waiting for you to read its plan")
     }
 
     // MARK: elapsed
@@ -70,7 +82,7 @@ final class AgentRowTextTests: XCTestCase {
         )
         XCTAssertEqual(
             AgentRowText.accessibilityLabel(for: session, now: now),
-            "Usage tracker, Claude Code, Needs approval, Bash: xcodegen generate, for 1 minute"
+            "Usage tracker, Claude Code, Needs you, Bash: xcodegen generate, for 1 minute"
         )
     }
 
@@ -126,16 +138,30 @@ final class AgentRowTextTests: XCTestCase {
         XCTAssertFalse(AgentRowText.detailIsExpandable(nil))
         XCTAssertFalse(AgentRowText.detailIsExpandable(""))
         XCTAssertFalse(AgentRowText.detailIsExpandable("   \n "))
+        XCTAssertFalse(AgentRowText.detailIsExpandable(" \t\n\n\t "))
+        XCTAssertTrue(AgentRowText.detailIsExpandable("\u{A0}"), "any other space is a character of the detail")
+        XCTAssertTrue(AgentRowText.detailIsExpandable(" \u{200B}\n"))
+        XCTAssertTrue(AgentRowText.detailIsExpandable(" \r\n"), "and so is a carriage return")
+    }
+
+    func testTheRowsControlsHaveTheirWordsInOnePlace() {
+        XCTAssertEqual(AgentRowText.allowTitle, "Allow")
+        XCTAssertEqual(AgentRowText.denyTitle, "Deny")
+        XCTAssertEqual(
+            AgentRowText.jumpHint(for: Fixture.agentSession(host: iTerm)), "Brings the window running this session to the front"
+        )
+        XCTAssertEqual(AgentRowText.disclosureLabel(expanded: false), "Show the full text")
+        XCTAssertEqual(AgentRowText.disclosureLabel(expanded: true), "Hide the full text")
     }
 
     // MARK: where the answer goes
 
     func testARowWaitingOnAQuestionSaysTheAnswerIsTypedInTheTerminal() {
-        var waiting = Fixture.agentSession(projectName: "Usage tracker", state: .needsYou, activity: "Question: Tabs or spaces?")
+        var waiting = Fixture.agentSession(projectName: "Usage tracker", state: .needsYou, activity: "Question: Tabs or spaces?", host: iTerm)
         waiting.attention = .question(count: 1, multiSelect: false)
         XCTAssertEqual(AgentRowText.jumpHelp(for: waiting), "Click to go to the terminal and answer")
 
-        var planning = Fixture.agentSession(projectName: "Usage tracker", state: .needsYou)
+        var planning = Fixture.agentSession(projectName: "Usage tracker", state: .needsYou, host: iTerm)
         planning.attention = .plan
         XCTAssertEqual(AgentRowText.jumpHelp(for: planning), "Click to go to the terminal and answer")
     }
@@ -156,11 +182,35 @@ final class AgentRowTextTests: XCTestCase {
     }
 
     func testEveryOtherRowKeepsTheJumpWording() {
-        var held = Fixture.agentSession(projectName: "Usage tracker", state: .needsYou, activity: "Clear the derived data")
+        var held = Fixture.agentSession(projectName: "Usage tracker", state: .needsYou, activity: "Clear the derived data", host: iTerm)
         held.pendingPermissionID = "req-3"
         XCTAssertEqual(AgentRowText.jumpHelp(for: held), "Jump to Usage tracker", "a plain hold is answered on the row")
 
-        let working = Fixture.agentSession(projectName: "Usage tracker", state: .working)
+        let working = Fixture.agentSession(projectName: "Usage tracker", state: .working, host: iTerm)
         XCTAssertEqual(AgentRowText.jumpHelp(for: working), "Jump to Usage tracker")
+    }
+
+    /// UX pass 2026-12-23 § U1, O25: a row read from a log file has no terminal to jump to, and
+    /// neither has a session whose hooks named none, over ssh for example.
+    func testARowWhoseTerminalIsNotKnownSaysItOpensTheFolder() {
+        let guessed = Fixture.agentSession(state: .working, isApproximate: true)
+        let overSSH = Fixture.agentSession(state: .working)
+        for row in [guessed, overSSH] {
+            XCTAssertEqual(AgentRowText.jumpHelp(for: row), "Opens the project folder: its terminal isn't known")
+            XCTAssertEqual(AgentRowText.jumpHint(for: row), "Opens the project folder in Finder")
+        }
+    }
+
+    func testAQuestionInATerminalNobodyKnowsDoesNotSendTheUserThere() {
+        var asking = Fixture.agentSession(state: .needsYou, activity: "Question: Tabs or spaces?")
+        asking.attention = .question(count: 1, multiSelect: false)
+        XCTAssertEqual(AgentRowText.jumpHelp(for: asking), "Opens the project folder: its terminal isn't known")
+    }
+
+    /// The scan can know the terminal of a session it only guesses the state of.
+    func testAGuessedRowWithAKnownTerminalStillJumps() {
+        let guessed = Fixture.agentSession(projectName: "alpha", state: .working, host: iTerm, isApproximate: true)
+        XCTAssertEqual(AgentRowText.jumpHelp(for: guessed), "Jump to alpha")
+        XCTAssertEqual(AgentRowText.jumpHint(for: guessed), "Brings the window running this session to the front")
     }
 }

@@ -63,7 +63,7 @@ final class AgentToolSummaryVerification2Tests: XCTestCase {
 
     func testADetailThatIsExactlyTheHeadlinesSuffixIsDropped() {
         let summary = AgentToolSummary.make(
-            toolName: "Bash", toolInput: ["description": "Edit a.swift", "command": "a.swift"]
+            toolName: "Edit", toolInput: ["file_path": "a.swift"]
         )
         XCTAssertNil(summary?.detail, "the headline already ends with the whole detail")
     }
@@ -84,7 +84,7 @@ final class AgentToolSummaryVerification2Tests: XCTestCase {
         // "Edit WalletView.swift" ends with "WalletView.swift" even though the
         // headline carries more before it — the rule is `hasSuffix`, not equality.
         let summary = AgentToolSummary.make(
-            toolName: "Bash", toolInput: ["description": "Edit WalletView.swift", "command": "WalletView.swift"]
+            toolName: "Edit", toolInput: ["file_path": "WalletView.swift"]
         )
         XCTAssertNil(summary?.detail)
     }

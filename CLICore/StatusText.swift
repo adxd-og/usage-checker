@@ -103,7 +103,7 @@ enum StatusText {
     /// said "0 needs you, 0 working" would be noise on every quiet machine.
     static func agentsLine(_ agents: StatusSnapshot.Agents) -> String? {
         var parts: [String] = []
-        if agents.needsYou > 0 { parts.append("\(agents.needsYou) needs you") }
+        if agents.needsYou > 0 { parts.append(NeedsYouCopy.count(agents.needsYou)) }
         if agents.working > 0 { parts.append("\(agents.working) working") }
         guard !parts.isEmpty else { return nil }
         return "Agents: " + parts.joined(separator: ", ")

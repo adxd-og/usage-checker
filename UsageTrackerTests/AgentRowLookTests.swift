@@ -34,6 +34,30 @@ final class AgentRowLookTests: XCTestCase {
         XCTAssertEqual(AgentRowText.dotToken(.idle), .muted)
     }
 
+    /// UX pass 2026-12-23 § U1, S7: the state can be read without the colour.
+    func testTheDotHasAShapeForEveryState() {
+        XCTAssertEqual(AgentRowText.dotShape(.needsYou), .filled)
+        XCTAssertEqual(AgentRowText.dotShape(.working), .filled)
+        XCTAssertEqual(AgentRowText.dotShape(.done), .check)
+        XCTAssertEqual(AgentRowText.dotShape(.idle), .ring)
+        XCTAssertLessThan(2 * AgentRowText.dotRingWidth, OMAgentRow.dotDiameter, "a ring has a hole")
+    }
+
+    /// The two filled ones are told apart by the words "Needs you" on the row.
+    func testNoTwoStatesLookTheSameWithoutColour() {
+        let looks = AgentState.allCases.map { "\(AgentRowText.dotShape($0)) \(AgentRowText.titleBadge($0) ?? "")" }
+        XCTAssertEqual(Set(looks).count, AgentState.allCases.count)
+    }
+
+    func testVoiceOverHearsTheStateOnEveryRowActivityOrNot() {
+        for state in AgentState.allCases {
+            for activity in ["Edit a.swift", nil] as [String?] {
+                let label = AgentRowText.accessibilityLabel(for: Fixture.agentSession(state: state, activity: activity))
+                XCTAssertTrue(label.contains(AgentRowText.statePhrase(state)), label)
+            }
+        }
+    }
+
     func testLiveDotsWearAHaloAndFinishedOnesDoNot() {
         XCTAssertEqual(AgentRowText.haloToken(.needsYou), .focusRing)
         XCTAssertEqual(AgentRowText.haloToken(.working), .workingHalo)

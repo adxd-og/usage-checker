@@ -392,7 +392,7 @@ final class UsageNotifier: NSObject {
     /// Claude Code's own log at list prices, which on a subscription is not the bill.
     nonisolated static func dailySummaryBody(cost: Double, turns: Int, isPayAsYouGo: Bool) -> String {
         guard cost > 0 else { return "No Claude Code activity yesterday." }
-        let line = String(format: "Yesterday: $%.2f across %d turns.", cost, turns)
+        let line = String(format: "Yesterday: $%.2f across %@.", cost, HistoryCopy.turns(turns))
         guard !isPayAsYouGo else { return line }
         return "\(line) \(CostCopy.apiEquivalentSuffix)"
     }
@@ -438,7 +438,7 @@ final class UsageNotifier: NSObject {
     /// causes.
     ///
     /// Three categories carry a button: "needs you" (**Open**), the one-time hooks
-    /// prompt (**Enable**) and a held permission request (**Allow** / **Deny**).
+    /// prompt (**Install hooks**) and a held permission request (**Allow** / **Deny**).
     /// "Finished" needs none — its whole body is the action, and a click on the body
     /// arrives as `UNNotificationDefaultActionIdentifier`, which `handleAgentResponse`
     /// routes exactly like **Open**.
@@ -478,7 +478,7 @@ final class UsageNotifier: NSObject {
                 actions: [
                     UNNotificationAction(
                         identifier: Self.agentHooksEnableAction,
-                        title: "Enable",
+                        title: AgentListCopy.installHooks,
                         options: [.foreground]
                     )
                 ],
@@ -558,13 +558,13 @@ final class UsageNotifier: NSObject {
         fire(
             title: "See what your agents are doing",
             body: "Brioche can show which Claude Code session is working or waiting for you. "
-                + "Enable adds hooks to ~/.claude/settings.json; reversible in Settings → Agents.",
+                + "\(AgentListCopy.hooksBannerNote); reversible in Settings → Agents.",
             identifier: Self.agentHooksPromptIdentifier,
             category: Self.agentHooksPromptCategory
         )
     }
 
-    /// **Enable** on that banner installs the hooks; a click on the body opens the
+    /// **Install hooks** on that banner installs them; a click on the body opens the
     /// popover, where the same offer is a row with a "Not now" next to it.
     private func handleHooksPromptResponse(action: String) {
         switch action {
@@ -649,19 +649,14 @@ final class UsageNotifier: NSObject {
         center.removeDeliveredNotifications(withIdentifiers: [needsYouID])
         notifiedNeedsYou.remove(pending.sessionID)
 
-        // The project name and the agent's name are the session's, not the payload's.
-        // A request whose session we somehow do not know still has to name something,
-        // and its id carries the source ("codex:<uuid>").
         let session = AgentSessionStore.shared.sessions.first { $0.id == pending.sessionID }
-        let project = session?.projectName ?? "An agent"
-        let source: AgentSource = session?.source
-            ?? (pending.sessionID.hasPrefix("codex:") ? .codex : .claude)
+        let banner = AgentNotificationRules.permissionBanner(
+            for: pending, projectName: session?.projectName, source: session?.source
+        )
         fire(
-            title: AgentNotificationRules.permissionTitle(projectName: project, source: source),
-            subtitle: AgentNotificationRules.permissionSubtitle(
-                toolName: pending.toolName, attention: pending.attention
-            ),
-            body: AgentNotificationRules.permissionBody(headline: pending.toolSummary, detail: pending.detail),
+            title: banner.title,
+            subtitle: banner.subtitle,
+            body: banner.body,
             identifier: AgentNotificationRules.permissionIdentifier(requestID: pending.id),
             category: Self.agentPermissionCategory,
             timeSensitive: true

@@ -75,18 +75,17 @@ final class AgentsHistoryViewVerificationTests: XCTestCase {
 
     // MARK: - historyReloadKey changes on every input that should force a reload
 
-    func testReloadKeyChangesWhenTheLiveCountChangesWithTheSameLastEvent() {
-        let at = Date(timeIntervalSince1970: 1_789_000_000)
+    func testReloadKeyChangesWhenTheLiveCountChangesWithNothingEnded() {
         XCTAssertNotEqual(
-            AgentsHistoryView.historyReloadKey(sessions: 1, lastEventAt: at),
-            AgentsHistoryView.historyReloadKey(sessions: 2, lastEventAt: at)
+            AgentsHistoryView.historyReloadKey(sessions: 1, ended: 4),
+            AgentsHistoryView.historyReloadKey(sessions: 2, ended: 4)
         )
     }
 
-    func testReloadKeyIsStableForTheSameSessionCountAndNilLastEvent() {
+    func testReloadKeyIsStableForAnEmptyStore() {
         XCTAssertEqual(
-            AgentsHistoryView.historyReloadKey(sessions: 0, lastEventAt: nil),
-            AgentsHistoryView.historyReloadKey(sessions: 0, lastEventAt: nil)
+            AgentsHistoryView.historyReloadKey(sessions: 0, ended: 0),
+            AgentsHistoryView.historyReloadKey(sessions: 0, ended: 0)
         )
     }
 }

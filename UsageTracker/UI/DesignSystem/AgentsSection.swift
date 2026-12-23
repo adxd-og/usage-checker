@@ -23,7 +23,7 @@ struct AgentsListGeometry: Equatable, Sendable {
 /// count over one group card of rows split by hairlines. On the All tab (`grouped`) the
 /// rows run in state order — needs you, working, done, idle — with provider logos,
 /// because rows from every provider mix there; on a provider tab (flat) whatever needs
-/// you comes first, then the most recent. Each row says its own state, so there are no
+/// you comes first, the longest wait on top, then the most recent. Each row says its own state, so there are no
 /// uppercase group headings (spec § Principles 3). The list is the part that scrolls, so
 /// the header, segments and footer stay put when an agent starts a long run — until even
 /// two rows cannot fit and the island's whole right column scrolls instead (§ 3.3).
@@ -71,10 +71,18 @@ struct AgentsSection: View {
     /// Each row's height as last laid out, by session id, so the first two are known
     /// whichever sessions lead the list.
     @State private var rowHeights: [String: CGFloat] = [:]
+    /// The rows' order while the pointer is over them.
+    @State private var hold = AgentRowHold()
+    /// Which requests' buttons answer already.
+    @State private var arming = AgentArming()
     /// Each session's CPU and memory and the scale to print them on: a busy row's suffix (spec
     /// 2026-11-19 agent resources § Where it shows).
     @ObservedObject private var monitor = AgentResourceMonitor.shared
     @ObservedObject private var settings = SettingsStore.shared
+    /// The held requests, for the rows that offer Allow and Deny.
+    @ObservedObject private var broker = PermissionBroker.shared
+    /// What became of the last requests, for two seconds.
+    @ObservedObject private var traces = AgentRowTraces.shared
 
     var body: some View {
         VStack(alignment: .leading, spacing: OMSpacing.s) {
@@ -90,9 +98,9 @@ struct AgentsSection: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .modifier(ListSurface(embedded: embedded))
             if !hooksInstalled {
-                Button("Enable precise status", action: onEnable)
+                Button(AgentListCopy.installHooks, action: onEnable)
                     .buttonStyle(.omLink)
-                    .help("Install Brioche's hooks so states are exact instead of guessed from log files")
+                    .help(AgentListCopy.installHooksLinkHelp)
                     .padding(.horizontal, textInset)
             }
         }
@@ -107,25 +115,33 @@ struct AgentsSection: View {
             if let geometry { onListGeometry?(geometry) }
         }
         // The heights of sessions that have gone are never read again.
-        .onChange(of: sessions.map(\.id)) { _, ids in
+        .onChange(of: shownRows.map(\.id)) { _, ids in
             rowHeights = rowHeights.filter { ids.contains($0.key) }
         }
     }
+
+    private var liveRows: [AgentSession] { Self.rows(sessions, grouped: grouped) }
+    private var scope: String { Self.scope(sessions, grouped: grouped) }
+    /// What the list draws, and what its geometry is reported for.
+    private var shownRows: [AgentSession] { hold.rows(live: liveRows, scope: scope) }
 
     // MARK: - List
 
     private var list: some View {
         ScrollView(.vertical) {
             VStack(alignment: .leading, spacing: 0) {
-                let rows = Self.rows(sessions, grouped: grouped)
+                let rows = shownRows
                 ForEach(Array(rows.enumerated()), id: \.element.id) { index, session in
                     if index > 0 { hairline }
                     row(session)
+                        // Under the pointer a row may grow and does not shrink (`AgentRowHold`).
+                        .frame(minHeight: hold.floor(session.id, scope: scope), alignment: .top)
                         // Each row's own height, for the popover's two-row floor (C4); the
                         // report goes out through `listGeometry` (R2).
                         .onGeometryChange(for: CGFloat.self) { proxy in
                             proxy.size.height
                         } action: { height in
+                            hold.measured(session.id, from: rowHeights[session.id], to: height)
                             rowHeights[session.id] = height
                         }
                 }
@@ -159,6 +175,13 @@ struct AgentsSection: View {
         .scrollDisabled(listHeight <= maxListHeight)
         // A scrolled row never paints past the card's corners.
         .clipShape(embedded ? AnyShape(Rectangle()) : AnyShape(OMCornerShape(Self.surface.corner)))
+        .onHover { inside in hold.pointer(inside: inside, live: liveRows, scope: scope, heights: rowHeights) }
+        .onChange(of: liveRows) { _, live in hold.changed(live: live, scope: scope, heights: rowHeights) }
+        // Another page can hold the very same rows: its order is frozen under its own name.
+        .onChange(of: scope) { _, scope in hold.changed(live: liveRows, scope: scope, heights: rowHeights) }
+        .modifier(AgentArmingClock(rows: AgentArming.rows(shownRows, heights: rowHeights), arming: $arming))
+        // The island closed under the pointer: it opens again in the live order.
+        .onDisappear { hold = AgentRowHold() }
     }
 
     /// The 1 pt line between rows, inset to the rows' text edge.
@@ -179,8 +202,13 @@ struct AgentsSection: View {
                 for: session, figures: monitor.bySession, scale: settings.agentsCPUScale,
                 cores: ProcessInfo.processInfo.activeProcessorCount
             ),
-            onAllow: { Self.answer(session, .allow) },
-            onDeny: { Self.answer(session, .deny) },
+            held: broker.pending(for: session.id),
+            trace: traces.bySession[session.id],
+            isArmed: arming.isArmed(session.pendingPermissionID),
+            missedTab: traces.missedTabs.contains(session.id),
+            onAllow: { Self.answer(session, .allow, arming: &arming) },
+            onDeny: { Self.answer(session, .deny, arming: &arming) },
+            onDisclosure: { hold.disclosed(session.id, open: $0) },
             action: { Self.jump(to: session, onLanded: onJumpStarted?()) }
         )
         .opacity(Self.rowOpacity(session.state))
@@ -199,14 +227,15 @@ struct AgentsSection: View {
 
     /// A row can outlive the request it was drawn for — the hold expires, or you
     /// switched back to the terminal — so the id is re-read at click time and the
-    /// broker ignores an id it has already answered.
-    static func answer(_ session: AgentSession, _ decision: PermissionDecision) {
-        guard let id = session.pendingPermissionID else { return }
+    /// broker ignores an id it has already answered. The half second is asked here, with the
+    /// moment of the press: the button is only drawn from it.
+    static func answer(_ session: AgentSession, _ decision: PermissionDecision, arming: inout AgentArming) {
+        guard let id = session.pendingPermissionID, arming.press(id, now: AgentArming.uptime) else { return }
         PermissionBroker.shared.answer(id: id, decision)
     }
 
     private var emptyRow: some View {
-        Text("No agent sessions")
+        Text(AgentListCopy.empty)
             .font(.system(size: 12.5))
             .foregroundStyle(.om(.secondary))
             .padding(.horizontal, OMAgentRow.horizontalPadding)
@@ -232,7 +261,7 @@ struct AgentsSection: View {
         return AgentsListGeometry(
             shownHeight: shownHeight,
             minimumHeight: Self.minimumListHeight(
-                rowIDs: Self.rows(sessions, grouped: grouped).map(\.id),
+                rowIDs: shownRows.map(\.id),
                 rowHeights: rowHeights
             ),
             contentHeight: listHeight > 0 ? listHeight : nil
@@ -256,35 +285,46 @@ private struct ListSurface: ViewModifier {
 // MARK: - Grouping and ordering (pure, unit-tested)
 
 extension AgentsSection {
-    /// Non-empty groups in state order (needs you → working → done → idle); the
-    /// most recently active session leads each group.
+    /// Non-empty groups in state order (needs you → working → done → idle). The longest wait
+    /// leads the first group, the most recently active session each of the others.
     nonisolated static func groups(_ sessions: [AgentSession]) -> [AgentGroup] {
         AgentState.allCases
             .sorted { $0.rank < $1.rank }
             .compactMap { state in
                 let members = sessions
                     .filter { $0.state == state }
-                    .sorted { $0.lastEventAt > $1.lastEventAt }
+                    .sorted { state == .needsYou ? waitsLonger($0, $1) : $0.lastEventAt > $1.lastEventAt }
                 return members.isEmpty ? nil : AgentGroup(state: state, sessions: members)
             }
     }
 
-    /// Flat list for a provider tab: anything waiting for you first, then most
-    /// recent activity first.
+    /// Flat list for a provider tab: anything waiting for you first, the longest wait on top,
+    /// then most recent activity first.
     nonisolated static func flat(_ sessions: [AgentSession]) -> [AgentSession] {
         sessions.sorted { a, b in
             let aWaits = a.state == .needsYou
             let bWaits = b.state == .needsYou
             if aWaits != bWaits { return aWaits }
-            return a.lastEventAt > b.lastEventAt
+            return aWaits ? waitsLonger(a, b) : a.lastEventAt > b.lastEventAt
         }
     }
 
-    /// The rows in list order. All tab: every state group in turn, most recent first
-    /// within each — the order the headings used to carry, now one card with the state
+    /// Since when it waits, not when it last said something: a second event of a waiting session
+    /// must not move the row under a click. Two that began together stand by id.
+    nonisolated static func waitsLonger(_ a: AgentSession, _ b: AgentSession) -> Bool {
+        a.stateSince == b.stateSince ? a.id < b.id : a.stateSince < b.stateSince
+    }
+
+    /// The rows in list order. All tab: every state group in turn, in the order
+    /// `groups` gives each — the order the headings used to carry, now one card with the state
     /// on each row. Provider tab: `flat`.
     nonisolated static func rows(_ sessions: [AgentSession], grouped: Bool) -> [AgentSession] {
         grouped ? groups(sessions).flatMap(\.sessions) : flat(sessions)
+    }
+
+    /// Which list this is, for the frozen order: every session's, or one agent's page.
+    nonisolated static func scope(_ sessions: [AgentSession], grouped: Bool) -> String {
+        grouped ? "all" : sessions.first?.source.rawValue ?? ""
     }
 
     nonisolated static func sessionsCaption(_ count: Int) -> String {

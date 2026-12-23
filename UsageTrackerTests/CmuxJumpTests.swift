@@ -323,7 +323,7 @@ final class CmuxJumpTests: XCTestCase {
                     steps.append(selected ? "tab selected" : "tab not selected")
                     return selected
                 },
-                activate: {
+                activate: { _ in
                     steps.append("cmux forward")
                     return app
                 }
@@ -346,7 +346,7 @@ final class CmuxJumpTests: XCTestCase {
                 steps.append("asked")
                 return true
             },
-            activate: {
+            activate: { _ in
                 steps.append("cmux forward")
                 return app
             }
@@ -354,6 +354,21 @@ final class CmuxJumpTests: XCTestCase {
 
         XCTAssertEqual(steps, ["cmux forward"])
         XCTAssertEqual(brought, app)
+    }
+
+    /// UX pass 2026-12-23 § U1, O25: the row says when cmux came forward without the tab.
+    @MainActor func testTheActivationHearsWhetherCmuxSelectedTheTab() async {
+        let request = SessionActivator.CmuxRequest(lines: [], paths: [])
+        for selected in [true, false] {
+            let heard = await SessionActivator.bringCmuxForward(
+                request, ask: { _ in selected }, activate: { tabSelected in tabSelected }
+            )
+            XCTAssertEqual(heard, selected)
+        }
+        let unasked = await SessionActivator.bringCmuxForward(
+            nil, ask: { _ in true }, activate: { tabSelected in tabSelected }
+        )
+        XCTAssertFalse(unasked, "nothing was asked, so no tab was selected")
     }
 
     func testNoLinesIsANoOp() {

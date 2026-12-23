@@ -140,7 +140,7 @@ final class AgentNotificationIdentifierTests: XCTestCase {
 final class AgentNotificationCopyTests: XCTestCase {
     func testTheTitleNamesTheProjectAndTheBodyTheTool() {
         let session = agentSession(project: "Usage tracker", activity: "Bash: xcodegen generate")
-        XCTAssertEqual(AgentNotificationRules.title(for: session), "Usage tracker needs your approval")
+        XCTAssertEqual(AgentNotificationRules.title(for: session), "Usage tracker needs you")
         XCTAssertEqual(AgentNotificationRules.body(for: session), "Bash: xcodegen generate")
     }
 
@@ -307,8 +307,15 @@ final class AgentPermissionNotificationCopyTests: XCTestCase {
     }
 
     func testAMissingHeadlineFallsBackToTheWaitingSentence() {
-        XCTAssertEqual(AgentNotificationRules.permissionBody(headline: nil, detail: "x"), "Waiting for your approval.")
+        XCTAssertEqual(AgentNotificationRules.permissionBody(headline: nil, detail: nil), "Waiting for your approval.")
         XCTAssertEqual(AgentNotificationRules.permissionBody(headline: " ", detail: nil), "Waiting for your approval.")
+        XCTAssertEqual(AgentNotificationRules.permissionBody(headline: "\r", detail: " \n"), "Waiting for your approval.")
+    }
+
+    /// Allow runs the text whether or not there are words for it.
+    func testAMissingHeadlineDoesNotHideTheFullText() {
+        XCTAssertEqual(AgentNotificationRules.permissionBody(headline: nil, detail: "x"), "x")
+        XCTAssertEqual(AgentNotificationRules.permissionBody(headline: " ", detail: "x\ny"), "x ⏎ y")
     }
 
     func testTheBodyIsCutAtTwoHundred() {
@@ -358,6 +365,16 @@ final class AgentAttentionNotificationCopyTests: XCTestCase {
             attention: .plan
         )
         XCTAssertEqual(body, "Rework the ring\nStep one.\nStep two.", "the subtitle already said a plan is ready")
+    }
+
+    /// A plan's lines are a detail: spaces and tabs come off their edges, and no other character.
+    func testOnlySpacesAndTabsComeOffAPlansLines() {
+        let body = AgentNotificationRules.attentionBody(
+            headline: "Plan ready for review: Rework the ring",
+            detail: "# Rework the ring\n \t\n\u{A0}\n\t Step one. \nStep two.",
+            attention: .plan
+        )
+        XCTAssertEqual(body, "Rework the ring\n\u{A0}\nStep one.")
     }
 
     func testABodyWithNothingToAddFallsBackToTheSentence() {

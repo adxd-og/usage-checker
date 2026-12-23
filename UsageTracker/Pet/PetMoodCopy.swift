@@ -20,7 +20,7 @@ enum PetMoodCopy {
     ) -> String? {
         switch mood {
         case .needsYou(let waiting):
-            return waiting.count == 1 ? waitingLine(project: waiting[0].projectName) : "\(waiting.count) waiting"
+            return waiting.count == 1 ? waitingLine(project: waiting[0].projectName) : NeedsYouCopy.count(waiting.count)
         case .claudeSignedOut(let recovery):
             return ClaudeSignInCopy.petLine(recovery)
         case .alert(let alert):
@@ -36,10 +36,15 @@ enum PetMoodCopy {
         }
     }
 
-    /// "Usage tracker is waiting"; a session with no project name is "An agent".
+    /// "Usage tracker needs you"; a session with no project name is "An agent".
     static func waitingLine(project: String) -> String {
         let name = project.trimmingCharacters(in: .whitespacesAndNewlines)
-        return "\(name.isEmpty ? "An agent" : name) is waiting"
+        return "\(name.isEmpty ? "An agent" : name) needs you"
+    }
+
+    /// Several, as VoiceOver hears it from the pet and from the ear: "2 agents need you".
+    static func waitingAgents(_ count: Int) -> String {
+        "\(count) agents need you"
     }
 
     /// A window as the line names it after the provider: the tile's short label, the plain
@@ -67,7 +72,7 @@ enum PetMoodCopy {
         case .needsYou(let waiting):
             return waiting.count == 1
                 ? "\(petName): \(waitingLine(project: waiting[0].projectName)), double-tap to go to it"
-                : "\(petName): \(waiting.count) agents are waiting, double-tap to see them"
+                : "\(petName): \(waitingAgents(waiting.count)), double-tap to see them"
         case .claudeSignedOut(let recovery):
             let line = ClaudeSignInCopy.petLine(recovery)
             switch recovery {

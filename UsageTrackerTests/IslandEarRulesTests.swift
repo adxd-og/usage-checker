@@ -135,8 +135,8 @@ final class IslandEarRulesTests: XCTestCase {
     }
 
     func testEveryEarHasItsOwnWordsForVoiceOver() {
-        XCTAssertEqual(ears(input(sessions: [waiting("a")])).left?.label, "Usage tracker is waiting, go to it")
-        XCTAssertEqual(ears(input(sessions: [waiting("a"), waiting("b")])).left?.label, "2 agents are waiting, open Brioche")
+        XCTAssertEqual(ears(input(sessions: [waiting("a")])).left?.label, "Usage tracker needs you, go to it")
+        XCTAssertEqual(ears(input(sessions: [waiting("a"), waiting("b")])).left?.label, "2 agents need you, open Brioche")
         XCTAssertEqual(
             ears(input(services: [ServiceSnapshot.notSignedIn(reason: .notFound, message: "Signed out.", at: now)])).left?.label,
             "\(ClaudeSignInCopy.petLine(.signIn)), open Claude"

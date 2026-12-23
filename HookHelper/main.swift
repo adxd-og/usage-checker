@@ -198,6 +198,9 @@ enum HookMain {
     ]
     static let maxKeptQuestions = 4
     static let maxKeptOptions = 6
+    /// The two Bash inputs that change how the command runs. The app names them beside Allow, so a
+    /// command too long for the wire must not lose them.
+    static let keptFlagKeys = ["dangerouslyDisableSandbox", "run_in_background"]
 
     static func shrinkingToolInput(_ payload: [String: Any]) -> [String: Any] {
         var shrunk = payload
@@ -205,6 +208,13 @@ enum HookMain {
         if let input = payload["tool_input"] as? [String: Any] {
             for entry in keptStringKeys {
                 if let value = input[entry.key] as? String { kept[entry.key] = String(value.prefix(entry.limit)) }
+            }
+            for key in keptFlagKeys {
+                if let flag = input[key] as? Bool {
+                    kept[key] = flag
+                } else if let text = input[key] as? String {
+                    kept[key] = String(text.prefix(8))
+                }
             }
             if let questions = input["questions"] as? [[String: Any]] {
                 kept["questions"] = questions.prefix(maxKeptQuestions).map(shrinkingQuestion)

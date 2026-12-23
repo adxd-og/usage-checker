@@ -38,11 +38,18 @@ struct AgentsHistoryView: View {
         stored == "all" ? nil : AgentSource(rawValue: stored)
     }
 
+    /// Which list the Live card shows, for its frozen order (`AgentRowHold`): each choice of the
+    /// filter is another one.
+    nonisolated static func listScope(_ source: AgentSource?) -> String {
+        source?.rawValue ?? "all"
+    }
+
     /// What `.task(id:)` watches. The session count alone misses every same-count
     /// transition — one session ending as another starts, or a session archived and
-    /// revived by `claude --resume` — and each of those appends to the log.
-    nonisolated static func historyReloadKey(sessions: Int, lastEventAt: Date?) -> String {
-        "\(sessions)-\(lastEventAt?.timeIntervalSince1970 ?? 0)"
+    /// revived by `claude --resume` — and each of those appends to the log. Nothing else does,
+    /// so nothing else reads it again.
+    nonisolated static func historyReloadKey(sessions: Int, ended: Int) -> String {
+        "\(sessions)-\(ended)"
     }
 
     private var source: AgentSource? { Self.selectedSource(storedSource) }
@@ -73,6 +80,7 @@ struct AgentsHistoryView: View {
                         figures: monitor.bySession,
                         scale: settings.agentsCPUScale,
                         cores: ProcessInfo.processInfo.activeProcessorCount,
+                        scope: Self.listScope(source),
                         onShowHistory: { showHistory() }
                     )
                 }
@@ -85,7 +93,7 @@ struct AgentsHistoryView: View {
         }
         // A session ending is what appends to the log, so the live store changing is
         // the cheapest signal that the count is stale. Also runs on first appearance.
-        .task(id: Self.historyReloadKey(sessions: agents.sessions.count, lastEventAt: agents.lastEventAt)) {
+        .task(id: Self.historyReloadKey(sessions: agents.sessions.count, ended: agents.endedCount)) {
             await dashboard.refreshAgentHistory(historyURL: historyURL)
         }
         .modifier(ResourceWatch(monitor: monitor))

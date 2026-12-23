@@ -13,10 +13,24 @@ final class AgentSessionStore: ObservableObject {
 
     /// Sorted for display: `needsYou` first, then `working`, `done`, `idle`
     /// (`AgentState.rank`), and inside a group the most recently active first.
-    @Published private(set) var sessions: [AgentSession] = []
+    @Published private(set) var sessions: [AgentSession] = [] {
+        didSet { roster.update(sessions) }
+    }
+    /// The same list seen from far enough away to stand still during a tool call.
+    let roster = AgentRoster()
     /// When the last hook event of any kind arrived — Settings shows it as a
-    /// liveness signal for the socket.
-    @Published private(set) var lastEventAt: Date?
+    /// liveness signal for the socket. Not published: it moves with every tool call, and each
+    /// view that observes this store would redraw for it (UX pass 2026-12-23 § U1, O16).
+    private(set) var lastEventAt: Date?
+
+    /// When each row was last heard from, to the event. A row carries the time as of the last
+    /// publish; the order, staleness, the history's `endedAt` and the owner of a shared terminal
+    /// (`withExactTimes`) read this one.
+    private var heardAt: [String: Date] = [:]
+
+    /// How many sessions have left a record in the history since launch, counted before the list
+    /// without them publishes: the Agents tab reads its log again for it.
+    private(set) var endedCount = 0
 
     /// Fires when a session *enters* `needsYou` — once per episode, so a
     /// `PermissionRequest` immediately followed by its `Notification` fallback is one
@@ -93,6 +107,24 @@ final class AgentSessionStore: ObservableObject {
         sessions[index].pendingPermissionID = id
     }
 
+    /// The user answered this session's request here: the wait is over now, not at the agent's next
+    /// event, which for a long command comes when the command ends. The next event corrects the
+    /// state as it always did. Two waits outlive the answer: an open question or plan, which is
+    /// typed in the terminal, and the parent's own when a subagent asked. A subagent's events never
+    /// reach a row, so a wait that began before it asked (`subagentAskedAt`) is not about it.
+    func requestAnswered(for sessionID: String, subagentAskedAt: Date? = nil, now: Date = Date()) {
+        pendingPermissionIDs.removeValue(forKey: sessionID)
+        guard let existing = sessions.first(where: { $0.id == sessionID }) else { return }
+        var session = existing
+        session.pendingPermissionID = nil
+        let isItsWait = subagentAskedAt.map { session.stateSince >= $0 } ?? true
+        if session.state == .needsYou, session.attention == nil, isItsWait {
+            transition(&session, to: .working, now: now)
+        }
+        guard Self.showsAChange(from: existing, to: session) else { return }
+        publish(sessions.filter { $0.id != sessionID } + [session])
+    }
+
     // MARK: - Hook events
 
     func apply(_ event: AgentEvent, now: Date = Date()) {
@@ -109,9 +141,9 @@ final class AgentSessionStore: ObservableObject {
         if case .sessionEnd = event.kind {
             endedIDs[id] = now
             pendingPermissionIDs.removeValue(forKey: id)
-            guard let index = sessions.firstIndex(where: { $0.id == id }) else { return }
-            let ended = sessions.remove(at: index)
+            guard let ended = sessions.first(where: { $0.id == id }) else { return }
             archive(ended, endedAt: now)
+            publish(sessions.filter { $0.id != id })
             return
         }
 
@@ -206,8 +238,12 @@ final class AgentSessionStore: ObservableObject {
         // and the buttons must not vanish while the banner is still up. Only
         // `sessionEnd` (above) forgets the id on its own.
         session.pendingPermissionID = pendingPermissionIDs[id]
-        upsert(session)
-        sortSessions()
+        heardAt[id] = now
+        // Most events of a working agent say again what the row already shows. A `SessionStart`
+        // always goes out: the CPU figures compare its time with the age of the tty's processes
+        // (`AgentResourceRules.isOwnTree`).
+        guard event.kind == .sessionStart || Self.showsAChange(from: existing, to: session) else { return }
+        publish(sessions.filter { $0.id != id } + [session])
 
         if session.state != previousState {
             switch session.state {
@@ -240,7 +276,7 @@ final class AgentSessionStore: ObservableObject {
         var merged: [AgentSession] = []
         merged.reserveCapacity(max(sessions.count, scanned.count))
 
-        for existing in sessions {
+        for existing in sessions.map(heard) {
             guard existing.isApproximate else {
                 let reading = scannedByID[existing.id]
                 let settled = settledIfTheScanWentQuiet(existing, reading, now: now)
@@ -261,11 +297,11 @@ final class AgentSessionStore: ObservableObject {
             merged.append(fresh)
         }
 
-        merged.sort(by: Self.displayOrder)
-        // The poll runs every few seconds and almost always finds the same files;
-        // publishing an identical array would redraw the popover for nothing.
-        guard merged != sessions else { return }
-        sessions = merged
+        for row in merged { heardAt[row.id] = row.lastEventAt }
+        // The poll runs every few seconds and almost always finds the same files, a few bytes
+        // longer: publishing that would redraw every observer for nothing.
+        guard Self.showsAChange(from: sessions, to: merged) else { return }
+        publish(merged)
     }
 
     /// Drops sessions that have gone quiet for `staleAfter` and whose host process is
@@ -278,7 +314,7 @@ final class AgentSessionStore: ObservableObject {
     ) {
         var kept: [AgentSession] = []
         var dropped: [AgentSession] = []
-        for session in sessions {
+        for session in sessions.map(heard) {
             if Self.isStale(session, now: now, ttyAlive: ttyAlive) {
                 dropped.append(session)
             } else {
@@ -286,10 +322,10 @@ final class AgentSessionStore: ObservableObject {
             }
         }
         guard !dropped.isEmpty else { return }
-        sessions = kept
         for session in dropped {
             archive(session, endedAt: session.lastEventAt)
         }
+        publish(kept)
     }
 
     /// Codex only: a scan that saw the rollout written after the row last changed
@@ -442,12 +478,38 @@ final class AgentSessionStore: ObservableObject {
         session.activityDetail = event.toolDetail
     }
 
-    private func upsert(_ session: AgentSession) {
-        if let index = sessions.firstIndex(where: { $0.id == session.id }) {
-            sessions[index] = session
-        } else {
-            sessions.append(session)
-        }
+    /// One assignment for one change, so every observer redraws once. The rows leave sorted, each
+    /// with the exact time it was last heard from, the quiet ones included.
+    private func publish(_ rows: [AgentSession]) {
+        let ids = Set(rows.map(\.id))
+        heardAt = heardAt.filter { ids.contains($0.key) }
+        sessions = rows.map(heard).sorted(by: Self.displayOrder)
+    }
+
+    /// `rows` with the exact time each was last heard from, for a reader that compares them:
+    /// `AgentResourceMonitor` decides by it whose a shared terminal is.
+    func withExactTimes(_ rows: [AgentSession]) -> [AgentSession] { rows.map(heard) }
+
+    private func heard(_ row: AgentSession) -> AgentSession {
+        guard let at = heardAt[row.id] else { return row }
+        var row = row
+        row.lastEventAt = at
+        return row
+    }
+
+    /// Whether anything but the time of the last event differs. Wider than what the row draws:
+    /// the pet, the ears, `status.json` and the CPU monitor read the other fields through the
+    /// same publisher.
+    static func showsAChange(from old: AgentSession?, to new: AgentSession) -> Bool {
+        guard var old else { return true }
+        old.lastEventAt = new.lastEventAt
+        return old != new
+    }
+
+    static func showsAChange(from old: [AgentSession], to new: [AgentSession]) -> Bool {
+        guard old.count == new.count else { return true }
+        let before = Dictionary(old.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        return new.contains { showsAChange(from: before[$0.id], to: $0) }
     }
 
     /// State group first, then most recent activity, then id so the order is stable
@@ -458,16 +520,13 @@ final class AgentSessionStore: ObservableObject {
         return a.id < b.id
     }
 
-    private func sortSessions() {
-        sessions.sort(by: Self.displayOrder)
-    }
-
     /// A session leaves the list into the history log. Approximate (passive) sessions
     /// are dropped without a record: their `turns` is 0 and their `startedAt` is only
     /// when we first noticed the file, so writing them would put numbers in the
     /// phase-3 history that never happened.
     private func archive(_ session: AgentSession, endedAt: Date) {
         guard !session.isApproximate else { return }
+        endedCount += 1
         let record = AgentSessionRecord(
             id: session.id,
             source: session.source,

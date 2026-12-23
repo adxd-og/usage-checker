@@ -21,6 +21,17 @@ final class ApiEquivalentCaptionTests: XCTestCase {
         )
     }
 
+    func testTheDailySummaryCountsTurnsAsHistoryDoes() {
+        XCTAssertEqual(
+            UsageNotifier.dailySummaryBody(cost: 0.3, turns: 1, isPayAsYouGo: true),
+            "Yesterday: $0.30 across 1 turn."
+        )
+        XCTAssertEqual(
+            UsageNotifier.dailySummaryBody(cost: 104, turns: 1_200, isPayAsYouGo: true),
+            "Yesterday: $104.00 across 1,200 turns."
+        )
+    }
+
     func testAQuietDayIsStillAQuietDay() {
         XCTAssertEqual(
             UsageNotifier.dailySummaryBody(cost: 0, turns: 0, isPayAsYouGo: false),

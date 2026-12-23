@@ -5,7 +5,7 @@ import XCTest
 /// the result of `activate(from:)` and assumed Omelette was the active app): from a non-activating
 /// island the jump hands its activation on; when AppKit refuses, Omelette activates itself and
 /// hands it on again only once it is actually active (Codex review 1); then the app in front is
-/// checked, and only a jump that landed may close the island. A failure stays silent.
+/// checked, and only a jump that landed may close the island. A failure is a line on the row (UX pass 2026-12-23 § U1, O25).
 @MainActor
 final class SessionActivatorLandingTests: XCTestCase {
     private let iTerm = AgentHostInfo(pid: 42, bundleID: "com.googlecode.iterm2", tty: nil)
@@ -134,11 +134,54 @@ final class SessionActivatorLandingTests: XCTestCase {
             fronts: [(pid: 43, bundleID: "com.apple.Terminal")]
         )
         XCTAssertFalse(anotherTerminal.landed, "another Terminal process is not the session's")
-        let finder = await landing(
-            on: AgentHostInfo(pid: nil, bundleID: SessionActivator.finderBundleID, tty: nil),
-            fronts: [(pid: 99, bundleID: "com.apple.finder")]
+        let byBundle = await landing(
+            on: AgentHostInfo(pid: nil, bundleID: "com.apple.Terminal", tty: nil),
+            fronts: [(pid: 99, bundleID: "com.apple.Terminal")]
         )
-        XCTAssertTrue(finder.landed, "the project folder in Finder")
-        XCTAssertEqual(SessionActivator.finderBundleID, "com.apple.finder")
+        XCTAssertTrue(byBundle.landed, "a host known by its bundle id alone")
+    }
+
+    // MARK: - What a jump came to (UX pass 2026-12-23 § U1, O25)
+
+    func testOnlyAWindowInFrontIsALanding() async {
+        let landed = await SessionActivator.outcome(of: .asked(iTerm)) { _ in true }
+        XCTAssertEqual(landed, .landed)
+        let behind = await SessionActivator.outcome(of: .asked(iTerm)) { _ in false }
+        XCTAssertEqual(behind, .stayedBehind)
+        let refused = await SessionActivator.outcome(of: .refused) { _ in true }
+        XCTAssertEqual(refused, .stayedBehind)
+        for lost in [SessionActivator.LostTerminal.gone, .unknown] {
+            let folder = await SessionActivator.outcome(of: .folder(lost)) { _ in true }
+            XCTAssertEqual(folder, .openedFolder(lost), "Finder in front is not the session")
+            let nothing = await SessionActivator.outcome(of: .nothing(lost)) { _ in true }
+            XCTAssertEqual(nothing, .nothingToOpen(lost))
+        }
+    }
+
+    /// cmux is in front on whatever tab it had: the user still has to find the session.
+    func testCmuxInFrontWithoutTheSessionsTabIsNotALanding() async {
+        let cmux = AgentHostInfo(pid: 900, bundleID: "com.cmuxterm.app", tty: nil)
+        XCTAssertEqual(SessionActivator.cmuxBrought(.asked(cmux), tabSelected: true), .asked(cmux))
+        XCTAssertEqual(SessionActivator.cmuxBrought(.asked(cmux), tabSelected: false), .withoutTab(cmux))
+        XCTAssertEqual(SessionActivator.cmuxBrought(.refused, tabSelected: false), .refused)
+        let front = await SessionActivator.outcome(of: .withoutTab(cmux)) { _ in true }
+        XCTAssertEqual(front, .withoutTab)
+        let behind = await SessionActivator.outcome(of: .withoutTab(cmux)) { _ in false }
+        XCTAssertEqual(behind, .stayedBehind)
+    }
+
+    func testAFolderIsOpenedOnlyWhileItIsThere() {
+        XCTAssertEqual(SessionActivator.folderToOpen("/tmp/alpha", exists: { _ in true })?.path, "/tmp/alpha")
+        XCTAssertNil(SessionActivator.folderToOpen("/tmp/alpha", exists: { _ in false }))
+        XCTAssertNil(SessionActivator.folderToOpen("", exists: { _ in true }))
+        XCTAssertNil(SessionActivator.folderToOpen(nil, exists: { _ in true }))
+    }
+
+    /// Under cmux-hosted tmux the helper reports no pid and no bundle id: nothing says that
+    /// terminal is gone, so its folder is not opened in its place.
+    func testOnlyAHostThatNamedAnAppCanBeGone() {
+        XCTAssertTrue(SessionActivator.namesAnApp(iTerm))
+        XCTAssertTrue(SessionActivator.namesAnApp(AgentHostInfo(pid: nil, bundleID: "com.apple.Terminal", tty: nil)))
+        XCTAssertFalse(SessionActivator.namesAnApp(AgentHostInfo(pid: nil, bundleID: nil, tty: "/dev/ttys004")))
     }
 }

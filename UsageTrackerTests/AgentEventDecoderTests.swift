@@ -32,6 +32,13 @@ final class AgentEventDecoderTests: XCTestCase {
         XCTAssertEqual(event.toolSummary, "Regenerate the project")
     }
 
+    func testAnEventSaysWhetherItsSummaryIsTheAgentsOwnDescription() throws {
+        XCTAssertTrue(try decode(AgentFixture.preToolUseBash).toolSummaryIsDescription)
+        XCTAssertFalse(try decode(AgentFixture.postToolUseBash).toolSummaryIsDescription, "no description")
+        XCTAssertFalse(try decode(AgentFixture.stop).toolSummaryIsDescription, "no tool")
+        XCTAssertTrue(try decodeCodexHook(AgentFixture.codexHookPreToolUseBash).toolSummaryIsDescription)
+    }
+
     func testPostToolUse() throws {
         let event = try decode(AgentFixture.postToolUseBash)
         XCTAssertEqual(event.kind, .toolFinished)

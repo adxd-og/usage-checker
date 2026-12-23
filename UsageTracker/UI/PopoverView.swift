@@ -33,7 +33,9 @@ struct PopoverView: View {
     /// in Settings repaints the island under the cursor.
     @ObservedObject private var settings = SettingsStore.shared
     @ObservedObject private var dashboard = DashboardState.shared
-    @ObservedObject private var agents = AgentSessionStore.shared
+    /// Which agents run and which wait. Not the sessions: those are `IslandAgentsCard`'s, so a hook
+    /// event redraws the card and not the island.
+    @ObservedObject private var roster = AgentSessionStore.shared.roster
 
     /// Whether each source's hooks are installed decides one line of copy, so it
     /// is read once per open off the main thread instead of on every layout pass.
@@ -160,14 +162,14 @@ struct PopoverView: View {
         let helperPath = AgentPaths.helperSymlinkURL.path
         let claudeSettings = AgentPaths.claudeSettingsURL
         let codexConfig = AgentPaths.codexConfigURL
-        // Claude's raw status travels back too: the prompt row and the "Enable
-        // precise status" link are two answers to the same file read, and reading
+        // Claude's raw status travels back too: the prompt row and the "Install
+        // hooks" link are two answers to the same file read, and reading
         // it twice could disagree with itself.
         let read = await Task.detached(priority: .utility) { () -> (claude: HookInstallStatus, claudeSatisfied: Bool, codexSatisfied: Bool, claudePresent: Bool, antigravityInstalled: Bool) in
             // "Satisfied" = nothing the island's link could improve: installed,
             // owned by another tool (conflict), or no config file at all because
             // that CLI isn't on this machine. Only "not installed" / "outdated"
-            // earn the "Enable precise status" link.
+            // earn the "Install hooks" link.
             func satisfied(_ status: HookInstallStatus, _ configURL: URL) -> Bool {
                 switch status {
                 case .installed, .conflict: return true
@@ -396,7 +398,7 @@ struct PopoverView: View {
                 IslandLogoButton(
                     service: service,
                     selected: IslandDrillLook.shownPage(navigation.frame) == .provider(service.id),
-                    waiting: ProviderGridRules.showsWaitingDot(serviceID: service.id, sessions: agents.sessions),
+                    waiting: ProviderGridRules.showsWaitingDot(serviceID: service.id, waiting: roster.waiting),
                     position: index + 1,
                     diameter: IslandLogoButton.diameter(rowHeight: rowHeight)
                 ) {
@@ -471,7 +473,7 @@ struct PopoverView: View {
     private func perform(_ effect: PetEffect) {
         switch effect {
         case .jump(let id):
-            guard let session = agents.sessions.first(where: { $0.id == id }) else { return }
+            guard let session = AgentSessionStore.shared.sessions.first(where: { $0.id == id }) else { return }
             let close = pet.jumpStarted()
             SessionActivator.jump(to: session) { landed in
                 if landed { close() }
@@ -730,7 +732,7 @@ struct PopoverView: View {
                     service: service,
                     mode: settings.percentMode,
                     barLabelWidth: barLabelWidth,
-                    showsWaitingDot: ProviderGridRules.showsWaitingDot(serviceID: id, sessions: agents.sessions)
+                    showsWaitingDot: ProviderGridRules.showsWaitingDot(serviceID: id, waiting: roster.waiting)
                 ) {
                     navigation.request(.tile(id), providers: providerIDs)
                 }
@@ -748,11 +750,10 @@ struct PopoverView: View {
         }
     }
 
-    /// What the lower row's agents card lists and whether its "Enable precise status" link
-    /// shows.
+    /// What the lower row's agents card lists and whether its "Install hooks" link shows.
     private struct LowerRowAgents {
-        let sessions: [AgentSession]
-        let grouped: Bool
+        /// nil: every session, grouped by state (`IslandAgentsCard`).
+        let source: AgentSource?
         let hooksInstalled: Bool
     }
 
@@ -778,22 +779,20 @@ struct PopoverView: View {
     private var lowerRowAgents: LowerRowAgents? {
         switch ProviderGridRules.agentsCard(
             serviceID: lowerRowService?.id, providerCount: displayedServices.count,
-            sessionSources: Set(agents.sessions.map(\.source)),
+            sessionSources: roster.present,
             bodyIsEmpty: Self.emptyBody(pollsNothing: state.pollsNothing, services: displayedServices) != nil
         ) {
         case .allSessions:
             // The link shows while either source is still guessing, never under the prompt
             // row that offers the same thing.
             return LowerRowAgents(
-                sessions: agents.sessions,
-                grouped: true,
+                source: nil,
                 hooksInstalled: (claudeHooksInstalled && codexHooksInstalled) || hooksPromptVisible
             )
         case .provider(let source):
             let showsPrompt = hooksPromptVisible && source == .claude
             return LowerRowAgents(
-                sessions: agents.sessions(for: source),
-                grouped: false,
+                source: source,
                 hooksInstalled: (source == .codex ? codexHooksInstalled : claudeHooksInstalled) || showsPrompt
             )
         case nil:
@@ -820,11 +819,9 @@ struct PopoverView: View {
         let showing = IslandDrillLook.lowerRowPage(moment)
         return HStack(alignment: .top, spacing: ProviderGridRules.gap) {
             if let card = agentsCard {
-                AgentsSection(
-                    sessions: card.sessions,
-                    grouped: card.grouped,
+                IslandAgentsCard(
+                    source: card.source,
                     hooksInstalled: card.hooksInstalled,
-                    embedded: true,
                     maxListHeight: layout.agentsListCap,
                     onListGeometry: { layout.record(list: $0) },
                     // A jump that landed closes the island, if it is still this open's latest
