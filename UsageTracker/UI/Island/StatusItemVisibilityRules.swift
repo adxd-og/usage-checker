@@ -21,7 +21,7 @@ enum StatusItemVisibilityRules {
     /// Under the switch: how to open Brioche without the item, or why the item stays.
     static func caption(islandDisplayAttached: Bool) -> String {
         islandDisplayAttached
-            ? "Click the island at the top of the screen to open Brioche."
+            ? "Click the island at the top of the screen, or open Brioche again."
             : "Always on while no display shows the island."
     }
 

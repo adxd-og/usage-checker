@@ -13,10 +13,11 @@ enum OnboardingCopy {
     static let welcome = "Brioche watches your AI usage limits in real time, from the notch or the menu bar — Claude, Codex, Grok, Antigravity, Mistral — so you never get surprised by hitting a limit mid-task."
 
     /// After "Click" on the last page: the island wherever a display shows it — a notch or a pill —
-    /// else the menu bar icon, which is always shown then.
+    /// else the menu bar icon, which is always shown then. Opening the app again opens the island
+    /// too (`ReopenRules`).
     static func openTip(islandDisplayAttached: Bool) -> String {
         islandDisplayAttached
-            ? "the island at the top of the screen to open Brioche"
+            ? "the island at the top of the screen, or open Brioche again"
             : "the menu bar icon to open Brioche"
     }
 

@@ -7,11 +7,11 @@ final class OnboardingCopyTests: XCTestCase {
     func testTheTourSaysToClickTheIslandWhereADisplayShowsIt() {
         XCTAssertEqual(
             OnboardingCopy.openTip(islandDisplayAttached: true),
-            "the island at the top of the screen to open Brioche"
+            "the island at the top of the screen, or open Brioche again"
         )
         XCTAssertEqual(
             OnboardingCopy.openTip(islandDisplayAttached: StatusItemVisibilityRules.islandDisplayAttached([ScreenFixture.externalRight])),
-            "the island at the top of the screen to open Brioche",
+            "the island at the top of the screen, or open Brioche again",
             "an external display alone shows the island"
         )
     }
