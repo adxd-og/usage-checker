@@ -200,6 +200,13 @@ struct StatusSnapshot: Codable, Equatable, Sendable {
         /// characters, and never its first prompt. Absent when it has none. Optional and last like
         /// the two above, and no new `currentVersion` (spec 2026-12-23 features 4.5 § F4).
         var title: String? = nil
+        /// What ended a Claude Code session's last turn, or what it still waits for, when that was
+        /// no ordinary finish: `TurnEndReason.rawValue`. A string, not the enum, so a reason a later
+        /// build adds never fails a file this one reads. `error` names the kind when the reason is
+        /// "error". Optional and last like the title, and no new `currentVersion` (spec 2026-12-23
+        /// features 4.5 § F5).
+        var reason: String? = nil
+        var error: String? = nil
     }
 
     /// Whether these numbers are recent enough to speak for. See `freshness`.
