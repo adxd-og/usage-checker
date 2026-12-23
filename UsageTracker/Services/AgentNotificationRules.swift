@@ -103,10 +103,10 @@ enum AgentNotificationRules {
     }
 
     /// The summary, and under it the first line of the full text when that says something the
-    /// summary does not. A command nobody described is its own summary: every line of it, joined
-    /// into one. Whatever does not fit is marked "…", because a banner carries Allow and Allow runs
-    /// all of it. A description is in quotation marks: those are the agent's words, the line under
-    /// them is what runs, and the marks take nothing from its room.
+    /// summary does not. A command nobody described is its own summary: every line of it, on one
+    /// line with "⏎" where it breaks. Whatever does not fit is marked "…", because a banner carries
+    /// Allow and Allow runs all of it. A description is in quotation marks: those are the agent's
+    /// words, the line under them is what runs, and the marks take nothing from its room.
     static func permissionBody(headline: String?, detail: String?, isDescription: Bool = false) -> String {
         let head = headline?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         guard !head.isEmpty else { return "Waiting for your approval." }

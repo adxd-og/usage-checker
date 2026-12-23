@@ -184,9 +184,9 @@ final class AgentHeldLookTests: XCTestCase {
 
     /// Allow on the banner runs all of it, so the banner shows all of it or says that it is cut.
     func testTheBannerShowsEveryLineOfACommandNobodyDescribedAndMarksACut() {
-        XCTAssertEqual(banner(held("Bash", ["command": "npm test\nrm -rf ~"])), "npm test rm -rf ~")
+        XCTAssertEqual(banner(held("Bash", ["command": "npm test\nrm -rf ~"])), "npm test ⏎ rm -rf ~")
         let long = banner(held("Bash", ["command": "npm test\n" + String(repeating: "x", count: 300)]))
-        XCTAssertTrue(long.hasPrefix("npm test xxx"), long)
+        XCTAssertTrue(long.hasPrefix("npm test ⏎ xxx"), long)
         XCTAssertEqual(long.count, AgentNotificationRules.maxPermissionBodyLength)
         XCTAssertTrue(long.hasSuffix("…"))
         let patch = held("apply_patch", ["command": "*** Begin Patch\n*** Update File: src/main.rs"])

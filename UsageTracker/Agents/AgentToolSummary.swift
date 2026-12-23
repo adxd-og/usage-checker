@@ -358,10 +358,14 @@ enum AgentToolSummary {
         return lines.count > 1 ? first + " …" : first
     }
 
-    /// Every line joined into one, as a headline joins them. Nothing is left out.
+    /// What stands on one line where the text broke into the next.
+    static let lineBreakMark = " ⏎ "
+
+    /// Every line with something on it, on one line. The breaks are drawn: a command after a
+    /// comment runs, and joined with a space it would read as part of the comment.
     static func oneLine(_ detail: String?) -> String? {
-        guard let line = collapse(detail.map(legible)), !line.isEmpty else { return nil }
-        return line
+        let lines = leadingLines(detail, limit: .max).compactMap(collapse)
+        return lines.isEmpty ? nil : lines.joined(separator: lineBreakMark)
     }
 
     /// A headline is one line: a multi-line shell command must not break the row.
