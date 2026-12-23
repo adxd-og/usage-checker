@@ -73,6 +73,9 @@ final class AgentSessionStore: ObservableObject {
     /// When Claude's used-up limit is back, as of the last snapshot (`applyLimitReset`). Kept beside
     /// the rows: a turn can stop before the poll that reads the window full, and after it.
     private var limitResetsAt: Date?
+    /// `AgentSession.id` → when the helper stamped the event that ended its last turn. Claude Code's
+    /// rows only; the next prompt forgets it.
+    private var turnEndedAt: [String: Date] = [:]
     /// Matches the passive scan's `recentWindow`: once the file has aged out of
     /// the scan there is nothing left to suppress.
     static let endedTombstoneTTL: TimeInterval = 30 * 60
@@ -161,6 +164,14 @@ final class AgentSessionStore: ObservableObject {
         // An event we don't model, for a session we've never seen, tells us nothing
         // worth a row — all we would have is an id.
         if case .unknown = event.kind, existing == nil { return }
+        // Hooks are async: the last tool call's event can arrive after the event that ended its
+        // turn. The session was heard from, and that is all it says.
+        if existing != nil, event.kind == .toolStarted || event.kind == .toolFinished,
+           TurnEndRules.isLate(eventAt: event.receivedAt, endedAt: turnEndedAt[id]) {
+            heardAt[id] = now
+            return
+        }
+        rememberTurnEnd(event, of: id)
 
         var session = existing ?? makeSession(from: event, now: now)
         let previousState: AgentState? = existing?.state
@@ -548,6 +559,15 @@ final class AgentSessionStore: ObservableObject {
         session.stateSince = now
     }
 
+    private func rememberTurnEnd(_ event: AgentEvent, of id: String) {
+        guard event.source == .claude else { return }
+        switch event.kind {
+        case .promptSubmitted: turnEndedAt.removeValue(forKey: id)
+        case .stop, .turnFailed, .interrupted, .turnCut: turnEndedAt[id] = event.receivedAt
+        default: break
+        }
+    }
+
     /// The reason beside the state. The time on the row counts from what the row says, so it starts
     /// over when another reason comes or one goes; another count of agents or another reset time is
     /// the same reason.
@@ -583,6 +603,7 @@ final class AgentSessionStore: ObservableObject {
     private func publish(_ rows: [AgentSession]) {
         let ids = Set(rows.map(\.id))
         heardAt = heardAt.filter { ids.contains($0.key) }
+        turnEndedAt = turnEndedAt.filter { ids.contains($0.key) }
         sessions = rows.map(heard).sorted(by: Self.displayOrder)
     }
 

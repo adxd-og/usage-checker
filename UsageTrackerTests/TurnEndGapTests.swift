@@ -77,7 +77,6 @@ final class TurnEndGapTests: XCTestCase {
     }
 
     func testAToolEventFromBeforeTheStopDoesNotWakeTheRow() throws {
-        XCTExpectFailure("the helper's stamp is not compared")
         let store = makeStore()
         let tool = AgentFixture.claude(
             "PostToolUse", sessionID: CapturedTurn.sessionID, cwd: CapturedTurn.cwd,

@@ -367,4 +367,52 @@ final class TurnEndStoreTests: XCTestCase {
         XCTAssertNil(try row(store).turnEnd)
         XCTAssertEqual(try row(store).stateSince, at(90))
     }
+
+    // MARK: Late tool events
+
+    func testAToolEventFromBeforeTheEndChangesNothingButTheLastSeenTime() throws {
+        let ends: [(AgentEvent.Kind, String?, [String: Int])] = [
+            (.stop, nil, [:]), (.stop, nil, ["subagent": 1]), (.turnFailed, "server_error", [:]), (.interrupted, nil, [:]),
+            (.turnCut, nil, [:]),
+        ]
+        for (kind, error, tasks) in ends {
+            let store = makeStore()
+            send(.promptSubmitted, at: 1, to: store)
+            send(.toolStarted, at: 2, tool: "Bash", to: store)
+            send(kind, at: 5, error: error, tasks: tasks, to: store)
+            let ended = try row(store)
+            send(.toolFinished, at: 7, stamped: 4, tool: "Read", to: store)
+            send(.toolStarted, at: 8, stamped: 4.5, tool: "Edit", to: store)
+            XCTAssertEqual(try row(store), ended, "\(kind)")
+            XCTAssertEqual(store.withExactTimes([ended]).first?.lastEventAt, at(8), "\(kind)")
+            XCTAssertEqual(store.lastEventAt, at(8), "\(kind)")
+        }
+    }
+
+    func testAToolEventFromAfterTheEndWakesTheRow() throws {
+        let store = makeStore()
+        send(.promptSubmitted, at: 1, to: store)
+        send(.stop, at: 7, stamped: 5, to: store)
+        send(.toolStarted, at: 8, stamped: 6, tool: "Bash", to: store)
+        XCTAssertEqual(try row(store).state, .working)
+        XCTAssertEqual(try row(store).activity, "Bash: swift build")
+    }
+
+    /// The Mac's clock was set back during the pause: the new turn's events are not the old one's.
+    func testAPromptForgetsTheEndBeforeIt() throws {
+        let store = makeStore()
+        send(.promptSubmitted, at: 1, to: store)
+        send(.stop, at: 50, to: store)
+        send(.promptSubmitted, at: 60, stamped: 10, to: store)
+        send(.toolStarted, at: 61, stamped: 11, tool: "Bash", to: store)
+        XCTAssertEqual(try row(store).activity, "Bash: swift build")
+    }
+
+    func testCodexKeepsTodaysRule() throws {
+        let store = makeStore()
+        send(.promptSubmitted, at: 1, source: .codex, to: store)
+        send(.stop, at: 5, source: .codex, to: store)
+        send(.toolFinished, at: 7, stamped: 4, source: .codex, tool: "Bash", to: store)
+        XCTAssertEqual(try row(store).state, .working)
+    }
 }
