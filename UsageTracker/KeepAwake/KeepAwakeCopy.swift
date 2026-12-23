@@ -144,6 +144,14 @@ extension KeepAwakeCopy {
         }
     }
 
+    /// What Dismiss stores as "dismissed through" (plan D3): now, or the moment of the end on the
+    /// card when that is later. After the clock was set back an end carries its deadline, a moment
+    /// still to come (backlog closure spec 2026-12-23, P2 K8); a mark of `now` would leave it on
+    /// the card until the clock got there.
+    static func dismissalMark(endedAt: Date, now: Date) -> TimeInterval {
+        max(now, endedAt).timeIntervalSince1970
+    }
+
     /// § UI: Apply needs a duration `KeepAwakeRules.duration` accepts and no call in flight.
     static func canApply(days: Int, hours: Int, minutes: Int, isWorking: Bool) -> Bool {
         !isWorking && KeepAwakeRules.duration(days: days, hours: hours, minutes: minutes) != nil

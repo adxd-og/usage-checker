@@ -175,7 +175,7 @@ struct KeepAwakeSection: View {
                     .foregroundStyle(.om(.secondary))
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: OMSpacing.s)
-                Button(KeepAwakeCopy.dismissButton) { dismissedEndAt = Date().timeIntervalSince1970 }
+                Button(KeepAwakeCopy.dismissButton) { dismissedEndAt = KeepAwakeCopy.dismissalMark(endedAt: at, now: Date()) }
                     .buttonStyle(.omText)
                     .font(.system(size: 12.5))
                     .foregroundStyle(.om(.secondary))
@@ -254,6 +254,8 @@ struct KeepAwakeSection: View {
     }
 
     /// Apply also dismisses the last end (spec § Behaviour: "until the next Apply or dismiss").
+    /// It stores now, never the end's moment: the next mode's end may be earlier than an end stamped
+    /// ahead of the clock.
     private func apply() {
         dismissedEndAt = Date().timeIntervalSince1970
         let parts = self.parts

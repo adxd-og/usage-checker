@@ -280,4 +280,24 @@ final class KeepAwakeCopyTests: XCTestCase {
         XCTAssertNil(KeepAwakeCopy.menuBarMarker(.ended(at: now, reason: .batteryFloor), now: now))
         XCTAssertNil(KeepAwakeCopy.menuBarMarker(.armed(deadline: now, floorEnabled: true), now: now))
     }
+
+    // MARK: - Dismiss (backlog closure spec 2026-12-23, P2 K8)
+
+    /// After the clock was set back an end carries its deadline, a moment still to come.
+    func testDismissHidesAnEndStampedAheadOfTheClock() {
+        let end = KeepAwakeState.ended(at: now + 3_600, reason: .deadline)
+        let mark = KeepAwakeCopy.dismissalMark(endedAt: now + 3_600, now: now)
+        XCTAssertEqual(mark, (now + 3_600).timeIntervalSince1970)
+        XCTAssertEqual(KeepAwakeCopy.status(registration: .ready, state: end, dismissedThrough: mark, now: now), .idle)
+        XCTAssertEqual(
+            KeepAwakeCopy.status(registration: .ready, state: end, dismissedThrough: now.timeIntervalSince1970, now: now),
+            .ended(at: now + 3_600, reason: .deadline),
+            "a mark of now would leave it on the card"
+        )
+    }
+
+    func testDismissOfAnEndInThePastStoresNow() {
+        XCTAssertEqual(KeepAwakeCopy.dismissalMark(endedAt: now - 60, now: now), now.timeIntervalSince1970)
+        XCTAssertEqual(KeepAwakeCopy.dismissalMark(endedAt: now, now: now), now.timeIntervalSince1970)
+    }
 }
