@@ -83,7 +83,7 @@ final class PetHabitatRulesTests: XCTestCase {
         let midnight = Date(timeIntervalSince1970: 1_792_972_800)
         let deadline = midnight.addingTimeInterval(26 * 3_600)
         let input = PetMoodInput(
-            sessions: [], services: [], enabledIDs: nil, claudeBinaryFound: true,
+            sessions: [], services: [], finalWarning: 90, enabledIDs: nil, claudeBinaryFound: true,
             keepAwake: .armed(deadline: deadline, floorEnabled: true)
         )
         func scene(at now: Date) -> PetHabitatScene {

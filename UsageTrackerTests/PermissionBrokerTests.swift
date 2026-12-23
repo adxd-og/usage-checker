@@ -603,7 +603,7 @@ final class PermissionBrokerTests: XCTestCase {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "UTC")!
         let mood = PetMoodInput(
-            sessions: sessions, services: [], enabledIDs: nil, claudeBinaryFound: true, keepAwake: .idle
+            sessions: sessions, services: [], finalWarning: 90, enabledIDs: nil, claudeBinaryFound: true, keepAwake: .idle
         )
         let ears = IslandEarRules.ears(
             IslandEarInput(mood: mood, mode: .used, petOn: true, showsEars: true, statusItemShown: true, earHeight: 32),

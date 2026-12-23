@@ -158,7 +158,9 @@ enum IslandEarRules {
     private static func right(
         _ input: IslandEarInput, now: Date, calendar: Calendar, locale: Locale
     ) -> IslandEars.Ear<IslandEars.RightMark>? {
-        if let alert = PetAlertSelector.alert(in: input.mood.services, enabledIDs: input.mood.enabledIDs) {
+        if let alert = PetAlertSelector.alert(
+            in: input.mood.services, finalWarning: input.mood.finalWarning, enabledIDs: input.mood.enabledIDs
+        ) {
             return IslandEars.Ear(
                 mark: .number(lines: IslandEarCopy.numberLines(alert.usedPercent, mode: input.mode, earHeight: input.earHeight)),
                 action: .open(subject: alert.serviceID, reveal: nil),

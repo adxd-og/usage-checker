@@ -22,7 +22,7 @@ final class IslandEarRulesTests: XCTestCase {
     ) -> IslandEarInput {
         IslandEarInput(
             mood: PetMoodInput(
-                sessions: sessions, services: services, enabledIDs: ["claude", "codex"],
+                sessions: sessions, services: services, finalWarning: 90, enabledIDs: ["claude", "codex"],
                 claudeBinaryFound: true, keepAwake: keepAwake
             ),
             mode: mode, petOn: pet, showsEars: ears, statusItemShown: itemShown, earHeight: earHeight,
@@ -48,6 +48,23 @@ final class IslandEarRulesTests: XCTestCase {
         XCTAssertEqual(ears(input()), IslandEars.none)
         XCTAssertEqual(ears(input(services: [claude(week: 40)])), IslandEars.none)
         XCTAssertEqual(ears(input(sessions: [Fixture.agentSession(state: .working)])), IslandEars.none, "working needs nobody")
+    }
+
+    /// Spec 2026-12-23 UX pass § U2, O31: both ears and the pet read one threshold.
+    func testTheEarsWaitForTheFinalWarning() {
+        var near = input(services: [claude(week: 92)])
+        near.mood.finalWarning = 95
+        XCTAssertEqual(ears(near), IslandEars.none)
+        XCTAssertEqual(PetMoodRules.mood(near.mood, now: now, calendar: utc), .idle)
+        near.mood.finalWarning = 85
+        XCTAssertEqual(ears(near).right?.mark, .number(lines: ["92%"]))
+        XCTAssertEqual(ears(near).left?.mark, .head)
+        // The figure the ear prints is what is compared with the setting.
+        for (percent, figure) in [(94.4, nil), (94.5, "95%"), (94.6, "95%")] as [(Double, String?)] {
+            var atWarning = input(services: [claude(week: percent)])
+            atWarning.mood.finalWarning = 95
+            XCTAssertEqual(ears(atWarning).right?.mark, figure.map { .number(lines: [$0]) }, "\(percent)")
+        }
     }
 
     func testOneWaitingAgentPutsTheHeadOnTheLeftAndAClickJumps() {

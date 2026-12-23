@@ -1,7 +1,7 @@
 import Foundation
 
 /// The reading the pet and the ears alarm for (notch-island spec 2026-10-29 § 3.5 "Alert
-/// selector", § 3.6): one window of one provider, at 90 % used or more.
+/// selector", § 3.6): one window of one provider, at the user's final warning or more.
 struct PetAlert: Equatable, Sendable {
     let serviceID: String
     /// The provider's name as its tile shows it ("Claude").
@@ -18,24 +18,25 @@ struct PetAlert: Equatable, Sendable {
 /// windows, as in `UsageNotifier.watchableBuckets` and `headlinePercent`: a saturated "Fable only"
 /// is not the limit, and can sit at 100 % for days with nothing to act on (ruling R2, which narrows
 /// § 3.5). Unless scoping is all a provider has: then its per-model windows are its
-/// limits. A self-set budget (`AppState.payAsYouGoBudgetBucketID`) counts. It fires at 90 % used; the
+/// limits. A self-set budget (`AppState.payAsYouGoBudgetBucketID`) counts. It fires at the final
+/// warning the user set in Settings › Notifications (spec 2026-12-23 UX pass § U2, O31); the
 /// highest used percent wins, ties going to the provider shown first, then to the shorter
 /// window, then to the provider's own order. It is not the tile's hero: a 92 % week wins over
 /// the 40 % session the tile leads with. Pure.
 enum PetAlertSelector {
-    /// Used percent at which a window alarms (≥ 90.0).
-    static let threshold: Double = 90
-
-    /// The alert among `services` (the snapshot's, in display order), or nil. `enabledIDs` is
-    /// the set switched on this moment (`AppState.switchedOnIDs`); nil, before the first poll,
-    /// limits nothing.
-    static func alert(in services: [ServiceSnapshot], enabledIDs: Set<String>?) -> PetAlert? {
+    /// The alert among `services` (the snapshot's, in display order), or nil. `finalWarning` is
+    /// the used percent a window alarms from (`SettingsStore.finalWarningPercent`), and has no
+    /// default. `enabledIDs` is the set switched on this moment (`AppState.switchedOnIDs`); nil,
+    /// before the first poll, limits nothing.
+    static func alert(in services: [ServiceSnapshot], finalWarning: Double, enabledIDs: Set<String>?) -> PetAlert? {
         var best: (alert: PetAlert, rank: Rank)?
         for (order, service) in services.enumerated() where service.state == .ok {
             if let enabledIDs, !enabledIDs.contains(service.id) { continue }
             let hasCoreWindow = service.buckets.contains { !$0.isBonusPool && $0.kind != .modelSpecific }
             for (index, bucket) in service.buckets.enumerated()
-            where !bucket.isBonusPool && bucket.clampedPercent >= threshold && (!hasCoreWindow || bucket.kind != .modelSpecific) {
+            where !bucket.isBonusPool
+                && LimitStatusCopy.isNearLimit(bucket.clampedPercent, finalWarning: finalWarning)
+                && (!hasCoreWindow || bucket.kind != .modelSpecific) {
                 let rank = Rank(
                     percent: bucket.clampedPercent,
                     order: order,

@@ -9,9 +9,10 @@ enum PetSettingsCopy {
     static let onboardingTitle = "Pick your pet"
     static let onboardingCaption = "It lives beside your limits. Change it any time in \(SettingsPath.path(.pet))."
 
-    static func earsCaption(islandDisplayAttached: Bool) -> String {
+    /// `finalWarning` is the user's, in used percent: where the ears and the pet start.
+    static func earsCaption(islandDisplayAttached: Bool, finalWarning: Double) -> String {
         islandDisplayAttached
-            ? "With the island closed: a waiting agent, a signed-out Claude, a limit at \(PercentDisplay.wholePercent(PetAlertSelector.threshold)), keep awake."
+            ? "With the island closed: a waiting agent, a signed-out Claude, a limit at \(PercentDisplay.worded(finalWarning, mode: .used)), keep awake."
             : "Only while a display shows the island."
     }
 }
@@ -33,7 +34,9 @@ struct PetSettingsView: View {
                 )
                 SettingsSwitchRow(
                     title: PetSettingsCopy.earsTitle,
-                    caption: PetSettingsCopy.earsCaption(islandDisplayAttached: presence.islandDisplayAttached),
+                    caption: PetSettingsCopy.earsCaption(
+                        islandDisplayAttached: presence.islandDisplayAttached, finalWarning: settings.finalWarningPercent
+                    ),
                     isOn: $settings.earsEnabled
                 )
             }

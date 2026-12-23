@@ -59,7 +59,7 @@ final class NotchlessEntryVerificationTests: XCTestCase {
             IslandEarRules.ears(
                 mood: PetMoodInput(
                     sessions: [Fixture.agentSession(sessionID: "a", projectName: "p", state: .needsYou)],
-                    services: [], enabledIDs: ["claude", "codex"], claudeBinaryFound: true, keepAwake: .idle
+                    services: [], finalWarning: 90, enabledIDs: ["claude", "codex"], claudeBinaryFound: true, keepAwake: .idle
                 ),
                 mode: .used, petOn: true, earsOn: true, showInMenuBar: nil,
                 screens: IslandScreen.attached(screens), now: self.now, calendar: self.utc, locale: self.locale
@@ -204,7 +204,7 @@ final class NotchlessEntryVerificationTests: XCTestCase {
                     Fixture.bucket(id: "seven_day", label: "All models", percent: 92, kind: .weekly),
                 ], at: now),
             ],
-            enabledIDs: ["claude", "codex"], claudeBinaryFound: true, keepAwake: .idle
+            finalWarning: 90, enabledIDs: ["claude", "codex"], claudeBinaryFound: true, keepAwake: .idle
         )
         func rightMark(_ screens: [IslandScreen]) -> IslandEars.RightMark? {
             IslandEarRules.ears(

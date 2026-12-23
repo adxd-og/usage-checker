@@ -133,7 +133,7 @@ final class P6VerificationEarMatrixTests: XCTestCase {
         let context = "\(agents) \(limits) \(awake) \(display) \(mode) pet:\(petOn) ears:\(earsOn) item:\(String(describing: item))"
         let ears = IslandEarRules.ears(
             mood: PetMoodInput(
-                sessions: sessions(agents), services: services(limits), enabledIDs: ["claude", "codex"],
+                sessions: sessions(agents), services: services(limits), finalWarning: 90, enabledIDs: ["claude", "codex"],
                 claudeBinaryFound: true, keepAwake: keepAwake(awake)
             ),
             mode: mode, petOn: petOn, earsOn: earsOn, showInMenuBar: item,

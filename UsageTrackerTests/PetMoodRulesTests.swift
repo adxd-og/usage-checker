@@ -29,7 +29,7 @@ final class PetMoodRulesTests: XCTestCase {
         keepAwake: KeepAwakeState = .idle
     ) -> PetMoodInput {
         PetMoodInput(
-            sessions: sessions, services: services, enabledIDs: enabled,
+            sessions: sessions, services: services, finalWarning: 90, enabledIDs: enabled,
             claudeBinaryFound: binary, keepAwake: keepAwake
         )
     }

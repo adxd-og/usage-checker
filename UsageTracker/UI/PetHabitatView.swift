@@ -115,6 +115,7 @@ struct PetHabitatView: View {
         PetMoodInput(
             sessions: agents.sessions,
             services: state.snapshot.services,
+            finalWarning: settings.finalWarningPercent,
             enabledIDs: state.switchedOnIDs,
             claudeBinaryFound: claudeSignIn.binaryFound,
             keepAwake: keepAwake.state

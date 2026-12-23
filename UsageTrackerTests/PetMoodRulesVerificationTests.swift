@@ -63,7 +63,7 @@ final class PetMoodRulesVerificationTests: XCTestCase {
             services.append(codex(has(3) ? 93 : 30))
             let input = PetMoodInput(
                 sessions: sessions, services: services,
-                enabledIDs: has(6) ? [] : all,
+                finalWarning: 90, enabledIDs: has(6) ? [] : all,
                 claudeBinaryFound: true,
                 keepAwake: has(4) ? .armed(deadline: tomorrowNoon, floorEnabled: true) : .idle
             )
@@ -77,7 +77,7 @@ final class PetMoodRulesVerificationTests: XCTestCase {
 
     func testTheNightRowNeedsTheNight() {
         let input = PetMoodInput(
-            sessions: [], services: [claude(week: 10)], enabledIDs: all, claudeBinaryFound: true,
+            sessions: [], services: [claude(week: 10)], finalWarning: 90, enabledIDs: all, claudeBinaryFound: true,
             keepAwake: .armed(deadline: tomorrowNoon, floorEnabled: true)
         )
         XCTAssertEqual(row(of: mood(input, at: midnight.addingTimeInterval(13 * 3_600))), 7)
@@ -88,17 +88,17 @@ final class PetMoodRulesVerificationTests: XCTestCase {
         for state in [ServiceState.notSignedIn, .notRunning, .error] {
             let hot = [claude(week: 20), codex(99, state: state)]
             let input = PetMoodInput(
-                sessions: [], services: hot, enabledIDs: all, claudeBinaryFound: true, keepAwake: .idle
+                sessions: [], services: hot, finalWarning: 90, enabledIDs: all, claudeBinaryFound: true, keepAwake: .idle
             )
             XCTAssertEqual(mood(input, at: midnight), .idle, "codex \(state) with last-known 99 %")
         }
         let off = PetMoodInput(
-            sessions: [], services: [claude(week: 20), codex(99)], enabledIDs: ["claude"],
+            sessions: [], services: [claude(week: 20), codex(99)], finalWarning: 90, enabledIDs: ["claude"],
             claudeBinaryFound: true, keepAwake: .idle
         )
         XCTAssertEqual(mood(off, at: midnight), .idle, "codex switched off")
         let nothing = PetMoodInput(
-            sessions: [], services: [claude(week: 99), codex(99)], enabledIDs: [],
+            sessions: [], services: [claude(week: 99), codex(99)], finalWarning: 90, enabledIDs: [],
             claudeBinaryFound: true, keepAwake: .idle
         )
         XCTAssertEqual(mood(nothing, at: midnight), .nothingOn, "everything switched off, last-known numbers still in the snapshot")
@@ -113,7 +113,7 @@ final class PetMoodRulesVerificationTests: XCTestCase {
         XCTAssertTrue(service.isRetained)
         for enabled: Set<String>? in [all, nil] {
             let input = PetMoodInput(
-                sessions: [], services: [service], enabledIDs: enabled, claudeBinaryFound: true, keepAwake: .idle
+                sessions: [], services: [service], finalWarning: 90, enabledIDs: enabled, claudeBinaryFound: true, keepAwake: .idle
             )
             XCTAssertEqual(mood(input, at: midnight), .claudeSignedOut(.signIn), "enabled \(String(describing: enabled))")
         }
@@ -123,14 +123,14 @@ final class PetMoodRulesVerificationTests: XCTestCase {
         let promo = Fixture.bucket(id: "seven_day_promotional", label: "Promotional", percent: 99, kind: .weekly)
         let session = Fixture.bucket(id: "five_hour", label: "Current session", percent: 91, kind: .session)
         let service = Fixture.snapshot(id: "claude", displayName: "Claude", buckets: [promo, Fixture.cloudCredits, session], at: midnight)
-        XCTAssertEqual(PetAlertSelector.alert(in: [service], enabledIDs: all)?.bucket.id, "five_hour")
+        XCTAssertEqual(PetAlertSelector.alert(in: [service], finalWarning: 90, enabledIDs: all)?.bucket.id, "five_hour")
     }
 
     func testTheAlertThresholdIsNinetyAndAboveAndATieWithAnEarlierDisabledProviderGoesToTheEnabledOne() {
         let services = [codex(93), claude(week: 93)]
-        XCTAssertNil(PetAlertSelector.alert(in: [codex(89.999999)], enabledIDs: all))
-        XCTAssertEqual(PetAlertSelector.alert(in: [codex(90)], enabledIDs: all)?.serviceID, "codex")
-        XCTAssertEqual(PetAlertSelector.alert(in: services, enabledIDs: ["claude"])?.serviceID, "claude")
-        XCTAssertEqual(PetAlertSelector.alert(in: services, enabledIDs: all)?.serviceID, "codex")
+        XCTAssertNil(PetAlertSelector.alert(in: [codex(89.4)], finalWarning: 90, enabledIDs: all))
+        XCTAssertEqual(PetAlertSelector.alert(in: [codex(90)], finalWarning: 90, enabledIDs: all)?.serviceID, "codex")
+        XCTAssertEqual(PetAlertSelector.alert(in: services, finalWarning: 90, enabledIDs: ["claude"])?.serviceID, "claude")
+        XCTAssertEqual(PetAlertSelector.alert(in: services, finalWarning: 90, enabledIDs: all)?.serviceID, "codex")
     }
 }

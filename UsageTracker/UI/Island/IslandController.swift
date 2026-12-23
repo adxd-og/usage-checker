@@ -764,6 +764,7 @@ final class IslandController: NSObject {
             mood: PetMoodInput(
                 sessions: AgentSessionStore.shared.sessions,
                 services: AppState.shared.snapshot.services,
+                finalWarning: settings.finalWarningPercent,
                 enabledIDs: AppState.shared.switchedOnIDs,
                 claudeBinaryFound: ClaudeSignInModel.shared.binaryFound,
                 keepAwake: KeepAwakeModel.shared.state
