@@ -18,13 +18,15 @@ final class StatusBarController: NSObject {
     private var keepAwakeObserver: AnyCancellable?
     /// Show in menu bar, as `SettingsStore` publishes it.
     private var visibilityObserver: AnyCancellable?
+    /// The pointer coming onto the item, which is when its tooltip is read.
+    private var pointerEntry: PointerEntry?
 
     init(island: IslandController) {
         self.island = island
         super.init()
-        // The snapshot notification is the only tooltip trigger: the data changes
-        // once per poll, so a wall-clock tick timer on top of it was pure waste
-        // (and was never invalidated).
+        // The tooltip is built when its data changes, once per poll, and again as the pointer comes
+        // in (`configureButton`), which is when its age has to be right. No timer: a wall-clock tick
+        // on top of the poll was pure waste (and was never invalidated).
         observeSnapshotForTooltip()
         observeKeepAwakeForTooltip()
         // A click on the item is its own toggle's, never also an outside click.
@@ -104,6 +106,7 @@ final class StatusBarController: NSObject {
         } else if !shown, let item = statusItem {
             NSStatusBar.system.removeStatusItem(item)
             statusItem = nil
+            pointerEntry = nil
         }
     }
 
@@ -120,6 +123,7 @@ final class StatusBarController: NSObject {
             host.trailingAnchor.constraint(equalTo: button.trailingAnchor, constant: -2),
             host.centerYAnchor.constraint(equalTo: button.centerYAnchor),
         ])
+        pointerEntry = PointerEntry(view: button) { [weak self] in self?.updateTooltip() }
         updateTooltip()
     }
 
