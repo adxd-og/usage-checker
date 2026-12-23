@@ -623,7 +623,9 @@ keep their tokens.
   name you gave the chat, else the title the CLI gave it or, in Claude Code and
   Codex when there is none, at most the first 80 characters of the first prompt.
   A running session's own name is the one you gave the chat, else the one Claude
-  Code's hook sends, else the title the CLI gave it, and never the prompt. An
+  Code's hook sends, else the title the CLI gave it, and never the prompt: a
+  Codex title is left out until Brioche has read the chat's first prompt and
+  seen that the title is not its opening. An
   agent you connect to the MCP
   server receives what the file holds, activity lines and chat titles included,
   and passes it on to its own model. The tool and the server print no string
