@@ -19,7 +19,7 @@ enum ModelsDevPricing {
     /// left every Codex turn at $0 until the next day's check.
     static let retryAfterFailure: TimeInterval = 15 * 60
     /// The most of an answer that is read (spec 2026-12-23 backlog closure § P5, item 7), about
-    /// four times what models.dev sends today. Counted after decompression, since that is what
+    /// four times the 7.4 MB models.dev sent in December 2026. Counted after decompression, since that is what
     /// fills the memory, and a compressed answer does not say how long it will be.
     static let maximumAnswerBytes = 32 * 1024 * 1024
     /// The most a rate models.dev publishes may be, in dollars per million tokens (spec
