@@ -296,6 +296,88 @@ final class AgentResourceMonitorTests: XCTestCase {
         monitor.update(sessions: [])
     }
 
+    // MARK: Suspension (spec 2026-12-23 backlog closure § P1, A2)
+
+    /// The island stays open behind a locked screen and keeps its token, but nobody sees it: 30 s
+    /// until the screen is unlocked, then 5 s again with a sample at once. Sampling never stops.
+    @MainActor
+    func testALockedScreenDropsTheFastCadenceAndUnlockingTakesItBackAtOnce() async {
+        let machine = FakeMachine(), probe = SleepProbe()
+        let monitor = makeMonitor(machine, probe)
+        let sleeps = (1...4).map { count -> XCTestExpectation in
+            let reached = expectation(description: "sleep \(count)")
+            probe.expect(reached, atSleep: count)
+            return reached
+        }
+        monitor.update(sessions: [session("a", tty: F.tab)])
+        await fulfillment(of: [sleeps[0]], timeout: 5)
+        monitor.setWatching(.island, by: UUID(), true)
+        await fulfillment(of: [sleeps[1]], timeout: 5)
+
+        monitor.setSuspended(true)
+        XCTAssertEqual(monitor.cadence, 30, "nobody sees the island")
+        XCTAssertTrue(monitor.isSampling, "status.json stays current")
+        await fulfillment(of: [sleeps[2]], timeout: 5)
+
+        monitor.setSuspended(false)
+        XCTAssertEqual(monitor.cadence, 5, "the island kept its token")
+        await fulfillment(of: [sleeps[3]], timeout: 5)
+        XCTAssertEqual(probe.intervals, [30, 5, 30, 5])
+        monitor.update(sessions: [])
+    }
+
+    @MainActor
+    func testSuspendingWithNobodyWatchingLeavesTheLoopAlone() async {
+        let machine = FakeMachine(), probe = SleepProbe()
+        let monitor = makeMonitor(machine, probe)
+        let slept = expectation(description: "the loop sleeps")
+        let replaced = expectation(description: "the loop was replaced")
+        replaced.isInverted = true
+        probe.expect(slept, atSleep: 1)
+        probe.expect(replaced, atCancelledSleep: 1)
+        monitor.update(sessions: [session("a", tty: F.tab)])
+        await fulfillment(of: [slept], timeout: 5)
+
+        monitor.setSuspended(true)
+        XCTAssertEqual(monitor.cadence, 30)
+        monitor.setSuspended(false)
+        XCTAssertEqual(monitor.cadence, 30)
+        await fulfillment(of: [replaced], timeout: 0.2)
+        XCTAssertEqual(probe.intervals, [30], "the cadence never changed: no restart")
+        monitor.update(sessions: [])
+    }
+
+    @MainActor
+    func testASurfaceOpenedOrClosedWhileSuspendedCountsOnResume() {
+        let monitor = makeMonitor(FakeMachine(), SleepProbe())
+        monitor.update(sessions: [session("a", tty: F.tab)])
+        let island = UUID()
+
+        monitor.setSuspended(true)
+        monitor.setWatching(.island, by: island, true)
+        XCTAssertEqual(monitor.cadence, 30, "opened behind the lock")
+        monitor.setSuspended(false)
+        XCTAssertEqual(monitor.cadence, 5, "and still open after it")
+
+        monitor.setSuspended(true)
+        monitor.setWatching(.island, by: island, false)
+        monitor.setSuspended(false)
+        XCTAssertEqual(monitor.cadence, 30, "closed behind the lock")
+        monitor.update(sessions: [])
+    }
+
+    @MainActor
+    func testSuspensionStartsNothingWhileNoSessionHasATTY() {
+        let machine = FakeMachine()
+        let monitor = makeMonitor(machine, SleepProbe())
+        monitor.update(sessions: [session("ide", tty: nil)])
+        monitor.setWatching(.island, by: UUID(), true)
+        monitor.setSuspended(true)
+        monitor.setSuspended(false)
+        XCTAssertNil(monitor.cadence)
+        XCTAssertFalse(monitor.isSampling)
+    }
+
     @MainActor
     func testTheLastTTYLeavingStopsSamplingAndClearsTheFigures() async {
         let machine = FakeMachine(), probe = SleepProbe()

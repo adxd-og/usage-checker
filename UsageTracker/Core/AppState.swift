@@ -341,6 +341,9 @@ final class AppState: ObservableObject {
         let wasSuspended = isSuspended
         if let asleep { systemAsleep = asleep }
         if let locked { screenLocked = locked }
+        if wasSuspended != isSuspended {
+            AgentResourceMonitor.shared.setSuspended(isSuspended)
+        }
         // Coming back from sleep/lock: the data on screen is stale — refresh
         // right away instead of waiting out the remainder of the poll interval.
         if wasSuspended && !isSuspended {
