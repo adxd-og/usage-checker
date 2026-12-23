@@ -73,6 +73,8 @@ struct AgentsSection: View {
     @State private var rowHeights: [String: CGFloat] = [:]
     /// The rows' order while the pointer is over them.
     @State private var hold = AgentRowHold()
+    /// Which requests' buttons answer already.
+    @State private var arming = AgentArming()
     /// Each session's CPU and memory and the scale to print them on: a busy row's suffix (spec
     /// 2026-11-19 agent resources § Where it shows).
     @ObservedObject private var monitor = AgentResourceMonitor.shared
@@ -177,6 +179,7 @@ struct AgentsSection: View {
         .onChange(of: liveRows) { _, live in hold.changed(live: live, scope: scope, heights: rowHeights) }
         // Another page can hold the very same rows: its order is frozen under its own name.
         .onChange(of: scope) { _, scope in hold.changed(live: liveRows, scope: scope, heights: rowHeights) }
+        .modifier(AgentArmingClock(rows: AgentArming.rows(shownRows, heights: rowHeights), arming: $arming))
         // The island closed under the pointer: it opens again in the live order.
         .onDisappear { hold = AgentRowHold() }
     }
@@ -201,9 +204,10 @@ struct AgentsSection: View {
             ),
             held: broker.pending(for: session.id),
             trace: traces.bySession[session.id],
+            isArmed: arming.isArmed(session.pendingPermissionID),
             missedTab: traces.missedTabs.contains(session.id),
-            onAllow: { Self.answer(session, .allow) },
-            onDeny: { Self.answer(session, .deny) },
+            onAllow: { Self.answer(session, .allow, arming: &arming) },
+            onDeny: { Self.answer(session, .deny, arming: &arming) },
             onDisclosure: { hold.disclosed(session.id, open: $0) },
             action: { Self.jump(to: session, onLanded: onJumpStarted?()) }
         )
@@ -223,9 +227,10 @@ struct AgentsSection: View {
 
     /// A row can outlive the request it was drawn for — the hold expires, or you
     /// switched back to the terminal — so the id is re-read at click time and the
-    /// broker ignores an id it has already answered.
-    static func answer(_ session: AgentSession, _ decision: PermissionDecision) {
-        guard let id = session.pendingPermissionID else { return }
+    /// broker ignores an id it has already answered. The half second is asked here, with the
+    /// moment of the press: the button is only drawn from it.
+    static func answer(_ session: AgentSession, _ decision: PermissionDecision, arming: inout AgentArming) {
+        guard let id = session.pendingPermissionID, arming.press(id, now: AgentArming.uptime) else { return }
         PermissionBroker.shared.answer(id: id, decision)
     }
 

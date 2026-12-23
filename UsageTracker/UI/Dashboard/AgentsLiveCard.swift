@@ -33,6 +33,8 @@ struct AgentsLiveCard: View {
     @State private var hold = AgentRowHold()
     /// Each row's height as last laid out, by session id: what the row keeps under the pointer.
     @State private var rowHeights: [String: CGFloat] = [:]
+    /// Which requests' buttons answer already.
+    @State private var arming = AgentArming()
 
     /// Rows from both sources can mix here (the filter's All), so each wears its logo.
     nonisolated static let showsProviderIcon = true
@@ -119,6 +121,7 @@ struct AgentsLiveCard: View {
             .onChange(of: scope) { _, scope in hold.changed(live: live, scope: scope, heights: rowHeights) }
             // The heights of sessions that have gone are never read again.
             .onChange(of: rows.map(\.id)) { _, ids in rowHeights = rowHeights.filter { ids.contains($0.key) } }
+            .modifier(AgentArmingClock(rows: AgentArming.rows(rows, heights: rowHeights), arming: $arming))
             .onDisappear { hold = AgentRowHold() }
         }
     }
@@ -140,9 +143,10 @@ struct AgentsLiveCard: View {
             resources: Self.resourceText(for: session, figures: figures, scale: scale, cores: cores),
             held: broker.pending(for: session.id),
             trace: traces.bySession[session.id],
+            isArmed: arming.isArmed(session.pendingPermissionID),
             missedTab: traces.missedTabs.contains(session.id),
-            onAllow: { AgentsSection.answer(session, .allow) },
-            onDeny: { AgentsSection.answer(session, .deny) },
+            onAllow: { AgentsSection.answer(session, .allow, arming: &arming) },
+            onDeny: { AgentsSection.answer(session, .deny, arming: &arming) },
             onDisclosure: { hold.disclosed(session.id, open: $0) },
             action: { SessionActivator.jump(to: session) }
         )

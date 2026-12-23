@@ -496,6 +496,8 @@ struct OMAgentRow: View {
     var held: PendingPermission? = nil
     /// What became of the session's last request (`AgentRowTraces.bySession`).
     var trace: AgentRowTrace? = nil
+    /// Whether the buttons are drawn as answering (`AgentArming`). The press asks for itself.
+    var isArmed: Bool = true
     /// This session's last jump brought cmux forward without its tab (`AgentRowTraces.missedTabs`).
     var missedTab: Bool = false
     /// Called by the row's **Allow** / **Deny**. Defaults do nothing so previews and
@@ -757,11 +759,15 @@ struct OMAgentRow: View {
             Button(AgentRowText.allowTitle, action: onAllow)
                 .buttonStyle(.omAccent(.small))
                 .fixedSize()
+                .opacity(AgentArmingRules.opacity(isArmed: isArmed))
+                .accessibilityValue(AgentArmingRules.spokenState(isArmed: isArmed))
                 .accessibilityLabel(AgentRowText.answerLabel(AgentRowText.allowTitle, held: held, project: session.projectName))
                 .help(AgentRowText.allowHelp(session.source))
             Button(AgentRowText.denyTitle, action: onDeny)
                 .buttonStyle(.omCapsule(.small))
                 .fixedSize()
+                .opacity(AgentArmingRules.opacity(isArmed: isArmed))
+                .accessibilityValue(AgentArmingRules.spokenState(isArmed: isArmed))
                 .accessibilityLabel(AgentRowText.answerLabel(AgentRowText.denyTitle, held: held, project: session.projectName))
                 .help(AgentRowText.denyHelp(session.source))
             if let held { timeLeft(until: held.expiresAt) }
