@@ -39,6 +39,16 @@ struct OnboardingView: View {
     @State private var page: Int
     /// The broker reads the same key at each request (`PermissionBroker`).
     @AppStorage(SettingsStore.agentsAnswerPermissionsKey) private var answersPermissions = SettingsStore.Defaults.agentsAnswerPermissions
+    @ObservedObject private var loginItem = LoginItemModel.shared
+    /// What the user set on the last page; nil until they touch it. Applied by Start tracking
+    /// (`OnboardingRules.finish`), not when it is flipped.
+    @State private var launchAtLoginChoice: Bool?
+
+    private var launchAtLogin: Bool {
+        launchAtLoginChoice ?? OnboardingRules.launchAtLoginDefault(
+            status: loginItem.status, offeredBefore: SettingsStore.shared.launchAtLoginOffered
+        )
+    }
     @State private var notificationStatus: UNAuthorizationStatus = .notDetermined
     /// Background polling never prompts, so the keychain dialog has to be asked for
     /// explicitly — here on first run, or from Settings later.
@@ -105,7 +115,9 @@ struct OnboardingView: View {
                     .keyboardShortcut(OnboardingRules.forwardShortcut)
                     .glassProminentButtonStyle()
                 } else {
-                    Button("Start tracking", action: onFinish)
+                    Button("Start tracking") {
+                        OnboardingRules.finish(launchAtLogin: launchAtLogin, loginItem: loginItem, close: onFinish)
+                    }
                         .keyboardShortcut(OnboardingRules.forwardShortcut)
                         .glassProminentButtonStyle()
                 }
@@ -428,9 +440,24 @@ struct OnboardingView: View {
                 tip("Click", OnboardingCopy.openTip(islandDisplayAttached: presence.islandDisplayAttached))
                 tip("From the island", "open Dashboard or Settings; ⌘R refreshes")
                 tip("Updates", "install themselves — signed and notarized")
+                Divider()
+                launchAtLoginRow
             }
             Spacer()
         }
+        .onAppear { loginItem.refresh() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            loginItem.refresh()
+        }
+    }
+
+    private var launchAtLoginRow: some View {
+        Toggle(
+            GeneralSettingsCopy.launchAtLoginTitle,
+            isOn: Binding(get: { launchAtLogin }, set: { launchAtLoginChoice = $0 })
+        )
+        .toggleStyle(.switch)
+        .controlSize(.small)
     }
 
     private func tip(_ label: String, _ description: String) -> some View {

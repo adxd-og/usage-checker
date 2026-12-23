@@ -72,6 +72,7 @@ final class SettingsStore: ObservableObject {
         static let menuBarNumberMode = MenuBarNumberMode.auto
         static let showsRemaining = false
         static let hasSeenOnboarding = false
+        static let launchAtLoginOffered = false
         static let hasOpenedIslandAfterUpdate = false
         static let agentsNotifyNeedsYou = true
         static let agentsNeedsYouBypassQuietHours = true
@@ -188,6 +189,18 @@ final class SettingsStore: ObservableObject {
     var percentMode: PercentDisplay.Mode { showsRemaining ? .remaining : .used }
 
     @AppStorage("hasSeenOnboarding") var hasSeenOnboarding: Bool = Defaults.hasSeenOnboarding
+
+    /// The tour has offered Launch at login once (spec 2026-12-23 UX pass § U3, O14). Reset all
+    /// settings leaves it: its dialog says the login item stays as it is, so the tour after a
+    /// reset must not switch it on.
+    nonisolated static let launchAtLoginOfferedKey = "launchAtLoginOffered"
+    @AppStorage(SettingsStore.launchAtLoginOfferedKey) var launchAtLoginOffered: Bool = Defaults.launchAtLoginOffered
+
+    /// The tour's end, by any way out (`OnboardingWindowController`).
+    func markTourSeen() {
+        hasSeenOnboarding = true
+        launchAtLoginOffered = true
+    }
 
     /// The one time a launch opened the island in place of a status item that went away with
     /// 4.0, or found it had no need to (`StatusItemVisibilityRules.firstLaunchAfterUpdate`).

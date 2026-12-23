@@ -13,7 +13,7 @@ final class OnboardingWindowController: NSObject, NSWindowDelegate {
     private let makeWindow: @MainActor (_ onFinish: @escaping () -> Void) -> NSWindow
 
     init(
-        markSeen: @escaping @MainActor () -> Void = { SettingsStore.shared.hasSeenOnboarding = true },
+        markSeen: @escaping @MainActor () -> Void = { SettingsStore.shared.markTourSeen() },
         askForNotifications: @escaping @MainActor () -> Void = {
             Task { await NotificationLaunch.tourEnded(client: .live) }
         },

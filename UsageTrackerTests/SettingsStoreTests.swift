@@ -380,4 +380,20 @@ final class SettingsStoreTests: XCTestCase {
             s[keyPath: one.path] = false
         }
     }
+
+    /// Spec 2026-12-23 UX pass § U3, O14: a reset brings the tour back and leaves Launch at login
+    /// alone, so the tour it brings back must not turn the login item on by default.
+    @MainActor
+    func testResetBringsTheTourBackButNotItsLaunchAtLoginOffer() {
+        let s = SettingsStore.shared
+        s.markTourSeen()
+        XCTAssertTrue(s.hasSeenOnboarding)
+        XCTAssertTrue(s.launchAtLoginOffered)
+
+        s.resetToDefaults()
+
+        XCTAssertFalse(s.hasSeenOnboarding)
+        XCTAssertTrue(s.launchAtLoginOffered)
+        XCTAssertTrue(UserDefaults.standard.bool(forKey: SettingsStore.launchAtLoginOfferedKey))
+    }
 }

@@ -17,4 +17,18 @@ enum OnboardingRules {
     static let forwardShortcut: KeyboardShortcut = .defaultAction
     /// Skip: Esc.
     static let skipShortcut: KeyboardShortcut = .cancelAction
+
+    /// The last page's Launch at login switch before the user touches it (§ U3, O14): on the
+    /// first time the tour offers it, and after that as macOS has it.
+    static func launchAtLoginDefault(status: LoginItemStatus, offeredBefore: Bool) -> Bool {
+        LoginItemRules.isOn(status) || !offeredBefore
+    }
+
+    /// Start tracking: the switch is applied once, here, while the window is still open. Skip and
+    /// a close go past it and change nothing about the login item.
+    @MainActor
+    static func finish(launchAtLogin: Bool, loginItem: LoginItemModel, close: () -> Void) {
+        loginItem.set(launchAtLogin)
+        close()
+    }
 }

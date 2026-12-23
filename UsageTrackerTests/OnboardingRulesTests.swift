@@ -20,4 +20,63 @@ final class OnboardingRulesTests: XCTestCase {
         XCTAssertEqual(OnboardingRules.skipShortcut, .cancelAction)
         XCTAssertTrue(OnboardingRules.skipShortcut.modifiers.isEmpty)
     }
+
+    // MARK: - Launch at login on the last page (§ U3, O14)
+
+    /// macOS's side of the login item; a test appends the tour's close to the same steps.
+    @MainActor private final class Login {
+        var status: LoginItemStatus
+        var afterRegister: LoginItemStatus = .enabled
+        var refuses = false
+        var steps: [String] = []
+
+        init(_ status: LoginItemStatus) { self.status = status }
+
+        func model() -> LoginItemModel {
+            LoginItemModel(client: LoginItemClient(
+                status: { self.status },
+                register: {
+                    self.steps.append("register")
+                    if self.refuses { throw CocoaError(.userCancelled) }
+                    self.status = self.afterRegister
+                },
+                unregister: {
+                    self.steps.append("unregister")
+                    self.status = .notRegistered
+                },
+                openSystemSettings: {}
+            ))
+        }
+    }
+
+    /// "Applied when the tour finishes", and before the window is gone.
+    @MainActor func testStartTrackingAppliesTheSwitchThenClosesTheTour() {
+        let new = Login(.notRegistered)
+        OnboardingRules.finish(launchAtLogin: true, loginItem: new.model(), close: { new.steps.append("close") })
+        XCTAssertEqual(new.steps, ["register", "close"])
+
+        let had = Login(.enabled)
+        OnboardingRules.finish(launchAtLogin: false, loginItem: had.model(), close: { had.steps.append("close") })
+        XCTAssertEqual(had.steps, ["unregister", "close"])
+    }
+
+    @MainActor func testTurnedOffThereRegistersNothing() {
+        let login = Login(.notRegistered)
+        let model = login.model()
+        OnboardingRules.finish(launchAtLogin: false, loginItem: model, close: { login.steps.append("close") })
+        XCTAssertEqual(login.steps, ["close"])
+        XCTAssertNil(model.error)
+    }
+
+    /// "On by default there" the first time. A replay, and the tour a reset brings back, show the
+    /// login item as it is: Return on the last page must not undo what the user chose since.
+    func testLaunchAtLoginIsOnOnlyTheFirstTimeTheTourOffersIt() {
+        for status: LoginItemStatus in [.enabled, .requiresApproval, .notRegistered, .notFound] {
+            XCTAssertTrue(OnboardingRules.launchAtLoginDefault(status: status, offeredBefore: false), "\(status)")
+            XCTAssertEqual(
+                OnboardingRules.launchAtLoginDefault(status: status, offeredBefore: true),
+                LoginItemRules.isOn(status), "\(status)"
+            )
+        }
+    }
 }
