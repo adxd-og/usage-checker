@@ -6,7 +6,7 @@
 #   e.g. ./scripts/check_app_paths.sh build/export/Brioche.app
 #
 # Exit 0 when every file and link was read and none holds such a path. Exit 1
-# otherwise, after the names of those that hold one or could not be read.
+# otherwise: those that hold one are named, and a read that failed is said in one line.
 # make_dmg.sh asks before it makes an image, notarize_dmg.sh before it uploads.
 set -euo pipefail
 
