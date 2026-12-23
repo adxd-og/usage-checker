@@ -71,6 +71,8 @@ struct AgentsSection: View {
     /// Each row's height as last laid out, by session id, so the first two are known
     /// whichever sessions lead the list.
     @State private var rowHeights: [String: CGFloat] = [:]
+    /// The rows' order while the pointer is over them.
+    @State private var hold = AgentRowHold()
     /// Each session's CPU and memory and the scale to print them on: a busy row's suffix (spec
     /// 2026-11-19 agent resources § Where it shows).
     @ObservedObject private var monitor = AgentResourceMonitor.shared
@@ -111,17 +113,22 @@ struct AgentsSection: View {
             if let geometry { onListGeometry?(geometry) }
         }
         // The heights of sessions that have gone are never read again.
-        .onChange(of: sessions.map(\.id)) { _, ids in
+        .onChange(of: shownRows.map(\.id)) { _, ids in
             rowHeights = rowHeights.filter { ids.contains($0.key) }
         }
     }
+
+    private var liveRows: [AgentSession] { Self.rows(sessions, grouped: grouped) }
+    private var scope: String { Self.scope(sessions, grouped: grouped) }
+    /// What the list draws, and what its geometry is reported for.
+    private var shownRows: [AgentSession] { hold.rows(live: liveRows, scope: scope) }
 
     // MARK: - List
 
     private var list: some View {
         ScrollView(.vertical) {
             VStack(alignment: .leading, spacing: 0) {
-                let rows = Self.rows(sessions, grouped: grouped)
+                let rows = shownRows
                 ForEach(Array(rows.enumerated()), id: \.element.id) { index, session in
                     if index > 0 { hairline }
                     row(session)
@@ -163,6 +170,12 @@ struct AgentsSection: View {
         .scrollDisabled(listHeight <= maxListHeight)
         // A scrolled row never paints past the card's corners.
         .clipShape(embedded ? AnyShape(Rectangle()) : AnyShape(OMCornerShape(Self.surface.corner)))
+        .onHover { inside in hold.pointer(inside: inside, live: liveRows, scope: scope) }
+        .onChange(of: liveRows) { _, live in hold.changed(live: live, scope: scope) }
+        // Another page can hold the very same rows: its order is frozen under its own name.
+        .onChange(of: scope) { _, scope in hold.changed(live: liveRows, scope: scope) }
+        // The island closed under the pointer: it opens again in the live order.
+        .onDisappear { hold = AgentRowHold() }
     }
 
     /// The 1 pt line between rows, inset to the rows' text edge.
@@ -239,7 +252,7 @@ struct AgentsSection: View {
         return AgentsListGeometry(
             shownHeight: shownHeight,
             minimumHeight: Self.minimumListHeight(
-                rowIDs: Self.rows(sessions, grouped: grouped).map(\.id),
+                rowIDs: shownRows.map(\.id),
                 rowHeights: rowHeights
             ),
             contentHeight: listHeight > 0 ? listHeight : nil
@@ -298,6 +311,11 @@ extension AgentsSection {
     /// on each row. Provider tab: `flat`.
     nonisolated static func rows(_ sessions: [AgentSession], grouped: Bool) -> [AgentSession] {
         grouped ? groups(sessions).flatMap(\.sessions) : flat(sessions)
+    }
+
+    /// Which list this is, for the frozen order: every session's, or one agent's page.
+    nonisolated static func scope(_ sessions: [AgentSession], grouped: Bool) -> String {
+        grouped ? "all" : sessions.first?.source.rawValue ?? ""
     }
 
     nonisolated static func sessionsCaption(_ count: Int) -> String {

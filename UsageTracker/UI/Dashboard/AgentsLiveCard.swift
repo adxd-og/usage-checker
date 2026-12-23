@@ -18,6 +18,8 @@ struct AgentsLiveCard: View {
     var scale: AgentCPUScale = .perCore
     /// `ProcessInfo.activeProcessorCount`, read by the host: Whole Mac divides by it.
     var cores: Int = 1
+    /// Which list this is (`AgentsHistoryView.listScope`): the frozen order belongs to one.
+    var scope: String = "all"
     /// The link's action. The host owns it: it knows the source filter, and the provider
     /// switch goes through `DashboardState` (`AgentsLinkRules`).
     let onShowHistory: () -> Void
@@ -26,6 +28,9 @@ struct AgentsLiveCard: View {
     @ObservedObject private var broker = PermissionBroker.shared
     /// What became of the last requests, for two seconds.
     @ObservedObject private var traces = AgentRowTraces.shared
+    /// The rows' order while the pointer is over them. The source filter can change under a pointer
+    /// that has not moved (⌘1 to ⌘3), and every choice of it starts with the live order (`scope`).
+    @State private var hold = AgentRowHold()
 
     /// Rows from both sources can mix here (the filter's All), so each wears its logo.
     nonisolated static let showsProviderIcon = true
@@ -91,13 +96,18 @@ struct AgentsLiveCard: View {
                 .padding(.vertical, AgentsLayout.liveRowPadding)
                 .frame(maxWidth: .infinity, alignment: .leading)
         } else {
-            let rows = Self.rows(sessions)
+            let live = Self.rows(sessions)
+            let rows = hold.rows(live: live, scope: scope)
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(Array(rows.enumerated()), id: \.element.id) { index, session in
                     if index > 0 { hairline }
                     row(session)
                 }
             }
+            .onHover { inside in hold.pointer(inside: inside, live: live, scope: scope) }
+            .onChange(of: live) { _, live in hold.changed(live: live, scope: scope) }
+            .onChange(of: scope) { _, scope in hold.changed(live: live, scope: scope) }
+            .onDisappear { hold = AgentRowHold() }
         }
     }
 

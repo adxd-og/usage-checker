@@ -38,6 +38,12 @@ struct AgentsHistoryView: View {
         stored == "all" ? nil : AgentSource(rawValue: stored)
     }
 
+    /// Which list the Live card shows, for its frozen order (`AgentRowHold`): each choice of the
+    /// filter is another one.
+    nonisolated static func listScope(_ source: AgentSource?) -> String {
+        source?.rawValue ?? "all"
+    }
+
     /// What `.task(id:)` watches. The session count alone misses every same-count
     /// transition — one session ending as another starts, or a session archived and
     /// revived by `claude --resume` — and each of those appends to the log.
@@ -73,6 +79,7 @@ struct AgentsHistoryView: View {
                         figures: monitor.bySession,
                         scale: settings.agentsCPUScale,
                         cores: ProcessInfo.processInfo.activeProcessorCount,
+                        scope: Self.listScope(source),
                         onShowHistory: { showHistory() }
                     )
                 }
