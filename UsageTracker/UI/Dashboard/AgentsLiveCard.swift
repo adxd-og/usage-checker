@@ -29,7 +29,8 @@ struct AgentsLiveCard: View {
     /// What became of the last requests, for two seconds.
     @ObservedObject private var traces = AgentRowTraces.shared
     /// The rows' order while the pointer is over them. The source filter can change under a pointer
-    /// that has not moved (⌘1 to ⌘3), and every choice of it starts with the live order (`scope`).
+    /// that has not moved (from the keyboard or VoiceOver), and every choice of it starts with the
+    /// live order (`scope`).
     @State private var hold = AgentRowHold()
     /// Each row's height as last laid out, by session id: what the row keeps under the pointer.
     @State private var rowHeights: [String: CGFloat] = [:]

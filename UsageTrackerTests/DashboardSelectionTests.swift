@@ -182,4 +182,10 @@ final class DashboardTabTests: XCTestCase {
         XCTAssertEqual(DashboardTab.step(from: .overview, by: -1), .overview)
         XCTAssertEqual(DashboardTab.step(from: .limits, by: 1), .limits)
     }
+
+    /// Spec 2026-12-23 UX pass § U3, O35: ⌘ and the tab's place in the sidebar.
+    func testEveryTabHasItsPlaceAsItsDigit() {
+        XCTAssertEqual(DashboardTab.allCases.map(\.shortcutDigit), [1, 2, 3, 4, 5])
+        XCTAssertEqual(DashboardTab.limits.shortcutDigit, 5)
+    }
 }

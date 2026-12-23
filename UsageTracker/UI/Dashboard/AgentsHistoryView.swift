@@ -126,13 +126,13 @@ struct AgentsHistoryView: View {
 
     /// The mockup's title row: the source filter, then the range, 12 pt apart, in the
     /// header's trailing slot (its provider row stays hidden: this tab is not about one
-    /// provider). The filter keeps ⌘1–⌘3 (All / Claude / Codex), as in 2.7; the range
-    /// picker has no number keys.
+    /// provider). Neither has number keys: ⌘1–⌘5 are the Dashboard's tabs.
     private var headerControls: some View {
         HStack(spacing: AgentsLayout.headerControlsSpacing) {
             OMSegmentedControl(
                 items: Self.sourceItems,
                 selection: $storedSource,
+                keyboardShortcuts: false,
                 accessibilityLabel: AgentsCopy.sourcePickerName
             )
             // The header is a flexible HStack; without this the capsule would stretch

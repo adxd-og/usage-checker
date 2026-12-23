@@ -87,7 +87,7 @@ final class AgentRowHoldTests: XCTestCase {
         XCTAssertEqual(AgentsSection.scope([], grouped: false), "")
     }
 
-    /// The pointer rests on the Agents tab's list, and ⌘3 leaves Codex alone in it.
+    /// The pointer rests on the Agents tab's list, and the filter is moved to Codex without it.
     func testASessionTheFilterHidesIsNotDrawnAsDoneAndComesBackAsItself() {
         var asking = row("asking", .needsYou)
         asking.pendingPermissionID = "r1"
