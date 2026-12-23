@@ -71,8 +71,10 @@ enum AgentToolSummary {
     static let maxHeadlineLength = 80
     /// The expanded block. A longer detail is cut to 4095 characters plus "…".
     static let maxDetailLength = 4096
-    /// The most spaces and tabs in a row that a leading line keeps, and a command that has to be cut.
+    /// The most spaces and tabs in a row that a command keeps when it has to be cut.
     static let maxBlankRun = 64
+    /// The most spaces of its indent that a leading line after the first keeps. A tab counts as one.
+    static let maxExcerptIndent = 4
     /// An MCP tool's arguments have no shape we know, so its detail is a compact
     /// JSON of the whole input — kept short, because it is a debugging aid.
     static let maxMCPDetailLength = 1024
@@ -424,10 +426,12 @@ enum AgentToolSummary {
     }
 
     /// The first `limit` lines that are not blank (`isBlank`), each `legible`. A line that only
-    /// looks blank can run, so it is written out and counts; one of spaces and tabs is left out. The
-    /// indent of the lines after the first stays, and of a run of blanks `maxBlankRun`. A tab is
-    /// written as a space here, because it is drawn wider and a few of them push the end of a line
-    /// out of the row; the full text keeps it as it was written.
+    /// looks blank can run, so it is written out and counts; one of spaces and tabs is left out. A
+    /// run of spaces and tabs inside a line is one space, and those at a line's end go: a row's line
+    /// is a few dozen characters and a banner's body 200, so a run far under `maxBlankRun` pushes
+    /// what follows it out of both. Of its indent a line after the first keeps `maxExcerptIndent`
+    /// spaces at most, a tab counting as one, and the first line keeps none. The full text keeps
+    /// every blank as it was written.
     ///
     /// The banner and the row read a command through here, and this is no shell parser. Two commands
     /// that differ only in blank lines, or in blanks at a line's end, read the same, though a shell
@@ -441,13 +445,28 @@ enum AgentToolSummary {
         guard let detail else { return [] }
         var lines: [String] = []
         for raw in detail.unicodeScalars.split(separator: "\n") where !isBlank(raw) {
-            let spaced = String.UnicodeScalarView(cuttingBlankRuns(raw).map { $0 == "\t" ? " " : $0 })
-            let line = legibleLine(spaced[...])
-            let indent = lines.isEmpty ? "" : String(line.unicodeScalars.prefix(while: { $0 == " " }))
-            lines.append(indent + line.trimmingCharacters(in: .whitespaces))
+            let indent = lines.isEmpty ? 0 : min(raw.prefix(while: isSpaceOrTab).count, maxExcerptIndent)
+            let line = legibleLine(joiningBlankRuns(raw)[...])
+            lines.append(String(repeating: " ", count: indent) + line.trimmingCharacters(in: .whitespaces))
             if lines.count == limit { break }
         }
         return lines
+    }
+
+    /// `line` with one space for each run of spaces and tabs inside it, and none at its ends.
+    private static func joiningBlankRuns(_ line: Substring.UnicodeScalarView) -> String.UnicodeScalarView {
+        var joined = String.UnicodeScalarView()
+        var followsBlanks = false
+        for scalar in line {
+            if isSpaceOrTab(scalar) {
+                followsBlanks = true
+            } else {
+                if followsBlanks, !joined.isEmpty { joined.append(" ") }
+                joined.append(scalar)
+                followsBlanks = false
+            }
+        }
+        return joined
     }
 
     /// What stands between the summary and Allow: three lines, and "…" when there are more. nil

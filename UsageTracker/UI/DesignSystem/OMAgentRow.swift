@@ -254,9 +254,10 @@ enum AgentRowText {
             )
         }
         guard let excerpt else {
-            // The headline is all there is to run: it goes where three lines of it fit, and keeps its own.
+            // The headline is all there is to run: it goes where three lines of it fit, by the rule
+            // a detail's lines go there, and keeps its own.
             return AgentHeldLook(
-                summary: asks, spokenSummary: asks, excerpt: AgentToolSummary.legible(headline),
+                summary: asks, spokenSummary: asks, excerpt: AgentToolSummary.excerpt(headline),
                 fullText: heldFullText(headline)
             )
         }

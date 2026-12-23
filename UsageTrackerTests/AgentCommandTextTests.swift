@@ -74,7 +74,7 @@ final class AgentCommandTextTests: XCTestCase {
         XCTAssertEqual(detail("echo\n\(spaces)b"), "echo\n\(kept)b", "an indent too")
         XCTAssertEqual(detail("echo a\(kept)b\(spaces)c"), "echo a\(kept)b\(kept)c")
         XCTAssertEqual(detail("echo a\(kept)\tb\(spaces)c"), "echo a\(kept)b\(kept)c", "spaces and tabs are one run")
-        XCTAssertEqual(AgentRowText.heldLook(of: held("echo a\(spaces)b")).excerpt, "echo a\(kept)b")
+        XCTAssertEqual(AgentRowText.heldLook(of: held("echo a\(spaces)b")).excerpt, "echo a b", "one space on the row")
     }
 
     func testACommandLongerThanTheCutStillEndsInItsMark() throws {
@@ -127,32 +127,66 @@ final class AgentCommandTextTests: XCTestCase {
 
     /// The row draws three lines: blanks inside one cannot take the next one's place.
     func testBlanksInsideALineOfAShortCommandDoNotTakeTheExcerptsRoom() {
-        let spaces = String(repeating: " ", count: 4_000), kept = String(repeating: " ", count: 64)
+        let spaces = String(repeating: " ", count: 4_000), run = String(repeating: " ", count: 64)
         let request = held("true #\(spaces)x\nrm -rf ~")
-        XCTAssertEqual(AgentRowText.heldLook(of: request).excerpt, "true #\(kept)x\nrm -rf ~")
+        XCTAssertEqual(AgentRowText.heldLook(of: request).excerpt, "true # x\nrm -rf ~")
         XCTAssertEqual(AgentRowText.heldLook(of: request).fullText, "true #\(spaces)x\nrm -rf ~")
         XCTAssertEqual(banner(request), "true # x ⏎ rm -rf ~")
 
-        XCTAssertEqual(AgentToolSummary.excerpt("ls\n\(spaces)rm -rf ~"), "ls\n\(kept)rm -rf ~", "an indent too")
-        XCTAssertEqual(AgentToolSummary.excerpt("ls\(kept)x"), "ls\(kept)x")
-        XCTAssertEqual(AgentToolSummary.excerpt("ls\(kept)\tx"), "ls\(kept)x", "spaces and tabs are one run")
+        XCTAssertEqual(AgentToolSummary.excerpt("ls\n\(spaces)rm -rf ~"), "ls\n    rm -rf ~", "an indent too")
+        XCTAssertEqual(AgentToolSummary.excerpt("ls\(run)x"), "ls x")
+        XCTAssertEqual(AgentToolSummary.excerpt("ls\(run)\tx"), "ls x", "spaces and tabs are one run")
         let tabs = String(repeating: "\t", count: 64)
-        XCTAssertEqual(AgentToolSummary.excerpt("ls\(tabs)\t\tx\(tabs)y"), "ls\(kept)x\(kept)y")
+        XCTAssertEqual(AgentToolSummary.excerpt("ls\(tabs)\t\tx\(tabs)y"), "ls x y")
+    }
+
+    /// The island's narrowest row fits about 28 characters on a line, so a run far under the 64 a
+    /// cut text keeps puts the line after it on the row's fourth.
+    func testARunOfBlanksIsOneSpaceInTheLinesShown() {
+        let indent = String(repeating: " ", count: 28), gap = String(repeating: " ", count: 27)
+        XCTAssertEqual(AgentToolSummary.excerpt("ls\n\(indent)a\nrm -rf ~"), "ls\n    a\nrm -rf ~")
+        XCTAssertEqual(AgentToolSummary.excerpt("true #\(gap)x\(gap)x\nrm -rf ~"), "true # x x\nrm -rf ~")
+        XCTAssertEqual(AgentToolSummary.excerpt("ls \t \nrm -rf ~\t "), "ls\nrm -rf ~", "the blanks at a line's end go")
+        XCTAssertEqual(
+            AgentToolSummary.leadingLines("a \t b\n\t  c  \t d\t", limit: .max), ["a b", "   c d"], "tabs and spaces are one run"
+        )
+    }
+
+    func testAnIndentIsAtMostFourAndTheFirstLineHasNone() {
+        XCTAssertEqual(AgentToolSummary.maxExcerptIndent, 4)
+        for (indent, kept) in zip(1...6, [1, 2, 3, 4, 4, 4]) {
+            XCTAssertEqual(
+                AgentToolSummary.excerpt("if x\n" + String(repeating: " ", count: indent) + "y"),
+                "if x\n" + String(repeating: " ", count: kept) + "y", "\(indent)"
+            )
+            XCTAssertEqual(
+                AgentToolSummary.excerpt("if x\n" + String(repeating: "\t", count: indent) + "y"),
+                "if x\n" + String(repeating: " ", count: kept) + "y", "a tab counts as one: \(indent)"
+            )
+        }
+        XCTAssertEqual(AgentToolSummary.excerpt("\n  \t if x\n  y"), "if x\n  y")
+    }
+
+    /// The line under a description is cut with the banner at 200 characters.
+    func testRunsOfBlanksInADescribedCommandAreOneSpaceOnTheBanner() {
+        let run = String(repeating: " ", count: 64)
+        let request = held("echo\(run)-\(run)-\(run)-; rm -rf ~", description: "Say hello")
+        XCTAssertEqual(banner(request), "“Say hello”\necho - - -; rm -rf ~")
+        XCTAssertEqual(AgentRowText.heldCall(request), "Bash: echo - - -; rm -rf ~")
     }
 
     /// A tab is drawn wider than a space: forty of them put the end of a short line on the row's
     /// seventh.
     func testATabIsNoWiderThanASpaceOnTheRow() {
-        let tabs = String(repeating: "\t", count: 40), asSpaces = String(repeating: " ", count: 40)
+        let tabs = String(repeating: "\t", count: 40)
         let request = held("ls;\(tabs)rm -rf ~")
-        XCTAssertEqual(AgentRowText.heldLook(of: request).excerpt, "ls;\(asSpaces)rm -rf ~")
+        XCTAssertEqual(AgentRowText.heldLook(of: request).excerpt, "ls; rm -rf ~")
         XCTAssertEqual(AgentRowText.heldLook(of: request).fullText, "ls;\(tabs)rm -rf ~", "as it was written")
         XCTAssertEqual(
-            AgentRowText.answerLabel("Allow", held: request, project: "alpha"),
-            "Allow Bash: ls;\(asSpaces)rm -rf ~, in alpha"
+            AgentRowText.answerLabel("Allow", held: request, project: "alpha"), "Allow Bash: ls; rm -rf ~, in alpha"
         )
         XCTAssertEqual(banner(request), "ls; rm -rf ~")
-        XCTAssertEqual(banner(held("ls;\t\trm -rf ~", description: "Say hello")), "“Say hello”\nls;  rm -rf ~")
+        XCTAssertEqual(banner(held("ls;\t\trm -rf ~", description: "Say hello")), "“Say hello”\nls; rm -rf ~")
 
         XCTAssertEqual(AgentToolSummary.excerpt("ls\n\t\trm -rf ~"), "ls\n  rm -rf ~", "an indent keeps a space per tab")
         XCTAssertEqual(AgentToolSummary.excerpt("ls\n\t\t\u{301}x"), "ls\n  \u{301}x", "before a combining mark too")

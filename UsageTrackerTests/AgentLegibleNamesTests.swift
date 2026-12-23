@@ -106,6 +106,15 @@ final class AgentLegibleNamesTests: XCTestCase {
         XCTAssertEqual(look.summary, "Wants to use No tion")
     }
 
+    /// Thirty tabs are drawn wider than the row's three lines: joined, both ends of the name show.
+    func testAHeadlineThatIsAllThereIsToRunHasItsRunsOfBlanksJoinedInTheExcerpt() {
+        let tabs = String(repeating: "\t", count: 30)
+        let look = AgentRowText.heldLook(of: held("Edit", ["file_path": "notes.md\(tabs).env"]))
+        XCTAssertEqual(look.summary, "Wants to run Edit")
+        XCTAssertEqual(look.excerpt, "Edit notes.md .env")
+        XCTAssertEqual(look.fullText, "Edit notes.md\(tabs).env", "as it was written")
+    }
+
     func testAnOrdinaryHeadlineReadsAsItIs() {
         let request = held("Edit", ["file_path": "~/alpha/my  notes.md"])
         XCTAssertEqual(AgentRowText.heldLook(of: request).summary, "Edit my  notes.md")
@@ -125,7 +134,7 @@ final class AgentLegibleNamesTests: XCTestCase {
             body(held("Edit", ["file_path": "~/alpha/notes.md\r\nnpm\ttest"])),
             "Edit notes.md npm test\n~/alpha/notes.md\\u{D} …"
         )
-        XCTAssertEqual(body(held("Edit", ["file_path": "~/alpha/my  notes.md"])), "Edit my  notes.md\n~/alpha/my  notes.md")
+        XCTAssertEqual(body(held("Edit", ["file_path": "~/alpha/my  notes.md"])), "Edit my  notes.md\n~/alpha/my notes.md")
     }
 
     /// A name shows a carriage return as a space, so the path under it is kept to show the return.
