@@ -162,20 +162,22 @@ actor GrokUsageAggregator: CostLogAggregating {
         for t in recentTurns {
             if t.timestamp >= startOfDay {
                 todayCost += t.cost
-                todayTokens += t.tokens
+                todayTokens = TokenBreakdown.saturating(todayTokens, t.tokens)
                 todayTokenBreakdown += t.breakdown
                 todayTurns += 1
                 for m in t.models {
                     guard let display = ModelPricing.displayName(for: m.model) else { continue }
                     let p = byModelToday[display] ?? (0, 0, .zero)
-                    byModelToday[display] = (p.cost + m.cost, p.tokens + m.tokens, p.breakdown + m.breakdown)
+                    byModelToday[display] = (
+                        p.cost + m.cost, TokenBreakdown.saturating(p.tokens, m.tokens), p.breakdown + m.breakdown
+                    )
                 }
             }
             if t.timestamp >= weekAgo {
                 weekCost += t.cost
                 var pw = projectsWeekAcc[t.projectSlug] ?? (0, 0, 0, t.timestamp)
                 pw.cost += t.cost
-                pw.tokens += t.tokens
+                pw.tokens = TokenBreakdown.saturating(pw.tokens, t.tokens)
                 pw.turns += 1
                 pw.lastActivity = max(pw.lastActivity, t.timestamp)
                 projectsWeekAcc[t.projectSlug] = pw
@@ -184,7 +186,7 @@ actor GrokUsageAggregator: CostLogAggregating {
                 monthCost += t.cost
                 var pm = projectsMonthAcc[t.projectSlug] ?? (0, 0, 0, t.timestamp)
                 pm.cost += t.cost
-                pm.tokens += t.tokens
+                pm.tokens = TokenBreakdown.saturating(pm.tokens, t.tokens)
                 pm.turns += 1
                 pm.lastActivity = max(pm.lastActivity, t.timestamp)
                 projectsMonthAcc[t.projectSlug] = pm
@@ -193,7 +195,7 @@ actor GrokUsageAggregator: CostLogAggregating {
             let day = dayStart(for: t.timestamp)
             var bucket = dailyAcc[day] ?? DayAgg()
             bucket.cost += t.cost
-            bucket.tokens += t.tokens
+            bucket.tokens = TokenBreakdown.saturating(bucket.tokens, t.tokens)
             bucket.breakdown += t.breakdown
             bucket.turns += 1
             for m in t.models {
@@ -240,13 +242,13 @@ actor GrokUsageAggregator: CostLogAggregating {
 
         for t in recentTurns where t.timestamp >= start && t.timestamp <= end {
             cost += t.cost
-            tokens += t.tokens
+            tokens = TokenBreakdown.saturating(tokens, t.tokens)
             windowBreakdown += t.breakdown
             turns += 1
 
             var p = byProject[t.projectSlug] ?? (0, 0, 0, t.timestamp)
             p.cost += t.cost
-            p.tokens += t.tokens
+            p.tokens = TokenBreakdown.saturating(p.tokens, t.tokens)
             p.turns += 1
             p.lastActivity = max(p.lastActivity, t.timestamp)
             byProject[t.projectSlug] = p
@@ -254,7 +256,9 @@ actor GrokUsageAggregator: CostLogAggregating {
             for m in t.models {
                 guard let display = ModelPricing.displayName(for: m.model) else { continue }
                 let acc = byModel[display] ?? (0, 0, .zero)
-                byModel[display] = (acc.cost + m.cost, acc.tokens + m.tokens, acc.breakdown + m.breakdown)
+                byModel[display] = (
+                    acc.cost + m.cost, TokenBreakdown.saturating(acc.tokens, m.tokens), acc.breakdown + m.breakdown
+                )
             }
         }
 
@@ -306,7 +310,7 @@ actor GrokUsageAggregator: CostLogAggregating {
         let day = dayStart(for: t.timestamp)
         var agg = oldDays[day] ?? DayAgg()
         agg.cost += t.cost
-        agg.tokens += t.tokens
+        agg.tokens = TokenBreakdown.saturating(agg.tokens, t.tokens)
         agg.breakdown += t.breakdown
         agg.turns += 1
         for m in t.models {
@@ -564,7 +568,7 @@ actor GrokUsageAggregator: CostLogAggregating {
             timestamp: timestamp,
             projectSlug: projectSlug,
             cost: spends.reduce(0) { $0 + $1.cost },
-            tokens: turnTotal > 0 ? turnTotal : spends.reduce(0) { $0 + $1.tokens },
+            tokens: turnTotal > 0 ? turnTotal : spends.reduce(0) { TokenBreakdown.saturating($0, $1.tokens) },
             breakdown: spends.reduce(.zero) { $0 + $1.breakdown },
             models: spends
         )
@@ -588,7 +592,7 @@ actor GrokUsageAggregator: CostLogAggregating {
             cacheCreate: max(0, intValue(usage["cacheCreationTokens"])),
             // Inside `outputTokens`, like Claude's and Codex's — reported, never added.
             reasoning: max(0, intValue(usage["reasoningTokens"])),
-            tokens: total > 0 ? total : input + output,
+            tokens: total > 0 ? total : TokenBreakdown.saturating(input, output),
             cost: ticksToUSD(usage["costUsdTicks"])
         )
     }
@@ -644,7 +648,8 @@ actor GrokUsageAggregator: CostLogAggregating {
 
         if let turnCost, turnCost > alreadyPriced {
             let remainder = turnCost - alreadyPriced
-            let unpricedTokens = unpriced.reduce(0) { $0 + $1.tokens }
+            // As a `Double`: a sum stopped at `Int.max` would hand out more than the remainder.
+            let unpricedTokens = unpriced.reduce(0.0) { $0 + Double($1.tokens) }
             return rows.map { row in
                 guard row.cost == nil else {
                     return ModelSpend(
@@ -653,7 +658,7 @@ actor GrokUsageAggregator: CostLogAggregating {
                     )
                 }
                 let share = unpricedTokens > 0
-                    ? Double(row.tokens) / Double(unpricedTokens)
+                    ? Double(row.tokens) / unpricedTokens
                     : 1.0 / Double(unpriced.count)
                 return ModelSpend(
                     model: row.model, cost: remainder * share, tokens: row.tokens,

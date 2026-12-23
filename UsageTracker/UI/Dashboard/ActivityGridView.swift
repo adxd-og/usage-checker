@@ -472,7 +472,7 @@ struct GridCache: Sendable {
             byDay[day] = CLIDailySummary(
                 day: day,
                 totalCost: kept.totalCost + daily.totalCost,
-                totalTokens: kept.totalTokens + daily.totalTokens,
+                totalTokens: TokenBreakdown.saturating(kept.totalTokens, daily.totalTokens),
                 tokens: kept.tokens + daily.tokens,
                 turns: kept.turns + daily.turns,
                 byFamily: kept.byFamily.merging(daily.byFamily, uniquingKeysWith: +)

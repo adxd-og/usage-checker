@@ -338,8 +338,9 @@ extension LimitShareRules {
         func split(_ points: Double) -> [String: Double] {
             let dollars = cost.values.reduce(0, +)
             if dollars > 0 { return cost.mapValues { points * $0 / dollars } }
-            let total = tokens.values.reduce(0, +)
-            if total > 0 { return tokens.mapValues { points * Double($0) / Double(total) } }
+            // As a `Double`: a sum stopped at `Int.max` would hand out more than `points`.
+            let total = tokens.values.reduce(0.0) { $0 + Double($1) }
+            if total > 0 { return tokens.mapValues { points * Double($0) / total } }
             return cost.mapValues { _ in points / Double(cost.count) }
         }
     }
@@ -426,7 +427,9 @@ extension LimitShareRules {
         for turn in turns {
             let index = binIndex(of: turn.timestamp, in: window, binCount: binCount)
             use[index].cost[turn.chatID, default: 0] += turn.cost
-            use[index].tokens[turn.chatID, default: 0] += turn.tokens.total
+            use[index].tokens[turn.chatID] = TokenBreakdown.saturating(
+                use[index].tokens[turn.chatID] ?? 0, turn.tokens.total
+            )
         }
         return use
     }

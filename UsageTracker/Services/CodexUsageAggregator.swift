@@ -348,13 +348,13 @@ actor CodexUsageAggregator: CostLogAggregating {
         for t in recentTurns {
             if t.timestamp >= startOfDay {
                 todayCost += t.cost
-                todayTokens += t.tokens.total
+                todayTokens = TokenBreakdown.saturating(todayTokens, t.tokens.total)
                 todayTurns += 1
                 todayBreakdown += t.tokens
                 if let display = ModelPricing.displayName(for: t.model) {
                     var m = byModelToday[display] ?? (0, 0, .zero)
                     m.cost += t.cost
-                    m.tokens += t.tokens.total
+                    m.tokens = TokenBreakdown.saturating(m.tokens, t.tokens.total)
                     m.breakdown += t.tokens
                     byModelToday[display] = m
                 }
@@ -363,7 +363,7 @@ actor CodexUsageAggregator: CostLogAggregating {
                 weekCost += t.cost
                 var pw = projectsWeekAcc[t.projectSlug] ?? (0, 0, 0, t.timestamp)
                 pw.cost += t.cost
-                pw.tokens += t.tokens.total
+                pw.tokens = TokenBreakdown.saturating(pw.tokens, t.tokens.total)
                 pw.turns += 1
                 pw.lastActivity = max(pw.lastActivity, t.timestamp)
                 projectsWeekAcc[t.projectSlug] = pw
@@ -372,7 +372,7 @@ actor CodexUsageAggregator: CostLogAggregating {
                 monthCost += t.cost
                 var pm = projectsMonthAcc[t.projectSlug] ?? (0, 0, 0, t.timestamp)
                 pm.cost += t.cost
-                pm.tokens += t.tokens.total
+                pm.tokens = TokenBreakdown.saturating(pm.tokens, t.tokens.total)
                 pm.turns += 1
                 pm.lastActivity = max(pm.lastActivity, t.timestamp)
                 projectsMonthAcc[t.projectSlug] = pm
@@ -381,7 +381,7 @@ actor CodexUsageAggregator: CostLogAggregating {
             let day = dayStart(for: t.timestamp)
             var bucket = dailyAcc[day] ?? DayAgg()
             bucket.cost += t.cost
-            bucket.tokens += t.tokens.total
+            bucket.tokens = TokenBreakdown.saturating(bucket.tokens, t.tokens.total)
             bucket.turns += 1
             bucket.breakdown += t.tokens
             bucket.byFamily[ModelPricing.family(for: t.model), default: 0] += t.cost
@@ -426,13 +426,13 @@ actor CodexUsageAggregator: CostLogAggregating {
 
         for t in recentTurns where t.timestamp >= start && t.timestamp <= end {
             cost += t.cost
-            tokens += t.tokens.total
+            tokens = TokenBreakdown.saturating(tokens, t.tokens.total)
             turns += 1
             windowBreakdown += t.tokens
 
             var p = byProject[t.projectSlug] ?? (0, 0, 0, t.timestamp)
             p.cost += t.cost
-            p.tokens += t.tokens.total
+            p.tokens = TokenBreakdown.saturating(p.tokens, t.tokens.total)
             p.turns += 1
             p.lastActivity = max(p.lastActivity, t.timestamp)
             byProject[t.projectSlug] = p
@@ -440,7 +440,7 @@ actor CodexUsageAggregator: CostLogAggregating {
             if let display = ModelPricing.displayName(for: t.model) {
                 var m = byModel[display] ?? (0, 0, .zero)
                 m.cost += t.cost
-                m.tokens += t.tokens.total
+                m.tokens = TokenBreakdown.saturating(m.tokens, t.tokens.total)
                 m.breakdown += t.tokens
                 byModel[display] = m
             }
@@ -941,7 +941,7 @@ actor CodexUsageAggregator: CostLogAggregating {
         let day = dayStart(for: t.timestamp)
         var agg = oldDays[day] ?? DayAgg()
         agg.cost += t.cost
-        agg.tokens += t.tokens.total
+        agg.tokens = TokenBreakdown.saturating(agg.tokens, t.tokens.total)
         agg.turns += 1
         agg.breakdown += t.tokens
         agg.byFamily[ModelPricing.family(for: t.model), default: 0] += t.cost
@@ -1205,12 +1205,14 @@ actor CodexUsageAggregator: CostLogAggregating {
               let total = info["total_token_usage"] as? [String: Any]
         else { return nil }
 
+        // Clamped at zero, as a record's counters are: a total below it is damage, and two
+        // counters at or above it cannot be too far apart for an `Int`.
         let reading = Counters(
-            input: Self.intValue(total["input_tokens"]),
-            cached: Self.intValue(total["cached_input_tokens"]),
-            cacheWrite: Self.intValue(total["cache_write_input_tokens"]),
-            output: Self.intValue(total["output_tokens"]),
-            reasoning: Self.intValue(total["reasoning_output_tokens"])
+            input: max(0, Self.intValue(total["input_tokens"])),
+            cached: max(0, Self.intValue(total["cached_input_tokens"])),
+            cacheWrite: max(0, Self.intValue(total["cache_write_input_tokens"])),
+            output: max(0, Self.intValue(total["output_tokens"])),
+            reasoning: max(0, Self.intValue(total["reasoning_output_tokens"]))
         )
         let previous = state.prev
         state.prev = reading
@@ -1239,7 +1241,7 @@ actor CodexUsageAggregator: CostLogAggregating {
             // three counters live inside `input_tokens`, so leaving the writes in would
             // bill them twice — once at the input rate, once at the write rate — and add
             // them to the turn's total a second time.
-            input: max(0, delta.input - cacheRead - cacheWrite),
+            input: max(0, [cacheRead, cacheWrite].reduce(delta.input, TokenBreakdown.saturatingDifference)),
             output: max(0, delta.output),
             cacheRead: cacheRead,
             cacheWrite5m: cacheWrite,
@@ -1293,7 +1295,7 @@ actor CodexUsageAggregator: CostLogAggregating {
         // three counters live inside `input_tokens`, so leaving the writes in would
         // bill them twice and add them to the turn's total a second time.
         let tokens = TokenBreakdown(
-            input: max(0, input - cacheRead - cacheWrite),
+            input: max(0, [cacheRead, cacheWrite].reduce(input, TokenBreakdown.saturatingDifference)),
             output: output,
             cacheRead: cacheRead,
             cacheWrite5m: cacheWrite,

@@ -969,19 +969,19 @@ actor JSONLAggregator: CostLogAggregating {
             let tokens = t.totalTokens
             if t.timestamp >= startOfDay {
                 todayCost += c
-                todayTokens += tokens
+                todayTokens = TokenBreakdown.saturating(todayTokens, tokens)
                 todayTokenBreakdown += t.tokens
                 todayTurns += 1
                 if let modelDisplay = ModelPricing.displayName(for: t.model) {
                     let p = byModelToday[modelDisplay] ?? (0, 0, .zero)
-                    byModelToday[modelDisplay] = (p.cost + c, p.tokens + tokens, p.breakdown + t.tokens)
+                    byModelToday[modelDisplay] = (p.cost + c, TokenBreakdown.saturating(p.tokens, tokens), p.breakdown + t.tokens)
                 }
             }
             if t.timestamp >= weekAgo {
                 weekCost += c
                 var pw = projectsWeekAcc[t.projectSlug] ?? (0, 0, 0, t.timestamp)
                 pw.cost += c
-                pw.tokens += tokens
+                pw.tokens = TokenBreakdown.saturating(pw.tokens, tokens)
                 pw.turns += 1
                 pw.lastActivity = max(pw.lastActivity, t.timestamp)
                 projectsWeekAcc[t.projectSlug] = pw
@@ -990,7 +990,7 @@ actor JSONLAggregator: CostLogAggregating {
                 monthCost += c
                 var pm = projectsMonthAcc[t.projectSlug] ?? (0, 0, 0, t.timestamp)
                 pm.cost += c
-                pm.tokens += tokens
+                pm.tokens = TokenBreakdown.saturating(pm.tokens, tokens)
                 pm.turns += 1
                 pm.lastActivity = max(pm.lastActivity, t.timestamp)
                 projectsMonthAcc[t.projectSlug] = pm
@@ -999,7 +999,7 @@ actor JSONLAggregator: CostLogAggregating {
             let day = dayStart(for: t.timestamp)
             var bucket = dailyAcc[day] ?? DayAgg()
             bucket.cost += c
-            bucket.tokens += tokens
+            bucket.tokens = TokenBreakdown.saturating(bucket.tokens, tokens)
             bucket.breakdown += t.tokens
             bucket.turns += 1
             bucket.byFamily[ModelPricing.family(for: t.model), default: 0] += c
@@ -1070,20 +1070,20 @@ actor JSONLAggregator: CostLogAggregating {
             let c = t.cost
             let tok = t.totalTokens
             cost += c
-            tokens += tok
+            tokens = TokenBreakdown.saturating(tokens, tok)
             windowBreakdown += t.tokens
             turns += 1
 
             var p = byProject[t.projectSlug] ?? (0, 0, 0, t.timestamp)
             p.cost += c
-            p.tokens += tok
+            p.tokens = TokenBreakdown.saturating(p.tokens, tok)
             p.turns += 1
             p.lastActivity = max(p.lastActivity, t.timestamp)
             byProject[t.projectSlug] = p
 
             if let modelDisplay = ModelPricing.displayName(for: t.model) {
                 let m = byModel[modelDisplay] ?? (0, 0, .zero)
-                byModel[modelDisplay] = (m.cost + c, m.tokens + tok, m.breakdown + t.tokens)
+                byModel[modelDisplay] = (m.cost + c, TokenBreakdown.saturating(m.tokens, tok), m.breakdown + t.tokens)
             }
         }
 
@@ -1469,7 +1469,7 @@ actor JSONLAggregator: CostLogAggregating {
         if rebuiltDays?.insert(day).inserted == true { oldDays[day] = nil }
         var agg = oldDays[day] ?? DayAgg()
         agg.cost += t.cost
-        agg.tokens += t.totalTokens
+        agg.tokens = TokenBreakdown.saturating(agg.tokens, t.totalTokens)
         agg.breakdown += t.tokens
         agg.turns += 1
         agg.byFamily[ModelPricing.family(for: t.model), default: 0] += t.cost
@@ -1625,9 +1625,7 @@ actor JSONLAggregator: CostLogAggregating {
     }
 
     private static func subtracting(_ lhs: Int, _ rhs: Int) -> Int {
-        let (difference, overflowed) = lhs.subtractingReportingOverflow(rhs)
-        guard overflowed else { return difference }
-        return rhs > 0 ? .min : .max
+        TokenBreakdown.saturatingDifference(lhs, rhs)
     }
 
     /// Which project a transcript belongs to: the log root's own child directory.
@@ -2008,7 +2006,7 @@ actor JSONLAggregator: CostLogAggregating {
             let key = DayRekey.midpoint(entry.day, calendar: calendar)
             var agg = days[key] ?? DayAgg()
             agg.cost += entry.cost
-            agg.tokens += entry.tokens
+            agg.tokens = TokenBreakdown.saturating(agg.tokens, entry.tokens)
             agg.breakdown += entry.breakdown
             agg.turns += entry.turns
             for (family, cost) in entry.byFamily { agg.byFamily[family, default: 0] += cost }
