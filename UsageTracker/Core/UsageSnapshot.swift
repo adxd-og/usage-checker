@@ -226,6 +226,16 @@ struct ServiceSnapshot: Equatable, Sendable, Identifiable {
     /// any other last-known number.
     var isRetained: Bool { state != .ok && (!buckets.isEmpty || isCarriedOver) }
 
+    /// Whether one window's number is last known. A window that carries its own date was fed by
+    /// Claude Code's status line and is as old as that reading, whatever became of the provider's
+    /// own fetch: live for an hour, the widget's rule and its bound (`WidgetEntryRules.isLastKnown`).
+    /// Any other window of a retained provider is last known.
+    func isLastKnown(_ bucket: UsageBucket, now: Date = Date()) -> Bool {
+        guard isRetained else { return false }
+        guard let readAt = bucket.asOf else { return true }
+        return !WidgetMoment(updatedAt: now, now: now).isRecent(readAt)
+    }
+
     /// When the retained numbers were last true. nil for a live service — it has
     /// nothing to stamp.
     var retainedAt: Date? { isRetained ? fetchedAt : nil }
