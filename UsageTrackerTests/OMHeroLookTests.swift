@@ -27,6 +27,44 @@ final class OMHeroLookTests: XCTestCase {
         XCTAssertTrue(label.hasPrefix("Current session, 100 percent used, limit reached, back at 13:00"), label)
     }
 
+    /// Spec 2026-12-23 UX pass § U2, S14: an explicit label replaces what is drawn, so it says all of it.
+    func testVoiceOverHearsTheResetAndThePace() {
+        XCTAssertEqual(
+            spoken(53, verdict: BurnVerdict(willHit: true, text: "At this pace, limit in ~1h 40m")),
+            "Current session, 53 percent used, On track, resets in 1h 40m (13:00), At this pace, limit in ~1h 40m"
+        )
+        XCTAssertEqual(
+            spoken(53, muted: true), "Current session, 53 percent used, last known, resets in 1h 40m (13:00)"
+        )
+    }
+
+    func testVoiceOverHearsAUsedUpWindowsReturnOnce() {
+        XCTAssertEqual(spoken(100), "Current session, 100 percent used, limit reached, back at 13:00")
+        XCTAssertEqual(
+            spoken(100, resetsIn: -5), "Current session, 100 percent used, limit reached, resets now",
+            "no return was named, so the reset is"
+        )
+        XCTAssertEqual(
+            spoken(100, muted: true), "Current session, 100 percent used, last known, resets in 1h 40m (13:00)"
+        )
+    }
+
+    /// The hero's label at 11:20 for a session that resets at 13:00, or as said.
+    private func spoken(
+        _ percent: Double, resetsIn seconds: TimeInterval = 100 * 60, muted: Bool = false, verdict: BurnVerdict? = nil
+    ) -> String {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+        let now = calendar.date(from: DateComponents(year: 2026, month: 9, day: 6, hour: 11, minute: 20))!
+        let session = Fixture.bucket(
+            id: "five_hour", label: "Current session", percent: percent, resetsAt: now.addingTimeInterval(seconds), kind: .session
+        )
+        return OMHero.accessibilityText(
+            for: session, mode: .used, finalWarning: 95, muted: muted, verdict: verdict,
+            now: now, calendar: calendar, locale: Locale(identifier: "en_GB")
+        )
+    }
+
     /// Spec 2026-12-23 UX pass § U2, S8: the provider stopped reporting, so nothing is said about now.
     func testALastKnownWindowHasNoStatusPhraseAndVoiceOverHearsThatItIsLastKnown() {
         for percent in [20.0, 92, 100] {

@@ -28,13 +28,15 @@ struct OMHero: View {
         )
     }
 
-    /// What VoiceOver reads for the hero ring. The phrase stays on the used value:
-    /// "Almost at the limit" is the same warning whichever way the number counts.
+    /// What VoiceOver reads for the hero: everything drawn beside the ring, in its order, the reset
+    /// and the pace included. The phrase stays on the used value: "Almost at the limit" is the same
+    /// warning whichever way the number counts.
     nonisolated static func accessibilityText(
         for hero: UsageBucket,
         mode: PercentDisplay.Mode,
         finalWarning: Double,
         muted: Bool,
+        verdict: BurnVerdict? = nil,
         now: Date = Date(),
         calendar: Calendar = .current,
         locale: Locale = .current
@@ -45,7 +47,14 @@ struct OMHero: View {
         let status = usedUp ?? statusText(
             for: hero, finalWarning: finalWarning, muted: muted, now: now, calendar: calendar, locale: locale
         ) ?? "last known"
-        return "\(hero.label), \(PercentDisplay.spoken(hero.clampedPercent, mode: mode)), \(status)"
+        // "back at 13:00" has just named the moment; "resets in 1h 40m (13:00)" would say it again.
+        let saysReturn = usedUp != nil && hero.resetsAt > now
+        let reset = saysReturn ? nil : ResetCopy.both(
+            resetsAt: hero.resetsAt, now: now, isRetained: muted, calendar: calendar, locale: locale
+        )
+        return [hero.label, PercentDisplay.spoken(hero.clampedPercent, mode: mode), status, reset, verdict?.text]
+            .compactMap { $0 }
+            .joined(separator: ", ")
     }
 
     /// The phrase's colour: the gauge tone's text token on the used value, the ring's own, so
@@ -112,7 +121,9 @@ struct OMHero: View {
         .padding(.horizontal, Self.sideInset)
         .padding(.bottom, Self.bottomInset)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(Self.accessibilityText(for: hero, mode: mode, finalWarning: finalWarning, muted: muted, now: now))
+        .accessibilityLabel(Self.accessibilityText(
+            for: hero, mode: mode, finalWarning: finalWarning, muted: muted, verdict: verdict, now: now
+        ))
     }
 }
 
