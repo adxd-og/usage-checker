@@ -80,6 +80,11 @@ final class DashboardState: ObservableObject {
     /// Which bucket `sessionBurn` is about — providers name their session window
     /// differently ("five_hour", "codex_session").
     @Published private(set) var burnBucket: UsageBucket?
+    /// Where the selected provider's last 30 days went, for Insights (spec 2026-12-23 features
+    /// 4.5 § F3). Loaded with `cliBreakdown` by `refreshCLI()`, on the cost log's actor. nil
+    /// for a provider whose log gives no turns (Grok's and Mistral's today) and for 30 days
+    /// that cost nothing.
+    @Published private(set) var tokenUse: TokenUse?
     /// What ran during the session window that's open right now.
     @Published private(set) var sessionWindow: WindowUsage?
     /// The selected provider's limit share for the Limits tab (spec 2026-10-16): the
@@ -140,6 +145,7 @@ final class DashboardState: ObservableObject {
     /// is deliberately absent: agent runs are not a provider's data.
     private func clearProviderScopedState() {
         cliBreakdown = nil
+        tokenUse = nil
         sessions = []
         sessionWindow = nil
         limitShare = nil
@@ -341,7 +347,10 @@ final class DashboardState: ObservableObject {
         // A provider with no local log has no breakdown to show — clearing it stops the
         // previously selected provider's dollars from lingering under the new tab.
         guard let aggregator = Self.costAggregator(for: pass.service) else {
-            if canPublish(pass) { cliBreakdown = nil }
+            if canPublish(pass) {
+                cliBreakdown = nil
+                tokenUse = nil
+            }
             return
         }
         await aggregator.refresh()
@@ -353,6 +362,10 @@ final class DashboardState: ObservableObject {
         // session aggregate is already in the aggregator's memory once `refresh()` has
         // run, so this is a read of a map, not a second walk of the log tree.
         await refreshSessions()
+        // The same turns, up to the moment the breakdown was cut at.
+        let use = await aggregator.tokenUse(now: breakdown.updatedAt)
+        guard canPublish(pass) else { return }
+        tokenUse = use
     }
 
     /// The selected provider's chats over the selected range.

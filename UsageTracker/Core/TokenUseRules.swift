@@ -160,3 +160,13 @@ extension TokenUseRules {
         )
     }
 }
+
+extension CostLogAggregating {
+    /// Where the 30 days up to `now` went, from the turns this log has already read, on its own
+    /// actor: a month of a heavy account is over 100,000 turns. nil for a log that gives no
+    /// turns (Grok's and Mistral's today) and for 30 days that cost nothing.
+    func tokenUse(now: Date, calendar: Calendar = .current) async -> TokenUse? {
+        let log = await turnCosts(from: now.addingTimeInterval(-LimitShareRules.turnHorizon), to: now)
+        return TokenUseRules.use(of: log, now: now, calendar: calendar)
+    }
+}
