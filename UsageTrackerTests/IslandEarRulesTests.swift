@@ -172,6 +172,26 @@ final class IslandEarRulesTests: XCTestCase {
         )
     }
 
+    /// Spec 2026-12-23 UX pass § U2, O5: the tile's rule, in the ear's words.
+    func testAnEarAtAUsedUpLimitSaysWhenItIsBack() {
+        func claude(resetsAt: Date) -> ServiceSnapshot {
+            Fixture.snapshot(id: "claude", displayName: "Claude", buckets: [
+                Fixture.bucket(id: "five_hour", label: "Current session", percent: 100, resetsAt: resetsAt, kind: .session),
+            ], at: now)
+        }
+        let back = now + 3 * 3_600
+        let clock = ResetCopy.absolute(resetsAt: back, now: now, calendar: utc, locale: locale) ?? ""
+        let shown = ears(input(services: [claude(resetsAt: back)]))
+        let label = "Claude session 100 percent used, limit reached, back at \(clock), open Claude"
+        XCTAssertEqual(shown.left?.label, label)
+        XCTAssertEqual(shown.right?.label, label)
+        XCTAssertEqual(shown.right?.mark, .number(lines: ["100%"]))
+        XCTAssertEqual(
+            ears(input(services: [claude(resetsAt: .distantFuture)])).right?.label,
+            "Claude session 100 percent used, limit reached, open Claude"
+        )
+    }
+
     /// § 3.6: at most 34 pt, § 3.3: the text floor is 11. Measured in the font the ear draws.
     func testEveryNumberFitsTheEarInItsOwnFont() {
         let room = IslandEarRules.earWidth - 2 * IslandEarRules.numberInset
