@@ -35,30 +35,35 @@ final class AgentsHistorySourceTests: XCTestCase {
     }
 }
 
-/// What makes the Agents tab reload its history. The live session count alone misses
-/// every same-count transition — a session ending as another starts, or a session
-/// being archived and immediately revived by `claude --resume`.
+/// What makes the Agents tab read its history again (UX pass 2026-12-23 § U1, O16): the live count,
+/// and a session that ended. The count alone misses one session ending as another starts; every
+/// hook event, as before, read the whole log for nothing.
 final class AgentsHistoryReloadKeyTests: XCTestCase {
-    private let at = Date(timeIntervalSince1970: 1_788_350_400)
-
-    func testAnEventWithNoChangeInCountStillReloads() {
+    func testASessionThatEndedAsAnotherStartedReloads() {
         XCTAssertNotEqual(
-            AgentsHistoryView.historyReloadKey(sessions: 3, lastEventAt: at),
-            AgentsHistoryView.historyReloadKey(sessions: 3, lastEventAt: at.addingTimeInterval(1))
+            AgentsHistoryView.historyReloadKey(sessions: 3, ended: 0),
+            AgentsHistoryView.historyReloadKey(sessions: 3, ended: 1)
         )
     }
 
-    func testANewSessionReloadsBeforeAnyEventHasLanded() {
+    func testANewSessionReloads() {
         XCTAssertNotEqual(
-            AgentsHistoryView.historyReloadKey(sessions: 0, lastEventAt: nil),
-            AgentsHistoryView.historyReloadKey(sessions: 1, lastEventAt: nil)
+            AgentsHistoryView.historyReloadKey(sessions: 0, ended: 0),
+            AgentsHistoryView.historyReloadKey(sessions: 1, ended: 0)
+        )
+    }
+
+    func testTheTwoNumbersCannotBeMistakenForEachOther() {
+        XCTAssertNotEqual(
+            AgentsHistoryView.historyReloadKey(sessions: 1, ended: 12),
+            AgentsHistoryView.historyReloadKey(sessions: 11, ended: 2)
         )
     }
 
     func testAnUnchangedStoreDoesNotReload() {
         XCTAssertEqual(
-            AgentsHistoryView.historyReloadKey(sessions: 3, lastEventAt: at),
-            AgentsHistoryView.historyReloadKey(sessions: 3, lastEventAt: at)
+            AgentsHistoryView.historyReloadKey(sessions: 3, ended: 1),
+            AgentsHistoryView.historyReloadKey(sessions: 3, ended: 1)
         )
     }
 }

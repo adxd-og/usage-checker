@@ -23,6 +23,10 @@ final class AgentSessionStore: ObservableObject {
     /// publish; the order, staleness and the history's `endedAt` read this one.
     private var heardAt: [String: Date] = [:]
 
+    /// How many sessions have left a record in the history since launch, counted before the list
+    /// without them publishes: the Agents tab reads its log again for it.
+    private(set) var endedCount = 0
+
     /// Fires when a session *enters* `needsYou` — once per episode, so a
     /// `PermissionRequest` immediately followed by its `Notification` fallback is one
     /// notification, not two.
@@ -495,6 +499,7 @@ final class AgentSessionStore: ObservableObject {
     /// phase-3 history that never happened.
     private func archive(_ session: AgentSession, endedAt: Date) {
         guard !session.isApproximate else { return }
+        endedCount += 1
         let record = AgentSessionRecord(
             id: session.id,
             source: session.source,

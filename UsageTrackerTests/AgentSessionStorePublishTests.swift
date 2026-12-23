@@ -144,4 +144,31 @@ final class AgentSessionStorePublishTests: XCTestCase {
         XCTAssertEqual(count, 1)
         XCTAssertEqual(store.sessions.map(\.sessionID), ["q", "p"], "sorted by state")
     }
+
+    // MARK: The Agents tab's reload
+
+    /// The tab redraws for the publish and reads the log then, so the record is written first.
+    func testAnEndedSessionIsCountedAndWrittenBeforeTheListPublishes() throws {
+        let store = AgentSessionStore(historyURL: historyURL)
+        store.apply(event(.sessionStart), now: t0)
+        var seen: [(ended: Int, written: Int)] = []
+        let watch = store.$sessions.dropFirst().sink { [historyURL] _ in
+            let written = (try? AgentHistoryStore(fileURL: historyURL).load().count) ?? -1
+            seen.append((store.endedCount, written))
+        }
+        defer { watch.cancel() }
+        store.apply(event(.sessionEnd), now: at(1))
+        XCTAssertEqual(seen.map(\.ended), [1])
+        XCTAssertEqual(seen.map(\.written), [1])
+    }
+
+    func testOnlyASessionThatLeavesARecordIsCounted() {
+        let store = AgentSessionStore(historyURL: historyURL)
+        store.mergePassive([scanned("p", writtenAt: t0)], now: t0)
+        store.pruneStale(now: at(3 * hour), ttyAlive: { _ in true })
+        XCTAssertEqual(store.endedCount, 0, "a guessed row writes no history")
+        store.apply(event(.sessionStart, "a", pid: Int32.max), now: at(3 * hour))
+        store.pruneStale(now: at(6 * hour), ttyAlive: { _ in true })
+        XCTAssertEqual(store.endedCount, 1)
+    }
 }
