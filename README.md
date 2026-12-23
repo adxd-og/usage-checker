@@ -424,10 +424,12 @@ Next: [Notifications](#notifications).
   pulse start. With "Count down remaining" on, an alert says what is left
 - **Timing alerts**, while threshold alerts are on: "burning fast" (a session
   window that would hit its limit before it resets), "running out before it
-  resets" (a weekly limit that would end more than 12 hours early at its average
-  pace), "resets in 12m", and "is back" once a limit you ran out of can be used
-  again, with what is still at its limit and until when. Off by default: a weekly
-  limit that resets within a day with more than half of it unused
+  resets" (a weekly limit at least a day old and half used that would end more
+  than 12 hours early at its average pace), "resets in 12m", and "is back" once
+  a limit you ran out of can be used again, with what is still at its limit and
+  until when. A week for one model alone gets no banner of its own: it is named
+  among what is still at its limit. Off by default: a weekly limit that resets
+  within a day with more than half of it unused
 - **Provider problems**: one notification when a provider is still signed out
   or can't be read after three refreshes in a row and at least six minutes,
   because its limits are not being watched then. None while the Mac has no
