@@ -19,7 +19,8 @@ final class ClaudeKeychainAccessModel: ObservableObject {
     static let shared = ClaudeKeychainAccessModel(
         grant: { try ClaudeOAuthProvider.forceKeychainRead() },
         readSilently: { ClaudeKeychainReader.readItemSilently() },
-        refresh: { AppState.shared.refreshNow() }
+        refresh: { AppState.shared.refreshNow() },
+        refused: { AppState.shared.runPendingRefresh() }
     )
 
     @Published private(set) var phase: Phase = .idle
@@ -31,21 +32,25 @@ final class ClaudeKeychainAccessModel: ObservableObject {
     private let grant: @Sendable () throws -> Void
     private let readSilently: @Sendable () -> ClaudeSourceRead
     private let refresh: @MainActor () -> Void
+    /// The dialog was denied or dismissed: whatever waited for it may run.
+    private let refused: @MainActor () -> Void
     private let grantedStays: Duration
 
     init(
         grant: @escaping @Sendable () throws -> Void,
         readSilently: @escaping @Sendable () -> ClaudeSourceRead,
         refresh: @escaping @MainActor () -> Void,
+        refused: @escaping @MainActor () -> Void = {},
         grantedStays: Duration = .seconds(5)
     ) {
         self.grant = grant
         self.readSilently = readSilently
         self.refresh = refresh
+        self.refused = refused
         self.grantedStays = grantedStays
     }
 
-    /// While this is true no poll starts (`AppState.startRefresh`): the dialog holds the lock every
+    /// While this is true no poll starts (`AppState.refreshCall`): the dialog holds the lock every
     /// keychain read of the app waits on, and a poll's first read is on the main thread.
     var isAsking: Bool { phase == .asking }
 
@@ -66,6 +71,7 @@ final class ClaudeKeychainAccessModel: ObservableObject {
         isReadable = failure == nil
         if let failure {
             phase = .failed(failure)
+            refused()
             return
         }
         phase = .granted

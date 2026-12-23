@@ -9,12 +9,14 @@ final class ClaudeKeychainAccessModelTests: XCTestCase {
 
     @MainActor private func model(
         refreshes: Refreshes = Refreshes(),
+        kept: Refreshes = Refreshes(),
         grantedStays: Duration = .seconds(60),
         read: ClaudeSourceRead = .refused,
         grant: @escaping @Sendable () throws -> Void = {}
     ) -> ClaudeKeychainAccessModel {
         ClaudeKeychainAccessModel(
-            grant: grant, readSilently: { read }, refresh: { refreshes.count += 1 }, grantedStays: grantedStays
+            grant: grant, readSilently: { read }, refresh: { refreshes.count += 1 },
+            refused: { kept.count += 1 }, grantedStays: grantedStays
         )
     }
 
@@ -109,5 +111,46 @@ final class ClaudeKeychainAccessModelTests: XCTestCase {
         XCTAssertEqual(poll.published, [start.polled], "said before the wait")
         dialog.signal()
         await poll.request?.value
+    }
+
+    /// The timer's poll is dropped, since the next one comes by itself; the user's is remembered.
+    func testARefreshAskedForWhileTheDialogIsUpIsKept() {
+        for (isPolling, isAsking) in [(true, false), (false, true), (true, true)] {
+            XCTAssertEqual(
+                AppState.refreshCall(isPolling: isPolling, isAsking: isAsking, userInitiated: true), .keep,
+                "\(isPolling) \(isAsking)"
+            )
+            XCTAssertEqual(
+                AppState.refreshCall(isPolling: isPolling, isAsking: isAsking, userInitiated: false), .drop,
+                "\(isPolling) \(isAsking)"
+            )
+        }
+        XCTAssertEqual(AppState.refreshCall(isPolling: false, isAsking: false, userInitiated: true), .start)
+        XCTAssertEqual(AppState.refreshCall(isPolling: false, isAsking: false, userInitiated: false), .start)
+    }
+
+    /// A poll that ends while the dialog is up does not start the kept one into it.
+    func testAKeptRefreshWaitsForThePollAndTheDialog() {
+        XCTAssertTrue(AppState.runsPending(pending: true, isPolling: false, isAsking: false))
+        XCTAssertFalse(AppState.runsPending(pending: true, isPolling: true, isAsking: false))
+        XCTAssertFalse(AppState.runsPending(pending: true, isPolling: false, isAsking: true))
+        XCTAssertFalse(AppState.runsPending(pending: false, isPolling: false, isAsking: false))
+    }
+
+    /// A grant polls anyway, and that poll is the kept one; a refusal polls only what was kept.
+    @MainActor func testARefusedDialogLetsTheKeptRefreshRun() async {
+        let refreshes = Refreshes()
+        let kept = Refreshes()
+        let refused = self.model(
+            refreshes: refreshes, kept: kept, grant: { throw ClaudeKeychainError.interactionRequired }
+        )
+        await refused.requestAccess()
+        XCTAssertEqual(kept.count, 1)
+        XCTAssertEqual(refreshes.count, 0)
+
+        let granted = self.model(refreshes: refreshes, kept: kept)
+        await granted.requestAccess()
+        XCTAssertEqual(kept.count, 1)
+        XCTAssertEqual(refreshes.count, 1)
     }
 }
