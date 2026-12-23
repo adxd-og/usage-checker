@@ -9,7 +9,8 @@ struct ClaudeVersionReader: Sendable {
     var inKnownPlaces: @Sendable () -> String?
     var bundled: @Sendable () -> String?
     /// `claude` as the login shell finds it. It starts that shell, once per launch, so it is asked
-    /// only when there is no other copy.
+    /// only when no known place has the command and its copy could change the set: when there is no
+    /// other copy, or the Claude app's allows more than the base set and an older one would lower it.
     var onLoginPATH: @Sendable () -> String?
     /// What `claude --version` prints, for a copy whose path does not say.
     var printed: @Sendable (String) async -> String?
@@ -17,16 +18,15 @@ struct ClaudeVersionReader: Sendable {
     var home: String
 
     func allowance() async -> ClaudeHookAllowance {
-        let app = bundled()
-        let command = inKnownPlaces() ?? (app == nil ? onLoginPATH() : nil)
         var copies: [ClaudeHookAllowance.Copy] = []
-        if let command {
-            copies.append(ClaudeHookAllowance.Copy(
-                place: "at \(SettingsCopy.tildePath(command, home: home))", version: await version(of: command)
-            ))
-        }
-        if let app {
+        if let app = bundled() {
             copies.append(ClaudeHookAllowance.Copy(place: "in the Claude app", version: await version(of: app)))
+        }
+        let commandCouldChangeTheSet = copies.isEmpty || ClaudeHookAllowance(copies: copies).tier > .base
+        if let command = inKnownPlaces() ?? (commandCouldChangeTheSet ? onLoginPATH() : nil) {
+            copies.insert(ClaudeHookAllowance.Copy(
+                place: "at \(SettingsCopy.tildePath(command, home: home))", version: await version(of: command)
+            ), at: 0)
         }
         return ClaudeHookAllowance(copies: copies)
     }

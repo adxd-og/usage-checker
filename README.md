@@ -259,8 +259,10 @@ sessions you already have running.
   Settings → Integrations says when that's still outstanding. It offers
   **Update** when your Claude Code knows more events than it was given, or
   fewer, and names an older second copy that keeps some of them off. That goes
-  by the copies Brioche can find (the command and the Claude app's own), not by
-  an editor extension's
+  by the copies Brioche can find (the command and the Claude app's own; it asks
+  your login shell for the command only when none of the usual folders has it
+  and the answer could change which hooks you get), not by an editor
+  extension's
 - **Jump to the tab**: clicking a row brings its terminal back. Terminal and
   iTerm2 select the exact tab; tmux brings the attached client's window
   forward and selects the session, window and pane; cmux selects the exact
@@ -614,8 +616,10 @@ keep their tokens.
 - Reads which version of Claude Code is installed, at launch and each time
   Settings opens, to know which hooks it may be given: from the path of the
   command in its usual folders and of the Claude app's own copy, or by running
-  `claude --version` when the path doesn't say. Only when it finds neither does
-  it start your login shell, once per launch, to ask for its `PATH`
+  `claude --version` when the path doesn't say. When none of those folders has
+  the command, it starts your login shell, once per launch, to ask for its
+  `PATH`, unless the Claude app's own copy may be given only the eight events
+  every version knows: no other copy changes that
 - Agent status comes from a tiny `omelette-hook` helper inside the app that
   Claude Code and Codex run on their hook events. It hands each event to
   Brioche, prompts and tool input included, over a local Unix socket that only

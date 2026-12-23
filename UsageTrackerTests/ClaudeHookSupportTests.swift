@@ -167,19 +167,48 @@ final class ClaudeHookSupportTests: XCTestCase {
         )
     }
 
-    /// Asking it starts the user's shell.
-    func testTheLoginShellIsAskedOnlyWhenNoOtherPlaceHasACopy() async {
-        let copy = "/opt/homebrew/Caskroom/claude-code/2.1.357/claude"
-        let calls = Calls()
-        let elsewhere: [(known: String?, bundled: String?)] = [(copy, nil), (nil, copy), (copy, copy)]
-        for (known, bundled) in elsewhere {
+    /// Asking it starts the user's shell, so it is asked only where its copy could change the set.
+    func testTheLoginShellIsAskedOnlyWhereItsCopyCouldChangeTheSet() async {
+        func app(_ version: String) -> String {
+            "/Users/tester/Library/Application Support/Claude/claude-code/\(version)/abc/claude.app/Contents/MacOS/claude"
+        }
+        let command = "/opt/homebrew/Caskroom/claude-code/2.1.357/claude"
+        let cases: [(name: String, known: String?, bundled: String?, asked: Int)] = [
+            ("no copy anywhere", nil, nil, 1),
+            ("the app's copy knows everything", nil, app("2.1.357"), 1),
+            ("the app's copy knows errors", nil, app("2.1.90"), 1),
+            ("the app's copy knows the base set only", nil, app("2.1.77"), 0),
+            ("the app's copy has no version to read", nil, "/Users/tester/claude.app/Contents/MacOS/claude", 0),
+            ("a command in a known place", command, nil, 0),
+            ("a command in a known place beside the app's copy", command, app("2.1.357"), 0),
+            ("a command whose version nobody can read", "/usr/local/bin/claude", app("2.1.357"), 0),
+        ]
+        for (name, known, bundled, asked) in cases {
+            let calls = Calls()
             var asking = reader(known: known, bundled: bundled)
             asking.onLoginPATH = { calls.add(); return nil }
             _ = await asking.allowance()
+            XCTAssertEqual(calls.count, asked, name)
         }
-        XCTAssertEqual(calls.count, 0)
-        let found = await reader(login: copy).allowance()
-        XCTAssertEqual(found.tier, .full)
+    }
+
+    /// A version manager's `claude` beside the Claude app: the oldest decides, wherever it was found.
+    func testACopyOnlyTheLoginShellFindsCountsLikeAnyOther() async {
+        let app = "/Users/tester/Library/Application Support/Claude/claude-code/2.1.357/abc/claude.app/Contents/MacOS/claude"
+        let nvm = "/Users/tester/.nvm/versions/node/v24.1.0/bin/claude"
+
+        let alone = await reader(login: nvm, printed: [nvm: "2.1.357 (Claude Code)\n"]).allowance()
+        XCTAssertEqual(alone.tier, .full)
+
+        let older = await reader(bundled: app, login: nvm, printed: [nvm: "2.1.90 (Claude Code)\n"]).allowance()
+        XCTAssertEqual(older.tier, .errors)
+        XCTAssertEqual(
+            ClaudeHookOffer.text(installed: .errors, allowed: older),
+            "Claude Code 2.1.90 at ~/.nvm/versions/node/v24.1.0/bin/claude is older and keeps interrupts off."
+        )
+
+        let newer = await reader(bundled: app, login: nvm, printed: [nvm: "2.1.360 (Claude Code)\n"]).allowance()
+        XCTAssertEqual(newer.tier, .full)
     }
 
     // MARK: Kept for the launch
