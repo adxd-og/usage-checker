@@ -105,7 +105,8 @@ final class PetAlertSelectorTests: XCTestCase {
         XCTAssertNil(alarm(fed: 61, session: 99, week: 40))
     }
 
-    /// The number of a window that has reset is the window before's: it alarms nobody.
+    /// Under a provider that cannot be read, the number of a window that has reset is the window
+    /// before's: it alarms nobody.
     func testAFedWindowStopsAlarmingOnceItsResetHasPassed() {
         func alarm(resetIn minutes: Double) -> String? {
             let claude = Fixture.claudeFedByTheStatusLine(minutesAgo: 10, now: now, sessionResetsIn: minutes)

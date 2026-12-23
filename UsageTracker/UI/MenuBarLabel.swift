@@ -2,8 +2,8 @@ import SwiftUI
 
 struct MenuBarLabel: View {
     let snapshot: UsageSnapshot
-    /// When the host drew this: a window Claude Code feeds turns last known an hour after its reading,
-    /// also when no poll has changed the snapshot since.
+    /// When the host drew this: a window Claude Code feeds turns last known an hour after its reading
+    /// or at its reset, also when no poll has changed the snapshot since.
     let now: Date
     @ObservedObject private var settings = SettingsStore.shared
 

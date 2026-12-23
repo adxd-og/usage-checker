@@ -28,7 +28,7 @@ enum PetAlertSelector {
     /// the used percent a window alarms from (`SettingsStore.finalWarningPercent`), and has no
     /// default. `enabledIDs` is the set switched on this moment (`AppState.switchedOnIDs`); nil,
     /// before the first poll, limits nothing. `now` is what a window Claude Code feeds is dated
-    /// against: current for an hour, also while Claude's own fetch fails.
+    /// against: current for an hour and until its reset, also while Claude's own fetch fails.
     static func alert(
         in services: [ServiceSnapshot], finalWarning: Double, enabledIDs: Set<String>?, now: Date = Date()
     ) -> PetAlert? {
