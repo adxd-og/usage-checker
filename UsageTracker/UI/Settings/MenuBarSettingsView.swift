@@ -2,6 +2,14 @@ import SwiftUI
 
 /// Settings › Menu bar's words and rules (`Settings-Menubar(-Light).dc.html`).
 enum MenuBarSettingsCopy {
+    static let iconHeader = "Menu bar icon"
+    static let showInMenuBarTitle = "Show in menu bar"
+
+    /// Under the switch while the icon is not in the menu bar: why what follows is dimmed.
+    static func offNote(itemShown: Bool) -> String? {
+        itemShown ? nil : "Turn it on to use the dimmed settings below."
+    }
+
     static let numbersHeader = "Numbers"
     static let percentageTitle = "Show the percentage"
     static let providersHeader = "Providers in the menu bar"
@@ -43,12 +51,40 @@ enum MenuBarSettingsCopy {
 struct MenuBarSettingsView: View {
     @ObservedObject private var settings = SettingsStore.shared
     @ObservedObject private var state = AppState.shared
+    /// Whether a display shows the island, a notch or a virtual one: Show in menu bar's value,
+    /// whether it moves, and its caption follow it (notch-island spec 2026-10-29 § 3.7; spec
+    /// 2026-11-03 § Status item). The island keeps the answer current; the view lists no windows
+    /// itself (spec 2026-11-10 § A).
+    @ObservedObject private var presence = IslandDisplayPresence.shared
+
+    private var itemShown: Bool {
+        StatusItemVisibilityRules.isShown(
+            setting: settings.showInMenuBar, islandDisplayAttached: presence.islandDisplayAttached
+        )
+    }
 
     var body: some View {
         SettingsPage(tab: .menuBar) {
-            numbers
-            providers
+            icon
+            numbers.modifier(NeedsMenuBarIcon(isShown: itemShown))
+            providers.modifier(NeedsMenuBarIcon(isShown: itemShown))
             agents
+        }
+    }
+
+    /// Off by default while a display shows the island, on and held while none is (spec 2026-10-29
+    /// ruling R15). `StatusBarController` adds or removes the item at once.
+    private var icon: some View {
+        SettingsSection(
+            header: MenuBarSettingsCopy.iconHeader,
+            note: MenuBarSettingsCopy.offNote(itemShown: itemShown).map { SettingsCaption(text: $0, token: .secondary) }
+        ) {
+            SettingsSwitchRow(
+                title: MenuBarSettingsCopy.showInMenuBarTitle,
+                caption: StatusItemVisibilityRules.caption(islandDisplayAttached: presence.islandDisplayAttached),
+                isOn: Binding(get: { itemShown }, set: { settings.showInMenuBar = $0 })
+            )
+            .disabled(!StatusItemVisibilityRules.switchEnabled(islandDisplayAttached: presence.islandDisplayAttached))
         }
     }
 
@@ -99,6 +135,7 @@ struct MenuBarSettingsView: View {
     private var agents: some View {
         SettingsSection(header: MenuBarSettingsCopy.agentsHeader) {
             SettingsSwitchRow(title: MenuBarSettingsCopy.agentsTitle, isOn: $settings.agentsShowInMenuBar)
+                .modifier(NeedsMenuBarIcon(isShown: itemShown))
             // What the island and the Agents tab print a session's CPU on; status.json stays per
             // core (spec 2026-11-19 agent resources, Decision 2).
             SettingsRow(title: MenuBarSettingsCopy.cpuScaleTitle, caption: MenuBarSettingsCopy.cpuScaleCaption) {
@@ -112,5 +149,16 @@ struct MenuBarSettingsView: View {
                 .fixedSize()
             }
         }
+    }
+}
+
+/// What only the menu bar icon shows: dimmed and still while the icon is not there.
+private struct NeedsMenuBarIcon: ViewModifier {
+    let isShown: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .disabled(!isShown)
+            .opacity(isShown ? 1 : SettingsRowRules.disabledOpacity)
     }
 }
