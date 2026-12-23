@@ -52,8 +52,8 @@ final class FigureSurfacesVerificationTests: XCTestCase {
 
         let lines = StatusBarController.tooltipText(snapshot: merged, now: now, calendar: calendar, locale: locale)
             .components(separatedBy: "\n")
-        XCTAssertEqual(lines.first, "Claude: last known spend $1,234.50 (as of 14:05) — Error")
-        XCTAssertTrue(lines.contains("  Last 7 days: $1,234.50"), "\(lines)")
+        XCTAssertEqual(lines.first, "Claude: last known API-equivalent spend $1,234.50 (as of 14:05) — Error")
+        XCTAssertTrue(lines.contains("  Last 7 days: $1,234.50 (API-equivalent)"), "\(lines)")
     }
 
     /// The plan's table of what the CLI prints differently: a pool on half a dollar reads up, and

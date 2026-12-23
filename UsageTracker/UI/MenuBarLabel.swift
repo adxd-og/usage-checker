@@ -72,7 +72,7 @@ struct MenuBarLabel: View {
         let hasWindow = !service.buckets.isEmpty || service.extraUsage?.isEnabled == true
         let reading = hasWindow
             ? "last known \(phrase)"
-            : "last known spend \(MoneyCopy.cents(service.weekCost ?? 0))"
+            : "last known \(CostCopy.spendNoun(of: service)) \(MoneyCopy.cents(service.weekCost ?? 0))"
         return "\(service.displayName): \(reading) (as of \(stamp)) — \(RetainedCopy.chipText(for: service.state))"
     }
 
@@ -86,7 +86,7 @@ struct MenuBarLabel: View {
         locale: Locale = .current
     ) -> String {
         guard service.isRetained else {
-            return "\(service.displayName) spend \(MoneyCopy.spoken(weekCost)) this week"
+            return "\(service.displayName) \(CostCopy.spendNoun(of: service)) \(MoneyCopy.spoken(weekCost)) this week"
         }
         return text(for: service, now: now, calendar: calendar, locale: locale)
     }
@@ -95,6 +95,12 @@ struct MenuBarLabel: View {
     /// figure no integer holds.
     nonisolated static func costPillFigure(_ weekCost: Double) -> String {
         MoneyCopy.pill(weekCost)
+    }
+
+    /// The figure as the pill prints it: "$15.6" for a bill, "≈$3.9" where the dollars are what the
+    /// tokens would cost through the API (`CostCopy.marksDollars`).
+    nonisolated static func costPillFigure(for service: ServiceSnapshot, weekCost: Double) -> String {
+        CostCopy.marked(costPillFigure(weekCost), of: service)
     }
 
     /// Whether a pill pulses: near the limit as the notifications count it, the user's final
@@ -121,7 +127,7 @@ private struct MiniCostPill: View {
     let isStale: Bool
 
     var body: some View {
-        Text(MenuBarLabel.costPillFigure(weekCost))
+        Text(MenuBarLabel.costPillFigure(for: service, weekCost: weekCost))
             .font(OMFont.menuNumeral)
             .monospacedDigit()
             .foregroundStyle(isStale ? Color.secondary : Color.primary)

@@ -64,6 +64,13 @@ enum FloatingMiniLayout {
         PercentDisplay.percentText(bucket.clampedPercent, mode: mode)
     }
 
+    /// The line in place of a ring: "Last 7 days $31.70", with "(API-equivalent)" after it where the
+    /// dollars are not the bill.
+    static func spendText(_ weekCost: Double, for service: ServiceSnapshot?) -> String {
+        let line = CostCopy.lastSevenDays(weekCost)
+        return service.map { CostCopy.worded(line, of: $0) } ?? line
+    }
+
     /// What VoiceOver reads for the ring at the top of the panel.
     static func heroAccessibilityLabel(_ hero: UsageBucket, mode: PercentDisplay.Mode) -> String {
         "\(hero.label), \(PercentDisplay.spoken(hero.clampedPercent, mode: mode))"

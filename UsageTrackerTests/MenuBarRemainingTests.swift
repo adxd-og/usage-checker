@@ -88,7 +88,7 @@ final class MenuBarRemainingTests: XCTestCase {
         Max 20x
           Current session: 58% left
           All models: 82% left
-          Last 7 days: $15.60
+          Last 7 days: $15.60 (API-equivalent)
 
         Updated just now
         """)

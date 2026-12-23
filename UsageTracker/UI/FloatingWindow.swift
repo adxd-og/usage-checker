@@ -162,9 +162,10 @@ struct FloatingMiniContent: View {
                     windowRow(bucket)
                 }
             } else if let weekCost = content.weekCost {
-                Text(CostCopy.lastSevenDays(weekCost))
+                Text(FloatingMiniLayout.spendText(weekCost, for: service))
                     .font(OMFont.bodyStrong)
                     .monospacedDigit()
+                    .multilineTextAlignment(.center)
                     .opacity(FloatingMiniLayout.numbersOpacity(content))
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
             } else if let emptyText = content.emptyText {

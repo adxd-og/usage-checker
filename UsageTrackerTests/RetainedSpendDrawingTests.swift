@@ -52,7 +52,7 @@ final class RetainedSpendDrawingTests: XCTestCase {
         let service = try retainedPayAsYouGo()
         XCTAssertEqual(
             MenuBarLabel.text(for: service, now: now, calendar: calendar, locale: locale),
-            "Claude: last known spend $31.70 (as of 14:05) — Error"
+            "Claude: last known API-equivalent spend $31.70 (as of 14:05) — Error"
         )
     }
 
@@ -79,7 +79,7 @@ final class RetainedSpendDrawingTests: XCTestCase {
         let retained = try retainedPayAsYouGo()
         XCTAssertEqual(
             MenuBarLabel.costPillText(for: retained, weekCost: 31.7, now: now, calendar: calendar, locale: locale),
-            "Claude: last known spend $31.70 (as of 14:05) — Error"
+            "Claude: last known API-equivalent spend $31.70 (as of 14:05) — Error"
         )
     }
 
@@ -89,7 +89,7 @@ final class RetainedSpendDrawingTests: XCTestCase {
             snapshot: UsageSnapshot(services: [service], fetchedAt: readAt, isStale: true, lastError: nil),
             now: now, calendar: calendar, locale: locale
         )
-        XCTAssertTrue(text.contains("Claude: last known spend $31.70 (as of 14:05) — Error"), text)
+        XCTAssertTrue(text.contains("Claude: last known API-equivalent spend $31.70 (as of 14:05) — Error"), text)
         XCTAssertTrue(text.contains("  Last 7 days: $31.70"), text)
         XCTAssertFalse(text.contains("0%"), text)
     }
