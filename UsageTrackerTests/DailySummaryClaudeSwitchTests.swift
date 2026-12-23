@@ -17,11 +17,11 @@ final class DailySummaryClaudeSwitchTests: XCTestCase {
     }
 
     private func due(
-        summaryEnabled: Bool = true, claudeEnabled: Bool = true, inQuiet: Bool = false,
+        summaryEnabled: Bool = true, claudeEnabled: Bool = true, inQuiet: Bool = false, canDeliver: Bool = true,
         lastSentKey: String = "", summaryHour: Int = 9, at now: Date? = nil
     ) -> Bool {
         UsageNotifier.dailySummaryDue(
-            summaryEnabled: summaryEnabled, claudeEnabled: claudeEnabled, inQuiet: inQuiet,
+            summaryEnabled: summaryEnabled, claudeEnabled: claudeEnabled, inQuiet: inQuiet, canDeliver: canDeliver,
             lastSentKey: lastSentKey, summaryHour: summaryHour, now: now ?? morning, calendar: calendar
         )
     }
@@ -50,6 +50,12 @@ final class DailySummaryClaudeSwitchTests: XCTestCase {
     func testQuietHoursAndTheSummarySwitchStillWin() {
         XCTAssertFalse(due(inQuiet: true))
         XCTAssertFalse(due(summaryEnabled: false))
+    }
+
+    /// Spec 2026-12-23 UX pass § U2: what macOS would not show is not sent.
+    func testASummaryMacOSWouldNotShowWaitsUntilNotificationsAreAllowed() {
+        XCTAssertFalse(due(canDeliver: false))
+        XCTAssertTrue(due(at: morning.addingTimeInterval(2 * 3600)), "nothing marked the day while they were blocked")
     }
 
     func testClaudeTurnedBackOnLaterThatDayStillGetsTheSummary() {

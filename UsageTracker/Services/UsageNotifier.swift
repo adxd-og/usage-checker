@@ -9,13 +9,18 @@ import UserNotifications
 final class UsageNotifier: NSObject {
     static let shared = UsageNotifier()
 
-    /// Which threshold each bucket has already fired at, persisted so a restart
-    /// (or an app update) doesn't replay every 80%/95% alert the user has seen.
-    private var lastFiredKey: [String: Int]
+    /// Which limit alerts have been sent, persisted so a restart (or an app update) doesn't
+    /// replay every one the user has seen.
+    private var fired: FiredAlerts {
+        didSet {
+            if fired.levels != oldValue.levels { UserDefaults.standard.set(fired.levels, forKey: Self.firedLevelsKey) }
+            if fired.windows != oldValue.windows { UserDefaults.standard.set(fired.windows, forKey: Self.firedWindowsKey) }
+        }
+    }
 
-    /// Which window (keyed by its reset time) each time-based alert last fired for, so
-    /// a 60-second poll doesn't repeat the same nudge — but a *new* window can nudge again.
-    private var firedForWindow: [String: Double]
+    /// What macOS lets Brioche show, asked once per poll: an alert it would not show is not sent.
+    /// Injected in `startAgentNotifications`, like the broker.
+    private var access: NotificationAccessClient = .live
 
     /// Session ids that currently have a "needs you" banner on screen. Not
     /// persisted: a banner does not survive a relaunch, so neither should the
@@ -38,29 +43,19 @@ final class UsageNotifier: NSObject {
     /// How far a reading has to fall below the level it fired at before that level is
     /// armed again. See `thresholdOutcome`.
     nonisolated static let rearmMargin = 3
-    /// Two reset times this close are the same window. The stamp is a double that
-    /// round-trips through the preferences plist and comes from a server field that
-    /// nothing stops from moving by a fraction of a second between polls; an exact
-    /// inequality would replay the alert on every poll if it did.
-    private static let windowMatchTolerance: TimeInterval = 2
 
     private override init() {
-        lastFiredKey = UserDefaults.standard.dictionary(forKey: Self.firedLevelsKey) as? [String: Int] ?? [:]
-        firedForWindow = UserDefaults.standard.dictionary(forKey: Self.firedWindowsKey) as? [String: Double] ?? [:]
+        fired = FiredAlerts(
+            levels: UserDefaults.standard.dictionary(forKey: Self.firedLevelsKey) as? [String: Int] ?? [:],
+            windows: UserDefaults.standard.dictionary(forKey: Self.firedWindowsKey) as? [String: Double] ?? [:]
+        )
         super.init()
-    }
-
-    private func rememberFired(_ level: Int, for key: String) {
-        guard lastFiredKey[key] != level else { return }
-        lastFiredKey[key] = level
-        UserDefaults.standard.set(lastFiredKey, forKey: Self.firedLevelsKey)
     }
 
     /// Drops every "already fired" record. A settings reset should let the alerts speak
     /// again from the new thresholds rather than inherit the old ones' history.
     func forgetFiredState() {
-        lastFiredKey = [:]
-        firedForWindow = [:]
+        fired = FiredAlerts()
         UserDefaults.standard.removeObject(forKey: Self.firedLevelsKey)
         UserDefaults.standard.removeObject(forKey: Self.firedWindowsKey)
     }
@@ -98,6 +93,7 @@ final class UsageNotifier: NSObject {
     func evaluate(snapshot: UsageSnapshot) async {
         let now = Date()
         let inQuiet = isInQuietHours(at: now)
+        let canDeliver = await access.read().canDeliver
 
         // Threshold notifications
         if SettingsStore.shared.notificationsEnabled && !inQuiet {
@@ -106,43 +102,30 @@ final class UsageNotifier: NSObject {
 
             for service in Self.alertableServices(snapshot.services) {
                 for bucket in Self.watchableBuckets(for: service) {
-                    let key = "\(service.id):\(bucket.id)"
-                    let p = Int(bucket.clampedPercent.rounded())
-
-                    switch Self.thresholdOutcome(
-                        percent: p,
-                        lastFired: lastFiredKey[key] ?? 0,
-                        mid: thresholdMid,
-                        high: thresholdHigh
-                    ) {
-                    case .fire(let level):
-                        let critical = level >= thresholdHigh
-                        fire(
-                            title: Self.thresholdTitle(
-                                service: service.displayName, window: bucket.label, level: level,
-                                mode: SettingsStore.shared.percentMode
-                            ),
-                            body: Self.thresholdBody(
-                                percent: bucket.clampedPercent, resetsAt: bucket.resetsAt,
-                                mode: SettingsStore.shared.percentMode, now: now
-                            ),
-                            critical: critical
-                        )
-                        rememberFired(level, for: key)
-                    case .rearm(let level):
-                        rememberFired(level, for: key)
-                    case .unchanged:
-                        break
-                    }
+                    guard let level = fired.threshold(
+                        "\(service.id):\(bucket.id)", percent: bucket.clampedPercent,
+                        mid: thresholdMid, high: thresholdHigh, canDeliver: canDeliver
+                    ) else { continue }
+                    fire(
+                        title: Self.thresholdTitle(
+                            service: service.displayName, window: bucket.label, level: level,
+                            mode: SettingsStore.shared.percentMode
+                        ),
+                        body: Self.thresholdBody(
+                            percent: bucket.clampedPercent, resetsAt: bucket.resetsAt,
+                            mode: SettingsStore.shared.percentMode, now: now
+                        ),
+                        critical: level >= thresholdHigh
+                    )
                 }
             }
         }
 
-        await evaluatePacing(snapshot: snapshot, now: now, inQuiet: inQuiet)
+        await evaluatePacing(snapshot: snapshot, now: now, inQuiet: inQuiet, canDeliver: canDeliver)
 
         // Daily summary
         checkDailySummary(
-            at: now, inQuiet: inQuiet,
+            at: now, inQuiet: inQuiet, canDeliver: canDeliver,
             // The summary is Claude Code's log; whether those dollars are a bill is
             // Claude's account's question.
             isPayAsYouGo: snapshot.services
@@ -197,7 +180,7 @@ final class UsageNotifier: NSObject {
     ///
     /// Only session windows qualify. A weekly cap resets on a horizon nobody can act on,
     /// and burn rate over a week is dominated by whether you worked yesterday.
-    private func evaluatePacing(snapshot: UsageSnapshot, now: Date, inQuiet: Bool) async {
+    private func evaluatePacing(snapshot: UsageSnapshot, now: Date, inQuiet: Bool, canDeliver: Bool) async {
         guard !inQuiet, SettingsStore.shared.notificationsEnabled else { return }
         let wantsPace = SettingsStore.shared.paceAlertsEnabled
         let wantsReset = SettingsStore.shared.resetAlertsEnabled
@@ -242,14 +225,14 @@ final class UsageNotifier: NSObject {
                 case .aboutToReset:
                     fireOncePerWindow(
                         key: "reset:\(key)",
-                        window: bucket.resetsAt,
+                        window: bucket.resetsAt, now: now, canDeliver: canDeliver,
                         title: Self.aboutToResetTitle(service: service.displayName, window: bucket.label, untilReset: untilReset),
                         body: Self.aboutToResetBody(percent: percent, mode: SettingsStore.shared.percentMode)
                     )
                 case .burningFast(let secondsToLimit):
                     fireOncePerWindow(
                         key: "pace:\(key)",
-                        window: bucket.resetsAt,
+                        window: bucket.resetsAt, now: now, canDeliver: canDeliver,
                         title: "\(service.displayName) — \(bucket.label) burning fast",
                         body: Self.burningFastBody(secondsToLimit: secondsToLimit, untilReset: untilReset),
                         critical: true
@@ -261,21 +244,17 @@ final class UsageNotifier: NSObject {
         }
     }
 
-    /// Fires at most once for a given window, identified by its reset time.
+    /// Fires at most once for a given window (`FiredAlerts.once`).
     private func fireOncePerWindow(
         key: String,
         window: Date,
+        now: Date,
+        canDeliver: Bool,
         title: String,
         body: String,
         critical: Bool = false
     ) {
-        let stamp = window.timeIntervalSince1970
-        if let fired = firedForWindow[key], abs(fired - stamp) < Self.windowMatchTolerance { return }
-        firedForWindow[key] = stamp
-        // Entries for windows long past are dead weight; drop them as we go.
-        let cutoff = Date().addingTimeInterval(-24 * 3600).timeIntervalSince1970
-        firedForWindow = firedForWindow.filter { $0.value >= cutoff }
-        UserDefaults.standard.set(firedForWindow, forKey: Self.firedWindowsKey)
+        guard fired.once(key, window: window, now: now, canDeliver: canDeliver) else { return }
         fire(title: title, body: body, critical: critical)
     }
 
@@ -361,17 +340,19 @@ final class UsageNotifier: NSObject {
     /// Whether the daily summary goes out now. It is Claude Code's log, so it follows
     /// Claude's switch (spec 2026-10-25 § Package 1, ruling 2026-10-27): with Claude off
     /// nothing is read, nothing is sent and the day is not marked, so switching Claude
-    /// back on later that day still sends it.
+    /// back on later that day still sends it. The same while macOS would not show it
+    /// (`canDeliver`), and allowing notifications later that day still sends it.
     nonisolated static func dailySummaryDue(
         summaryEnabled: Bool,
         claudeEnabled: Bool,
         inQuiet: Bool,
+        canDeliver: Bool,
         lastSentKey: String,
         summaryHour: Int,
         now: Date,
         calendar: Calendar = .current
     ) -> Bool {
-        guard summaryEnabled, claudeEnabled, !inQuiet else { return false }
+        guard summaryEnabled, claudeEnabled, !inQuiet, canDeliver else { return false }
         let today = calendar.startOfDay(for: now)
         guard !isSameDay(storedKey: lastSentKey, as: today, calendar: calendar) else { return false }
         return calendar.component(.hour, from: now) >= summaryHour
@@ -384,13 +365,14 @@ final class UsageNotifier: NSObject {
         (0..<24).first { $0 >= hour && !isQuiet(hour: $0, enabled: quietEnabled, start: quietStart, end: quietEnd) }
     }
 
-    private func checkDailySummary(at now: Date, inQuiet: Bool, isPayAsYouGo: Bool) {
+    private func checkDailySummary(at now: Date, inQuiet: Bool, canDeliver: Bool, isPayAsYouGo: Bool) {
         let settings = SettingsStore.shared
         let cal = Calendar.current
         guard Self.dailySummaryDue(
             summaryEnabled: settings.dailySummaryEnabled,
             claudeEnabled: settings.claudeProviderEnabled,
             inQuiet: inQuiet,
+            canDeliver: canDeliver,
             lastSentKey: settings.lastDailySummaryDay,
             summaryHour: settings.dailySummaryHour,
             now: now,
@@ -475,8 +457,10 @@ final class UsageNotifier: NSObject {
     /// routes exactly like **Open**.
     func startAgentNotifications(
         store: AgentSessionStore = .shared,
-        broker: PermissionBroker = .shared
+        broker: PermissionBroker = .shared,
+        access: NotificationAccessClient = .live
     ) {
+        self.access = access
         let center = UNUserNotificationCenter.current()
         center.delegate = self
         // Allow / Deny banners from a previous run have dead buttons: pending
