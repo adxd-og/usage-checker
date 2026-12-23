@@ -111,4 +111,20 @@ final class OnboardingRulesTests: XCTestCase {
         XCTAssertEqual(OnboardingRules.lastButton(afterStart: false), "Start tracking")
         XCTAssertEqual(OnboardingRules.lastButton(afterStart: true), "Done")
     }
+
+    /// An installed copy's login item is left as it is: the switch shows what macOS has.
+    func testFromATemporaryCopyItIsOffAndThePageSaysWhy() {
+        XCTAssertFalse(OnboardingRules.launchAtLoginDefault(
+            status: .notRegistered, offeredBefore: false, isTemporaryCopy: true
+        ))
+        XCTAssertTrue(OnboardingRules.launchAtLoginDefault(
+            status: .enabled, offeredBefore: false, isTemporaryCopy: true
+        ))
+        XCTAssertEqual(
+            OnboardingCopy.temporaryCopyNote(isTemporaryCopy: true, isOn: false),
+            "Off here: this copy runs from a disk image or a temporary folder. Move Brioche to Applications, then switch it on in Settings › General."
+        )
+        XCTAssertNil(OnboardingCopy.temporaryCopyNote(isTemporaryCopy: true, isOn: true))
+        XCTAssertNil(OnboardingCopy.temporaryCopyNote(isTemporaryCopy: false, isOn: false))
+    }
 }

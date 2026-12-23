@@ -75,6 +75,16 @@ final class LoginItemTests: XCTestCase {
         XCTAssertEqual(LoginItemStatus(SMAppService.Status.notFound), .notFound)
     }
 
+    /// A login item registered from either is a path that is gone after the eject or the restart.
+    func testACopyOnADiskImageOrInATemporaryFolderIsTemporary() {
+        XCTAssertTrue(LoginItemRules.isTemporaryCopy(bundlePath: "/Volumes/Brioche/Brioche.app"))
+        XCTAssertTrue(LoginItemRules.isTemporaryCopy(
+            bundlePath: "/private/var/folders/ab/cd/T/AppTranslocation/1B2C/d/Brioche.app"
+        ), "where macOS runs a quarantined copy nobody moved")
+        XCTAssertFalse(LoginItemRules.isTemporaryCopy(bundlePath: "/Applications/Brioche.app"))
+        XCTAssertFalse(LoginItemRules.isTemporaryCopy(bundlePath: "/opt/Volumes/Brioche.app"))
+    }
+
     // MARK: - The model
 
     @MainActor func testTurningItOnReadsTheStatusBack() {

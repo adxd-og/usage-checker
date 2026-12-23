@@ -31,6 +31,12 @@ enum OnboardingCopy {
         case .notInstalled, .conflict: return AgentListCopy.installHooks
         }
     }
+
+    /// Under the last page's Launch at login switch.
+    static func temporaryCopyNote(isTemporaryCopy: Bool, isOn: Bool) -> String? {
+        guard isTemporaryCopy, !isOn else { return nil }
+        return "Off here: this copy runs from a disk image or a temporary folder. Move Brioche to Applications, then switch it on in \(SettingsPath.path(.general))."
+    }
 }
 
 struct OnboardingView: View {
@@ -44,9 +50,12 @@ struct OnboardingView: View {
     /// (`OnboardingRules.finish`), not when it is flipped.
     @State private var launchAtLoginChoice: Bool?
 
+    private static let isTemporaryCopy = LoginItemRules.isTemporaryCopy(bundlePath: Bundle.main.bundlePath)
+
     private var launchAtLogin: Bool {
         launchAtLoginChoice ?? OnboardingRules.launchAtLoginDefault(
-            status: loginItem.status, offeredBefore: SettingsStore.shared.launchAtLoginOffered
+            status: loginItem.status, offeredBefore: SettingsStore.shared.launchAtLoginOffered,
+            isTemporaryCopy: Self.isTemporaryCopy
         )
     }
 
@@ -472,6 +481,13 @@ struct OnboardingView: View {
             Toggle(GeneralSettingsCopy.launchAtLoginTitle, isOn: launchAtLoginSwitch)
                 .toggleStyle(.switch)
                 .controlSize(.small)
+            if !hasStarted,
+               let note = OnboardingCopy.temporaryCopyNote(isTemporaryCopy: Self.isTemporaryCopy, isOn: launchAtLogin) {
+                Text(note)
+                    .font(OMFont.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             // What Settings › General would say of it, by the same rules.
             if hasStarted, let line = LoginItemRules.note(loginItem.status) ?? loginItem.error {
                 HStack(spacing: OMSpacing.s) {

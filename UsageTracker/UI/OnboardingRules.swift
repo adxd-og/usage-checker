@@ -19,9 +19,12 @@ enum OnboardingRules {
     static let skipShortcut: KeyboardShortcut = .cancelAction
 
     /// The last page's Launch at login switch before the user touches it (§ U3, O14): on the
-    /// first time the tour offers it, and after that as macOS has it.
-    static func launchAtLoginDefault(status: LoginItemStatus, offeredBefore: Bool) -> Bool {
-        LoginItemRules.isOn(status) || !offeredBefore
+    /// first time the tour offers it, and after that as macOS has it. A temporary copy is never
+    /// offered as a login item, and never takes an installed one's away.
+    static func launchAtLoginDefault(
+        status: LoginItemStatus, offeredBefore: Bool, isTemporaryCopy: Bool = false
+    ) -> Bool {
+        LoginItemRules.isOn(status) || (!offeredBefore && !isTemporaryCopy)
     }
 
     /// Start tracking: the switch is applied once, here, while the window is still open. Skip and

@@ -74,6 +74,12 @@ enum LoginItemRules {
     static func error(status: LoginItemStatus, wantedOn: Bool, detail: String?) -> String? {
         isOn(status) == wantedOn ? nil : LoginItemCopy.failure(detail)
     }
+
+    /// The app runs from a mounted volume or from where macOS translocates a quarantined copy:
+    /// neither path is there at the next login.
+    static func isTemporaryCopy(bundlePath: String) -> Bool {
+        bundlePath.hasPrefix("/Volumes/") || bundlePath.contains("/AppTranslocation/")
+    }
 }
 
 /// Launch at login, as macOS holds it. Settings › General and the tour's last page share one.
