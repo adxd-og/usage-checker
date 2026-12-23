@@ -2127,6 +2127,12 @@ actor JSONLAggregator: CostLogAggregating {
         return iso.date(from: text) ?? isoNoFraction.date(from: text)
     }
 
+    /// A turn's counter: 0 when it is absent, is no whole number, or is below zero. A negative
+    /// count is a damaged line's, and it would price negative dollars.
+    private static func tokenCount(_ value: Any?) -> Int {
+        max(0, (value as? Int) ?? 0)
+    }
+
     private static func parseTurn(
         _ any: [String: Any],
         projectSlug: String,
@@ -2139,28 +2145,27 @@ actor JSONLAggregator: CostLogAggregating {
 
         let model = (message["model"] as? String) ?? "unknown"
         let msgID = (message["id"] as? String) ?? ""
-        let input = (usage["input_tokens"] as? Int) ?? 0
-        let output = (usage["output_tokens"] as? Int) ?? 0
-        let cacheRead = (usage["cache_read_input_tokens"] as? Int) ?? 0
+        let input = tokenCount(usage["input_tokens"])
+        let output = tokenCount(usage["output_tokens"])
+        let cacheRead = tokenCount(usage["cache_read_input_tokens"])
         var c5: Int = 0
         var c1h: Int = 0
         if let cc = usage["cache_creation"] as? [String: Any] {
             // The TTL object is the authoritative split, and the aggregate beside it in
             // the same line restates the sum — reading both would double the write.
-            c5 = (cc["ephemeral_5m_input_tokens"] as? Int) ?? 0
-            c1h = (cc["ephemeral_1h_input_tokens"] as? Int) ?? 0
-        } else if let aggregate = usage["cache_creation_input_tokens"] as? Int, aggregate > 0 {
+            c5 = tokenCount(cc["ephemeral_5m_input_tokens"])
+            c1h = tokenCount(cc["ephemeral_1h_input_tokens"])
+        } else {
             // No TTL object: the tokens were written and charged, but nothing says at
             // which tier. Billing them as 5-minute writes is the conservative reading —
             // it is the tier Claude Code uses unless a caller opts into the 1-hour cache,
             // and the cheaper of the two rates, so an unknown TTL never inflates the
             // bill. Dropping them, which is what this did, lost real spend outright.
-            c5 = aggregate
+            c5 = tokenCount(usage["cache_creation_input_tokens"])
         }
 
         // New in the logs; absent in everything written before it, hence the default.
-        let thinking = (usage["output_tokens_details"] as? [String: Any])
-            .flatMap { $0["thinking_tokens"] as? Int } ?? 0
+        let thinking = tokenCount((usage["output_tokens_details"] as? [String: Any])?["thinking_tokens"])
 
         let tsStr = (any["timestamp"] as? String) ?? ""
         // A line we can't date must be dropped, not billed as "now": the old
