@@ -372,7 +372,9 @@ final class ReleaseFixes430VerificationTests: XCTestCase {
         }
     }
 
-    /// Only `Cc` goes. Format, separator and private-use scalars and ordinary letters stay.
+    /// In an id only `Cc` goes: format, separator and private-use scalars and ordinary letters
+    /// stay, since history, the widget and the alerts are keyed by it. A label and a plan name
+    /// lose every scalar nobody can see (`TerminalString.name`).
     func testNothingButControlScalarsIsDroppedFromAName() {
         let kept = ["café", "日本", "a\u{200D}b", "a\u{00AD}b", "a\u{2028}b", "a\u{E000}b", "a\u{FFFD}b", "a b", "ab9"]
         for name in kept {

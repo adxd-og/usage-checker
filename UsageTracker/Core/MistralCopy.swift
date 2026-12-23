@@ -36,11 +36,9 @@ enum MistralCopy {
 
     /// The plan chip from billing's `plan_name`: vibe's names for the chat plans
     /// (`vibe/setup/auth/whoami.py`), which billing shares; an unknown name capitalised; nil
-    /// when billing said nothing, control characters aside.
+    /// when billing said nothing that can be seen (`TerminalString.name`).
     static func planName(_ raw: String?) -> String? {
-        guard let raw = raw.map(withoutControlCharacters)?.trimmingCharacters(in: .whitespacesAndNewlines),
-              !raw.isEmpty
-        else { return nil }
+        guard let raw = raw.flatMap({ TerminalString.name($0) }) else { return nil }
         switch raw.uppercased() {
         case "FREE": return "Free"
         case "INDIVIDUAL": return "Pro"
