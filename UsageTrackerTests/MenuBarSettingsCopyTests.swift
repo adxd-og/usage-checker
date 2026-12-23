@@ -56,11 +56,6 @@ final class MenuBarSettingsCopyTests: XCTestCase {
     func testTheRowsReadAsTheMockup() {
         XCTAssertEqual(MenuBarSettingsCopy.numbersHeader, "Numbers")
         XCTAssertEqual(MenuBarSettingsCopy.percentageTitle, "Show the percentage")
-        XCTAssertEqual(MenuBarSettingsCopy.countDownTitle, "Count down remaining instead of used")
-        XCTAssertEqual(
-            MenuBarSettingsCopy.countDownCaption,
-            "Everywhere: menu bar, island, dashboard, widgets, CLI. Colours and alerts still follow what you used."
-        )
         XCTAssertEqual(MenuBarSettingsCopy.providersHeader, "Providers in the menu bar")
         XCTAssertEqual(
             MenuBarSettingsCopy.providersFooter,

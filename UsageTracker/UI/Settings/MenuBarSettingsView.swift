@@ -4,8 +4,6 @@ import SwiftUI
 enum MenuBarSettingsCopy {
     static let numbersHeader = "Numbers"
     static let percentageTitle = "Show the percentage"
-    static let countDownTitle = "Count down remaining instead of used"
-    static let countDownCaption = "Everywhere: menu bar, island, dashboard, widgets, CLI. Colours and alerts still follow what you used."
     static let providersHeader = "Providers in the menu bar"
     static let providersFooter = "Hidden providers stay in the island, widgets and notifications. The last one can't be hidden."
     static let providersEmpty = "Providers appear here once they report usage."
@@ -65,16 +63,6 @@ struct MenuBarSettingsView: View {
                 .pickerStyle(.menu)
                 .labelsHidden()
                 .fixedSize()
-            }
-            SettingsSwitchRow(
-                title: MenuBarSettingsCopy.countDownTitle,
-                caption: MenuBarSettingsCopy.countDownCaption,
-                isOn: $settings.showsRemaining
-            )
-            // The app's views repaint on their own; the widget and the omelette CLI read
-            // files, which are rewritten now rather than at the next poll.
-            .onChange(of: settings.showsRemaining) { _, _ in
-                AppState.shared.republishDisplayMode()
             }
         }
     }

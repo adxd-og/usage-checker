@@ -57,4 +57,15 @@ final class GeneralSettingsCopyTests: XCTestCase {
             "A black pill in the middle of the menu bar opens Brioche. Off: the menu bar icon opens it there, as before 4.1; with a notched display attached, turn on Show in menu bar."
         )
     }
+
+    /// Spec 2026-12-23 UX pass § U3, O9: the switch turns every surface around, not the menu bar's
+    /// alone, so it left the Menu bar tab. Its words did not change.
+    func testCountDownRemainingIsAGeneralSetting() {
+        XCTAssertEqual(GeneralSettingsCopy.percentagesHeader, "Percentages")
+        XCTAssertEqual(GeneralSettingsCopy.countDownTitle, "Count down remaining instead of used")
+        XCTAssertEqual(
+            GeneralSettingsCopy.countDownCaption,
+            "Everywhere: menu bar, island, dashboard, widgets, CLI. Colours and alerts still follow what you used."
+        )
+    }
 }

@@ -9,6 +9,9 @@ enum GeneralSettingsCopy {
     static let virtualNotchTitle = "Island on displays without a notch"
     static let virtualNotchCaption = "A black pill in the middle of the menu bar opens Brioche. Off: the menu bar icon opens it there, as before 4.1; with a notched display attached, turn on Show in menu bar."
     static let showInMenuBarTitle = "Show in menu bar"
+    static let percentagesHeader = "Percentages"
+    static let countDownTitle = "Count down remaining instead of used"
+    static let countDownCaption = "Everywhere: menu bar, island, dashboard, widgets, CLI. Colours and alerts still follow what you used."
     static let refreshHeader = "Refresh"
     static let refreshTitle = "Update every"
     static let refreshFooter = "Faster is closer to real time but can hit rate limits."
@@ -67,6 +70,7 @@ struct GeneralSettingsView: View {
         SettingsPage(tab: .general) {
             startup
             menuBarIcon
+            percentages
             refresh
             keepAwake
             updates
@@ -122,6 +126,21 @@ struct GeneralSettingsView: View {
                 )
             )
             .disabled(!StatusItemVisibilityRules.switchEnabled(islandDisplayAttached: islandDisplayAttached))
+        }
+    }
+
+    private var percentages: some View {
+        SettingsSection(header: GeneralSettingsCopy.percentagesHeader) {
+            SettingsSwitchRow(
+                title: GeneralSettingsCopy.countDownTitle,
+                caption: GeneralSettingsCopy.countDownCaption,
+                isOn: $settings.showsRemaining
+            )
+            // The app's views repaint on their own; the widget and the omelette CLI read
+            // files, which are rewritten now rather than at the next poll.
+            .onChange(of: settings.showsRemaining) { _, _ in
+                AppState.shared.republishDisplayMode()
+            }
         }
     }
 
