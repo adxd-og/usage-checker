@@ -155,7 +155,9 @@ extension SettingsResetCategory {
             ]
         case .tour:
             return [
-                SettingsResetItem("hasSeenOnboarding") { $0.hasSeenOnboarding = Defaults.hasSeenOnboarding },
+                // It may also set `launchAtLoginOffered`, which belongs to no category: that is
+                // what keeps the dialog's word that Launch at login stays as it is.
+                SettingsResetItem(SettingsStore.hasSeenOnboardingKey) { $0.forgetTourSeen() },
                 SettingsResetItem("agentsHooksPromptDismissed") {
                     $0.agentsHooksPromptDismissed = Defaults.agentsHooksPromptDismissed
                 },

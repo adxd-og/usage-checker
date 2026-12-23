@@ -322,7 +322,7 @@ struct AdvancedSettingsView: View {
         SettingsSection(header: AdvancedSettingsCopy.resetHeader) {
             SettingsRow(title: AdvancedSettingsCopy.replayTitle) {
                 Button(AdvancedSettingsCopy.replayButton) {
-                    settings.hasSeenOnboarding = false
+                    settings.forgetTourSeen()
                     NotificationCenter.default.post(name: .replayOnboarding, object: nil)
                 }
                 .buttonStyle(.settings)

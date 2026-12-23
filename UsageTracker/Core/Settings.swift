@@ -188,10 +188,12 @@ final class SettingsStore: ObservableObject {
     /// spelling out the ternary, so "off means used" is decided once.
     var percentMode: PercentDisplay.Mode { showsRemaining ? .remaining : .used }
 
-    @AppStorage("hasSeenOnboarding") var hasSeenOnboarding: Bool = Defaults.hasSeenOnboarding
+    /// The tour was finished or closed. Set by `markTourSeen`, cleared by `forgetTourSeen` alone.
+    nonisolated static let hasSeenOnboardingKey = "hasSeenOnboarding"
+    @AppStorage(SettingsStore.hasSeenOnboardingKey) var hasSeenOnboarding: Bool = Defaults.hasSeenOnboarding
 
-    /// The tour has offered Launch at login once (spec 2026-12-23 UX pass § U3, O14). Reset all
-    /// settings leaves it: its dialog says the login item stays as it is, so the tour after a
+    /// The tour has offered Launch at login once (spec 2026-12-23 UX pass § U3, O14). Nothing
+    /// clears it: the reset's dialog says the login item stays as it is, so the tour after a
     /// reset must not switch it on.
     nonisolated static let launchAtLoginOfferedKey = "launchAtLoginOffered"
     @AppStorage(SettingsStore.launchAtLoginOfferedKey) var launchAtLoginOffered: Bool = Defaults.launchAtLoginOffered
@@ -200,6 +202,16 @@ final class SettingsStore: ObservableObject {
     func markTourSeen() {
         hasSeenOnboarding = true
         launchAtLoginOffered = true
+    }
+
+    /// Brings the tour back, for Replay and for Reset all settings. A tour seen before the offer
+    /// had a mark (4.4.0) counts as offered, so the tour that comes back shows the login item as
+    /// it is. Asks the defaults themselves: an `@AppStorage` here does not see a write made elsewhere.
+    func forgetTourSeen() {
+        if UserDefaults.standard.bool(forKey: Self.hasSeenOnboardingKey) {
+            launchAtLoginOffered = true
+        }
+        hasSeenOnboarding = Defaults.hasSeenOnboarding
     }
 
     /// The one time a launch opened the island in place of a status item that went away with
