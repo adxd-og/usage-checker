@@ -147,13 +147,14 @@ extension Fixture {
     /// Claude whose usage endpoint has been failing since its last good answer three hours before
     /// `now`. Claude Code's status line fed the session so many minutes ago; the week it did not feed.
     static func claudeFedByTheStatusLine(
-        minutesAgo minutes: Double, now: Date, session: Double = 99, week: Double = 40, state: ServiceState = .error
+        minutesAgo minutes: Double, now: Date, session: Double = 99, week: Double = 40, state: ServiceState = .error,
+        sessionResetsIn resetMinutes: Double = 100
     ) -> ServiceSnapshot {
         snapshot(
             id: "claude", displayName: "Claude",
             buckets: [
                 bucket(id: "five_hour", label: "Current session", percent: session,
-                       resetsAt: now.addingTimeInterval(100 * 60), kind: .session,
+                       resetsAt: now.addingTimeInterval(resetMinutes * 60), kind: .session,
                        source: .statusLine, asOf: now.addingTimeInterval(-minutes * 60)),
                 bucket(id: "seven_day", label: "All models", percent: week,
                        resetsAt: now.addingTimeInterval(2 * 86_400), kind: .weekly),

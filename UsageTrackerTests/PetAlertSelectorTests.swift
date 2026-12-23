@@ -105,6 +105,16 @@ final class PetAlertSelectorTests: XCTestCase {
         XCTAssertNil(alarm(fed: 61, session: 99, week: 40))
     }
 
+    /// The number of a window that has reset is the window before's: it alarms nobody.
+    func testAFedWindowStopsAlarmingOnceItsResetHasPassed() {
+        func alarm(resetIn minutes: Double) -> String? {
+            let claude = Fixture.claudeFedByTheStatusLine(minutesAgo: 10, now: now, sessionResetsIn: minutes)
+            return PetAlertSelector.alert(in: [claude], finalWarning: 90, enabledIDs: all, now: now)?.bucket.id
+        }
+        XCTAssertEqual(alarm(resetIn: 1), "five_hour")
+        XCTAssertNil(alarm(resetIn: -1))
+    }
+
     func testPromotionalAndPrepaidPoolsNeverFire() {
         let promo = Fixture.bucket(id: "seven_day_promotional", label: "Promotional", percent: 99, kind: .weekly)
         XCTAssertTrue(promo.isPromotional)

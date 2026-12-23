@@ -34,6 +34,25 @@ final class LastKnownWindowTests: XCTestCase {
         XCTAssertEqual(lastKnown(claude(sessionFed: 90, state: .ok)), [false, false], "a provider that answers has none")
     }
 
+    /// A reading says nothing of the window after it: once the reset it names has passed, the number
+    /// is last known at once, whenever it was read.
+    func testAFedWindowIsLastKnownOnceItsResetHasPassed() {
+        func sessionIsLastKnown(fed minutes: Double, resetIn resetMinutes: Double, state: ServiceState = .error) -> Bool {
+            let session = Fixture.bucket(
+                id: "five_hour", label: "Current session", percent: 99,
+                resetsAt: now.addingTimeInterval(resetMinutes * 60), kind: .session,
+                source: .statusLine, asOf: now.addingTimeInterval(-minutes * 60)
+            )
+            let service = Fixture.snapshot(id: "claude", buckets: [session], state: state, at: now.addingTimeInterval(-3 * 3_600))
+            return service.isLastKnown(session, now: now)
+        }
+        XCTAssertFalse(sessionIsLastKnown(fed: 10, resetIn: 1), "a minute before its reset")
+        XCTAssertTrue(sessionIsLastKnown(fed: 10, resetIn: 0), "at its reset")
+        XCTAssertTrue(sessionIsLastKnown(fed: 10, resetIn: -1), "a minute after")
+        XCTAssertTrue(sessionIsLastKnown(fed: 2, resetIn: -5), "read after the reset it still names")
+        XCTAssertFalse(sessionIsLastKnown(fed: 10, resetIn: -1, state: .ok), "a provider that answers has none")
+    }
+
     func testThePageAndTheWidgetCallTheSameWindowsLastKnown() throws {
         let moment = WidgetMoment(updatedAt: now, now: now)
         for state in [ServiceState.ok, .error, .notSignedIn, .notRunning, .unavailable] {

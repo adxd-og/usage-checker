@@ -368,14 +368,16 @@ final class OverviewRingsRulesTests: XCTestCase {
 
     func testOnlyACurrentWindowSaysItResetsNow() {
         let aMinuteAgo = now.addingTimeInterval(-60)
-        let service = Fixture.snapshot(buckets: [
-            Fixture.bucket(id: "five_hour", percent: 99, resetsAt: aMinuteAgo, kind: .session,
-                           source: .statusLine, asOf: now.addingTimeInterval(-600)),
-            Fixture.bucket(id: "seven_day", percent: 40, resetsAt: aMinuteAgo, kind: .weekly),
-        ], state: .error, at: now.addingTimeInterval(-3 * 3_600))
-        XCTAssertEqual(
-            service.buckets.map { OverviewRingsRules.subline(for: $0, service: service, now: now) }, ["resets now", nil]
-        )
+        func sublines(_ state: ServiceState) -> [String?] {
+            let service = Fixture.snapshot(buckets: [
+                Fixture.bucket(id: "five_hour", percent: 99, resetsAt: aMinuteAgo, kind: .session,
+                               source: .statusLine, asOf: now.addingTimeInterval(-600)),
+                Fixture.bucket(id: "seven_day", percent: 40, resetsAt: aMinuteAgo, kind: .weekly),
+            ], state: state, at: now.addingTimeInterval(-3 * 3_600))
+            return service.buckets.map { OverviewRingsRules.subline(for: $0, service: service, now: now) }
+        }
+        XCTAssertEqual(sublines(.ok), ["resets now", "resets now"])
+        XCTAssertEqual(sublines(.error), [nil, nil], "a fed number read before the reset is the window before's")
     }
 
     func testTheCentreSpeaksForTheEmphasisedWindowOrTheOutermost() {

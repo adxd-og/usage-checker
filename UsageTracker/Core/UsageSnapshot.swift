@@ -228,11 +228,12 @@ struct ServiceSnapshot: Equatable, Sendable, Identifiable {
 
     /// Whether one window's number is last known. A window that carries its own date was fed by
     /// Claude Code's status line and is as old as that reading, whatever became of the provider's
-    /// own fetch: live for an hour, the widget's rule and its bound (`WidgetEntryRules.isLastKnown`).
-    /// Any other window of a retained provider is last known.
+    /// own fetch: live for an hour, the widget's rule and its bound (`WidgetEntryRules.isLastKnown`),
+    /// and only until its reset: the number of a window that has reset is the window before's, which
+    /// the widget dims too (`hasReset`). Any other window of a retained provider is last known.
     func isLastKnown(_ bucket: UsageBucket, now: Date = Date()) -> Bool {
         guard isRetained else { return false }
-        guard let readAt = bucket.asOf else { return true }
+        guard let readAt = bucket.asOf, bucket.resetsAt > now else { return true }
         return !WidgetMoment(updatedAt: now, now: now).isRecent(readAt)
     }
 
