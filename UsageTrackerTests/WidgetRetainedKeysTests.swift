@@ -36,7 +36,7 @@ final class WidgetRetainedKeysTests: XCTestCase {
     }
 
     func testEveryStateCarriesTheWordTheTilesChipSays() throws {
-        for state in [ServiceState.notSignedIn, .notRunning, .error] {
+        for state in [ServiceState.notSignedIn, .notRunning, .unavailable, .error] {
             let mapped = try XCTUnwrap(WidgetBridge.widgetServices(from: [antigravity(state)]).first)
             XCTAssertEqual(mapped.stateWord, RetainedCopy.chipText(for: state), "\(state)")
         }
