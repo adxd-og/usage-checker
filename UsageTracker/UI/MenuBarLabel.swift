@@ -195,9 +195,9 @@ private struct MiniServiceBar: View {
 /// Bridges `AgentSessionStore` into the menu bar.
 ///
 /// The observation lives here rather than on `MenuBarLabel` on purpose. The store
-/// republishes on every hook event — a tool starting is an event — and observing it
-/// one level up would re-evaluate every provider pill each time an agent ran `Read`.
-/// Confined to this view, an event that moves none of the three counts re-evaluates
+/// republishes whenever a row changes — a tool's new summary is a change — and observing
+/// it one level up would re-evaluate every provider pill each time an agent ran `Read`.
+/// Confined to this view, a change that moves none of the three counts re-evaluates
 /// these four lines and stops: SwiftUI compares `OMAgentsPill`'s stored `Int`s,
 /// finds them unchanged and skips its body, so nothing is redrawn. Nothing on this
 /// path is driven by a timer.
