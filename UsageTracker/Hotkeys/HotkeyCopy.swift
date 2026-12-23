@@ -2,6 +2,47 @@ import Foundation
 
 /// The words of the keys (features 4.5 § F7), in Settings and on the strip.
 enum HotkeyCopy {
+    static let answersTitle = "Answer requests from the keyboard"
+    static let answersCaption = "\(Hotkey.allow.symbols) allows and \(Hotkey.deny.symbols) denies the one request that waits. With several waiting, either key opens the island."
+    static let answersHelp = "Control-Option-Command-Return allows and Control-Option-Command-Delete denies, whatever app is in front. What will run is on the notification and in the island; a line at the top of the screen then says what was answered. While a request waits the two combinations go to Brioche and not to the app in front; the rest of the time they are other apps'. In the half second after a request comes or goes nothing is answered and Brioche says so. The keys do nothing while the screen is locked, or while this login is not the one on screen."
+
+    /// The line under the switch. Without `requestsAreHeld` (the switch above it) the keys are never
+    /// asked for, so an old refusal would be the wrong thing to read.
+    static func answersNote(isOn: Bool, requestsAreHeld: Bool, refusals: [Hotkey: OSStatus]) -> SettingsCaption? {
+        guard isOn else { return nil }
+        guard requestsAreHeld else {
+            return SettingsCaption(
+                text: "No request waits here while \(IntegrationsSettingsCopy.permissionsTitle) is off.", token: .warning
+            )
+        }
+        return refusal(refusals, of: Hotkey.answers, again: "Brioche asks again when the next request comes.")
+    }
+
+    /// Which of `keys` macOS refused and why, then `again`: when they are asked for next. nil when it
+    /// refused none. macOS refuses a combination that another app has reserved; one that an app uses
+    /// without reserving it goes to Brioche, which the switch's help says.
+    static func refusal(_ refusals: [Hotkey: OSStatus], of keys: [Hotkey], again: String) -> SettingsCaption? {
+        var reserved: [String] = []
+        var sentences: [String] = []
+        for key in keys {
+            guard let status = refusals[key] else { continue }
+            if status == Hotkey.takenStatus {
+                reserved.append(key.symbols)
+            } else {
+                sentences.append("macOS refused \(key.symbols) (error \(status)).")
+            }
+        }
+        if !reserved.isEmpty {
+            let combinations = reserved.joined(separator: " and ")
+            let them = reserved.count == 1 ? "it" : "them"
+            sentences.insert(
+                "Another app has reserved \(combinations) for itself, so Brioche cannot use \(them).", at: 0
+            )
+        }
+        guard !sentences.isEmpty else { return nil }
+        return SettingsCaption(text: (sentences + [again]).joined(separator: " "), token: .warning)
+    }
+
     static let notAnsweredTitle = "Not answered"
 
     /// What to do next.

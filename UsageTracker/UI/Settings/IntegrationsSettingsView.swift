@@ -148,6 +148,7 @@ struct IntegrationsSettingsView: View {
         let message: String
     }
 
+    @ObservedObject private var hotkeys = HotkeyStatus.shared
     @ObservedObject private var settings = SettingsStore.shared
 
     private static let paths = IntegrationsPaths.live
@@ -285,6 +286,17 @@ struct IntegrationsSettingsView: View {
                 help: IntegrationsSettingsCopy.permissionsHelp
             ) {
                 SettingsSwitch(label: IntegrationsSettingsCopy.permissionsTitle, isOn: $settings.agentsAnswerPermissions)
+            }
+            SettingsRow(
+                title: HotkeyCopy.answersTitle,
+                caption: HotkeyCopy.answersCaption,
+                note: HotkeyCopy.answersNote(
+                    isOn: settings.answerHotkeysEnabled, requestsAreHeld: settings.agentsAnswerPermissions,
+                    refusals: hotkeys.refusals
+                ),
+                help: HotkeyCopy.answersHelp
+            ) {
+                SettingsSwitch(label: HotkeyCopy.answersTitle, isOn: $settings.answerHotkeysEnabled)
             }
         }
     }
