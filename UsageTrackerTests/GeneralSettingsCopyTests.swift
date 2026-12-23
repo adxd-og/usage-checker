@@ -44,13 +44,14 @@ final class GeneralSettingsCopyTests: XCTestCase {
     }
 
     /// Spec 2026-11-03 § P4: the switch that turns the virtual notch off; Show in menu bar has its
-    /// own tab since spec 2026-12-23 UX pass § U3, O9.
+    /// own tab since spec 2026-12-23 UX pass § U3, O9. Features 4.5, "Status items under the pill":
+    /// macOS keeps menu bar icons clear of a real notch and not of the pill, and the caption says so.
     func testTheVirtualNotchSwitchSaysWhatItDoesAndWhatOffBringsBack() {
         XCTAssertEqual(GeneralSettingsCopy.islandHeader, "Island")
         XCTAssertEqual(GeneralSettingsCopy.virtualNotchTitle, "Island on displays without a notch")
         XCTAssertEqual(
             GeneralSettingsCopy.virtualNotchCaption,
-            "A black pill in the middle of the menu bar opens Brioche. Off: the menu bar icon opens it there, as before 4.1; with a notched display attached, turn on Show in menu bar in Settings › Menu bar."
+            "A black pill in the middle of the menu bar opens Brioche. With many menu bar icons, the ones that reach it are under the pill and cannot be clicked. Off: the menu bar icon opens it there, as before 4.1; with a notched display attached, turn on Show in menu bar in Settings › Menu bar."
         )
     }
 
