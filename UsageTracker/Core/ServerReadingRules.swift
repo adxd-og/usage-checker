@@ -7,8 +7,9 @@ import Foundation
 ///
 /// Called in three places: at the end of `ProviderCoordinator.snapshot`, on every service of
 /// the poll; in `StatusLineMergeRules.merge`, on the Claude service the status line fed; and in
-/// `LastKnownStore.load`, on what an earlier run stored. Nothing else puts a reading into
-/// `AppState`. Checking a checked service changes nothing.
+/// `LastKnownStore.load`, on what an earlier run stored. No other server reading reaches
+/// `AppState`; the pay-as-you-go budget window is built there from the local log's dollars and
+/// does not pass here. Checking a checked service changes nothing.
 ///
 /// A window's id is never touched: history, the widget and the alerts are keyed by it.
 enum ServerReadingRules {
