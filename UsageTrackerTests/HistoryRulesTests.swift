@@ -39,9 +39,9 @@ final class HistoryRulesRangeTests: XCTestCase {
 }
 
 /// Liquid-glass spec § Screens, "History · Chart", and session ruling S1: a day range is
-/// that many calendar days ending today, cut the way `ActivityCardRule` cuts Overview's
-/// "Last 7 days" and "Last 30 days", and the card's total is the sum of its bars. 24h
-/// stays rolling.
+/// that many calendar days ending today, cut the way `ActivityCardRule` cuts its cards and
+/// Overview its "Last 7 days", and the card's total is the sum of its bars. 24h stays
+/// rolling.
 final class HistoryRulesDaysTests: XCTestCase {
     /// 2026-09-06 12:00 UTC, a Sunday.
     private let now = Date(timeIntervalSince1970: 1_788_696_000)

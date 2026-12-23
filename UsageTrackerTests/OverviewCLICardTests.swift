@@ -2,9 +2,10 @@ import XCTest
 @testable import Omelette
 
 /// Liquid-glass spec § Screens, "Overview", and Principle 4 (`Dashboard-Overview.dc.html`):
-/// the CLI card's title, today's line, and "Last 7 days" / "Last 30 days" as calendar days
-/// ending today: the days its bars draw, and the thirty `ActivityCardRule` counts, so
-/// History's calendar gives the same figure.
+/// the CLI card's title, today's line, and its day spans as calendar days ending today: the
+/// days its bars draw, and the thirty `ActivityCardRule` counts, so History's calendar gives
+/// the same figure. Then the words of its months (spec 2026-12-23 features 4.5 § F2); their
+/// dollars are `CostMonthRulesTests`.
 final class OverviewCLICardTests: XCTestCase {
     private var calendar: Calendar { SessionFixture.calendar }
     /// Sunday 2026-09-06 11:20 UTC.
@@ -40,9 +41,47 @@ final class OverviewCLICardTests: XCTestCase {
 
     func testTheFiguresAreLabelledAsTheMockupLabelsThem() {
         XCTAssertEqual(OverviewCopy.lastSevenDays, "Last 7 days")
-        XCTAssertEqual(OverviewCopy.lastThirtyDays, "Last 30 days")
         XCTAssertEqual(OverviewCopy.noCLIUsage, "No CLI usage recorded yet")
     }
+
+    // MARK: - Months
+
+    /// A month as `CostMonthRules` hands it over; `day` is where the log begins in it.
+    private func month(_ year: Int, _ number: Int, cost: Double = 0, recordedFrom day: Int? = nil) -> CostMonth {
+        func date(_ day: Int) -> Date {
+            calendar.date(from: DateComponents(year: year, month: number, day: day))!
+        }
+        return CostMonth(start: date(1), cost: cost, recordedFrom: day.map(date))
+    }
+
+    /// The words around the name are English, so the name is.
+    func testTheMonthSoFarIsNamedInEnglishOnAnyMac() {
+        XCTAssertEqual(OverviewCopy.monthSoFar(month(2026, 12), calendar: calendar), "December so far")
+        var german = calendar
+        german.locale = Locale(identifier: "de_DE")
+        XCTAssertEqual(OverviewCopy.monthSoFar(month(2027, 1), calendar: german), "January so far")
+    }
+
+    func testAMonthTheLogBeginsInSaysFromWhichDay() {
+        XCTAssertEqual(OverviewCopy.recordedFrom(month(2026, 8, recordedFrom: 12), calendar: calendar), "from 12 Aug")
+        XCTAssertNil(OverviewCopy.recordedFrom(month(2026, 8), calendar: calendar))
+    }
+
+    /// A month starts at its own calendar's midnight, which can be the day before where the
+    /// Mac is.
+    func testTheWordsNameTheCalendarsDayWhateverZoneTheMacIsIn() {
+        for zone in ["America/Los_Angeles", "Pacific/Kiritimati"] {
+            var there = calendar
+            there.timeZone = TimeZone(identifier: zone)!
+            let first = there.date(from: DateComponents(year: 2026, month: 12, day: 1))!
+            let twelfth = there.date(from: DateComponents(year: 2026, month: 12, day: 12))!
+            let december = CostMonth(start: first, cost: 0, recordedFrom: twelfth)
+            XCTAssertEqual(OverviewCopy.monthSoFar(december, calendar: there), "December so far", zone)
+            XCTAssertEqual(OverviewCopy.recordedFrom(december, calendar: there), "from 12 Dec", zone)
+        }
+    }
+
+    // MARK: - Days
 
     func testTheLastSevenAndThirtyDaysAreCalendarDaysEndingToday() {
         // Tomorrow's row (a clock set back, a future-stamped log) is in neither total.

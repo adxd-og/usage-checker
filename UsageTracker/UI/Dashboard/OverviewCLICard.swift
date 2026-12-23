@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// The CLI card's rules: its "Last 7 days" and "Last 30 days", and its metrics
-/// (`Dashboard-Overview(-Light).dc.html`).
+/// The CLI card's rules: its "Last 7 days", its bars and its metrics
+/// (`Dashboard-Overview(-Light).dc.html`). Its months are `CostMonthRules`'.
 enum OverviewCLIRules {
     // MARK: - Metrics
 
@@ -17,13 +17,17 @@ enum OverviewCLIRules {
     static let figureSpacing: CGFloat = 32
     static let figureLabelSize: CGFloat = 12
     static let figureSize: CGFloat = 18
+    /// "from 12 Aug" beside a figure, in its label's size.
+    static let figureNoteSize: CGFloat = 12
+    static let figureNoteSpacing: CGFloat = 8
+    /// Between the two figures where the card is too narrow for them side by side.
+    static let figureStackSpacing: CGFloat = 10
     static let captionSize: CGFloat = 11
     /// Between the "By model" title and its rows, and between rows.
     static let modelRowSpacing: CGFloat = 3
 
-    /// The calendar days "Last 7 days" and "Last 30 days" cover, today included.
+    /// The calendar days "Last 7 days" covers, today included.
     static let weekDays = 7
-    static let monthDays = 30
 
     // MARK: - Figures
 
@@ -35,10 +39,10 @@ enum OverviewCLIRules {
     }
 
     /// Dollars over the last `days` calendar days, today included, from the log's daily
-    /// rows. Calendar days rather than the aggregator's rolling `weekCost` / `monthCost`:
-    /// the figure is the sum of the bars it sits under, and the same thirty days History's
-    /// calendar counts. A row dated after today (a clock set back, a future-stamped log)
-    /// has no bar, so it is not counted either.
+    /// rows. Calendar days rather than the aggregator's rolling `weekCost`: the figure is
+    /// the sum of the bright bars it sits under, and of the days History's 7d draws. A row
+    /// dated after today (a clock set back, a future-stamped log) has no bar, so it is not
+    /// counted either.
     static func cost(daily: [CLIDailySummary], lastDays days: Int, now: Date, calendar: Calendar) -> Double {
         let from = cutoff(lastDays: days, now: now, calendar: calendar)
         let today = calendar.startOfDay(for: now)
@@ -52,7 +56,7 @@ enum OverviewCLIRules {
 }
 
 /// The Overview's CLI card (spec § Screens, "Overview"): today's dollars from the local
-/// log, the turns and tokens behind them, the last 7 and 30 days, and the way to History.
+/// log, the turns and tokens behind them, the last 7 days, the months, and the way to History.
 /// The dollars are API-list-price equivalents, and the card says so (`CostCopy`).
 struct OverviewCLICard: View {
     /// "Claude Code CLI · today".
@@ -90,16 +94,10 @@ struct OverviewCLICard: View {
             }
             if let cli {
                 OverviewDayBarsView(bars: OverviewCLIRules.bars(daily: cli.daily, now: now, calendar: .current))
-                HStack(alignment: .top, spacing: OverviewCLIRules.figureSpacing) {
-                    figure(
-                        OverviewCopy.lastSevenDays,
-                        OverviewCLIRules.cost(daily: cli.daily, lastDays: OverviewCLIRules.weekDays, now: now, calendar: .current)
-                    )
-                    figure(
-                        OverviewCopy.lastThirtyDays,
-                        OverviewCLIRules.cost(daily: cli.daily, lastDays: OverviewCLIRules.monthDays, now: now, calendar: .current)
-                    )
-                }
+                figures(
+                    week: OverviewCLIRules.cost(daily: cli.daily, lastDays: OverviewCLIRules.weekDays, now: now, calendar: .current),
+                    month: CostMonthRules.monthToDate(daily: cli.daily, now: now, calendar: .current)
+                )
                 byModel(OverviewCLIRules.modelRows(cli.byModelToday))
                 if let caption {
                     Text(caption)
@@ -144,14 +142,43 @@ struct OverviewCLICard: View {
         }
     }
 
-    private func figure(_ label: String, _ dollars: Double) -> some View {
+    /// The last 7 days and the month so far: side by side where both fit on a line, one above
+    /// the other where they do not.
+    private func figures(week: Double, month: CostMonth) -> some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .top, spacing: OverviewCLIRules.figureSpacing) {
+                figurePair(week: week, month: month)
+            }
+            VStack(alignment: .leading, spacing: OverviewCLIRules.figureStackSpacing) {
+                figurePair(week: week, month: month)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func figurePair(week: Double, month: CostMonth) -> some View {
+        figure(OverviewCopy.lastSevenDays, week)
+        figure(OverviewCopy.monthSoFar(month), month.cost, note: OverviewCopy.recordedFrom(month))
+    }
+
+    private func figure(_ label: String, _ dollars: Double, note: String? = nil) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(label)
                 .font(.system(size: OverviewCLIRules.figureLabelSize))
                 .foregroundStyle(.om(.secondary))
-            Text(OverviewCopy.money(dollars))
-                .font(OMFont.numerals(size: OverviewCLIRules.figureSize, weight: .semibold))
-                .foregroundStyle(.om(.text))
+                .lineLimit(1)
+            HStack(alignment: .firstTextBaseline, spacing: OverviewCLIRules.figureNoteSpacing) {
+                Text(OverviewCopy.money(dollars))
+                    .font(OMFont.numerals(size: OverviewCLIRules.figureSize, weight: .semibold))
+                    .foregroundStyle(.om(.text))
+                    .lineLimit(1)
+                if let note {
+                    Text(note)
+                        .font(.system(size: OverviewCLIRules.figureNoteSize))
+                        .foregroundStyle(.om(.secondary))
+                        .lineLimit(1)
+                }
+            }
         }
         .accessibilityElement(children: .combine)
     }
@@ -243,7 +270,7 @@ extension OverviewCLIRules {
 
 /// The CLI card's strip: a bar per day for thirty days, scaled to the biggest, the week
 /// "Last 7 days" counts brighter and today in yolk. Hovering a bar names its day and
-/// figures. VoiceOver skips it: the figures under it say the same in words.
+/// figures. VoiceOver skips it: the card says today, the week and the month in words.
 struct OverviewDayBarsView: View {
     let bars: [OverviewDayBar]
 

@@ -45,7 +45,6 @@ extension OverviewCopy {
 
 extension OverviewCopy {
     static let lastSevenDays = "Last 7 days"
-    static let lastThirtyDays = "Last 30 days"
     /// History's own words for a log with nothing in it yet.
     static let noCLIUsage = "No CLI usage recorded yet"
 
@@ -64,6 +63,36 @@ extension OverviewCopy {
     static func todayLine(turns: Int, tokens: Int, locale: Locale = .current) -> String {
         let count = turns == 1 ? "1 turn" : "\(turns.formatted(.number.locale(locale))) turns"
         return "\(count) · \(TokenFormat.formatTokens(tokens)) tokens"
+    }
+}
+
+// MARK: - CLI card's months (spec 2026-12-23 features 4.5 § F2)
+
+extension OverviewCopy {
+    /// "December so far": the month's dollars through today.
+    static func monthSoFar(_ month: CostMonth, calendar: Calendar = .current) -> String {
+        "\(monthName(month, calendar: calendar)) so far"
+    }
+
+    /// "November". No year: the card reaches back three months.
+    static func monthName(_ month: CostMonth, calendar: Calendar = .current) -> String {
+        english(month.start, "LLLL", calendar: calendar)
+    }
+
+    /// "from 12 Aug", beside the dollars of the month the log begins in; nil for a whole one.
+    static func recordedFrom(_ month: CostMonth, calendar: Calendar = .current) -> String? {
+        month.recordedFrom.map { "from \(english($0, "d MMM", calendar: calendar))" }
+    }
+
+    /// English on every Mac, as `InsightsCopy.day` is: the words around the date are. In the
+    /// calendar's own zone, so it names the day the dollars were counted on.
+    private static func english(_ date: Date, _ format: String, calendar: Calendar) -> String {
+        let formatter = DateFormatter()
+        formatter.calendar = calendar
+        formatter.timeZone = calendar.timeZone
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = format
+        return formatter.string(from: date)
     }
 }
 

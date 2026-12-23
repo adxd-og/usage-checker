@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Dashboard → Overview (liquid-glass spec § Screens, "Overview";
 /// `Dashboard-Overview(-Light).dc.html`): the provider's windows as concentric rings beside
-/// their legend, today's CLI dollars with the last 7 and 30 days, and today's tokens. Each
+/// their legend, today's CLI dollars with the week and the months, and today's tokens. Each
 /// summary links to History, which owns the detail (Principle 4).
 struct OverviewView: View {
     @ObservedObject var appState: AppState
