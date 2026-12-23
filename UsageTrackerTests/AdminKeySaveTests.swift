@@ -38,6 +38,32 @@ final class AdminKeySaveTests: XCTestCase {
         XCTAssertFalse(AdvancedSettingsCopy.canSave(draft: "sk-ant-admin01-a", isAsking: true))
         XCTAssertFalse(AdvancedSettingsCopy.canSave(draft: "", isAsking: false))
     }
+
+    // MARK: - Delete goes the way Save goes
+
+    func testDeleteWaitsForTheKeychainDialog() {
+        XCTAssertTrue(AdvancedSettingsCopy.canDelete(isAsking: false))
+        XCTAssertFalse(AdvancedSettingsCopy.canDelete(isAsking: true))
+    }
+
+    func testADeleteThatWorksSaysNothingAndTheKeyIsLookedUpAgain() {
+        var steps: [String] = []
+        let error = AdvancedSettingsCopy.deleteAdminKey(
+            delete: { steps.append("delete") }, deleted: { steps.append("deleted") }
+        )
+        XCTAssertNil(error)
+        XCTAssertEqual(steps, ["delete", "deleted"])
+    }
+
+    /// The key is still there. Looked up now, a locked keychain would answer that there is none:
+    /// the row would read "Not set" and Delete would be gone.
+    func testADeleteThatFailsSaysWhyAndLeavesTheRowAsItWas() {
+        let refused = KeychainStore.saveError(status: errSecAuthFailed)
+        var deleted = false
+        let error = AdvancedSettingsCopy.deleteAdminKey(delete: { throw refused }, deleted: { deleted = true })
+        XCTAssertEqual(error, "The key was not deleted: \(refused.localizedDescription)")
+        XCTAssertFalse(deleted)
+    }
 }
 
 /// Spec 2026-12-23 UX pass § U3, O33 (session's rulings): a save deleted the old key before it
@@ -99,6 +125,15 @@ final class AdminKeyReplacementTests: XCTestCase {
     private func save(_ key: String, in vault: Vault) -> NSError? {
         do {
             try KeychainStore.saveAdminKey(key, through: vault.writes)
+            return nil
+        } catch {
+            return error as NSError
+        }
+    }
+
+    private func delete(in vault: Vault) -> NSError? {
+        do {
+            try KeychainStore.deleteAdminKey(through: vault.writes)
             return nil
         } catch {
             return error as NSError
@@ -208,5 +243,55 @@ final class AdminKeyReplacementTests: XCTestCase {
         XCTAssertFalse(error.localizedDescription.contains("is gone"), "there was none before")
         XCTAssertNil(vault.key)
         XCTAssertEqual(vault.calls, ["update", "add"])
+    }
+
+    // MARK: - Delete
+
+    func testDeleteTakesTheKeyAway() {
+        let vault = Vault(key: "old")
+        XCTAssertNil(delete(in: vault))
+        XCTAssertEqual(vault.calls, ["delete"])
+        XCTAssertNil(vault.key)
+    }
+
+    func testDeleteAsksForTheAdminKeyAlone() {
+        var asked: [String: Any]?
+        var writes = Vault(key: "old").writes
+        writes.delete = { query in
+            asked = query as? [String: Any]
+            return errSecSuccess
+        }
+        XCTAssertNoThrow(try KeychainStore.deleteAdminKey(through: writes))
+        XCTAssertEqual(asked?[kSecAttrService as String] as? String, KeychainStore.service)
+        XCTAssertEqual(asked?[kSecAttrAccount as String] as? String, KeychainStore.account)
+    }
+
+    /// Another copy of the app deleted it, or the user did in Keychain Access: it is gone.
+    func testAKeyThatIsAlreadyGoneCountsAsDeleted() {
+        let vault = Vault(key: nil)
+        vault.deleteRefusal = errSecItemNotFound
+        XCTAssertNil(delete(in: vault))
+    }
+
+    func testALockedKeychainIsNotAskedToDelete() {
+        let vault = Vault(key: "old")
+        vault.isUnlocked = false
+        XCTAssertEqual(
+            delete(in: vault)?.localizedDescription, "Your keychain is locked. Unlock it and delete again."
+        )
+        XCTAssertEqual(vault.calls, [])
+        XCTAssertEqual(vault.key, "old")
+    }
+
+    /// In macOS's own words, as a failed save is.
+    func testAKeyThatWillNotBeDeletedIsAnError() throws {
+        for refusal in [errSecAuthFailed, errSecInteractionNotAllowed, errSecIO] {
+            let vault = Vault(key: "old")
+            vault.deleteRefusal = refusal
+            let error = try XCTUnwrap(delete(in: vault), "\(refusal)")
+            XCTAssertEqual(error.code, Int(refusal))
+            XCTAssertEqual(error.localizedDescription, SecCopyErrorMessageString(refusal, nil) as String?)
+            XCTAssertEqual(vault.key, "old", "\(refusal)")
+        }
     }
 }

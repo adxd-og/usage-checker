@@ -5,7 +5,7 @@ enum KeychainStore {
     static let service = "com.usagetracker.anthropic-admin"
     static let account = "admin-api-key"
 
-    /// What a save asks the keychain, so a test can stand in for it. None of the live calls may
+    /// What a save or a delete asks the keychain, so a test can stand in for it. None of the live calls may
     /// raise a dialog: each runs with this process's keychain UI off, as the silent reads do, and
     /// nothing is asked of a keychain that is not certainly unlocked (`KeychainNoUI`).
     struct Writes {
@@ -34,7 +34,7 @@ enum KeychainStore {
     /// the item refuses the update, or cannot be read back after it, it is deleted and added again.
     /// Every other failure leaves the old key as it was.
     static func saveAdminKey(_ key: String, through writes: Writes = .live) throws {
-        guard writes.isUnlocked() else { throw lockedError }
+        guard writes.isUnlocked() else { throw lockedError(retry: "save") }
         let data = Data(key.utf8)
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
@@ -61,7 +61,7 @@ enum KeychainStore {
             throw saveError(status: updated)
         }
 
-        guard writes.isUnlocked() else { throw lockedError }
+        guard writes.isUnlocked() else { throw lockedError(retry: "save") }
         let deleted = writes.delete(query as CFDictionary)
         guard deleted == errSecSuccess || deleted == errSecItemNotFound else { throw saveError(status: deleted) }
         let added = writes.add(item as CFDictionary)
@@ -74,14 +74,15 @@ enum KeychainStore {
             || [errSecInteractionRequired, errSecNoAccessForItem, errSecInvalidOwnerEdit].contains(status)
     }
 
-    static var lockedError: NSError {
+    /// `retry` is what the button does, in the words "Unlock it and … again".
+    static func lockedError(retry: String) -> NSError {
         NSError(
             domain: "KeychainStore", code: Int(errSecInteractionNotAllowed),
-            userInfo: [NSLocalizedDescriptionKey: "Your keychain is locked. Unlock it and save again."]
+            userInfo: [NSLocalizedDescriptionKey: "Your keychain is locked. Unlock it and \(retry) again."]
         )
     }
 
-    /// A failed write in macOS's own words; a bare code reads as nothing under a Settings row.
+    /// A failed save or delete in macOS's own words; a bare code reads as nothing under a Settings row.
     static func saveError(status: OSStatus, oldKeyIsGone: Bool = false) -> NSError {
         let words = SecCopyErrorMessageString(status, nil) as String? ?? "keychain error \(status)"
         let gone = oldKeyIsGone ? " The key stored before is gone, so none is stored now." : ""
@@ -107,12 +108,16 @@ enum KeychainStore {
         return String(data: data, encoding: .utf8)
     }
 
-    static func deleteAdminKey() {
+    /// Takes the key away, as silently as a save. One that is not there is deleted already; after
+    /// any other failure it is still stored.
+    static func deleteAdminKey(through writes: Writes = .live) throws {
+        guard writes.isUnlocked() else { throw lockedError(retry: "delete") }
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
             kSecAttrAccount as String: account,
         ]
-        SecItemDelete(query as CFDictionary)
+        let deleted = writes.delete(query as CFDictionary)
+        guard deleted == errSecSuccess || deleted == errSecItemNotFound else { throw saveError(status: deleted) }
     }
 }

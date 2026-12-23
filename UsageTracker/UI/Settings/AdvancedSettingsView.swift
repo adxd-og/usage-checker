@@ -131,6 +131,24 @@ enum AdvancedSettingsCopy {
         }
     }
 
+    /// Delete waits for the same lock.
+    static func canDelete(isAsking: Bool) -> Bool {
+        !isAsking
+    }
+
+    /// The line a press of Delete key leaves under the row; nil once the key is gone. `deleted`
+    /// runs only then: after a failure the key is still there, and looking it up in a locked
+    /// keychain would turn its mask into "Not set" and take Delete away.
+    static func deleteAdminKey(delete: () throws -> Void, deleted: () -> Void) -> String? {
+        do {
+            try delete()
+        } catch {
+            return "The key was not deleted: \(error.localizedDescription)"
+        }
+        deleted()
+        return nil
+    }
+
     /// "12 received · 0 dropped".
     static func messages(received: Int, dropped: Int) -> String {
         "\(received) received · \(dropped) dropped"
@@ -174,7 +192,7 @@ struct AdvancedSettingsView: View {
     @ObservedObject private var keychainAccess = ClaudeKeychainAccessModel.shared
 
     @State private var adminKeyDraft = ""
-    /// Why the last Save did not, until the field is typed in again.
+    /// Why the last Save or Delete did not, until the field is typed in again.
     @State private var adminKeyError: String?
     @State private var savedAdminKeyMasked = AdvancedSettingsCopy.maskedKey(nil)
     @State private var hasSavedAdminKey = false
@@ -249,6 +267,7 @@ struct AdvancedSettingsView: View {
                             .foregroundStyle(.om(SettingsRowRules.destructiveLabel))
                     }
                     .buttonStyle(.settings)
+                    .disabled(!AdvancedSettingsCopy.canDelete(isAsking: keychainAccess.isAsking))
                     .confirmationDialog(
                         AdvancedSettingsCopy.deleteConfirmTitle,
                         isPresented: $showsDeleteKeyConfirmation,
@@ -390,9 +409,11 @@ struct AdvancedSettingsView: View {
     }
 
     private func deleteAdminKey() {
-        KeychainStore.deleteAdminKey()
-        Task { await updateMaskedKey() }
-        AppState.shared.refreshNow()
+        guard AdvancedSettingsCopy.canDelete(isAsking: keychainAccess.isAsking) else { return }
+        adminKeyError = AdvancedSettingsCopy.deleteAdminKey(delete: { try KeychainStore.deleteAdminKey() }, deleted: {
+            Task { await updateMaskedKey() }
+            AppState.shared.refreshNow()
+        })
     }
 
     /// The key itself is never kept in the view: only its mask and whether there is one. Off the
