@@ -53,7 +53,8 @@ final class OmeletteHookEndToEndTests: XCTestCase {
     /// only because the socket override is in the temp dir. `cmux` sets the three
     /// CMUX_* variables a cmux shell exports; they are always cleared first, so a
     /// tester who happens to run the suite inside cmux still gets a clean control case.
-    /// `budgetMilliseconds` sets OMELETTE_HOOK_BUDGET_MS; nil leaves the shipped 800 ms.
+    /// `budgetMilliseconds` sets OMELETTE_HOOK_BUDGET_MS and `connectTimeout`
+    /// OMELETTE_CONNECT_TIMEOUT (seconds); nil leaves the shipped 800 ms and 0.3 s.
     /// `keepsStdinOpen` leaves the helper waiting for the end of its input: see `finishHeld`.
     private func launchHelper(
         stdin input: String? = nil,
@@ -62,6 +63,7 @@ final class OmeletteHookEndToEndTests: XCTestCase {
         cmux: [String: String] = [:],
         extraEnvironment: [String: String] = [:],
         budgetMilliseconds: Int? = nil,
+        connectTimeout: TimeInterval? = nil,
         keepsStdinOpen: Bool = false
     ) throws -> Launched {
         let process = Process()
@@ -71,6 +73,7 @@ final class OmeletteHookEndToEndTests: XCTestCase {
         environment[AgentPaths.socketEnvironmentKey] = socketURL.path
         if let decisionTimeout { environment[AgentPaths.decisionTimeoutEnvironmentKey] = String(decisionTimeout) }
         if let budgetMilliseconds { environment[AgentPaths.hookBudgetEnvironmentKey] = String(budgetMilliseconds) }
+        if let connectTimeout { environment[AgentPaths.connectTimeoutEnvironmentKey] = String(connectTimeout) }
         for key in ["CMUX_WORKSPACE_ID", "CMUX_SURFACE_ID", "CMUX_SOCKET_PATH"] {
             environment.removeValue(forKey: key)
         }
@@ -521,6 +524,61 @@ final class OmeletteHookEndToEndTests: XCTestCase {
             XCTAssertEqual(run.status, 0, "socket override: \"\(socket)\"")
             XCTAssertTrue(run.stdout.isEmpty)
         }
+    }
+
+    /// A listener at `socketURL` that never accepts. A connection lands in its backlog, and a line
+    /// longer than the socket's 8 KB buffer is never written whole: the helper stays in its write
+    /// until the connect deadline, which covers the write, or its watchdog.
+    private func listenWithoutAccepting() throws -> Int32 {
+        let fd = socket(AF_UNIX, SOCK_STREAM, 0)
+        XCTAssertGreaterThanOrEqual(fd, 0, "socket() failed: \(errno)")
+        var address = sockaddr_un()
+        address.sun_family = sa_family_t(AF_UNIX)
+        let capacity = MemoryLayout.size(ofValue: address.sun_path)
+        withUnsafeMutablePointer(to: &address.sun_path) { tuple in
+            tuple.withMemoryRebound(to: CChar.self, capacity: capacity) { buffer in
+                _ = socketURL.path.withCString { strlcpy(buffer, $0, capacity) }
+            }
+        }
+        let bound = withUnsafePointer(to: &address) { pointer in
+            pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                Darwin.bind(fd, $0, socklen_t(MemoryLayout<sockaddr_un>.size))
+            }
+        }
+        XCTAssertEqual(bound, 0, "bind() failed: \(errno)")
+        XCTAssertEqual(listen(fd, 8), 0, "listen() failed: \(errno)")
+        return fd
+    }
+
+    /// About 40 KB: more than the socket's buffer, less than the 64 KB past which it is shrunk.
+    private static let unreadableStop = AgentFixture.claude(
+        "Stop", extra: #""last_assistant_message":"\#(String(repeating: "x", count: 40 * 1024))""#
+    )
+
+    /// With the shipped 0.3 s the helper would give up on the write and exit 0. An infinite value
+    /// is capped: the helper would crash turning that deadline into milliseconds.
+    func testTheConnectTimeoutOverrideHoldsTheWriteUntilTheBudgetEnds() throws {
+        let listener = try listenWithoutAccepting()
+        defer { close(listener) }
+        for timeout in [60, TimeInterval.infinity] {
+            let run = finish(try launchHelper(
+                stdin: Self.unreadableStop, budgetMilliseconds: 2_000, connectTimeout: timeout
+            ))
+
+            XCTAssertEqual(run.status, 75, "still writing when its budget ended, timeout \(timeout)")
+            XCTAssertTrue(run.stdout.isEmpty)
+        }
+    }
+
+    func testTheShippedConnectDeadlineEndsAWriteNobodyReads() throws {
+        let listener = try listenWithoutAccepting()
+        defer { close(listener) }
+        let run = finish(try launchHelper(
+            stdin: Self.unreadableStop, budgetMilliseconds: 60_000, connectTimeout: nil
+        ))
+
+        XCTAssertEqual(run.status, 0, "it gave up by itself, long before its watchdog")
+        XCTAssertTrue(run.stdout.isEmpty)
     }
 
     // MARK: - Codex hooks

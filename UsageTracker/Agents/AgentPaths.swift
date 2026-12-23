@@ -85,6 +85,9 @@ enum AgentPaths {
     /// Replaces the helper's 800 ms budget (milliseconds) — tests only, in a Debug helper, and
     /// honoured only together with a socket override.
     static let hookBudgetEnvironmentKey = "OMELETTE_HOOK_BUDGET_MS"
+    /// Replaces the helper's 0.3 s for the connection and the write (seconds) — tests only, under
+    /// the same two conditions.
+    static let connectTimeoutEnvironmentKey = "OMELETTE_CONNECT_TIMEOUT"
     /// A request id is 128 random bits as lowercase hex.
     static let requestIDLength = 32
     /// `sockaddr_un.sun_path` holds 104 bytes including the terminating NUL.

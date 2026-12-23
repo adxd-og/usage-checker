@@ -26,6 +26,7 @@ final class AgentPathsTests: XCTestCase {
         XCTAssertEqual(AgentPaths.supportedWireVersions, 1...2)
         XCTAssertEqual(AgentPaths.decisionTimeoutEnvironmentKey, "OMELETTE_DECISION_TIMEOUT")
         XCTAssertEqual(AgentPaths.hookBudgetEnvironmentKey, "OMELETTE_HOOK_BUDGET_MS")
+        XCTAssertEqual(AgentPaths.connectTimeoutEnvironmentKey, "OMELETTE_CONNECT_TIMEOUT")
         XCTAssertEqual(AgentPaths.requestIDLength, 32)
         XCTAssertEqual(AgentPaths.helperName, "omelette-hook")
         XCTAssertEqual(AgentPaths.socketURL.lastPathComponent, "agent.sock")

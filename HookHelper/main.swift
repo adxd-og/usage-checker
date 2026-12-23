@@ -16,6 +16,8 @@ enum HookMain {
     static let wireVersion = 2
     static let maxLineBytes = 64 * 1024
     static let connectTimeout: TimeInterval = 0.3
+    /// The most OMELETTE_CONNECT_TIMEOUT can ask for.
+    static let maxConnectTimeout: TimeInterval = 60
     static let totalBudgetMilliseconds = 800
     /// The most OMELETTE_HOOK_BUDGET_MS can ask for: ten minutes.
     static let maxBudgetMilliseconds = 600_000
@@ -30,6 +32,7 @@ enum HookMain {
     static let socketEnvironmentKey = "OMELETTE_AGENT_SOCKET"
     static let decisionTimeoutEnvironmentKey = "OMELETTE_DECISION_TIMEOUT"
     static let budgetEnvironmentKey = "OMELETTE_HOOK_BUDGET_MS"
+    static let connectTimeoutEnvironmentKey = "OMELETTE_CONNECT_TIMEOUT"
     static let requestIDBytes = 16
 
     static func run() -> Never {
@@ -87,8 +90,10 @@ enum HookMain {
             line = smaller
         }
 
-        let socket = socketPath(environment: ProcessInfo.processInfo.environment)
-        guard let fd = SocketClient.send(line, to: socket.path, connectTimeout: connectTimeout) else { exit(0) }
+        let environment = ProcessInfo.processInfo.environment
+        let socket = socketPath(environment: environment)
+        let sendTimeout = connectTimeout(environment: environment, overrideAllowed: socket.overridden)
+        guard let fd = SocketClient.send(line, to: socket.path, connectTimeout: sendTimeout) else { exit(0) }
         guard let requestID else {
             close(fd)
             exit(0)
@@ -97,7 +102,7 @@ enum HookMain {
         // Omelette is listening and has our request: swap the 800 ms watchdog for the
         // long one, then wait. Cancelling an unfired DispatchWorkItem is what makes
         // the swap safe; if it fired already we are gone anyway.
-        let timeout = decisionTimeout(environment: ProcessInfo.processInfo.environment, overrideAllowed: socket.overridden)
+        let timeout = decisionTimeout(environment: environment, overrideAllowed: socket.overridden)
         watchdog.cancel()
         Watchdog.arm(
             milliseconds: Int(timeout * 1000) + permissionWatchdogGraceMilliseconds, status: plan.status
@@ -279,6 +284,19 @@ enum HookMain {
         return min(value, maxBudgetMilliseconds)
         #else
         return totalBudgetMilliseconds
+        #endif
+    }
+
+    /// 0.3 s for the connection and the write, or OMELETTE_CONNECT_TIMEOUT when — and only when —
+    /// the socket override was honoured (tests). Capped at a minute: `SocketClient` turns what is
+    /// left of the deadline into an `Int32` of milliseconds, which traps on an infinite one.
+    static func connectTimeout(environment: [String: String], overrideAllowed: Bool) -> TimeInterval {
+        #if DEBUG
+        guard overrideAllowed, let raw = environment[connectTimeoutEnvironmentKey],
+              let value = TimeInterval(raw), value > 0 else { return connectTimeout }
+        return min(value, maxConnectTimeout)
+        #else
+        return connectTimeout
         #endif
     }
 
