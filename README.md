@@ -159,7 +159,7 @@ bar, below), which opens it as a panel under the icon.
   page is home
 - **Ears**: with the island closed, the notch and every display's pill grow an
   ear when something needs you: a waiting agent, a signed-out Claude, a limit
-  at 90 %, and ☾ for keep awake while the menu bar icon is hidden. A click on
+  at 90%, and ☾ for keep awake while the menu bar icon is hidden. A click on
   an ear does what it shows, on that display: the one waiting agent comes
   forward; otherwise the island opens there on the agents list, that provider
   or keep awake. A display in a full-screen space, or whose menu bar is set to
@@ -190,10 +190,10 @@ A pixel pet stands in the island's left column, beside your limits. Cat, duck,
 dog or raccoon, three colourways each. Pick one in Settings → Pet or in the
 welcome tour.
 
-- **It reacts**: a waiting agent, a signed-out Claude, a limit at 90 % or more,
+- **It reacts**: a waiting agent, a signed-out Claude, a limit at 90% or more,
   keep awake at night, agents working. A line under it says which
 - **A click** does what the line says: jump to the waiting agent, sign in, open
-  the provider at 90 %, show keep awake. Otherwise it pats the pet
+  the provider at 90%, show keep awake. Otherwise it pats the pet
 - **It moves only while the island is open** and Reduce Motion is off
 - **Off or smaller**: Settings → Pet → **Show the pet**. The column is also
   dropped on a display narrower than 1420 pt
@@ -276,7 +276,7 @@ use `omelette` for this one.
 `brioche statusline` installs with one click from Settings → Integrations →
 Claude Code:
 `Fable 5.1 [######----] 55% · cache 47m · ◐ 42% · resets in 1h 10m · ≈$4.20 today · ⚑ 1`,
-where `cache 47m` is how long the session's prompt cache stays warm and
+where `cache 47m` is how long the chat's prompt cache stays warm and
 `cache cold` (red) means the next turn writes it again (after updating, switch
 the status line off and on again in Settings → Integrations → Claude Code if
 the timer does not show up), and where `≈` marks
@@ -295,7 +295,7 @@ through a shell, so `$HOME` expands):
 ```
 
 `refreshInterval` re-runs the command on a timer as well as on Claude Code's
-own events, so the countdown keeps ticking while the session is idle. The
+own events, so the countdown keeps ticking while the chat is idle. The
 one-click install writes it too.
 
 `brioche mcp` answers three tools from `status.json`. It writes nothing and
@@ -372,7 +372,7 @@ the island footer or ⌘D; ⌘1–⌘5 switch its tabs, in the sidebar's order.
   in recent weeks. A pay-as-you-go account sees its last 7 days of spend
   (on Claude, against the weekly budget when one is set), a spend-limit
   account its month against the limit
-- **Agents tab**: the Sessions figure and the Live card (the same rows as
+- **Agents tab**: how many agents finished and the Live card (the same rows as
   the island, full width), with a link to History's chats
 - The sidebar footer says when the numbers were last updated, with a status
   dot
@@ -418,17 +418,17 @@ Next: [Keep awake with the lid closed](#keep-awake-with-the-lid-closed).
 Keeps a MacBook working with its lid closed for a set time, so agents carry on
 in a bag or under a cat. Set it from the block above the island's footer; a ☾
 in the menu bar says it is on. While the icon is hidden it moves to the notch's
-right ear, unless the ears are off or that ear is showing a limit at 90 %; the
+right ear, unless the ears are off or that ear is showing a limit at 90%; the
 island's block always says. The block and its switches in Settings show on a Mac
 with a built-in display or a battery, and on any Mac while a mode is on or a
 failure is showing.
 
-- **Timed only**: days, hours and minutes (the fields stop at 7, 24 and 60), 1 minute to 7 d 23 h 59 min, then **Apply**;
+- **Timed only**: days, hours and minutes (the fields stop at 7, 24 and 60), 1 minute to 7d 23h 59m, then **Apply**;
   more than that is brought down to it on Apply, and the block says so.
-  The block shows "Awake until 18:40 · 4 h 52 min left" and **Cancel**; Apply
+  The block shows "Awake until 18:40 · 4h 52m left" and **Cancel**; Apply
   again replaces the deadline. The menu bar tooltip's first line says until when
 - **Ends by itself**: at the deadline, even when Brioche is not running; on
-  battery below 25 % (Settings → General → Keep awake → **End below 25 % on
+  battery below 25% (Settings → General → Keep awake → **End below 25% on
   battery**, on by default); when the Mac overheats with the lid closed,
   within a minute of the lid closing when macOS rates its thermal state
   critical and within two at serious (**End when the Mac overheats with the
