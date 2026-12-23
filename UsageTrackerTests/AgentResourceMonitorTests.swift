@@ -123,6 +123,15 @@ final class AgentResourceMonitorTests: XCTestCase {
         )
     }
 
+    /// Spec 2026-12-23 backlog closure § P1, A5: a row read from the CLI's log is measured like any
+    /// other once the scan has found its tty.
+    func testAScannedRowWithATTYShowsItsFigures() {
+        let measured = AgentResourceRules.Figures(cpuPercent: 212, memoryBytes: 3 * 1024 * F.mb)
+        let scanned = session("scanned", tty: F.tab, approximate: true)
+        XCTAssertEqual(AgentResourceRules.ttys(of: [scanned]), [F.tab])
+        XCTAssertEqual(AgentResourceRules.bySession([scanned], byTTY: [F.tab: measured]), [scanned.id: measured])
+    }
+
     /// § Which processes: a `claude` that ended without `SessionEnd` stays live while its tab is
     /// open; the new one in the same tab gets the tty's figures, the old one none. "Most recently
     /// active" reads `lastEventAt`; a tie goes to the smaller id, as the store's display order.

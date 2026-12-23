@@ -181,7 +181,8 @@ extension AgentResourceRules {
     static let unwatchedInterval: TimeInterval = 30
 
     /// The ttys worth reading: every live session's, once each. A session in an IDE panel or a
-    /// desktop app has none, nor has a row the passive scan guessed (Decision 3).
+    /// desktop app has none (Decision 3), nor has a row read from a log whose process the passive
+    /// scan did not find.
     static func ttys(of sessions: [AgentSession]) -> Set<String> {
         Set(sessions.compactMap { session -> String? in
             guard let tty = session.host.tty, !tty.isEmpty else { return nil }

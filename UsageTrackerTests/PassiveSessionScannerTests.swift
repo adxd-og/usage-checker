@@ -356,4 +356,107 @@ final class PassiveSessionScannerTests: XCTestCase {
         )
         XCTAssertTrue(sessions.isEmpty)
     }
+
+    // MARK: - A row's terminal, from Claude Code's list of its processes (spec 2026-12-23 § P1, A5)
+
+    /// Two hours before `now`, as Claude Code writes it and as the kernel keeps it.
+    private static let procStart = "Fri Jan 15 06:00:00 2027"
+    private static let processStarted = Date(timeIntervalSince1970: 1_799_992_800.482_913)
+    private static let iterm = HostWalk.Terminal(pid: 501, bundleID: "com.googlecode.iterm2", tty: "/dev/ttys004")
+
+    private func writeClaudeProcess(_ pid: Int, sessionID: String) throws {
+        try write(
+            #"{"pid":\#(pid),"sessionId":"\#(sessionID)","cwd":"/work/alpha","procStart":"\#(Self.procStart)","status":"idle"}"#,
+            to: "claude-sessions/\(pid).json", secondsAgo: 60
+        )
+    }
+
+    private func writeClaudeTranscript() throws {
+        try write(
+            claudeTranscript(cwd: "/work/alpha", sessionID: claudeSessionID),
+            to: "claude-projects/-work-alpha/\(claudeSessionID).jsonl", secondsAgo: 300
+        )
+    }
+
+    /// `starts` is the kernel's answer for the live processes, `terminals` the parent walk's; a
+    /// walk from any other pid fails the test.
+    private func scanWithProcesses(
+        starts: [pid_t: Date], terminals: [pid_t: HostWalk.Terminal] = [:]
+    ) -> [AgentSession] {
+        PassiveSessionScanner.scan(
+            claudeProjects: claudeRoot, codexSessions: codexRoot, now: now,
+            claudeSessions: root.appendingPathComponent("claude-sessions", isDirectory: true),
+            processStart: { starts[$0] },
+            terminal: { pid in
+                guard let terminal = terminals[pid] else {
+                    XCTFail("walked from \(pid)")
+                    return HostWalk.Terminal()
+                }
+                return terminal
+            }
+        )
+    }
+
+    func testAClaudeRowGetsTheTerminalOfItsRunningProcess() throws {
+        try writeClaudeTranscript()
+        try writeClaudeProcess(18923, sessionID: claudeSessionID)
+
+        let session = try XCTUnwrap(
+            scanWithProcesses(starts: [18923: Self.processStarted], terminals: [18923: Self.iterm]).first
+        )
+        XCTAssertEqual(
+            session.host, AgentHostInfo(pid: 501, bundleID: "com.googlecode.iterm2", tty: "/dev/ttys004"),
+            "the terminal app's pid, as in a hook's row"
+        )
+        XCTAssertTrue(session.isApproximate, "what the agent is doing is still a guess")
+        XCTAssertEqual(session.state, .idle)
+    }
+
+    func testAClaudeRowWithoutItsProcessHasNoHost() throws {
+        try writeClaudeTranscript()
+        XCTAssertEqual(scanWithProcesses(starts: [:]).map(\.host), [.none], "no folder")
+
+        try writeClaudeProcess(18923, sessionID: claudeSessionID)
+        XCTAssertEqual(scanWithProcesses(starts: [:]).map(\.host), [.none], "the process has gone")
+        XCTAssertEqual(
+            scanWithProcesses(starts: [18923: Self.processStarted.addingTimeInterval(60)]).map(\.host), [.none],
+            "another program has its number"
+        )
+
+        try writeClaudeProcess(18923, sessionID: "5b0f3a52-8c1d-4e6f-9a7b-1c2d3e4f5a6b")
+        XCTAssertEqual(
+            scanWithProcesses(starts: [18923: Self.processStarted]).map(\.host), [.none], "another session's process"
+        )
+    }
+
+    func testWithoutAFolderOfProcessesNothingOnTheMachineIsAsked() throws {
+        try writeClaudeTranscript()
+        try writeClaudeProcess(18923, sessionID: claudeSessionID)
+
+        let sessions = PassiveSessionScanner.scan(
+            claudeProjects: claudeRoot, codexSessions: codexRoot, now: now,
+            processStart: { pid in
+                XCTFail("asked when \(pid) started")
+                return nil
+            },
+            terminal: { pid in
+                XCTFail("walked from \(pid)")
+                return HostWalk.Terminal()
+            }
+        )
+        XCTAssertEqual(sessions.map(\.host), [.none])
+    }
+
+    func testACodexRowGetsNoHost() throws {
+        try write(
+            codexRollout(cwd: "/work/beta", sessionID: codexSessionID),
+            to: "codex-sessions/\(codexPartition(now))/rollout-2026-09-02T10-00-00-\(codexSessionID).jsonl",
+            secondsAgo: 5
+        )
+        try writeClaudeProcess(18923, sessionID: codexSessionID)
+
+        let sessions = scanWithProcesses(starts: [18923: Self.processStarted])
+        XCTAssertEqual(sessions.map(\.source), [.codex])
+        XCTAssertEqual(sessions.map(\.host), [.none])
+    }
 }
