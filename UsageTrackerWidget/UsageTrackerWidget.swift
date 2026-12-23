@@ -64,11 +64,12 @@ struct ProviderEntry: TimelineEntry {
     var moment: WidgetMoment { WidgetMoment(updatedAt: updatedAt, now: date) }
 }
 
-private func timelineEntries<E>(now: Date, make: (Date) -> E) -> Timeline<E> {
-    // Emit a few entries spaced 1 minute apart so "Updated Xm ago" text refreshes
-    // even if the main app hasn't fetched new data yet; then ask for a new timeline
-    // (the app's reloadAllTimelines() also triggers one whenever it polls).
-    let entries = (0..<6).map { make(now.addingTimeInterval(Double($0) * 60)) }
+private func timelineEntries<E>(now: Date, updatedAt: Date?, make: (Date) -> E) -> Timeline<E> {
+    // The entries keep the ages true until the file turns old, and past it
+    // (`WidgetEntryRules.entryDates`). The policy asks for a new timeline sooner, in case the
+    // file has moved on without a reload reaching us (the app's reloadAllTimelines() asks for
+    // one whenever it polls); entries past the policy's date stand until WidgetKit grants it.
+    let entries = WidgetEntryRules.entryDates(now: now, updatedAt: updatedAt).map(make)
     return Timeline(entries: entries, policy: .after(now.addingTimeInterval(6 * 60)))
 }
 
@@ -88,7 +89,7 @@ struct ProviderTimelineProvider: AppIntentTimelineProvider {
 
     func timeline(for configuration: SelectProviderIntent, in context: Context) async -> Timeline<ProviderEntry> {
         let snap = WidgetEntryRules.snapshot(read: SharedWidgetStore.read(), isPreview: false)
-        return timelineEntries(now: Date()) { entry(for: configuration.provider, at: $0, from: snap) }
+        return timelineEntries(now: Date(), updatedAt: snap?.ageFrom) { entry(for: configuration.provider, at: $0, from: snap) }
     }
 
     private func entry(for provider: ProviderChoice, at date: Date, from snap: WidgetSnapshot?) -> ProviderEntry {
@@ -124,7 +125,7 @@ struct AllProvidersTimelineProvider: TimelineProvider {
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<AllProvidersEntry>) -> Void) {
         let snap = WidgetEntryRules.snapshot(read: SharedWidgetStore.read(), isPreview: false)
-        completion(timelineEntries(now: Date()) { AllProvidersEntry(date: $0, snapshot: snap) })
+        completion(timelineEntries(now: Date(), updatedAt: snap?.ageFrom) { AllProvidersEntry(date: $0, snapshot: snap) })
     }
 }
 
