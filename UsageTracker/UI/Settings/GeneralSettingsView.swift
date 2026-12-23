@@ -7,7 +7,7 @@ enum GeneralSettingsCopy {
     static let islandHeader = "Island"
     /// Spec 2026-11-03 § P4.
     static let virtualNotchTitle = "Island on displays without a notch"
-    static let virtualNotchCaption = "A black pill in the middle of the menu bar opens Brioche. Off: the menu bar icon opens it there, as before 4.1; with a notched display attached, turn on Show in menu bar in \(SettingsPath.path(.menuBar))."
+    static let virtualNotchCaption = "A black pill in the middle of the menu bar opens Brioche. With many menu bar icons, the ones that reach it are under the pill and cannot be clicked. Off: the menu bar icon opens it there, as before 4.1; with a notched display attached, turn on Show in menu bar in \(SettingsPath.path(.menuBar))."
     static let percentagesHeader = "Percentages"
     static let countDownTitle = "Count down remaining instead of used"
     static let countDownCaption = "Everywhere: menu bar, island, dashboard, widgets, CLI. Colours and alerts still follow what you used."

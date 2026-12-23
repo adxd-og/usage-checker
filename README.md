@@ -150,7 +150,9 @@ bar, below), which opens it as a panel under the icon.
 - **No pill**: Settings → General → **Island on displays without a notch**, on
   by default. Off, a display without a notch has no pill: the menu bar icon
   opens the panel there, as before 4.1. With a MacBook's notch on screen, turn
-  on Show in menu bar to get the icon
+  on Show in menu bar to get the icon. macOS keeps menu bar icons clear of a
+  real notch and not of the pill: with many icons, the ones that reach the
+  pill are under it and cannot be clicked until the switch is off
 - **Navigation**: a provider's page has **‹ All** and the provider logos beside
   the notch. Esc, ‹ All, ⌘0 or a two-finger swipe right go back. **⌘0** is All
   and **⌘1–⌘9** are the providers in display order. With one provider on, its
