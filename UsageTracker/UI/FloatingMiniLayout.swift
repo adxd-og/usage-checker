@@ -14,10 +14,13 @@ enum FloatingMiniLayout {
         let hero: UsageBucket?
         let rows: [UsageBucket]
         let emptyText: String?
-        /// When the ring and the bars were last true, for a provider that stopped
-        /// reporting; nil while it is live. The view dims them to the tile's 0.55, drops
-        /// their pace markers and puts the tile's state chip in the header.
+        /// When the ring, or the spend in its place, was last true; nil while it is live. The
+        /// header prints it after the state of a provider that stopped reporting.
         var retainedAt: Date? = nil
+        /// The windows drawn whose numbers are last known, by id, each by its own reading
+        /// (`ServiceSnapshot.isLastKnown`). The view dims them to the tile's 0.55 and drops their
+        /// pace markers.
+        var lastKnown: Set<String> = []
         /// A healthy account with no window and money spent this week: pay-as-you-go
         /// with no budget set. Defaulted, because only `noWindowsContent` sets it.
         var weekCost: Double? = nil
@@ -28,7 +31,9 @@ enum FloatingMiniLayout {
     /// `pollsNothing`: every provider is off (spec 2026-10-25 § Package 1). The panel says
     /// so rather than "Loading…" for good, even while the poll that switched the last one
     /// off is still landing.
-    static func content(for service: ServiceSnapshot?, pollsNothing: Bool = false, maxRows: Int = 2) -> Content {
+    static func content(
+        for service: ServiceSnapshot?, pollsNothing: Bool = false, maxRows: Int = 2, now: Date = Date()
+    ) -> Content {
         if pollsNothing {
             return Content(hero: nil, rows: [], emptyText: NothingOnCopy.sentence)
         }
@@ -38,11 +43,13 @@ enum FloatingMiniLayout {
         guard let hero = WindowRanking.detailHero(for: service) else {
             return noWindowsContent(for: service)
         }
+        let rows = rows(for: service, hero: hero, maxRows: maxRows)
         return Content(
             hero: hero,
-            rows: rows(for: service, hero: hero, maxRows: maxRows),
+            rows: rows,
             emptyText: nil,
-            retainedAt: service.retainedAt
+            retainedAt: service.lastKnownAt(hero, now: now),
+            lastKnown: Set(([hero] + rows).filter { service.isLastKnown($0, now: now) }.map(\.id))
         )
     }
 
@@ -82,15 +89,35 @@ enum FloatingMiniLayout {
         "\(bucket.label), \(PercentDisplay.spoken(bucket.clampedPercent, mode: mode))"
     }
 
-    /// The opacity of the ring and the bars: the tile's 0.55 for last-known numbers.
+    /// The opacity of the number `Content.retainedAt` dates, the spend's: the tile's 0.55 for a
+    /// last-known one.
     static func numbersOpacity(_ content: Content) -> Double {
         content.retainedAt == nil ? 1 : 0.55
     }
 
-    /// Where one window's pace marker goes, or nil for none. A retained window has no
+    /// The opacity of one window, the ring or a bar row: the tile's 0.55 for a last-known one.
+    static func numbersOpacity(for bucket: UsageBucket, in content: Content) -> Double {
+        content.lastKnown.contains(bucket.id) ? 0.55 : 1
+    }
+
+    /// Whether the header names the provider's state instead of its plan: it stopped reporting and the
+    /// panel shows a number all the same.
+    static func showsState(of service: ServiceSnapshot, over content: Content) -> Bool {
+        service.isRetained && (content.hero != nil || content.weekCost != nil)
+    }
+
+    /// What follows a failed provider's state in the header: "· as of 14:05", the ring's own date. nil
+    /// over a number that is live all the same.
+    static func stampText(
+        _ content: Content, now: Date = Date(), calendar: Calendar = .current, locale: Locale = .current
+    ) -> String? {
+        content.retainedAt.map { "· \(RetainedCopy.asOf($0, now: now, calendar: calendar, locale: locale))" }
+    }
+
+    /// Where one window's pace marker goes, or nil for none. A last-known window has no
     /// pace: the marker would compare a live clock with a number that stopped moving.
     static func pace(for bucket: UsageBucket, in content: Content, now: Date = Date()) -> Double? {
-        content.retainedAt == nil ? bucket.elapsedFraction(now: now) : nil
+        content.lastKnown.contains(bucket.id) ? nil : bucket.elapsedFraction(now: now)
     }
 
     /// One provider in the right-click menu.

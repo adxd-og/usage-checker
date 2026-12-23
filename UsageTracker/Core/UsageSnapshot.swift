@@ -220,8 +220,8 @@ struct ServiceSnapshot: Equatable, Sendable, Identifiable {
 
     /// The service failed but still has numbers on screen: this session's previous
     /// poll — or, after a relaunch, `LastKnownStore` — kept the last good reading.
-    /// One predicate for every surface that draws a service, so the tile, the
-    /// popover rows, the dashboard and the menu bar can't disagree about it.
+    /// One predicate for what every surface says of the provider: its state, its
+    /// dollars. A window's number is asked for by itself (`isLastKnown(_:now:)`).
     /// A pay-as-you-go account's carried-over spend counts as well, so it dims like
     /// any other last-known number.
     var isRetained: Bool { state != .ok && (!buckets.isEmpty || isCarriedOver) }
