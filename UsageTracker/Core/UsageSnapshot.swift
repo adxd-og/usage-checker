@@ -289,7 +289,8 @@ struct UsageSnapshot: Equatable, Sendable {
     let services: [ServiceSnapshot]
     let fetchedAt: Date
     let isStale: Bool
-    /// The first provider of the poll with something to say, and what it said.
+    /// The first failing provider of the poll with something to say, and what it said
+    /// (`ProviderCoordinator.failure(in:)`).
     let lastError: PollFailure?
 
     static let empty = UsageSnapshot(

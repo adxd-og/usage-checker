@@ -199,4 +199,45 @@ final class ProviderCoordinatorTests: XCTestCase {
         XCTAssertEqual(poll.services.map(\.stateMessage), [nil, "HTTP 502: bad gateway"])
         XCTAssertEqual(poll.lastError, PollFailure(provider: "Grok", message: "HTTP 502: bad gateway"))
     }
+
+    /// Spec 2026-12-23 UX pass § U2, O24: the reason under "Can't refresh" is a failing provider's.
+    /// One that is closed, or has nothing to be read with, did not fail.
+    func testTheReasonForAFailedPollIsTheFirstFailingProvidersNotAQuietOnes() {
+        func said(_ id: String, _ state: ServiceState, _ message: String?) -> ServiceSnapshot {
+            Fixture.snapshot(id: id, state: state, stateMessage: message, at: now)
+        }
+        let closed = said("antigravity", .notRunning, "Antigravity isn't running")
+        let unread = said("antigravity", .unavailable, "Install agy to read the limits")
+        let grok = said("grok", .error, "HTTP 502")
+        let claude = said("claude", .notSignedIn, "Sign in to Claude Code")
+        XCTAssertEqual(ProviderCoordinator.failure(in: [closed, grok]), PollFailure(provider: grok.displayName, message: "HTTP 502"))
+        XCTAssertEqual(ProviderCoordinator.failure(in: [unread, grok]), PollFailure(provider: grok.displayName, message: "HTTP 502"))
+        XCTAssertNil(ProviderCoordinator.failure(in: [closed, unread, said("codex", .ok, "Weekly limit only")]))
+        XCTAssertEqual(
+            ProviderCoordinator.failure(in: [claude, closed, grok]),
+            PollFailure(provider: claude.displayName, message: "Sign in to Claude Code")
+        )
+        XCTAssertEqual(ProviderCoordinator.failure(in: [grok, claude])?.provider, grok.displayName)
+        XCTAssertEqual(ProviderCoordinator.failure(in: [said("codex", .error, nil), grok])?.provider, grok.displayName,
+                       "one that failed without a word leaves the reason to the next")
+    }
+
+    func testAPollNamesTheProviderThatFailedBesideOneThatIsClosed() async {
+        let at = now
+        var asked = fetches(Asked())
+        asked.antigravity = {
+            Fixture.snapshot(id: "antigravity", state: .notRunning, stateMessage: "Antigravity isn't running", at: at)
+        }
+        asked.grok = { Fixture.snapshot(id: "grok", state: .error, stateMessage: "HTTP 502", at: at) }
+        let coordinator = ProviderCoordinator(fetches: asked)
+        func failure(polled: Set<String>) async -> PollFailure? {
+            await coordinator.snapshot(
+                polled: polled, adminKey: nil, betaHeader: "", preferAdmin: false, now: now
+            ).lastError
+        }
+        let beside = await failure(polled: ["antigravity", "grok"])
+        XCTAssertEqual(beside, PollFailure(provider: "Grok", message: "HTTP 502"))
+        let alone = await failure(polled: ["antigravity"])
+        XCTAssertNil(alone)
+    }
 }

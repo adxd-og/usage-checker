@@ -89,16 +89,28 @@ actor ProviderCoordinator {
             preferAdmin: preferAdmin
         ).map { ServerReadingRules.checked($0, now: now) }
 
-        let failure = services.compactMap { service in
-            service.stateMessage.map { PollFailure(provider: service.displayName, message: $0) }
-        }.first
-
         return UsageSnapshot(
             services: services,
             fetchedAt: now,
             isStale: false,
-            lastError: failure
+            lastError: Self.failure(in: services)
         )
+    }
+
+    /// The first failing provider with something to say, and what it said: the reason under "Can't
+    /// refresh" (spec 2026-12-23 UX pass § U2, O24). Failing is what `ProviderWatch` counts; one that is
+    /// closed, or has nothing to be read with, is quiet and gives no reason.
+    nonisolated static func failure(in services: [ServiceSnapshot]) -> PollFailure? {
+        for service in services {
+            switch service.state {
+            case .error, .notSignedIn:
+                guard let message = service.stateMessage else { continue }
+                return PollFailure(provider: service.displayName, message: message)
+            case .ok, .notRunning, .unavailable:
+                continue
+            }
+        }
+        return nil
     }
 
     /// The poll's services in the order every surface lists them. Claude first and the
