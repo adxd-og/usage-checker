@@ -44,7 +44,7 @@ final class LimitsStretchRowsTests: XCTestCase {
                           points: 2.5, cost: 155, coldStart: 0.3, prompt: "Fix the flaky reset test")]),
             [LimitsRow(
                 id: "chat-a#0", title: "Fix the flaky reset test",
-                subtitle: "Sat 10:40–12:15 · cold start $0.30", share: "≈ 2.5 %", dollars: "$155"
+                subtitle: "Sat 10:40–12:15 · cold start $0.30", share: "≈ 2.5%", dollars: "$155"
             )]
         )
     }
@@ -53,7 +53,7 @@ final class LimitsStretchRowsTests: XCTestCase {
         let row = rows([stretch(.coldStart, from: "2026-09-05T13:00:00Z", to: "2026-09-05T14:20:00Z",
                                 points: 0.04, cost: 3.1, prompt: nil)]).first
         XCTAssertEqual(row?.title, "No prompt in this stretch")
-        XCTAssertEqual(row?.share, "< 0.1 %")
+        XCTAssertEqual(row?.share, "< 0.1%")
         XCTAssertEqual(row?.dollars, "$3.10")
     }
 

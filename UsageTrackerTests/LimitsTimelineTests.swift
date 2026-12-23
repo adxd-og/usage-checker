@@ -4,7 +4,7 @@ import XCTest
 /// The timeline: spec `docs/superpowers/specs/2026-10-16-limit-analytics.md` § The tab,
 /// item 4 ("one bar per bin, stacked by the five largest projects, 'Other' and Outside,
 /// coloured by the existing series tokens; hover shows the bin's time and split"), in the
-/// mockup's colours, axis and tooltip ("Tue 14:00–14:30", "+1 %", "Movie app 0.7").
+/// mockup's colours, axis and tooltip ("Tue 14:00–14:30", "+1%", "Movie app 0.7").
 /// Project names come from the provider's decoder, which these tests replace with a lookup.
 /// A card is built again whenever its share is, even under the same query.
 final class LimitsTimelineTests: XCTestCase {
@@ -101,7 +101,7 @@ final class LimitsTimelineTests: XCTestCase {
         )
         guard timeline.bars.count == 2 else { return XCTFail("expected two bars, got \(timeline.bars.count)") }
         XCTAssertEqual(timeline.bars.map(\.end), [short.start.addingTimeInterval(1_800), short.end])
-        XCTAssertEqual(LimitsRules.barInset(timeline.bars[0]), 270, accuracy: 1e-9, "a bar takes 70 % of its half hour")
+        XCTAssertEqual(LimitsRules.barInset(timeline.bars[0]), 270, accuracy: 1e-9, "a bar takes 70% of its half hour")
     }
 
     func testTheAxisRisesInWholePointsToTheTallestBar() {
@@ -126,7 +126,7 @@ final class LimitsTimelineTests: XCTestCase {
             LimitsRules.timelineTooltip(
                 for: bar, in: timeline, now: at("2026-10-16T12:00:00Z"), calendar: calendar, locale: locale
             ),
-            HistoryTooltip(title: "Tue 14:00–14:30", headline: "+1 %", rows: [
+            HistoryTooltip(title: "Tue 14:00–14:30", headline: "+1%", rows: [
                 HistoryTooltipRow(label: "Movie app", value: "0.7", token: .seriesAllModels),
                 HistoryTooltipRow(label: "omelette / fleet", value: "0.3", token: .seriesPerModel),
             ])
@@ -147,9 +147,9 @@ final class LimitsTimelineTests: XCTestCase {
         XCTAssertEqual(LimitsCopy.timelineTitle, "Timeline")
         XCTAssertEqual(LimitsCopy.timelineCaption, "30-minute steps")
         XCTAssertEqual(LimitsCopy.otherProjects, "Other")
-        XCTAssertEqual(LimitsCopy.timelineAxisLabel(3), "3 %")
-        XCTAssertEqual(LimitsCopy.binRise(2), "+2 %")
-        XCTAssertEqual(LimitsCopy.binRise(1.4), "+1.4 %")
+        XCTAssertEqual(LimitsCopy.timelineAxisLabel(3), "3%")
+        XCTAssertEqual(LimitsCopy.binRise(2), "+2%")
+        XCTAssertEqual(LimitsCopy.binRise(1.4), "+1.4%")
         XCTAssertEqual(LimitsCopy.binPoints(0.7), "0.7")
     }
 

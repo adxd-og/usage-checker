@@ -45,7 +45,7 @@ extension LimitsLayout {
     static let topCardVerticalPadding: CGFloat = 22
     static let topCardHorizontalPadding: CGFloat = 26
     static let topCardSpacing: CGFloat = 12
-    /// "1 % ≈ $62": 40 px rounded, 700, `letter-spacing: -1px`; its tokens 13 px beside it
+    /// "1% ≈ $62": 40 px rounded, 700, `letter-spacing: -1px`; its tokens 13 px beside it
     /// (`gap: 12px`); the caption 12 px under them (`gap: 2px`).
     static let figureSize: CGFloat = 40
     static let figureTracking: CGFloat = -1
@@ -126,7 +126,7 @@ extension LimitsLayout {
 // MARK: - The change line
 
 extension LimitsLayout {
-    /// "A percent buys about 31 % less …": 12.5 px 600 under the caption, its warning icon
+    /// "A percent buys about 31% less …": 12.5 px 600 under the caption, its warning icon
     /// 6 pt before it.
     static let changeLineSize: CGFloat = 12.5
     static let changeIconSpacing: CGFloat = 6

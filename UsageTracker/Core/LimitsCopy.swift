@@ -13,28 +13,27 @@ enum LimitsCopy {}
 // MARK: - Figures
 
 extension LimitsCopy {
-    /// Shares under this many points read "< 0.1 %" (§ The tab, item 3).
+    /// Shares under this many points read "< 0.1%" (§ The tab, item 3).
     static let shareFloor: Double = 0.1
 
-    /// "≈ 4.2 %": a chat's, a project's or Outside's points, to one decimal. Under a
-    /// tenth of a point it reads "< 0.1 %", a chat whose half hours moved nothing
+    /// "≈ 4.2%": a chat's, a project's or Outside's points, to one decimal. Under a
+    /// tenth of a point it reads "< 0.1%", a chat whose half hours moved nothing
     /// included: with whole-number percents its quota shows in a later step. Past the highest
-    /// percent written out it reads "≈ 9999 %+", and points past any number read "–": a share
+    /// percent written out it reads "≈ 9999%+", and points past any number read "–": a share
     /// of a spend limit is worked out from a figure the server chose.
     static func share(_ points: Double) -> String {
-        guard points + LimitShareRules.pointSlack >= shareFloor else { return "< 0.1 %" }
+        guard points + LimitShareRules.pointSlack >= shareFloor else { return "< " + PercentDisplay.tenths(shareFloor) }
         guard points <= PercentDisplay.highestWholePercent else {
             return points.isFinite ? wholeShare(points) : PercentDisplay.wholePercent(points)
         }
         // Halves round away from zero, as status.json writes a share (§ Published data).
-        let tenths = (points * 10).rounded() / 10
-        return String(format: "≈ %.1f %%", tenths)
+        return "≈ " + PercentDisplay.tenths(points)
     }
 
-    /// "≈ 2 %": Outside this Mac on a Claude subscription. It takes whole half hours of
+    /// "≈ 2%": Outside this Mac on a Claude subscription. It takes whole half hours of
     /// whole-number percents, so it is whole points (§ The tab, item 2).
     static func wholeShare(_ points: Double) -> String {
-        "≈ " + PercentDisplay.wholePercent(points, sign: " %")
+        "≈ " + PercentDisplay.wholePercent(points)
     }
 
     /// "$1,358", "$62", "$6.20": whole dollars from $10, as the mockup prints them; cents
@@ -133,7 +132,7 @@ struct LimitsTopCardText: Equatable, Sendable {
     let title: String
     /// On the title's baseline: when the period began.
     let trailing: String
-    /// The figure ("1 % ≈ $62", "$412 of $500 budget"), or a sentence in its place.
+    /// The figure ("1% ≈ $62", "$412 of $500 budget"), or a sentence in its place.
     let value: String
     /// True for a figure, drawn large; false for "Not enough use yet".
     let valueIsFigure: Bool
@@ -175,9 +174,9 @@ extension LimitsCopy {
         return budgetLink(serviceID: serviceID, budget: nil)
     }
 
-    /// "1 % ≈ $62"
+    /// "1% ≈ $62"
     static func priceValue(_ price: PercentPrice) -> String {
-        "1 % ≈ \(dollars(price.dollars))"
+        "\(PercentDisplay.wholePercent(1)) ≈ \(dollars(price.dollars))"
     }
 
     /// "≈ 130 M tokens"
@@ -297,7 +296,7 @@ extension LimitsCopy {
     /// On the title's baseline: how full the window, budget or limit is, in whole points;
     /// without a budget, what the shares are of.
     static func rankedTrailing(mode: LimitMode, percent: Double) -> String {
-        let whole = PercentDisplay.wholePercent(percent, sign: " %")
+        let whole = PercentDisplay.wholePercent(percent)
         switch mode {
         case .subscription:
             return "\(whole) so far"
@@ -479,13 +478,13 @@ extension LimitsCopy {
         }
     }
 
-    /// Beside the title: how full a past window got, "64 % used", where the window open
+    /// Beside the title: how full a past window got, "64% used", where the window open
     /// now says "so far"; every other period keeps `rankedTrailing(mode:percent:)`.
     static func rankedTrailing(mode: LimitMode, percent: Double, period: LimitsPeriod) -> String {
         guard case .past = period, mode == .subscription else {
             return rankedTrailing(mode: mode, percent: percent)
         }
-        return "\(PercentDisplay.wholePercent(percent, sign: " %")) used"
+        return "\(PercentDisplay.wholePercent(percent)) used"
     }
 
     /// In place of the rows when the period had no chat on this Mac.
@@ -508,13 +507,13 @@ extension LimitsCopy {
 // MARK: - The change line
 
 extension LimitsCopy {
-    /// "A percent buys about 31 % less than your last 3 weeks. Costliest model this week:
+    /// "A percent buys about 31% less than your last 3 weeks. Costliest model this week:
     /// Fable 5.1 (was Opus 5.5)." (`Dashboard-Limits.dc.html`). The second sentence comes
     /// when the costliest model changed: API prices only stand in for how a limit is
     /// charged, and a model change moves them.
     static func changeLine(_ signal: LimitChangeSignal) -> String {
         let usual = signal.usualWeeks == 1 ? "the week before" : "your last \(signal.usualWeeks) weeks"
-        var line = "A percent buys about \(signal.percentLess) % less than \(usual)."
+        var line = "A percent buys about \(PercentDisplay.wholePercent(Double(signal.percentLess))) less than \(usual)."
         if let model = signal.modelChange {
             line += " Costliest model this week: \(model.now) (was \(model.usual))."
         }
@@ -531,16 +530,15 @@ extension LimitsCopy {
     /// The projects past the five largest, in the legend and the tooltip.
     static let otherProjects = "Other"
 
-    /// "3 %" on the y axis.
+    /// "3%" on the y axis.
     static func timelineAxisLabel(_ points: Double) -> String {
-        PercentDisplay.wholePercent(points, sign: " %")
+        PercentDisplay.wholePercent(points)
     }
 
-    /// "+1 %", "+1.4 %": how far the percent rose in a half hour, to one decimal, a whole
+    /// "+1%", "+1.4%": how far the percent rose in a half hour, to one decimal, a whole
     /// point without one.
     static func binRise(_ points: Double) -> String {
-        let text = String(format: "%.1f", points)
-        return "+" + (text.hasSuffix(".0") ? String(text.dropLast(2)) : text) + " %"
+        "+" + PercentDisplay.tenths(points, dropsZero: true)
     }
 
     /// "0.7": one series' points in a half hour.

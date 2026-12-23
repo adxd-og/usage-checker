@@ -91,6 +91,23 @@ final class PercentDisplayTests: XCTestCase {
         }
     }
 
+    /// Spec 2026-12-23 UX pass § U5, S32: no space before the sign, here as everywhere.
+    func testAPercentToOneDecimalHasNoSpaceBeforeItsSign() {
+        XCTAssertEqual(PercentDisplay.tenths(4.2), "4.2%")
+        XCTAssertEqual(PercentDisplay.tenths(5), "5.0%")
+        XCTAssertEqual(PercentDisplay.tenths(1, dropsZero: true), "1%")
+        XCTAssertEqual(PercentDisplay.tenths(1.4, dropsZero: true), "1.4%")
+        XCTAssertEqual(PercentDisplay.tenths(.nan), "–")
+        XCTAssertEqual(PercentDisplay.tenths(.infinity), "–")
+    }
+
+    /// One rounding for every figure: a half goes away from zero.
+    func testAHalfGoesAwayFromZeroInAPercent() {
+        XCTAssertEqual(PercentDisplay.wholePercent(72.5), "73%")
+        XCTAssertEqual(PercentDisplay.tenths(0.25), "0.3%")
+        XCTAssertEqual(PercentDisplay.tenths(12.25), "12.3%")
+    }
+
     func testThePhraseCountingUpPrintsTheSameTextAndCountingDownStaysClamped() {
         XCTAssertEqual(PercentDisplay.percentPhrase(104, mode: .used), "104%")
         XCTAssertEqual(PercentDisplay.percentPhrase(1e308, mode: .used), "9999%+")

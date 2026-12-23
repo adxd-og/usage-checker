@@ -146,11 +146,11 @@ final class LimitsPeriodVerificationTests: XCTestCase {
         func signal(weeks: Int, model: LimitChangeSignal.ModelChange? = nil) -> LimitChangeSignal {
             LimitChangeSignal(price: 40, usualPrice: 60, percentLess: 33, usualWeeks: weeks, modelChange: model)
         }
-        XCTAssertEqual(LimitsCopy.changeLine(signal(weeks: 3)), "A percent buys about 33 % less than your last 3 weeks.")
-        XCTAssertEqual(LimitsCopy.changeLine(signal(weeks: 1)), "A percent buys about 33 % less than the week before.")
+        XCTAssertEqual(LimitsCopy.changeLine(signal(weeks: 3)), "A percent buys about 33% less than your last 3 weeks.")
+        XCTAssertEqual(LimitsCopy.changeLine(signal(weeks: 1)), "A percent buys about 33% less than the week before.")
         XCTAssertEqual(
             LimitsCopy.changeLine(signal(weeks: 2, model: .init(usual: "Opus 5.5", now: "Fable 5.1"))),
-            "A percent buys about 33 % less than your last 2 weeks. Costliest model this week: Fable 5.1 (was Opus 5.5)."
+            "A percent buys about 33% less than your last 2 weeks. Costliest model this week: Fable 5.1 (was Opus 5.5)."
         )
     }
 
