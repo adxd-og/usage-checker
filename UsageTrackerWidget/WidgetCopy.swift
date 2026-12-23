@@ -2,7 +2,7 @@ import Foundation
 
 /// The two times every line of a widget is measured between.
 struct WidgetMoment: Equatable, Sendable {
-    /// When the app wrote the numbers.
+    /// When the app last wrote the file (`WidgetSnapshot.ageFrom`).
     let updatedAt: Date
     /// The timeline entry's date, never `Date()`: WidgetKit renders the entries ahead of time,
     /// so a view that asks the clock prints one age on all of them.

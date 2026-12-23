@@ -28,7 +28,8 @@ enum WidgetBridge {
     static func publish(
         _ services: [ServiceSnapshot], at date: Date, mode: PercentDisplay.Mode, polled: Set<String>?
     ) {
-        let snapshot = snapshot(from: services, at: date, mode: mode, polled: polled)
+        // `date` is the numbers' (`UsageSnapshot.fetchedAt`); the file's own age starts here.
+        let snapshot = snapshot(from: services, at: date, mode: mode, polled: polled, writtenAt: Date())
         let publication = publication(of: snapshot)
         guard shouldPublish(publication, lastPublished: lastPublished) else { return }
         let wrote = SharedWidgetStore.write(snapshot)
@@ -56,11 +57,12 @@ enum WidgetBridge {
     /// The file `publish` writes for one poll: how many providers are on and which, sorted,
     /// both from the one set the poll ran with.
     nonisolated static func snapshot(
-        from services: [ServiceSnapshot], at date: Date, mode: PercentDisplay.Mode, polled: Set<String>?
+        from services: [ServiceSnapshot], at date: Date, mode: PercentDisplay.Mode, polled: Set<String>?,
+        writtenAt: Date? = nil
     ) -> WidgetSnapshot {
         snapshot(
             from: services, at: date, mode: mode,
-            enabledProviders: polled?.count, enabledProviderIDs: polled.map { $0.sorted() }
+            enabledProviders: polled?.count, enabledProviderIDs: polled.map { $0.sorted() }, writtenAt: writtenAt
         )
     }
 
@@ -77,14 +79,15 @@ enum WidgetBridge {
     /// which only the real app can reach, so everything it decides is decided here.
     nonisolated static func snapshot(
         from services: [ServiceSnapshot], at date: Date, mode: PercentDisplay.Mode,
-        enabledProviders: Int? = nil, enabledProviderIDs: [String]? = nil
+        enabledProviders: Int? = nil, enabledProviderIDs: [String]? = nil, writtenAt: Date? = nil
     ) -> WidgetSnapshot {
         WidgetSnapshot(
             services: widgetServices(from: services),
             updatedAt: date,
             showsRemaining: mode == .remaining,
             enabledProviders: enabledProviders,
-            enabledProviderIDs: enabledProviderIDs
+            enabledProviderIDs: enabledProviderIDs,
+            writtenAt: writtenAt
         )
     }
 

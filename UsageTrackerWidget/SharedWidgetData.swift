@@ -122,11 +122,19 @@ struct WidgetSnapshot: Codable, Equatable, Sendable {
     /// build wrote and before the first poll; decoded through the extension below for the
     /// reason `showsRemaining` is.
     var enabledProviderIDs: [String]? = nil
+    /// When the app wrote the file. Not `updatedAt`, which is the poll's date while any provider
+    /// answers and the newest kept reading when none does (`AppState.mergingPoll`). nil in a file
+    /// 4.4.0 or older wrote; decoded through the extension below for the reason `showsRemaining`
+    /// is, and an older extension ignores the key.
+    var writtenAt: Date? = nil
 
     /// Spelled out because the decoder below needs them.
     enum CodingKeys: String, CodingKey {
-        case services, updatedAt, showsRemaining, enabledProviders, enabledProviderIDs
+        case services, updatedAt, showsRemaining, enabledProviders, enabledProviderIDs, writtenAt
     }
+
+    /// What the file's age counts from: the write, or its numbers' date where it does not say.
+    var ageFrom: Date { writtenAt ?? updatedAt }
 
     /// What every ring and number in the extension reads.
     var mode: PercentDisplay.Mode { showsRemaining ? .remaining : .used }
@@ -180,6 +188,7 @@ extension WidgetSnapshot {
         self.showsRemaining = try c.decodeIfPresent(Bool.self, forKey: .showsRemaining) ?? false
         self.enabledProviders = try c.decodeIfPresent(Int.self, forKey: .enabledProviders)
         self.enabledProviderIDs = try c.decodeIfPresent([String].self, forKey: .enabledProviderIDs)
+        self.writtenAt = try c.decodeIfPresent(Date.self, forKey: .writtenAt)
     }
 }
 

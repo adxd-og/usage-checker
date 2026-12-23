@@ -128,6 +128,39 @@ final class WidgetRetainedKeysTests: XCTestCase {
         XCTAssertEqual(old.services.first?.buckets.map(\.id), ["five_hour", "seven_day_opus"])
         XCTAssertEqual(old.services.first?.buckets.map(\.percent), [23.5, 70])
     }
+
+    // MARK: - When the file was written
+
+    /// Every provider failing: the numbers' date is the newest kept reading, a day back, in a
+    /// file written now.
+    private var allFailing: WidgetSnapshot {
+        WidgetBridge.snapshot(
+            from: [antigravity(.notRunning)], at: at.addingTimeInterval(-86_400), mode: .used,
+            polled: ["antigravity"], writtenAt: at
+        )
+    }
+
+    func testAFilesAgeCountsFromWhenItWasWritten() throws {
+        let back = try decoder.decode(WidgetSnapshot.self, from: encoder.encode(allFailing))
+        XCTAssertEqual(back, allFailing)
+        XCTAssertEqual(back.writtenAt, at)
+        XCTAssertEqual(back.ageFrom, at)
+    }
+
+    func testAFileThatDoesNotSayIsAsOldAsItsNumbers() throws {
+        let written = try encoder.encode(WidgetBridge.snapshot(from: [antigravity(.ok)], at: at, mode: .used))
+        XCTAssertFalse(String(decoding: written, as: UTF8.self).contains("writtenAt"))
+        let back = try decoder.decode(WidgetSnapshot.self, from: written)
+        XCTAssertNil(back.writtenAt)
+        XCTAssertEqual(back.ageFrom, at)
+    }
+
+    func testTheReader440ShipsStillReadsTheNumbersDate() throws {
+        let old = try decoder.decode(Reader440.self, from: encoder.encode(allFailing))
+        XCTAssertEqual(old.updatedAt, at.addingTimeInterval(-86_400))
+        XCTAssertEqual(old.services.map(\.id), ["antigravity"])
+        XCTAssertEqual(old.enabledProviders, 1)
+    }
 }
 
 /// The reader 4.4.0 ships (`git show v4.4.0:UsageTrackerWidget/SharedWidgetData.swift`): its

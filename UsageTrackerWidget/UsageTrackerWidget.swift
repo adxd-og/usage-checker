@@ -96,7 +96,7 @@ struct ProviderTimelineProvider: AppIntentTimelineProvider {
             content: WidgetEntryRules.providerContent(
                 snap, providerID: provider.rawValue, providerName: provider.fallbackName
             ),
-            updatedAt: snap?.updatedAt ?? date,
+            updatedAt: snap?.ageFrom ?? date,
             mode: snap?.mode ?? .used
         )
     }
@@ -340,7 +340,7 @@ struct AllProvidersWidgetView: View {
     private func rows(_ snapshot: WidgetSnapshot) -> some View {
         let shown = WidgetEntryRules.allProvidersShown(snapshot)
         let windows = WidgetEntryRules.windowRowsPerProvider(shown: shown.count)
-        let moment = WidgetMoment(updatedAt: snapshot.updatedAt, now: now)
+        let moment = WidgetMoment(updatedAt: snapshot.ageFrom, now: now)
         return VStack(alignment: .leading, spacing: 10) {
             ForEach(shown) { service in
                 VStack(alignment: .leading, spacing: 6) {
