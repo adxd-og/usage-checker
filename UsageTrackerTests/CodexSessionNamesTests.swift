@@ -298,6 +298,32 @@ final class CodexSessionNamesTests: XCTestCase {
         XCTAssertNil(name)
     }
 
+    /// "é" is one scalar, or an "e" and a combining accent: the same letter to a reader. A name
+    /// written one way is the opening of a prompt written the other, cut inside the letter or not.
+    func testALetterWrittenTwoWaysIsStillThePrompt() async throws {
+        for (thread, prompt) in [
+            ("fix the caf\\u00e9…", "fix the cafe\\u0301 menu today"),
+            ("fix the cafe\\u0301…", "fix the caf\\u00e9 menu today"),
+            ("fix the cafe…", "fix the caf\\u00e9 menu today"),
+        ] {
+            let name = try await rowName(thread: thread, prompt: prompt)
+            XCTAssertNil(name, thread)
+        }
+    }
+
+    /// The same words in another case, or with a joiner after the last of them, are the same words.
+    func testAPromptsOpeningInAnotherCaseOrWithAJoinerAfterItIsStillThePrompt() async throws {
+        for thread in ["Read the ledger…", "READ THE LEDGER", "read the ledger\\u200c…", "read the ledger\\u200c"] {
+            let name = try await rowName(thread: thread, prompt: "read the ledger and say what is left")
+            XCTAssertNil(name, thread)
+        }
+    }
+
+    func testANameInAnotherCaseThatIsNotThePromptIsShown() async throws {
+        let name = try await rowName(thread: "Ledger audit", prompt: "read the ledger and say what is left")
+        XCTAssertEqual(name, "Ledger audit")
+    }
+
     /// At 81 characters `SessionTitle.clean` cuts inside Codex's own three dots.
     func testAMarkedCutOfAnyLengthIsStillThePrompt() async throws {
         let prompt = String(repeating: "ledger", count: 20)

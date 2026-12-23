@@ -878,15 +878,31 @@ actor CodexUsageAggregator: CostLogAggregating {
 
     /// Codex names a thread by its first words until it has a better name: that is the user's text,
     /// whole or cut and marked. `name` is a cleaned one, and `prompt`, as typed or its
-    /// `promptOpening`, is cleaned the same way here. Compared by scalars, since a cut can fall inside
-    /// a character: between a letter and its accent, or between an emoji and its joiner.
+    /// `promptOpening`, is cleaned the same way here. Both are compared as they are read (`readForm`),
+    /// scalar by scalar, since a cut can fall inside a character: between a letter and its accent, or
+    /// between an emoji and its joiner.
     nonisolated static func opensThePrompt(_ name: String, prompt: String) -> Bool {
         // The mark is every full stop and ellipsis at the end: `SessionTitle.clean` can cut a long name
         // again, inside Codex's own three dots.
-        let opening = name.unicodeScalars.reversed().drop(while: { $0 == "." || $0 == "…" }).reversed()
+        let opening = readForm(name).reversed().drop(while: { $0 == "." || $0 == "…" }).reversed()
         // The space after the last word: a cut in the blank lines a prompt ends with leaves one
         // before the mark.
-        return (SessionTitle.words(prompt) + " ").unicodeScalars.starts(with: opening)
+        return readForm(SessionTitle.words(prompt) + " ").starts(with: opening)
+    }
+
+    /// A text as the comparison reads it: in lower case, its letters decomposed, so that an "é" of
+    /// one scalar equals an "e" with its accent, and without what draws nothing, a joiner after the
+    /// last word included; the spaces that leaves side by side are one. It refuses more names than a
+    /// comparison of the scalars as written, which is the side to err on: a name refused costs a row
+    /// its name, and a prompt shown as one is what must not happen.
+    nonisolated static func readForm(_ text: String) -> [Unicode.Scalar] {
+        var read: [Unicode.Scalar] = []
+        for scalar in text.lowercased().decomposedStringWithCanonicalMapping.unicodeScalars
+        where !AgentToolSummary.drawsNothing(scalar) {
+            if scalar == " ", read.last ?? " " == " " { continue }
+            read.append(scalar)
+        }
+        return read
     }
 
     private func ingest(_ turns: [Turn]) {
