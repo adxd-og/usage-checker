@@ -181,6 +181,20 @@ final class TokenBreakdownTests: XCTestCase {
         XCTAssertEqual(TokenFormat.formatTokens(999_950_000), "1.0B")
     }
 
+    /// Spec 2026-12-23 UX pass § U5: one rounding for every figure, a half away from zero, so the
+    /// count beside an estimate reads as the estimate does.
+    func testATokenCountRoundsAHalfAwayFromZero() {
+        let cases: [(count: Int, text: String)] = [
+            (1_249, "1.2k"), (1_250, "1.3k"), (1_251, "1.3k"), (1_350, "1.4k"), (1_450, "1.5k"),
+            (1_249_999, "1.2M"), (1_250_000, "1.3M"), (1_250_001, "1.3M"), (1_350_000, "1.4M"),
+            (1_249_999_999, "1.2B"), (1_250_000_000, "1.3B"), (1_250_000_001, "1.3B"), (1_350_000_000, "1.4B"),
+        ]
+        for one in cases {
+            XCTAssertEqual(TokenFormat.formatTokens(one.count), one.text, "\(one.count)")
+            XCTAssertEqual(TokenFormat.estimate(Double(one.count)), one.text, "an estimate of \(one.count)")
+        }
+    }
+
     /// What stands after Limits' "≈": whole from ten of a unit, a tenth below.
     func testAnEstimateIsNoMorePreciseThanItIs() {
         XCTAssertEqual(TokenFormat.estimate(130_000_000.4), "130M")
@@ -197,6 +211,15 @@ final class TokenBreakdownTests: XCTestCase {
         XCTAssertEqual(TokenFormat.tick(200_000), "200k")
         XCTAssertEqual(TokenFormat.tick(2_500_000_000), "2.5B")
         XCTAssertEqual(TokenFormat.tick(0), "0")
+    }
+
+    func testARoundFigureRoundsAHalfAwayFromZero() {
+        XCTAssertEqual(TokenFormat.tick(1_250), "1.3k")
+        XCTAssertEqual(TokenFormat.tick(1_249), "1.2k")
+        XCTAssertEqual(TokenFormat.tick(1_950), "2k", "a half that fills the unit drops its empty tenth")
+        XCTAssertEqual(TokenFormat.tick(2_250_000), "2.3M")
+        XCTAssertEqual(TokenFormat.tick(2_250_000_000), "2.3B")
+        XCTAssertEqual(TokenFormat.tick(0.25), "0.3")
     }
 
     func testABreakdownSurvivesACodableRoundTrip() {

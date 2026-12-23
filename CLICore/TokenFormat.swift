@@ -18,7 +18,7 @@ enum TokenFormat {
 
     static func formatTokens(_ n: Int) -> String {
         guard let unit = units.first(where: { Double(n) >= $0.from }) else { return "\(n)" }
-        return String(format: "%.1f", Double(n) / unit.scale) + unit.letter
+        return tenths(Double(n), of: unit.scale) + unit.letter
     }
 
     /// An estimate, for a figure behind an "≈": "130M", "9.5M", "84k". Whole from ten of a unit, one
@@ -35,8 +35,14 @@ enum TokenFormat {
     /// A round figure, a chart's tick or a threshold: "2.5B", "500M", "200k", without ".0".
     static func tick(_ value: Double) -> String {
         let unit = units.first { value >= $0.from }
-        let figure = String(format: "%.1f", value / (unit?.scale ?? 1))
+        let figure = tenths(value, of: unit?.scale ?? 1)
         let short = figure.hasSuffix(".0") ? String(figure.dropLast(2)) : figure
         return short + (unit?.letter ?? "")
+    }
+
+    /// `count` in units of `scale` to one decimal, a half away from zero as every figure is: `%.1f`
+    /// alone writes 1.25 as "1.2".
+    private static func tenths(_ count: Double, of scale: Double) -> String {
+        String(format: "%.1f", (count / scale * 10).rounded() / 10)
     }
 }
