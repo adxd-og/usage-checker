@@ -242,6 +242,14 @@ struct ServiceSnapshot: Equatable, Sendable, Identifiable {
         isLastKnown(bucket, now: now) ? bucket.asOf ?? fetchedAt : nil
     }
 
+    /// When the provider's one number (`headlinePercent`) was true; nil while it is live. The window
+    /// behind that number decides (`WindowRanking.heroBucket`, the same choice), and the provider where
+    /// it has no window.
+    func headlineLastKnownAt(now: Date = Date()) -> Date? {
+        guard let window = WindowRanking.heroBucket(for: self) else { return retainedAt }
+        return lastKnownAt(window, now: now)
+    }
+
     /// When the retained numbers were last true. nil for a live service — it has
     /// nothing to stamp.
     var retainedAt: Date? { isRetained ? fetchedAt : nil }

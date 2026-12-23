@@ -172,7 +172,8 @@ final class StatusBarController: NSObject {
     /// eyeballed on a hover.
     ///
     /// Every provider with data gets a block; a retained one is headed by the line
-    /// that says why its numbers aren't moving, a healthy one by its name and plan. While keep
+    /// that says why its numbers aren't moving, a healthy one by its name and plan. Under it a
+    /// last-known window dates itself where its block also holds a current one. While keep
     /// awake is on, its line comes first (keep-awake spec 2026-10-26, § UI). With every
     /// provider off (`pollsNothing`) the usage part is `NothingOnCopy.tooltip` instead of
     /// "loading…" for good (spec 2026-10-25 § Package 1).
@@ -202,6 +203,20 @@ final class StatusBarController: NSObject {
         return ProviderGridRules.weekRow(for: service, week: week)?.dollars
     }
 
+    /// What one window's line prints after its name: its figure; where the block's windows are not
+    /// all as old as the heading says, a last-known one adds since when ("last known 40% (as of 13:05)").
+    nonisolated private static func windowReading(
+        _ figure: String, of bucket: UsageBucket, in service: ServiceSnapshot,
+        now: Date, calendar: Calendar, locale: Locale
+    ) -> String {
+        let heading = service.headlineLastKnownAt(now: now)
+        let headingSpeaksForAll = service.buckets.allSatisfy { service.lastKnownAt($0, now: now) == heading }
+        guard !headingSpeaksForAll,
+              let stamp = RetainedCopy.lastKnownStamp(for: bucket, of: service, now: now, calendar: calendar, locale: locale)
+        else { return figure }
+        return "last known \(figure) (as of \(stamp))"
+    }
+
     /// The tooltip's usage part: one block per provider with data, then when it was updated.
     nonisolated private static func usageTooltip(
         snapshot: UsageSnapshot,
@@ -215,6 +230,9 @@ final class StatusBarController: NSObject {
         guard !services.isEmpty else { return "Brioche — loading…" }
         var lines: [String] = []
         for service in services {
+            func reading(_ figure: String, of bucket: UsageBucket) -> String {
+                windowReading(figure, of: bucket, in: service, now: now, calendar: calendar, locale: locale)
+            }
             if !lines.isEmpty { lines.append("") }
             lines.append(service.isRetained
                          ? MenuBarLabel.text(for: service, mode: mode, now: now,
@@ -230,10 +248,10 @@ final class StatusBarController: NSObject {
                     let dollars = CreditCopy.value(
                         usedDollars: credit.usedDollars, limitDollars: credit.limitDollars
                     )
-                    lines.append("  \(b.label): \(dollars)")
+                    lines.append("  \(b.label): \(reading(dollars, of: b))")
                     continue
                 }
-                lines.append("  \(b.label): \(PercentDisplay.percentPhrase(b.clampedPercent, mode: mode))")
+                lines.append("  \(b.label): \(reading(PercentDisplay.percentPhrase(b.clampedPercent, mode: mode), of: b))")
             }
             if let cost = weekDollars(for: service, week: week) {
                 lines.append("  Last 7 days: \(CostCopy.worded(MoneyCopy.cents(cost), of: service))")
@@ -263,7 +281,7 @@ private struct MenuBarHostView: View {
     var body: some View {
         HStack(spacing: 2) {
             KeepAwakeMarkerSlot()
-            MenuBarLabel(snapshot: state.snapshot)
+            MenuBarLabel(snapshot: state.snapshot, now: Date())
         }
     }
 }
