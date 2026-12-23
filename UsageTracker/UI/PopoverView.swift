@@ -36,6 +36,8 @@ struct PopoverView: View {
     /// Which agents run and which wait. Not the sessions: those are `IslandAgentsCard`'s, so a hook
     /// event redraws the card and not the island.
     @ObservedObject private var roster = AgentSessionStore.shared.roster
+    /// Whether this Mac shows the keep-awake card (`isShown`).
+    @ObservedObject private var keepAwake = KeepAwakeModel.shared
 
     /// Whether each source's hooks are installed decides one line of copy, so it
     /// is read once per open off the main thread instead of on every layout pass.
@@ -533,6 +535,9 @@ struct PopoverView: View {
         .onChange(of: showsCostInLowerRow, initial: true) { _, shown in
             if !shown { layout.record(costTile: nil) }
         }
+        .onChange(of: keepAwake.isShown, initial: true) { _, shown in
+            if !shown { layout.record(keepAwake: nil) }
+        }
     }
 
     /// The right column on screen, inside one scroll view that is always there (plan ruling
@@ -814,7 +819,10 @@ struct PopoverView: View {
     /// agents card the cost tile over keep awake spans the row (`ProviderGridRules.lowerRow`).
     private func lowerRow(_ columns: ProviderGridRules.Columns) -> some View {
         let agentsCard = lowerRowAgents
-        let row = ProviderGridRules.lowerRow(columns: columns, hasAgentsCard: agentsCard != nil)
+        let hasOtherCard = showsCostInLowerRow || keepAwake.isShown
+        let row = ProviderGridRules.lowerRow(
+            columns: columns, hasAgentsCard: agentsCard != nil, hasOtherCard: hasOtherCard
+        )
         let moment = navigation.frame
         let showing = IslandDrillLook.lowerRowPage(moment)
         return HStack(alignment: .top, spacing: ProviderGridRules.gap) {
@@ -839,27 +847,34 @@ struct PopoverView: View {
                 .popoverSurface(.group)
                 .id(Self.agentsCardID)
             }
-            VStack(spacing: ProviderGridRules.gap) {
-                if showsCostInLowerRow {
-                    OMCostTile(services: displayedServices, today: state.todayCosts, week: state.weekCosts)
-                        .onGeometryChange(for: CGFloat.self) { proxy in
-                            proxy.size.height
-                        } action: { height in
-                            layout.record(costTile: height)
+            // Absent on a Mac with no lid, no battery, no mode on and no failure to show (spec
+            // 2026-12-23 UX pass § U3, O22). On every other Mac the condition never moves, so the
+            // card keeps its identity and its typed fields.
+            if hasOtherCard {
+                VStack(spacing: ProviderGridRules.gap) {
+                    if showsCostInLowerRow {
+                        OMCostTile(services: displayedServices, today: state.todayCosts, week: state.weekCosts)
+                            .onGeometryChange(for: CGFloat.self) { proxy in
+                                proxy.size.height
+                            } action: { height in
+                                layout.record(costTile: height)
+                            }
+                    }
+                    // Keep awake with the lid closed (spec 2026-10-26, § UI): at this place on
+                    // every view, so its typed fields survive a tab switch. Only its width moves
+                    // when the agents card comes or goes; the card is the row's optional first
+                    // child, never an if/else around this one.
+                    if keepAwake.isShown {
+                        KeepAwakeSection(interiorWidth: row.keepAwakeInterior) { height in
+                            layout.record(keepAwake: height)
                         }
+                        .frame(maxHeight: .infinity)
+                        // A constant id: a pet click can scroll to it, and its identity never changes.
+                        .id(Self.keepAwakeCardID)
+                    }
                 }
-                // Keep awake with the lid closed (spec 2026-10-26, § UI): at this place on
-                // every view, so its typed fields survive a tab switch. Only its width moves
-                // when the agents card comes or goes; the card is the row's optional first
-                // child, never an if/else around this one.
-                KeepAwakeSection(interiorWidth: row.keepAwakeInterior) { height in
-                    layout.record(keepAwake: height)
-                }
-                .frame(maxHeight: .infinity)
-                // A constant id: a pet click can scroll to it, and its identity never changes.
-                .id(Self.keepAwakeCardID)
+                .frame(width: row.otherWidth)
             }
-            .frame(width: row.otherWidth)
         }
         .fixedSize(horizontal: false, vertical: true)
         // Its own height under the page it shows, kept for a move's height between two pages. The

@@ -44,6 +44,7 @@ enum GeneralSettingsCopy {
 /// as the mockup does. 2.x's popover shortcut is gone (owner's decision, 2026-09-26).
 struct GeneralSettingsView: View {
     @ObservedObject private var settings = SettingsStore.shared
+    @ObservedObject private var keepAwakeModel = KeepAwakeModel.shared
     /// "Last check" and the check button follow Sparkle through `Updater`'s published copies.
     @ObservedObject private var updater = Updater.shared
     /// OS state (`SMAppService`), not a preference: read back after every toggle, when the page
@@ -65,7 +66,7 @@ struct GeneralSettingsView: View {
             island
             percentages
             refresh
-            keepAwake
+            if keepAwakeModel.isShown { keepAwake }
             updates
         }
     }
