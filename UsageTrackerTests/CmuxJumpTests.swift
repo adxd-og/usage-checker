@@ -10,8 +10,8 @@ final class CmuxJumpTests: XCTestCase {
         XCTAssertEqual(
             CmuxRPC.requests(workspace: "ws-7", surface: "sf-3"),
             [
-                #"{"id":1,"method":"workspace.select","params":{"workspace":"ws-7"}}"#,
-                #"{"id":2,"method":"surface.focus","params":{"surface":"sf-3"}}"#,
+                #"{"id":1,"method":"workspace.select","params":{"workspace_id":"ws-7"}}"#,
+                #"{"id":2,"method":"surface.focus","params":{"surface_id":"sf-3"}}"#,
             ]
         )
     }
@@ -28,8 +28,8 @@ final class CmuxJumpTests: XCTestCase {
         // The ids come off a shell environment variable. A quote in one must close
         // nothing; a newline must not split the line in two.
         let lines = CmuxRPC.requests(workspace: "ws\"7", surface: "sf\n3")
-        XCTAssertEqual(lines[0], #"{"id":1,"method":"workspace.select","params":{"workspace":"ws\"7"}}"#)
-        XCTAssertEqual(lines[1], #"{"id":2,"method":"surface.focus","params":{"surface":"sf\n3"}}"#)
+        XCTAssertEqual(lines[0], #"{"id":1,"method":"workspace.select","params":{"workspace_id":"ws\"7"}}"#)
+        XCTAssertEqual(lines[1], #"{"id":2,"method":"surface.focus","params":{"surface_id":"sf\n3"}}"#)
         for line in lines {
             XCTAssertFalse(line.contains("\n"), "a literal newline would be two messages: \(line)")
             let object = try? JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any]
@@ -93,8 +93,8 @@ final class CmuxJumpTests: XCTestCase {
         let received = try XCTUnwrap(listener.wait(timeout: 2))
         XCTAssertEqual(
             received,
-            #"{"id":1,"method":"workspace.select","params":{"workspace":"ws-7"}}"# + "\n" +
-            #"{"id":2,"method":"surface.focus","params":{"surface":"sf-3"}}"# + "\n",
+            #"{"id":1,"method":"workspace.select","params":{"workspace_id":"ws-7"}}"# + "\n" +
+            #"{"id":2,"method":"surface.focus","params":{"surface_id":"sf-3"}}"# + "\n",
             "newline-delimited, in order, one write"
         )
     }

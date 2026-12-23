@@ -29,7 +29,7 @@ final class CmuxVerificationTests: XCTestCase {
         let lines = CmuxRPC.requests(workspace: "ws-🚀-7", surface: "sf-3")
         let object = try? JSONSerialization.jsonObject(with: Data(lines[0].utf8)) as? [String: Any]
         let params = object?["params"] as? [String: Any]
-        XCTAssertEqual(params?["workspace"] as? String, "ws-🚀-7")
+        XCTAssertEqual(params?["workspace_id"] as? String, "ws-🚀-7")
     }
 
     func testATabCharacterIsEscapedNotLiteral() {
@@ -46,7 +46,7 @@ final class CmuxVerificationTests: XCTestCase {
             let object = try? JSONSerialization.jsonObject(with: Data(line.utf8))
             XCTAssertNotNil(object, line)
         }
-        XCTAssertEqual(lines[0], #"{"id":1,"method":"workspace.select","params":{"workspace":""}}"#)
+        XCTAssertEqual(lines[0], #"{"id":1,"method":"workspace.select","params":{"workspace_id":""}}"#)
     }
 
     // MARK: - CmuxSocket: timing, not just the boolean
