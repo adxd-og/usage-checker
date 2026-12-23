@@ -183,16 +183,8 @@ final class AppState: ObservableObject {
     /// launch and disappears when the first poll lands. Internal, not private: the
     /// dashboard's heal reads it before the first poll has published `polledIDs`.
     var enabledServiceIDs: Set<String> {
-        let settings = SettingsStore.shared
         let adminKey = KeychainStore.loadAdminKey() ?? ""
-        return Self.polledServiceIDs(
-            claudeEnabled: settings.claudeProviderEnabled,
-            codexEnabled: settings.codexProviderEnabled,
-            antigravityEnabled: settings.antigravityProviderEnabled,
-            grokEnabled: settings.grokProviderEnabled,
-            mistralEnabled: settings.mistralProviderEnabled,
-            hasAdminKey: !adminKey.isEmpty
-        )
+        return Self.polledServiceIDs(SettingsStore.shared.providerSwitches, hasAdminKey: !adminKey.isEmpty)
     }
 
     /// The providers on as the switches stand this moment, for what must stop the instant one goes
@@ -201,15 +193,7 @@ final class AppState: ObservableObject {
     /// admin organisation stays as the poll found it, and it has no switch to flip. nil until the
     /// first poll, like `polledIDs`.
     var switchedOnIDs: Set<String>? {
-        let settings = SettingsStore.shared
-        return Self.switchedOnIDs(
-            polledIDs: polledIDs,
-            claudeEnabled: settings.claudeProviderEnabled,
-            codexEnabled: settings.codexProviderEnabled,
-            antigravityEnabled: settings.antigravityProviderEnabled,
-            grokEnabled: settings.grokProviderEnabled,
-            mistralEnabled: settings.mistralProviderEnabled
-        )
+        Self.switchedOnIDs(polledIDs: polledIDs, switches: SettingsStore.shared.providerSwitches)
     }
 
     /// `switchedOnIDs` as a rule.
@@ -245,8 +229,8 @@ final class AppState: ObservableObject {
         codexEnabled: Bool,
         antigravityEnabled: Bool,
         grokEnabled: Bool,
-        // Defaulted so the tests written before Mistral compile unchanged; the app's three
-        // callers above always pass it.
+        // Defaulted so the tests written before Mistral compile unchanged; the app comes
+        // through `polledServiceIDs(_:hasAdminKey:)`, which always passes it.
         mistralEnabled: Bool = false,
         hasAdminKey: Bool
     ) -> Set<String> {
@@ -258,6 +242,24 @@ final class AppState: ObservableObject {
         if mistralEnabled { ids.insert(MistralProvider.serviceID) }
         if hasAdminKey { ids.insert(adminServiceID) }
         return ids
+    }
+
+    /// `polledServiceIDs` from the switches as Settings reads them (`SettingsStore.providerSwitches`).
+    nonisolated static func polledServiceIDs(_ switches: ProviderSwitches, hasAdminKey: Bool) -> Set<String> {
+        polledServiceIDs(
+            claudeEnabled: switches.claude,
+            codexEnabled: switches.codex,
+            antigravityEnabled: switches.antigravity,
+            grokEnabled: switches.grok,
+            mistralEnabled: switches.mistral,
+            hasAdminKey: hasAdminKey
+        )
+    }
+
+    /// `switchedOnIDs` from the same value.
+    nonisolated static func switchedOnIDs(polledIDs: Set<String>?, switches: ProviderSwitches) -> Set<String>? {
+        guard let polledIDs else { return nil }
+        return polledServiceIDs(switches, hasAdminKey: polledIDs.contains(adminServiceID))
     }
 
     /// Stored readings as a snapshot: the numbers, no state message, and the quiet
