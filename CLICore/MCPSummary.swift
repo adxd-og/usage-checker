@@ -38,7 +38,7 @@ enum MCPSummary {
             if let figures = CreditCopy.terminalFigures(window, now: now, calendar: calendar, locale: locale) {
                 return "\(window.label.lowercased()) \(figures)"
             }
-            let percent = "\(window.label.lowercased()) \(Int(window.percent.rounded()))%"
+            let percent = "\(window.label.lowercased()) \(PercentDisplay.wholePercent(window.percent))"
                 + (sourceWords(window, now: now, calendar: calendar, locale: locale).map { " \($0)" } ?? "")
             guard let at = window.resetsAt,
                   let reset = ResetCopy.both(resetsAt: at, now: now, calendar: calendar, locale: locale)
@@ -93,7 +93,9 @@ enum MCPSummary {
         guard let worst = worstWindow(snapshot, now: now) else {
             return "No rate-limit window is reporting, so there is nothing to pace against."
         }
-        let percent = Int(worst.window.percent.rounded())
+        let percent = PercentDisplay.wholePercent(worst.window.percent)
+        // What the verdict compares: the same whole number, without a conversion that can trap.
+        let level = worst.window.percent.rounded()
         let reading = "\(worst.service.name)'s \(worst.window.label.lowercased()) window"
         if worst.service.retained {
             // A window Claude Code's status line fed is as old as its reading, not as the
@@ -101,16 +103,16 @@ enum MCPSummary {
             let seen = (worst.window.asOf ?? worst.service.retainedAt)
                 .flatMap { ResetCopy.absolute(resetsAt: $0, now: now, calendar: calendar, locale: locale) }
                 .map { " at \($0)" } ?? ""
-            return "Nothing is reporting live: \(reading) was \(percent)% used when last seen\(seen), "
+            return "Nothing is reporting live: \(reading) was \(percent) used when last seen\(seen), "
                 + "so there is no current number to pace against."
         }
-        var clause = "\(reading) is \(percent)% used"
+        var clause = "\(reading) is \(percent) used"
         if let at = worst.window.resetsAt,
            let reset = ResetCopy.both(resetsAt: at, now: now, calendar: calendar, locale: locale) {
             clause += " and \(reset)"
         }
-        if percent >= 90 { return clause + " — heavy work should wait for the reset or move to a cheaper model." }
-        if percent >= 75 { return clause + " — plan the next stretch of work around it." }
+        if level >= 90 { return clause + " — heavy work should wait for the reset or move to a cheaper model." }
+        if level >= 75 { return clause + " — plan the next stretch of work around it." }
         return clause + ", so there is room to work."
     }
 

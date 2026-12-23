@@ -76,4 +76,25 @@ final class PercentDisplayTests: XCTestCase {
         XCTAssertEqual(String(decoding: data, as: UTF8.self), "\"remaining\"")
         XCTAssertEqual(try JSONDecoder().decode(PercentDisplay.Mode.self, from: data), .remaining)
     }
+
+    // MARK: - A number no integer holds (spec 2026-12-23 § P3, A)
+
+    func testAWholePercentIsPrintedAsSentUpToAHighestAndNeverTraps() {
+        let cases: [(percent: Double, text: String)] = [
+            (42, "42%"), (41.6, "42%"), (104, "104%"), (9_999, "9999%"),
+            (9_999.6, "9999%+"), (10_000, "9999%+"), (1e19, "9999%+"), (1e308, "9999%+"),
+            (0, "0%"), (-0.4, "0%"), (-3, "0%"), (-1e308, "0%"),
+            (.infinity, "–"), (-.infinity, "–"), (.nan, "–"),
+        ]
+        for one in cases {
+            XCTAssertEqual(PercentDisplay.wholePercent(one.percent), one.text, "\(one.percent)")
+        }
+    }
+
+    func testThePhraseCountingUpPrintsTheSameTextAndCountingDownStaysClamped() {
+        XCTAssertEqual(PercentDisplay.percentPhrase(104, mode: .used), "104%")
+        XCTAssertEqual(PercentDisplay.percentPhrase(1e308, mode: .used), "9999%+")
+        XCTAssertEqual(PercentDisplay.percentPhrase(.infinity, mode: .used), "–")
+        XCTAssertEqual(PercentDisplay.percentPhrase(1e308, mode: .remaining), "0% left")
+    }
 }
