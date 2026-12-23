@@ -76,12 +76,14 @@ struct ProviderTimelineProvider: AppIntentTimelineProvider {
     /// The one place sample numbers belong: WidgetKit draws this redacted while the
     /// real entry loads.
     func placeholder(in context: Context) -> ProviderEntry {
-        entry(for: .claude, at: Date(), from: .placeholder)
+        entry(for: .claude, at: WidgetSnapshot.placeholder.updatedAt, from: .placeholder)
     }
 
     func snapshot(for configuration: SelectProviderIntent, in context: Context) async -> ProviderEntry {
-        let snap = WidgetEntryRules.snapshot(read: SharedWidgetStore.read(), isPreview: context.isPreview)
-        return entry(for: configuration.provider, at: Date(), from: snap)
+        let read = SharedWidgetStore.read()
+        let snap = WidgetEntryRules.snapshot(read: read, isPreview: context.isPreview)
+        let date = WidgetEntryRules.entryDate(read: read, isPreview: context.isPreview, now: Date())
+        return entry(for: configuration.provider, at: date, from: snap)
     }
 
     func timeline(for configuration: SelectProviderIntent, in context: Context) async -> Timeline<ProviderEntry> {
@@ -110,12 +112,14 @@ struct AllProvidersEntry: TimelineEntry {
 
 struct AllProvidersTimelineProvider: TimelineProvider {
     func placeholder(in context: Context) -> AllProvidersEntry {
-        AllProvidersEntry(date: Date(), snapshot: .placeholder)
+        AllProvidersEntry(date: WidgetSnapshot.placeholder.updatedAt, snapshot: .placeholder)
     }
 
     func getSnapshot(in context: Context, completion: @escaping (AllProvidersEntry) -> Void) {
-        let snap = WidgetEntryRules.snapshot(read: SharedWidgetStore.read(), isPreview: context.isPreview)
-        completion(AllProvidersEntry(date: Date(), snapshot: snap))
+        let read = SharedWidgetStore.read()
+        let snap = WidgetEntryRules.snapshot(read: read, isPreview: context.isPreview)
+        let date = WidgetEntryRules.entryDate(read: read, isPreview: context.isPreview, now: Date())
+        completion(AllProvidersEntry(date: date, snapshot: snap))
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<AllProvidersEntry>) -> Void) {

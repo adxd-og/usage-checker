@@ -254,6 +254,13 @@ enum WidgetEntryRules {
         read ?? (isPreview ? .placeholder : nil)
     }
 
+    /// The date of a single entry, for WidgetKit's snapshots. The sample's own when the sample
+    /// stands in: it is dated once per process, so against the clock it would turn old while
+    /// the gallery is open.
+    static func entryDate(read: WidgetSnapshot?, isPreview: Bool, now: Date) -> Date {
+        read == nil && isPreview ? WidgetSnapshot.placeholder.updatedAt : now
+    }
+
     /// One provider's widget: its numbers, or the line that says why there are none.
     enum ProviderContent: Equatable {
         case service(WidgetService)
@@ -347,9 +354,10 @@ enum WidgetEntryRules {
         return !moment.isRecent(readAt)
     }
 
-    /// Whether a row's figure and bar, or the small widget's ring, are dimmed.
+    /// Whether a row's figure and bar, or the small widget's ring, are dimmed: its number is last
+    /// known, or the whole file is old.
     static func isDimmed(_ service: WidgetService, bucket: WidgetBucket?, at moment: WidgetMoment) -> Bool {
-        isLastKnown(service, bucket: bucket, at: moment)
+        moment.isOld || isLastKnown(service, bucket: bucket, at: moment)
     }
 
     /// When a last-known row's number was true and why the provider stopped: the window's own
@@ -379,20 +387,30 @@ enum WidgetEntryRules {
     }
 
     /// The line under the small widget's ring, which has neither rows nor a header: a retained
-    /// provider's date and reason. nil while the ring shows live numbers.
+    /// provider's date and reason, or the file's own date once the file is old. nil while the
+    /// ring shows live numbers.
     static func smallNote(
         _ service: WidgetService, at moment: WidgetMoment,
         calendar: Calendar = .current, locale: Locale = .current
     ) -> WidgetNote? {
-        retainedNote(service, bucket: service.headlineBucket, at: moment, calendar: calendar, locale: locale)
+        if let retained = retainedNote(
+            service, bucket: service.headlineBucket, at: moment, calendar: calendar, locale: locale
+        ) { return retained }
+        guard moment.isOld else { return nil }
+        return WidgetCopy.lastKnown(at: moment.updatedAt, state: nil, now: moment.now, calendar: calendar, locale: locale)
     }
 
     /// The line that dates a widget's live numbers: at the medium's header, at the foot of the
     /// large ones. nil when nothing listed is live: the file is written at each poll, so "Updated
     /// just now" would stand beside numbers from yesterday, and their rows carry their own date.
-    static func updatedLine(_ services: [WidgetService], at moment: WidgetMoment) -> String? {
-        newestLiveReading(services, at: moment)
-            .map { WidgetCopy.updated(WidgetMoment(updatedAt: $0, now: moment.now)) }
+    /// In an old file it is "Last known 14:05": an age says less than the time of day.
+    static func updatedLine(
+        _ services: [WidgetService], at moment: WidgetMoment,
+        calendar: Calendar = .current, locale: Locale = .current
+    ) -> String? {
+        guard let readAt = newestLiveReading(services, at: moment) else { return nil }
+        guard moment.isOld else { return WidgetCopy.updated(WidgetMoment(updatedAt: readAt, now: moment.now)) }
+        return WidgetCopy.lastKnown(at: readAt, state: nil, now: moment.now, calendar: calendar, locale: locale).full
     }
 
     /// The date of the newest live number among them: the file's while a provider is live, else

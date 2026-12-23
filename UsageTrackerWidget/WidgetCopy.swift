@@ -17,6 +17,11 @@ struct WidgetMoment: Equatable, Sendable {
 
     /// Whether a date still passes for current at this entry. Half-open: exactly an hour is old.
     func isRecent(_ date: Date) -> Bool { now.timeIntervalSince(date) < Self.oldAfter }
+
+    /// Brioche has not written the file for that long: it quit, or the Mac slept or was locked.
+    /// Judged by the write and not by the newest number in the file, which is a day old beside a
+    /// closed provider while the app goes on writing. Every number in it is then last known.
+    var isOld: Bool { !isRecent(updatedAt) }
 }
 
 enum WidgetTime {
