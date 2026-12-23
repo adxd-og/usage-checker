@@ -8,7 +8,7 @@ enum HotkeyCopy {
 
     /// The line under the switch. Without `requestsAreHeld` (the switch above it) no new request is
     /// held, so an old refusal would be the wrong thing to read. A request held before that switch
-    /// went off keeps its keys until it is answered.
+    /// went off keeps its keys while it waits.
     static func answersNote(isOn: Bool, requestsAreHeld: Bool, refusals: [Hotkey: OSStatus]) -> SettingsCaption? {
         guard isOn else { return nil }
         guard requestsAreHeld else {
