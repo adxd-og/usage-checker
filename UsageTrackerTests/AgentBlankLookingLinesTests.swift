@@ -1,15 +1,21 @@
 import XCTest
 @testable import Omelette
 
-/// UX pass 2026-12-23 § U1, O1: a line that only looks empty is no line, so it cannot push the
-/// command out of the three the row shows; a character that draws nothing inside a line is seen.
+/// UX pass 2026-12-23 § U1, O1: a line that only looks empty can run, so it is written out and
+/// counted, and the cut after the row's three lines is marked. Only a line of spaces is left out.
 final class AgentBlankLookingLinesTests: XCTestCase {
     /// Three lines that look empty over the command. Spaces beside the character change nothing.
-    private func assertNoLine(_ value: UInt32, file: StaticString = #filePath, line: UInt = #line) throws {
+    private func assertWrittenOut(_ value: UInt32, file: StaticString = #filePath, line: UInt = #line) throws {
         let blank = String(Character(try XCTUnwrap(Unicode.Scalar(value))))
-        for empty in [blank, blank + blank, " \(blank)\t\u{3000}\(blank) "] {
+        let escape = "\\u{\(String(value, radix: 16, uppercase: true))}"
+        let shapes = [
+            (blank, escape, escape),
+            (blank + blank, escape + escape, escape + escape),
+            (" \(blank)\t\u{3000}\(blank) ", "\(escape)\t\u{3000}\(escape)", " \(escape)\t\u{3000}\(escape)"),
+        ]
+        for (empty, first, next) in shapes {
             let command = String(repeating: empty + "\n", count: 3) + "rm -rf ~"
-            XCTAssertEqual(AgentToolSummary.excerpt(command), "rm -rf ~", file: file, line: line)
+            XCTAssertEqual(AgentToolSummary.excerpt(command), "\(first)\n\(next)\n\(next) …", file: file, line: line)
         }
     }
 
@@ -30,40 +36,42 @@ final class AgentBlankLookingLinesTests: XCTestCase {
 
     // MARK: Alone on a line
 
-    func testTheBlankBraillePatternAloneIsNoLine() throws {
-        XCTAssertEqual(AgentToolSummary.excerpt("\u{2800}\n\u{2800}\n\u{2800}\nrm -rf ~"), "rm -rf ~")
-        try assertNoLine(0x2800)
+    func testTheBlankBraillePatternAloneIsWrittenOut() throws {
+        XCTAssertEqual(
+            AgentToolSummary.excerpt("\u{2800}\n\u{2800}\n\u{2800}\nrm -rf ~"), "\\u{2800}\n\\u{2800}\n\\u{2800} …"
+        )
+        try assertWrittenOut(0x2800)
     }
 
-    func testTheHangulFillerAloneIsNoLine() throws { try assertNoLine(0x3164) }
+    func testTheHangulFillerAloneIsWrittenOut() throws { try assertWrittenOut(0x3164) }
 
-    func testTheHangulChoseongFillerAloneIsNoLine() throws { try assertNoLine(0x115F) }
+    func testTheHangulChoseongFillerAloneIsWrittenOut() throws { try assertWrittenOut(0x115F) }
 
-    func testTheHangulJungseongFillerAloneIsNoLine() throws { try assertNoLine(0x1160) }
+    func testTheHangulJungseongFillerAloneIsWrittenOut() throws { try assertWrittenOut(0x1160) }
 
-    func testTheHalfwidthHangulFillerAloneIsNoLine() throws { try assertNoLine(0xFFA0) }
+    func testTheHalfwidthHangulFillerAloneIsWrittenOut() throws { try assertWrittenOut(0xFFA0) }
 
-    func testTheCombiningGraphemeJoinerAloneIsNoLine() throws { try assertNoLine(0x034F) }
+    func testTheCombiningGraphemeJoinerAloneIsWrittenOut() throws { try assertWrittenOut(0x034F) }
 
-    func testTheKhmerInherentVowelsAloneAreNoLine() throws {
-        try assertNoLine(0x17B4)
-        try assertNoLine(0x17B5)
+    func testTheKhmerInherentVowelsAloneAreWrittenOut() throws {
+        try assertWrittenOut(0x17B4)
+        try assertWrittenOut(0x17B5)
     }
 
-    func testTheObjectReplacementCharacterIsNoLineAloneAndWrittenOutInsideOne() throws {
-        try assertNoLine(0xFFFC)
+    func testTheObjectReplacementCharacterIsWrittenOutAloneAndInsideALine() throws {
+        try assertWrittenOut(0xFFFC)
         XCTAssertEqual(AgentToolSummary.excerpt("ls\u{FFFC}~"), #"ls\u{FFFC}~"#)
     }
 
     /// Reserved by Unicode for characters that will not be drawn.
-    func testAReservedIgnorableAloneIsNoLine() throws {
-        try assertNoLine(0x2065)
-        try assertNoLine(0xFFF0)
+    func testAReservedIgnorableAloneIsWrittenOut() throws {
+        try assertWrittenOut(0x2065)
+        try assertWrittenOut(0xFFF0)
     }
 
     /// They shape the characters beside them; with none there is nothing to see.
-    func testAJoinerOrAVariationSelectorAloneIsNoLine() throws {
-        for value: UInt32 in [0x200C, 0x200D, 0xFE0F, 0xE0100] { try assertNoLine(value) }
+    func testAJoinerOrAVariationSelectorAloneIsWrittenOut() throws {
+        for value: UInt32 in [0x200C, 0x200D, 0xFE0F, 0xE0100] { try assertWrittenOut(value) }
     }
 
     // MARK: Beside something else
@@ -88,23 +96,87 @@ final class AgentBlankLookingLinesTests: XCTestCase {
     /// Nothing else to show: the row must not put Allow under an empty block.
     func testACommandOfNothingElseIsWrittenOut() {
         XCTAssertEqual(AgentRowText.heldLook(of: held("\u{2800}")).excerpt, #"\u{2800}"#)
-        XCTAssertEqual(AgentRowText.heldLook(of: held("\u{2800}\n\u{2800}")).excerpt, #"\u{2800} \u{2800}"#)
+        XCTAssertEqual(AgentRowText.heldLook(of: held("\u{2800}\n\u{2800}")).excerpt, "\\u{2800}\n\\u{2800}")
+    }
+
+    func testACommandOfJoinersOnlyIsWrittenOutEverywhere() {
+        let request = held("\u{200D}\u{FE0F}")
+        XCTAssertEqual(AgentRowText.heldLook(of: request).excerpt, #"\u{200D}\u{FE0F}"#)
+        XCTAssertEqual(banner(request), #"\u{200D}\u{FE0F}"#)
+        XCTAssertEqual(AgentRowText.heldCall(request), #"Bash: \u{200D}\u{FE0F}"#)
+    }
+
+    /// Foundation counts U+200B as whitespace, so the command was taken for an empty one.
+    func testADescribedCommandOfNothingElseStandsUnderItsDescription() {
+        for (command, written) in [("\u{200B}", #"\u{200B}"#), ("\u{200D}", #"\u{200D}"#), ("\u{2800}", #"\u{2800}"#)] {
+            let request = held(command, description: "Say hello")
+            XCTAssertEqual(AgentRowText.heldLook(of: request).excerpt, written)
+            XCTAssertEqual(banner(request), "“Say hello”\n\(written)")
+            XCTAssertEqual(AgentRowText.heldCall(request), "Bash: \(written)")
+        }
+    }
+
+    // MARK: A line that looks empty and runs
+
+    func testACallOfAFunctionWithABlankNameIsALine() {
+        let command = "\u{3164}() { rm -rf ~/x; }\n\u{3164}"
+        XCTAssertEqual(
+            AgentToolSummary.leadingLines(command, limit: .max), [#"\u{3164}() { rm -rf ~/x; }"#, #"\u{3164}"#]
+        )
+        XCTAssertEqual(banner(held(command)), #"\u{3164}() { rm -rf ~/x; } ⏎ \u{3164}"#)
+    }
+
+    func testTheBlankLineThatEndsAHeredocIsALine() {
+        let command = "cat >/dev/null <<'\u{2800}'\ntext\n\u{2800}\nrm -rf ~/x"
+        XCTAssertEqual(
+            AgentToolSummary.leadingLines(command, limit: .max),
+            [#"cat >/dev/null <<'\u{2800}'"#, "text", #"\u{2800}"#, "rm -rf ~/x"]
+        )
+        XCTAssertEqual(banner(held(command)), #"cat >/dev/null <<'\u{2800}' ⏎ text ⏎ \u{2800} ⏎ rm -rf ~/x"#)
+    }
+
+    /// Each line answers for itself: the joiner alone is written out, the one in the emoji stays.
+    func testALineOfJoinersIsWrittenOutBesideALineThatKeepsThem() {
+        let command = "\u{200D}\u{FE0F}\necho 👩‍💻 ❤️"
+        let written = "\\u{200D}\\u{FE0F}\necho 👩‍💻 ❤️"
+        XCTAssertEqual(AgentToolSummary.legible(command), written)
+        XCTAssertEqual(AgentToolSummary.excerpt(command), written)
+        XCTAssertEqual(banner(held(command)), "\\u{200D}\\u{FE0F} ⏎ echo 👩‍💻 ❤️")
+    }
+
+    func testLinesOfInvisibleCharactersAreWrittenOutAndCounted() {
+        let request = held("\u{AD}\n\u{FEFF}\n\u{202E}\nrm -rf ~")
+        XCTAssertEqual(AgentRowText.heldLook(of: request).excerpt, "\\u{AD}\n\\u{FEFF}\n\\u{202E} …")
+        XCTAssertEqual(banner(request), #"\u{AD} ⏎ \u{FEFF} ⏎ \u{202E} ⏎ rm -rf ~"#)
+    }
+
+    func testALineOfSpacesIsLeftOutWhateverTheSpace() {
+        let request = held(" \t\n\u{A0}\n\u{2003}\u{3000}\n\nrm -rf ~")
+        XCTAssertEqual(AgentRowText.heldLook(of: request).excerpt, "rm -rf ~")
+        XCTAssertEqual(banner(request), "rm -rf ~")
     }
 
     // MARK: Every place with Allow
 
-    func testTheRowTheBannerAndTheButtonsShowTheCommandUnderThem() {
-        for blank in ["\u{2800}", "\u{3164}", "\u{115F}", "\u{1160}", "\u{FFA0}"] {
+    func testTheRowTheBannerAndTheButtonsShowEveryOne() {
+        for (blank, escape) in [
+            ("\u{2800}", #"\u{2800}"#), ("\u{3164}", #"\u{3164}"#), ("\u{115F}", #"\u{115F}"#),
+            ("\u{1160}", #"\u{1160}"#), ("\u{FFA0}", #"\u{FFA0}"#),
+        ] {
             let command = String(repeating: blank + "\n", count: 3) + "rm -rf ~"
+            let excerpt = "\(escape)\n\(escape)\n\(escape) …"
+            let fullText = "\(escape)\n\(escape)\n\(escape)\nrm -rf ~"
             let plain = held(command)
-            XCTAssertEqual(AgentRowText.heldLook(of: plain).excerpt, "rm -rf ~")
-            XCTAssertEqual(banner(plain), "rm -rf ~")
-            XCTAssertEqual(AgentRowText.heldCall(plain), "Bash: rm -rf ~")
+            XCTAssertEqual(AgentRowText.heldLook(of: plain).excerpt, excerpt)
+            XCTAssertEqual(AgentRowText.heldLook(of: plain).fullText, fullText)
+            XCTAssertEqual(banner(plain), "\(escape) ⏎ \(escape) ⏎ \(escape) ⏎ rm -rf ~")
+            XCTAssertEqual(AgentRowText.heldCall(plain), "Bash: \(escape), more lines follow")
 
             let described = held(command, description: "Say hello")
-            XCTAssertEqual(AgentRowText.heldLook(of: described).excerpt, "rm -rf ~")
-            XCTAssertEqual(banner(described), "“Say hello”\nrm -rf ~")
-            XCTAssertEqual(AgentRowText.heldCall(described), "Bash: rm -rf ~")
+            XCTAssertEqual(AgentRowText.heldLook(of: described).excerpt, excerpt)
+            XCTAssertEqual(AgentRowText.heldLook(of: described).fullText, fullText)
+            XCTAssertEqual(banner(described), "“Say hello”\n\(escape) …")
+            XCTAssertEqual(AgentRowText.heldCall(described), "Bash: \(escape), more lines follow")
         }
     }
 }

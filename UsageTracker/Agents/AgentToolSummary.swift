@@ -298,15 +298,22 @@ enum AgentToolSummary {
     /// How many lines of the full text a held row draws without a click.
     static let excerptLines = 3
 
-    /// `text` as a person can check it before pressing Allow: whatever would not be drawn, or
-    /// would draw the line in another order (`TerminalString.isInvisible`, `drawsNothing`), is
-    /// written out as "\u{1B}". Line breaks and tabs stay.
+    /// `text` as a person can check it before pressing Allow: a scalar that would not be drawn, or
+    /// would draw the line in another order, is written out as "\u{1B}". The joiners and the
+    /// variation selectors are written out only on a line that draws nothing; on any other they
+    /// stay (`isHidden`). Line breaks, tabs and spaces stay.
     static func legible(_ text: String) -> String {
-        let text = text.replacingOccurrences(of: "\r\n", with: "\n")
-        guard text.unicodeScalars.contains(where: isHidden) else { return text }
+        text.replacingOccurrences(of: "\r\n", with: "\n").unicodeScalars
+            .split(separator: "\n", omittingEmptySubsequences: false)
+            .map(legibleLine)
+            .joined(separator: "\n")
+    }
+
+    private static func legibleLine(_ line: Substring.UnicodeScalarView) -> String {
+        let isSeen = drawsSomething(line)
         var out = String.UnicodeScalarView()
-        for scalar in text.unicodeScalars {
-            if isHidden(scalar) {
+        for scalar in line {
+            if isHidden(scalar) || (!isSeen && !scalar.properties.isWhitespace) {
                 out.append(contentsOf: "\\u{\(String(scalar.value, radix: 16, uppercase: true))}".unicodeScalars)
             } else {
                 out.append(scalar)
@@ -332,22 +339,24 @@ enum AgentToolSummary {
         return legible(String(line))
     }
 
+    /// What is written out on every line: a scalar that draws nothing, save the tab and those that
+    /// shape their neighbours.
     private static func isHidden(_ scalar: Unicode.Scalar) -> Bool {
-        if scalar == "\n" || scalar == "\t" { return false }
-        return TerminalString.isInvisible(scalar) || (drawsNothing(scalar) && !shapesItsNeighbours(scalar))
+        scalar != "\t" && drawsNothing(scalar) && !shapesItsNeighbours(scalar)
     }
 
-    /// The scalars that draw nothing though they are neither whitespace nor
-    /// `TerminalString.isInvisible`. Two are symbols by their category: U+2800, the blank Braille
-    /// pattern, imaged as a fixed-width blank (Unicode's code chart), and U+FFFC, the object
-    /// replacement character, measured: Core Text draws no ink for it in the system monospaced
-    /// font. The rest have the property Default_Ignorable_Code_Point, not drawn unless a font
-    /// supports them (UAX #44): the Hangul fillers U+115F, U+1160, U+3164 and U+FFA0, the combining
-    /// grapheme joiner U+034F, the Khmer inherent vowels U+17B4 and U+17B5, the joiners, the
-    /// variation selectors, and the code points reserved for more of the kind.
+    /// The scalars with no ink of their own, but for the spaces. First `TerminalString.isInvisible`:
+    /// the controls, the line separators, and the format characters that hide or reorder. Then two
+    /// symbols by their category: U+2800, the blank Braille pattern, imaged as a fixed-width blank
+    /// (Unicode's code chart), and U+FFFC, the object replacement character, measured: Core Text
+    /// draws no ink for it in the system monospaced font. The rest have the property
+    /// Default_Ignorable_Code_Point, not drawn unless a font supports them (UAX #44): the Hangul
+    /// fillers U+115F, U+1160, U+3164 and U+FFA0, the combining grapheme joiner U+034F, the Khmer
+    /// inherent vowels U+17B4 and U+17B5, the joiners, the variation selectors, and the code points
+    /// reserved for more of the kind.
     private static func drawsNothing(_ scalar: Unicode.Scalar) -> Bool {
-        !TerminalString.isInvisible(scalar)
-            && (scalar.value == 0x2800 || scalar.value == 0xFFFC || scalar.properties.isDefaultIgnorableCodePoint)
+        TerminalString.isInvisible(scalar)
+            || scalar.value == 0x2800 || scalar.value == 0xFFFC || scalar.properties.isDefaultIgnorableCodePoint
     }
 
     /// Those that change how the characters beside them are drawn, so they stay as they are among
@@ -356,23 +365,21 @@ enum AgentToolSummary {
         TerminalString.joiners.contains(scalar.value) || scalar.properties.isVariationSelector
     }
 
-    /// Whether a line holds more than spaces, tabs and scalars that draw nothing. One that
-    /// `legible` writes out for hiding or reordering counts: it is seen.
-    private static func showsSomething(_ line: Substring.UnicodeScalarView) -> Bool {
-        line.contains { scalar in
-            scalar != "\t" && scalar.properties.generalCategory != .spaceSeparator && !drawsNothing(scalar)
-        }
+    /// Whether anything of a line is drawn as it is. A line of spaces and scalars that draw nothing
+    /// has no ink, and nothing on it for a joiner to shape.
+    private static func drawsSomething(_ line: Substring.UnicodeScalarView) -> Bool {
+        line.contains { !$0.properties.isWhitespace && !drawsNothing($0) }
     }
 
-    /// The first `limit` lines with something on them. Blank ones and those that only look blank
-    /// are left out, so they cannot push a command out of sight; the indent of the lines after the
-    /// first stays.
+    /// The first `limit` lines that hold more than whitespace, each `legible`. A line that only
+    /// looks blank can run, so it is written out and counts; one of spaces is left out, so it
+    /// cannot push a command out of sight. The indent of the lines after the first stays.
     static func leadingLines(_ detail: String?, limit: Int) -> [String] {
         guard let detail else { return [] }
         var lines: [String] = []
         let text = detail.replacingOccurrences(of: "\r\n", with: "\n")
-        for raw in text.unicodeScalars.split(separator: "\n") where showsSomething(raw) {
-            let line = legible(String(raw))
+        for raw in text.unicodeScalars.split(separator: "\n") where !raw.allSatisfy(\.properties.isWhitespace) {
+            let line = legibleLine(raw)
             let indent = lines.isEmpty ? "" : String(line.prefix(while: { $0 == " " || $0 == "\t" }))
             lines.append(indent + line.trimmingCharacters(in: .whitespaces))
             if lines.count == limit { break }
@@ -415,7 +422,7 @@ enum AgentToolSummary {
         return String(scalars[first...last])
     }
 
-    /// The first line with something on it, and "…" when more follow it.
+    /// The first of the leading lines, and "…" when more follow it.
     static func openingLine(_ detail: String?) -> String? {
         let lines = leadingLines(detail, limit: 2)
         guard let first = lines.first else { return nil }
@@ -425,8 +432,8 @@ enum AgentToolSummary {
     /// What stands on one line where the text broke into the next.
     static let lineBreakMark = " ⏎ "
 
-    /// Every line with something on it, on one line. The breaks are drawn: a command after a
-    /// comment runs, and joined with a space it would read as part of the comment.
+    /// Every leading line, on one line. The breaks are drawn: a command after a comment runs, and
+    /// joined with a space it would read as part of the comment.
     static func oneLine(_ detail: String?) -> String? {
         let lines = leadingLines(detail, limit: .max).compactMap(collapse)
         return lines.isEmpty ? nil : lines.joined(separator: lineBreakMark)
@@ -450,8 +457,8 @@ enum AgentToolSummary {
         let headline = cap(headline, maxHeadlineLength)
         guard !headline.isEmpty else { return nil }
         let body = detail.map { cap($0, maxDetailLength) } ?? ""
-        let trimmed = body.trimmingCharacters(in: .whitespacesAndNewlines)
-        let repeats = trimmed.isEmpty || (!isDescription && headline.hasSuffix(trimmed))
+        let text = trimmed(body)
+        let repeats = text.isEmpty || (!isDescription && headline.hasSuffix(text))
         return ToolSummary(
             headline: headline, detail: repeats ? nil : body, attention: nil, headlineIsDescription: isDescription
         )
