@@ -780,8 +780,7 @@ actor CodexUsageAggregator: CostLogAggregating {
         for line in data.split(separator: 0x0A) where !line.isEmpty {
             guard let obj = try? JSONSerialization.jsonObject(with: Data(line)) as? [String: Any],
                   let id = obj["id"] as? String,
-                  let name = obj["thread_name"] as? String,
-                  !name.isEmpty else { continue }
+                  let name = SessionTitle.clean(obj["thread_name"] as? String) else { continue }
             let stamp = obj["updated_at"] as? String
             let at = stamp.flatMap { fractional.date(from: $0) ?? plain.date(from: $0) }
                 ?? .distantPast

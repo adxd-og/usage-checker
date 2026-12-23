@@ -80,6 +80,17 @@ final class VibeSessionsTests: XCTestCase {
         XCTAssertEqual(chat.days.map(\.turns), [6])
     }
 
+    /// Spec 2026-12-23 features 4.5 § F4: every CLI's name for a chat is cleaned where it enters.
+    func testATitleIsCleanedAndOneThatShowsNothingIsNoName() async throws {
+        var marked = VibeFixture.whole()
+        marked.title = "Fix\u{202E} the\u{1B}[31m\n ring"
+        var blank = VibeFixture.pruned()
+        blank.title = "\u{200B}\u{3164}"
+        let list = try await chats([marked, blank], calendar: utc, from: nov6)
+        XCTAssertEqual(list.map(\.id), [blank.id, marked.id], "newest first")
+        XCTAssertEqual(list.map(\.title), [nil, "Fix the[31m ring"])
+    }
+
     func testLastActivityIsTheLastPointEvenWhenItAddsNothing() async throws {
         let list = try await chats([VibeFixture.repeated()], calendar: utc, from: nov6)
         let chat = try XCTUnwrap(list.first)

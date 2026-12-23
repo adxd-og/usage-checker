@@ -440,7 +440,7 @@ enum AgentToolSummary {
     /// fillers U+115F, U+1160, U+3164 and U+FFA0, the combining grapheme joiner U+034F, the Khmer
     /// inherent vowels U+17B4 and U+17B5, the joiners, the variation selectors, and the code points
     /// reserved for more of the kind.
-    private static func drawsNothing(_ scalar: Unicode.Scalar) -> Bool {
+    static func drawsNothing(_ scalar: Unicode.Scalar) -> Bool {
         TerminalString.isInvisible(scalar)
             || scalar.value == 0x2800 || scalar.value == 0xFFFC || scalar.properties.isDefaultIgnorableCodePoint
     }

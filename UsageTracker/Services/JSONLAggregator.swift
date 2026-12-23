@@ -151,11 +151,18 @@ enum SessionTitle {
     /// room for, and a prompt is often a whole pasted paragraph.
     static let limit = 80
 
-    /// `ai-title`'s own string. Collapsed and cut like a prompt, so a name nobody
-    /// bounded cannot push a row off the screen.
+    /// Every name a CLI gives a chat comes through here where it enters: Claude Code's titles, in
+    /// the log and in a hook, Codex's `thread_name`, vibe's title. What does not show goes
+    /// (`TerminalString`), whitespace is one space, and a name past `limit` is cut and marked. nil
+    /// when nothing is left to see, letters and symbols that draw nothing included
+    /// (`AgentToolSummary.drawsNothing`). A name cleaned before comes back as it is (spec
+    /// 2026-12-23 features 4.5 § F4).
     static func clean(_ raw: String?) -> String? {
-        guard let raw else { return nil }
-        return collapse(raw)
+        // `TerminalString.clean` writes "?" for a string that shows nothing; here that is no name.
+        guard let raw, TerminalString.name(raw) != nil else { return nil }
+        let words = TerminalString.clean(raw).split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
+        guard words.unicodeScalars.contains(where: { $0 != " " && !AgentToolSummary.drawsNothing($0) }) else { return nil }
+        return TerminalString.name(words, maxCharacters: limit, maxScalars: limit * 4)
     }
 
     /// The first human prompt as a name. `message.content` is a plain string in every
@@ -1928,8 +1935,7 @@ actor JSONLAggregator: CostLogAggregating {
         oldDays = Self.dayTotals(from: snapshot.oldDays, calendar: calendar)
         seenMessageIDs = Set(snapshot.seenMessageIDs)
         sessionAggs = sessions
-        titles = snapshot.titles
-        firstPrompts = snapshot.firstPrompts
+        restoreNames(from: snapshot)
         chatCompactions = snapshot.compactions ?? [:]
         chatPrompts = snapshot.prompts ?? [:]
         // What is owed a read-back of its compactions and prompts, as far as its turns were
@@ -1976,6 +1982,13 @@ actor JSONLAggregator: CostLogAggregating {
         return converted
     }
 
+    /// The names a snapshot kept. Cleaned here too: a version before 4.5 saved them as the log
+    /// wrote them.
+    private func restoreNames(from snapshot: CostCacheSnapshot) {
+        titles = snapshot.titles.compactMapValues { SessionTitle.clean($0) }
+        firstPrompts = snapshot.firstPrompts
+    }
+
     /// The v6 path; a v7 snapshot is converted instead. The day totals and
     /// the chats are what this keeps: most of them come from transcripts Claude Code has
     /// deleted since, and nothing else can recount them. Every chat day decodes as a
@@ -1986,8 +1999,7 @@ actor JSONLAggregator: CostLogAggregating {
     private func carryOver(_ snapshot: CostCacheSnapshot) {
         oldDays = Self.dayTotals(from: snapshot.oldDays, calendar: calendar)
         sessionAggs = snapshot.sessions
-        titles = snapshot.titles
-        firstPrompts = snapshot.firstPrompts
+        restoreNames(from: snapshot)
         rebuiltDays = []
         rebuiltChats = []
         rebinChats()

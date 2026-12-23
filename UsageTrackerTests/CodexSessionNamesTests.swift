@@ -90,6 +90,19 @@ final class CodexSessionNamesTests: XCTestCase {
         XCTAssertTrue(CodexUsageAggregator.parseIndex(Data("not json\n".utf8)).isEmpty)
     }
 
+    /// Spec 2026-12-23 features 4.5 § F4: `thread_name` was kept as Codex wrote it.
+    func testAThreadNameIsCleanedCutAndDroppedWhenItShowsNothing() {
+        let written = "2026-09-03T10:23:19.280344Z"
+        let names = CodexUsageAggregator.parseIndex(Data((
+            CodexRollout.indexLine(id: "a", name: "Fix\\u202e the\\n ring", updatedAt: written) + "\n" +
+            CodexRollout.indexLine(id: "b", name: "\\u200b", updatedAt: written) + "\n" +
+            CodexRollout.indexLine(id: "c", name: String(repeating: "a", count: 200), updatedAt: written) + "\n"
+        ).utf8))
+        XCTAssertEqual(names["a"], "Fix the ring")
+        XCTAssertNil(names["b"], "the first prompt names it, as for a thread with no name")
+        XCTAssertEqual(names["c"], String(repeating: "a", count: 79) + "…")
+    }
+
     func testTheIndexNamesTheChat() async throws {
         try writeChat()
         try tree.writeIndex([
