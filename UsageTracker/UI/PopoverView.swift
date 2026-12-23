@@ -969,6 +969,9 @@ struct PopoverView: View {
     private var footerRow: some View {
         HStack(spacing: PopoverFooterRules.spacing) {
             Button {
+                if let id = DashboardOpenRules.provider(page: navigation.page, shown: displayedServices.map(\.id)) {
+                    dashboard.selectedService = id
+                }
                 NSApp.activate(ignoringOtherApps: true)
                 openWindow(id: "dashboard")
             } label: {
