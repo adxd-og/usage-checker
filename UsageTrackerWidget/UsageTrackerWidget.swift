@@ -378,7 +378,7 @@ struct AllProvidersWidgetView: View {
             ForEach(shown) { service in
                 VStack(alignment: .leading, spacing: 6) {
                     ServiceHeader(service: service, line: nil)
-                    ForEach(WidgetEntryRules.windowRows(of: service, limit: windows)) { bucket in
+                    ForEach(WidgetEntryRules.windowRows(of: service, limit: windows, at: moment)) { bucket in
                         WidgetBucketRow(
                             bucket: bucket, note: WidgetEntryRules.rowNote(service, bucket: bucket, at: moment),
                             mode: snapshot.mode, dimmed: WidgetEntryRules.isDimmed(service, bucket: bucket, at: moment),

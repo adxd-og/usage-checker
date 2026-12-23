@@ -95,4 +95,28 @@ final class WidgetPassedResetTests: XCTestCase {
             XCTAssertTrue(isDimmed(row, at: date(23, 14, 0)), "the file is old by then")
         }
     }
+
+    // MARK: - The single row at five providers
+
+    private func rows(_ buckets: [WidgetBucket], limit: Int = 1, at now: Date) -> [String] {
+        WidgetEntryRules.windowRows(of: claude(buckets), limit: limit, at: moment(now)).map(\.id)
+    }
+
+    func testTheSingleRowGoesToAWindowWhoseResetIsAhead() {
+        XCTAssertEqual(rows([session, week], at: date(23, 12, 59)), ["five_hour"])
+        XCTAssertEqual(rows([session, week], at: date(23, 13, 0)), ["seven_day"])
+    }
+
+    func testWithEveryWindowResetTheSingleRowIsTheFullestAsBefore() {
+        var pastWeek = week
+        pastWeek.resetsAt = date(23, 12, 50)
+        XCTAssertEqual(rows([session, pastWeek], at: date(23, 13, 40)), ["five_hour"])
+        // A promotional pool does not take the row from a window that counts, reset or not.
+        let promo = WidgetBucket(id: "promo_pool", label: "Promo", percent: 10, resetsAt: date(26, 9, 0), kind: "other")
+        XCTAssertEqual(rows([session, promo], at: date(23, 13, 40)), ["five_hour"])
+    }
+
+    func testTwoRowsKeepAWindowThatHasReset() {
+        XCTAssertEqual(rows([session, week], limit: 2, at: date(23, 13, 40)), ["five_hour", "seven_day"])
+    }
 }

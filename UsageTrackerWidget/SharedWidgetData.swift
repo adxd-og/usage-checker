@@ -343,6 +343,19 @@ enum WidgetEntryRules {
         return Array(rows.prefix(limit))
     }
 
+    /// The same rows at an entry's date. A single row prefers the windows whose reset is still
+    /// ahead: the percent of one that has started over is from before, and it would hide a live
+    /// week behind a session that has ended. With every counted window past its reset the rule
+    /// above decides alone. Two rows keep both, the passed one reworded (`rowNote`).
+    static func windowRows(of service: WidgetService, limit: Int, at moment: WidgetMoment) -> [WidgetBucket] {
+        let ahead = service.buckets.filter { !$0.isPromo && !hasReset($0, at: moment) }
+        guard limit == 1, !ahead.isEmpty else { return windowRows(of: service, limit: limit) }
+        let running = WidgetService(
+            id: service.id, name: service.name, icon: service.icon, plan: service.plan, buckets: ahead
+        )
+        return windowRows(of: running, limit: 1)
+    }
+
     /// Whether a row's number is last known. A window that carries its own date (Claude Code's
     /// status line fed it) is as old as that reading, whatever became of the provider's own fetch:
     /// live for an hour. Any other row of a retained provider is last known. The popover's header
