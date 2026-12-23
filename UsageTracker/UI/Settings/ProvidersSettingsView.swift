@@ -63,9 +63,10 @@ enum ProvidersSettingsCopy {
         return listed + others
     }
 
-    /// VoiceOver's name for a provider's switch.
+    /// VoiceOver's name for a provider's switch. Off means not polled at all, so "Show" said less
+    /// than it does (Settings › Menu bar has the switch that shows).
     static func switchLabel(_ name: String) -> String {
-        "Show \(name)"
+        "Track \(name)"
     }
 
     static func logo(for provider: Provider, service: ServiceSnapshot?) -> SettingsLogo {
