@@ -124,7 +124,7 @@ enum AgentNotificationRules {
             return AgentToolSummary.oneLine(detail).map { truncate($0, limit: maxPermissionBodyLength) }
                 ?? "Waiting for your approval."
         }
-        let words = AgentToolSummary.writingOutMarks(AgentToolSummary.legibleName(head))
+        let words = AgentToolSummary.legibleName(AgentToolSummary.writingOutMarks(head))
         if !isDescription, AgentToolSummary.headline(head, opens: detail) {
             return truncate(AgentToolSummary.oneLine(detail) ?? words, limit: maxPermissionBodyLength)
         }

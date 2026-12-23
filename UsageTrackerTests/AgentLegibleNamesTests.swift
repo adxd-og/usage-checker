@@ -60,18 +60,34 @@ final class AgentLegibleNamesTests: XCTestCase {
 
     // MARK: Whatever follows the break
 
-    /// Foundation's search takes a break and the mark after it for one character.
+    /// Foundation's search takes a break and the mark after it for one character. After the space
+    /// a selector or a joiner has nothing to shape, and is written out.
     func testABreakIsOneSpaceWhateverFollowsIt() {
-        for after: Unicode.Scalar in ["\u{301}", "\u{FE0F}", "\u{200C}"] {
+        let marks: [(after: Unicode.Scalar, shown: String)] = [
+            ("\u{301}", "\u{301}"), ("\u{FE0F}", #"\u{FE0F}"#), ("\u{200C}", #"\u{200C}"#),
+        ]
+        for (after, shown) in marks {
             for broken in ["\r\n", "\n", "\r", "\t"] {
                 let name = AgentToolSummary.legibleName("al\(broken)\(after)pha")
                 XCTAssertEqual(
-                    Array(name.unicodeScalars), Array("al \(after)pha".unicodeScalars),
+                    Array(name.unicodeScalars), Array("al \(shown)pha".unicodeScalars),
                     "\(broken.debugDescription) and U+\(String(after.value, radix: 16)): \(name.debugDescription)"
                 )
             }
         }
         XCTAssertEqual(AgentToolSummary.legibleName("a\r\r\n\n\tb"), "a    b", "each break is a space of its own")
+    }
+
+    // MARK: A joiner or a selector in a name
+
+    /// Between two Latin letters it shapes nothing, and the name read as another tool's.
+    func testAJoinerOrASelectorWithNothingToShapeIsWrittenOutInAName() {
+        XCTAssertEqual(AgentToolSummary.legibleName("Ba\u{200D}sh"), #"Ba\u{200D}sh"#)
+        XCTAssertEqual(AgentNotificationRules.permissionSubtitle(toolName: "Bash\u{FE0F}"), #"Wants to run Bash\u{FE0F}"#)
+        XCTAssertEqual(
+            AgentNotificationRules.permissionTitle(projectName: "al\u{200C}pha", source: .claude), #"al\u{200C}pha · Claude Code"#
+        )
+        XCTAssertEqual(AgentToolSummary.legibleName("кофе ❤\u{FE0F}"), "кофе ❤\u{FE0F}", "an emoji keeps its selector")
     }
 
     // MARK: A headline made of names

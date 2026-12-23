@@ -110,7 +110,18 @@ final class AgentBannerLineBreakTests: XCTestCase {
         XCTAssertEqual(banner(held("rm -rf build ⏎ ~")), #"rm -rf build \u{23CE} ~"#)
         XCTAssertEqual(banner(held("rm -rf build\n~")), "rm -rf build ⏎ ~")
         XCTAssertEqual(banner(held("rm -rf build ⏎ ~\nls")), #"rm -rf build \u{23CE} ~ ⏎ ls"#)
-        XCTAssertEqual(banner(held("rm -rf build ⏎\u{FE0F} ~")), "rm -rf build \\u{23CE}\u{FE0F} ~")
+        XCTAssertEqual(banner(held("rm -rf build ⏎\u{FE0F} ~")), #"rm -rf build \u{23CE}\u{FE0F} ~"#)
+    }
+
+    /// Written out, the mark is ASCII: a selector or a joiner beside it has nothing to shape there.
+    func testASelectorOrAJoinerBesideAMarkThatIsWrittenOutIsWrittenOutToo() {
+        XCTAssertEqual(banner(held("echo é\u{200D}⏎")), #"echo é\u{200D}\u{23CE}"#)
+        XCTAssertEqual(banner(held("ls ⏎\u{FE0F}\npwd")), #"ls \u{23CE}\u{FE0F} ⏎ pwd"#)
+        XCTAssertEqual(
+            AgentNotificationRules.permissionBody(headline: "Say hello", detail: "ls ⏎\u{FE0F}", isDescription: true),
+            "“Say hello”\nls \\u{23CE}\\u{FE0F}"
+        )
+        XCTAssertEqual(AgentToolSummary.excerpt("echo é\u{200D}⏎"), "echo é\u{200D}⏎", "the row draws the character")
     }
 
     func testAMarkInADescribedCommandIsWrittenOutToo() {

@@ -378,6 +378,64 @@ final class AgentBlankLookingLinesTests: XCTestCase {
         XCTAssertNil(AgentToolSummary.make(toolName: "ExitPlanMode", toolInput: ["plan": " \t\n"])?.detail)
     }
 
+    // MARK: A joiner or a selector with nothing to shape
+
+    /// Between two Latin letters a joiner shapes nothing: the row read `rm -rf build`, another path.
+    func testAJoinerBetweenLatinLettersIsWrittenOutEverywhere() {
+        let command = "rm -rf bu\u{200D}ild", shown = #"rm -rf bu\u{200D}ild"#
+        for request in [held(command), held(command, description: "Clear the build folder")] {
+            let look = AgentRowText.heldLook(of: request)
+            XCTAssertEqual(look.excerpt, shown)
+            XCTAssertEqual(look.fullText, shown)
+            XCTAssertEqual(AgentRowText.heldCall(request), "Bash: \(shown)")
+            let label = AgentRowText.answerLabel("Allow", held: request, project: "alpha")
+            XCTAssertEqual(label.hasPrefix("Allow Bash: \(shown), in alpha"), true, label)
+        }
+        XCTAssertEqual(banner(held(command)), shown)
+        XCTAssertEqual(banner(held(command, description: "Clear the build folder")), "“Clear the build folder”\n\(shown)")
+    }
+
+    func testAJoinerOrASelectorWithNoCharacterToShapeIsWrittenOut() {
+        let cases: [(text: String, shown: String, why: String)] = [
+            ("\u{200D}é", #"\u{200D}é"#, "a joiner at a line's start"),
+            ("\u{FE0F}é", #"\u{FE0F}é"#, "a selector at a line's start"),
+            ("é\u{200D}", #"é\u{200D}"#, "a joiner at a line's end"),
+            ("ls\u{FE0F}", #"ls\u{FE0F}"#, "a selector at a line's end"),
+            ("é \u{200D}é", #"é \u{200D}é"#, "a joiner after a space"),
+            ("é \u{FE0F}é", #"é \u{FE0F}é"#, "a selector after a space"),
+            ("é\u{200C} é", #"é\u{200C} é"#, "a joiner before a space"),
+            ("é\u{3000}\u{FE0F}é", "é\u{3000}\\u{FE0F}é", "a selector after another space"),
+            ("a\u{200D}😀", #"a\u{200D}😀"#, "a joiner between an ASCII letter and an emoji"),
+            ("😀\u{200D}a", #"😀\u{200D}a"#, "a joiner between an emoji and an ASCII letter"),
+            ("a\u{FE0F}😀", #"a\u{FE0F}😀"#, "a selector between an ASCII letter and an emoji"),
+            ("x\u{200D}\u{FE0F}y", #"x\u{200D}\u{FE0F}y"#, "a run is written out whole"),
+            ("é\u{FE0F}\u{200D}y", #"é\u{FE0F}\u{200D}y"#, "a run that holds a joiner needs a character after it too"),
+            ("ls -la\u{E0100}", #"ls -la\u{E0100}"#, "a selector of the supplement"),
+            ("\u{200B}\u{200D}é", #"\u{200B}\u{200D}é"#, "a joiner after what is written out"),
+            ("echo 1\u{FE0F}\u{20E3}", "echo 1\\u{FE0F}\u{20E3}", "a keycap shows its selector"),
+        ]
+        for (text, shown, why) in cases {
+            XCTAssertEqual(AgentToolSummary.legible(text), shown, why)
+            XCTAssertEqual(AgentToolSummary.excerpt("ls\n\(text)"), "ls\n\(shown)", why)
+            XCTAssertEqual(AgentToolSummary.openingLine(text), shown, why)
+            XCTAssertEqual(AgentToolSummary.legibleName(text), shown, why)
+        }
+    }
+
+    /// Between two characters that are not ASCII it stays, whether or not it shapes them; a
+    /// selector asks only for the one before it.
+    func testAJoinerOrASelectorBesideCharactersItCanShapeStays() {
+        for text in [
+            "echo 👩\u{200D}💻", "echo ❤\u{FE0F}", "echo ❤\u{FE0F}\u{200D}🔥 done", "git commit -m '❤\u{FE0F} 👩\u{200D}💻'",
+            "echo می\u{200C}خواهم", "echo क\u{94D}\u{200D}ष", "echo 😀\u{FE0F}a", "echo é\u{200D}é",
+        ] {
+            XCTAssertEqual(Array(AgentToolSummary.legible(text).unicodeScalars), Array(text.unicodeScalars), text)
+            XCTAssertEqual(AgentToolSummary.excerpt(text), text)
+            XCTAssertEqual(banner(held(text)), text)
+            XCTAssertEqual(AgentRowText.heldCall(held(text)), "Bash: \(text)")
+        }
+    }
+
     // MARK: Every place with Allow
 
     func testTheRowTheBannerAndTheButtonsShowEveryOne() {

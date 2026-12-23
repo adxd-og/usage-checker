@@ -356,8 +356,8 @@ enum AgentToolSummary {
     /// line; tabs and U+0020 stay. A CR is written out, before an LF too: a shell takes it as the
     /// last character of its line. Any other space stays between two characters of its line that
     /// have ink, where it reads as a gap, and is written out before the first of them and after
-    /// the last, where nothing would show it. The joiners and the variation selectors are written
-    /// out only on a line with no ink but the cut's mark.
+    /// the last, where nothing would show it. A run of joiners and variation selectors stays where
+    /// it has characters to shape, and is written out anywhere else (`hasCharactersToShape`).
     static func legible(_ text: String) -> String {
         text.unicodeScalars
             .split(separator: "\n", omittingEmptySubsequences: false)
@@ -366,21 +366,45 @@ enum AgentToolSummary {
     }
 
     private static func legibleLine(_ line: Substring.UnicodeScalarView) -> String {
-        let first = line.firstIndex(where: hasInk), last = line.lastIndex(where: hasInk)
-        // The cut's mark is ink, and nothing for a joiner to shape.
-        let hasNothingToShape = !line.contains { hasInk($0) && $0 != cutMark }
+        let scalars = Array(line)
+        let first = scalars.firstIndex(where: hasInk), last = scalars.lastIndex(where: hasInk)
         var out = String.UnicodeScalarView()
-        for index in line.indices {
-            let scalar = line[index]
-            let isInside = first.map { $0 < index } == true && last.map { index < $0 } == true
-            let isEdgeSpace = scalar.properties.isWhitespace && !isSpaceOrTab(scalar) && !isInside
-            if isHidden(scalar) || isEdgeSpace || (hasNothingToShape && shapesItsNeighbours(scalar)) {
-                out.append(contentsOf: "\\u{\(String(scalar.value, radix: 16, uppercase: true))}".unicodeScalars)
+        var index = 0
+        while index < scalars.count {
+            let scalar = scalars[index]
+            if shapesItsNeighbours(scalar) {
+                // A maximal run of them stays or is written out as one.
+                let run = scalars[index...].prefix(while: shapesItsNeighbours)
+                if hasCharactersToShape(run, in: scalars) {
+                    out.append(contentsOf: run)
+                } else {
+                    run.forEach { writeOut($0, to: &out) }
+                }
+                index = run.endIndex
             } else {
-                out.append(scalar)
+                let isInside = first.map { $0 < index } == true && last.map { index < $0 } == true
+                let isEdgeSpace = scalar.properties.isWhitespace && !isSpaceOrTab(scalar) && !isInside
+                if isHidden(scalar) || isEdgeSpace { writeOut(scalar, to: &out) } else { out.append(scalar) }
+                index += 1
             }
         }
         return String(out)
+    }
+
+    private static func writeOut(_ scalar: Unicode.Scalar, to text: inout String.UnicodeScalarView) {
+        text.append(contentsOf: "\\u{\(String(scalar.value, radix: 16, uppercase: true))}".unicodeScalars)
+    }
+
+    /// Whether a run of joiners and variation selectors stands where it can shape something: the
+    /// scalar before it has ink and is not ASCII, and so has the one after it when the run holds a
+    /// joiner. At a line's start, beside a space and beside an ASCII character it shapes nothing:
+    /// "bu", a joiner, "ild" is drawn as "build" and is another path.
+    private static func hasCharactersToShape(_ run: ArraySlice<Unicode.Scalar>, in line: [Unicode.Scalar]) -> Bool {
+        func canBeShaped(_ index: Int) -> Bool {
+            line.indices.contains(index) && hasInk(line[index]) && !line[index].isASCII
+        }
+        let holdsAJoiner = run.contains { TerminalString.joiners.contains($0.value) }
+        return canBeShaped(run.startIndex - 1) && (!holdsAJoiner || canBeShaped(run.endIndex))
     }
 
     /// A tool's, a server's or a project's name beside Allow, or a headline made of them, where one
@@ -400,8 +424,8 @@ enum AgentToolSummary {
         return legible(String(line))
     }
 
-    /// What is written out on every line: a scalar that draws nothing, save the tab and those that
-    /// shape their neighbours.
+    /// What is written out wherever it stands: a scalar that draws nothing, save the tab, and save
+    /// the joiners and the variation selectors, which answer to `hasCharactersToShape`.
     private static func isHidden(_ scalar: Unicode.Scalar) -> Bool {
         scalar != "\t" && drawsNothing(scalar) && !shapesItsNeighbours(scalar)
     }
@@ -420,14 +444,16 @@ enum AgentToolSummary {
             || scalar.value == 0x2800 || scalar.value == 0xFFFC || scalar.properties.isDefaultIgnorableCodePoint
     }
 
-    /// Those that change how the characters beside them are drawn, so they stay as they are among
-    /// others: an emoji or a Persian word written out would not be readable.
+    /// The joiners and the variation selectors. They change how the characters beside them are
+    /// drawn, so a run of them stays where it has characters to shape: an emoji or a Persian word
+    /// written out would not be readable.
     private static func shapesItsNeighbours(_ scalar: Unicode.Scalar) -> Bool {
         TerminalString.joiners.contains(scalar.value) || scalar.properties.isVariationSelector
     }
 
     /// Whether a scalar is drawn as it is, with ink of its own: no space, and none of
-    /// `drawsNothing`. The cut's mark has it, so a space before the mark is inside its line.
+    /// `drawsNothing`. The cut's mark has it, so a space or a joiner before the mark is inside its
+    /// line.
     private static func hasInk(_ scalar: Unicode.Scalar) -> Bool {
         !scalar.properties.isWhitespace && !drawsNothing(scalar)
     }
@@ -445,8 +471,8 @@ enum AgentToolSummary {
     /// can tell them apart: an empty line ends a heredoc whose delimiter is empty, and a backslash
     /// before a trailing space continues nothing. What holds:
     /// - No character but a space or a tab goes unseen. Any other space looks like a space between
-    ///   two characters with ink and is written out at a line's edge, and on a line with ink a
-    ///   joiner or a variation selector shows in its neighbours only.
+    ///   two characters with ink and is written out at a line's edge, and a joiner or a variation
+    ///   selector stays only where it has characters to shape (`hasCharactersToShape`).
     /// - Every break between two of these lines is seen: drawn, or marked with `lineBreakMark`.
     /// - Blanks cannot push text out of these lines or behind the cut, and a cut is marked.
     static func leadingLines(_ detail: String?, limit: Int) -> [String] {
@@ -531,9 +557,9 @@ enum AgentToolSummary {
         return String(scalars[first...last])
     }
 
-    /// The first of the leading lines, and "…" when more follow it.
+    /// The first of the leading lines, its own U+23CE written out, and "…" when more follow it.
     static func openingLine(_ detail: String?) -> String? {
-        let lines = leadingLines(detail, limit: 2).map(writingOutMarks)
+        let lines = leadingLines(detail.map(writingOutMarks), limit: 2)
         guard let first = lines.first else { return nil }
         return lines.count > 1 ? first + " …" : first
     }
@@ -543,7 +569,8 @@ enum AgentToolSummary {
     static let lineBreakMark = " ⏎ "
 
     /// `text` with its own U+23CE written out. Drawn, "rm -rf build ⏎ ~" on one line would be the
-    /// banner of two. By scalar, as a variation selector can follow it.
+    /// banner of two. By scalar, as a variation selector can follow it, and before the text is made
+    /// legible: beside the escape a selector or a joiner has nothing to shape, and is written out.
     static func writingOutMarks(_ text: String) -> String {
         text.unicodeScalars.split(separator: "⏎", omittingEmptySubsequences: false)
             .map { String($0) }.joined(separator: #"\u{23CE}"#)
@@ -552,7 +579,7 @@ enum AgentToolSummary {
     /// Every leading line, on one line. The breaks are drawn: a command after a comment runs, and
     /// joined with a space it would read as part of the comment.
     static func oneLine(_ detail: String?) -> String? {
-        let lines = leadingLines(detail, limit: .max).compactMap(collapse).map(writingOutMarks)
+        let lines = leadingLines(detail.map(writingOutMarks), limit: .max).compactMap(collapse)
         return lines.isEmpty ? nil : lines.joined(separator: lineBreakMark)
     }
 
