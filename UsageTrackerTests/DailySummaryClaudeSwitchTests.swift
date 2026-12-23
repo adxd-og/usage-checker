@@ -58,6 +58,13 @@ final class DailySummaryClaudeSwitchTests: XCTestCase {
         XCTAssertTrue(due(at: morning.addingTimeInterval(2 * 3600)), "nothing marked the day while they were blocked")
     }
 
+    /// `defaults write` reaches an hour no menu stores.
+    func testAnHourStoredPastTheDayIsReadAsItsLast() {
+        let elevenAtNight = calendar.startOfDay(for: morning).addingTimeInterval(23 * 3600)
+        XCTAssertTrue(due(summaryHour: 30, at: elevenAtNight))
+        XCTAssertFalse(due(summaryHour: 30, at: elevenAtNight.addingTimeInterval(-1)))
+    }
+
     func testClaudeTurnedBackOnLaterThatDayStillGetsTheSummary() {
         XCTAssertFalse(due(claudeEnabled: false))
         XCTAssertTrue(

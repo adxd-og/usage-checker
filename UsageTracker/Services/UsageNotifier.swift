@@ -406,7 +406,7 @@ final class UsageNotifier: NSObject {
         guard summaryEnabled, claudeEnabled, !inQuiet, canDeliver else { return false }
         let today = calendar.startOfDay(for: now)
         guard !isSameDay(storedKey: lastSentKey, as: today, calendar: calendar) else { return false }
-        return calendar.component(.hour, from: now) >= summaryHour
+        return calendar.component(.hour, from: now) >= Self.summaryHour(stored: summaryHour)
     }
 
     /// The hour a summary is set to: the stored number, read into the day. The menu stores no other;
