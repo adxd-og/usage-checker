@@ -240,4 +240,61 @@ final class CodexSessionNamesTests: XCTestCase {
         )
         XCTAssertNil(CodexUsageAggregator.promptTitle("   \n  "))
     }
+
+    // MARK: - The name of a live row
+
+    /// The name a live row gets for a chat whose log holds `prompt` and which the index calls
+    /// `thread`, both with JSON's escapes: a prompt holds a tab as backslash and t.
+    private func rowName(thread: String, prompt: String) async throws -> String? {
+        let line = CodexRollout.userMessage(at: at(870), text: "PROMPT", kinds: ["user.text"])
+        try writeChat(prompts: [line.replacingOccurrences(of: "PROMPT", with: prompt)])
+        try tree.writeIndex([
+            CodexRollout.indexLine(id: sessionID, name: thread, updatedAt: "2026-09-03T10:23:19.280344Z"),
+        ])
+        return await loaded().chatNames()[sessionID]?.generated
+    }
+
+    /// Spec 2026-12-23 features 4.5 § F4: a name that is the opening of the first prompt is no name,
+    /// whatever was pasted into that prompt.
+    func testAPromptsOpeningIsNoNameWhateverStandsBetweenItsWords() async throws {
+        var shown: [String] = []
+        for (what, opening) in [
+            ("a zero-width space", "read the \\u200b ledger"),
+            ("a soft hyphen", "read the \\u00ad ledger"),
+            ("a byte-order mark", "read the \\ufeff ledger"),
+            ("a tab and a line break", "read\\tthe\\n\\nledger"),
+            ("an invisible character between two line breaks", "read the\\n\\u200b\\nledger"),
+            ("a control character", "read the \\u0007 ledger"),
+        ] {
+            let prompt = opening + " and say what is left"
+            for thread in [opening + "…", opening + "...", prompt] {
+                if let name = try await rowName(thread: thread, prompt: prompt) { shown.append("\(what): \(name)") }
+            }
+        }
+        XCTAssertEqual(shown, [])
+    }
+
+    /// The title History shows is the prompt cut at eighty characters, the invisible ones counted.
+    func testInvisibleCharactersDoNotPushThePromptOutOfTheComparison() async throws {
+        let opening = String(repeating: "\\u200b", count: 60) + "read the ledger and say what is left"
+        let name = try await rowName(thread: opening + "…", prompt: opening + " of it")
+        XCTAssertNil(name)
+    }
+
+    func testACutInTheBlankLinesAfterThePromptIsStillThePrompt() async throws {
+        let name = try await rowName(thread: "read the ledger\\n\\n…", prompt: "read the ledger\\n\\n\\n\\n")
+        XCTAssertNil(name)
+    }
+
+    func testANameThatOnlySharesItsFirstWordsWithThePromptIsShown() async throws {
+        let prompt = "read the \\u200b ledger and say what is left"
+        for (thread, prompt) in [
+            ("read receipts", prompt),
+            ("read the led ring", prompt),
+            ("read the …", "read them all"),
+        ] {
+            let name = try await rowName(thread: thread, prompt: prompt)
+            XCTAssertEqual(name, thread)
+        }
+    }
 }

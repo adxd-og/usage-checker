@@ -215,8 +215,9 @@ actor CodexUsageAggregator: CostLogAggregating {
     private var indexMark: (size: UInt64, mtime: Date)?
     /// The first thing the user typed in a chat, for the chats Codex never named — it
     /// writes no index entry for `codex exec` sessions. Kept with the timestamp so the
-    /// earliest wins when a session spans two rollouts.
-    private var firstPrompts: [String: (text: String, at: Date)] = [:]
+    /// earliest wins when a session spans two rollouts. `text` is the title it makes, `opening`
+    /// what Codex's own name is compared with (`promptOpening`).
+    private var firstPrompts: [String: (text: String, opening: String, at: Date)] = [:]
     /// When each chat's own thread was compacted (`compacted`), oldest first, for the
     /// turns' horizon (`recentWindow`): the Limits tab cuts a chat into stretches there
     /// (spec 2026-10-16 limit analytics § The tab, item 5).
@@ -829,7 +830,7 @@ actor CodexUsageAggregator: CostLogAggregating {
         guard !state.sawPrompt else { return }
         state.sawPrompt = true
         if let existing = firstPrompts[sessionID], existing.at <= at { return }
-        firstPrompts[sessionID] = (title, at)
+        firstPrompts[sessionID] = (title, Self.promptOpening(raw), at)
     }
 
     /// A `compacted` line on the chat's own thread: its context was compacted here. A
@@ -851,6 +852,13 @@ actor CodexUsageAggregator: CostLogAggregating {
         return String(collapsed.prefix(80)) + "…"
     }
 
+    /// As much of a prompt as a name can open: cleaned the way a name is, then its first
+    /// `SessionTitle.limit` characters, the most a name has. Not `promptTitle`, whose eighty count
+    /// the characters a name loses.
+    nonisolated static func promptOpening(_ raw: String) -> String {
+        String(SessionTitle.words(raw).prefix(SessionTitle.limit))
+    }
+
     /// Codex's own name for the chat, or the first thing the user typed in it.
     private func title(for sessionID: String) -> String? {
         names[sessionID] ?? firstPrompts[sessionID]?.text
@@ -860,16 +868,19 @@ actor CodexUsageAggregator: CostLogAggregating {
     /// first prompts, as in `JSONLAggregator.chatNames()`, nor a name that is one.
     func chatNames() -> [String: ChatName] {
         names
-            .filter { chat, name in !Self.opensThePrompt(name, prompt: firstPrompts[chat]?.text) }
+            .filter { chat, name in !Self.opensThePrompt(name, prompt: firstPrompts[chat]?.opening) }
             .mapValues { ChatName(generated: $0) }
     }
 
     /// Codex names a thread by its first words until it has a better name: that is the user's text,
-    /// whole or cut and marked. A prompt that was not read refuses nothing.
+    /// whole or cut and marked. `name` is a cleaned one, and `prompt`, as typed or its
+    /// `promptOpening`, is cleaned the same way here. A prompt that was not read refuses nothing.
     nonisolated static func opensThePrompt(_ name: String, prompt: String?) -> Bool {
         guard let prompt else { return false }
         let mark = ["…", "..."].first(where: name.hasSuffix) ?? ""
-        return TerminalString.clean(prompt).hasPrefix(name.dropLast(mark.count))
+        // The space after the last word: a cut in the blank lines a prompt ends with leaves one
+        // before the mark.
+        return (SessionTitle.words(prompt) + " ").hasPrefix(name.dropLast(mark.count))
     }
 
     private func ingest(_ turns: [Turn]) {

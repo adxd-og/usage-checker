@@ -163,9 +163,16 @@ enum SessionTitle {
     static func clean(_ raw: String?) -> String? {
         // `TerminalString.clean` writes "?" for a string that shows nothing; here that is no name.
         guard let raw, TerminalString.name(raw) != nil else { return nil }
-        let words = TerminalString.clean(raw).split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
+        let words = words(raw)
         guard words.unicodeScalars.contains(where: { $0 != " " && !AgentToolSummary.drawsNothing($0) }) else { return nil }
         return TerminalString.name(words, maxCharacters: limit, maxScalars: limit * 4)
+    }
+
+    /// The whole text `clean` cuts a name from: what does not show goes first, then every run of
+    /// whitespace is one space. A Codex name is compared with the first prompt in this form, both of
+    /// them (`CodexUsageAggregator.opensThePrompt`). Cleaning again what shows something changes nothing.
+    static func words(_ raw: String) -> String {
+        TerminalString.clean(raw).split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
     }
 
     /// The first human prompt as a name. `message.content` is a plain string in every
