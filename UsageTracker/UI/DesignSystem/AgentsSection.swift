@@ -185,6 +185,7 @@ struct AgentsSection: View {
             ),
             held: broker.pending(for: session.id),
             trace: traces.bySession[session.id],
+            missedTab: traces.missedTabs.contains(session.id),
             onAllow: { Self.answer(session, .allow) },
             onDeny: { Self.answer(session, .deny) },
             action: { Self.jump(to: session, onLanded: onJumpStarted?()) }

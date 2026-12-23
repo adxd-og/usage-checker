@@ -169,8 +169,9 @@ enum SessionActivator {
     /// whether the session's window came to the front (notch-island spec 2026-10-29 § 3.5, Jump from
     /// the island): from the non-activating island Omelette may not be the active app, so the
     /// activation's answer and the app in front afterwards are both checked; the island closes
-    /// when it landed and stays, with the row's line, when it did not. The work runs in one
-    /// main-actor task, so the waits never block a click.
+    /// when it landed and stays, with the row's line, when it did not. For cmux without its tab it
+    /// stays once in a launch (`AgentRowTraceRules.closesIsland`). Only the island gives `landed`.
+    /// The work runs in one main-actor task, so the waits never block a click.
     @MainActor
     static func jump(to session: AgentSession, landed: (@MainActor @Sendable (Bool) -> Void)? = nil) {
         Task { @MainActor in
@@ -182,8 +183,11 @@ enum SessionActivator {
                     wait: { try? await Task.sleep(for: .seconds($0)) }
                 )
             }
-            AgentRowTraces.shared.jumpEnded(ended, for: session.id)
-            landed?(ended == .landed)
+            guard let landed else {
+                AgentRowTraces.shared.jumpEnded(ended, for: session.id)
+                return
+            }
+            landed(AgentRowTraces.shared.islandJumpEnded(ended, for: session.id))
         }
     }
 

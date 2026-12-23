@@ -45,6 +45,17 @@ enum AgentRowTraceRules {
         }
     }
 
+    /// Whether the island closes after a jump from it. A failed jump keeps it open, with its line.
+    /// cmux in front without the session's tab does so once in a launch: with cmux's socket at its
+    /// default setting every click ends that way.
+    static func closesIsland(after outcome: SessionActivator.JumpOutcome, tabLineSaid: Bool) -> Bool {
+        switch outcome {
+        case .landed: true
+        case .withoutTab: tabLineSaid
+        case .openedFolder, .nothingToOpen, .stayedBehind: false
+        }
+    }
+
     /// "Gone" only of a terminal that was known and no longer runs. The other words are the
     /// tooltip's (`AgentRowText.jumpHelp`).
     private static func terminal(_ lost: SessionActivator.LostTerminal) -> String {
@@ -92,6 +103,10 @@ final class AgentRowTraces: ObservableObject {
     /// Which line each session's row shows, so a timer takes away only its own.
     private var tickets: [String: Int] = [:]
     private var lastTicket = 0
+    /// The sessions whose last jump brought cmux forward without their tab, for the rows' help.
+    @Published private(set) var missedTabs: Set<String> = []
+    /// The island has stayed open for that once since the app started.
+    private var tabLineSaid = false
     private let after: After
     private let announce: Announce
 
@@ -115,8 +130,33 @@ final class AgentRowTraces: ObservableObject {
         }
     }
 
-    /// A jump's end. One that landed takes an earlier jump's line away and leaves a decision's.
+    /// A jump's end, for the row it began on.
     func jumpEnded(_ outcome: SessionActivator.JumpOutcome, for sessionID: String) {
+        remember(outcome, for: sessionID)
+        showLine(of: outcome, for: sessionID)
+    }
+
+    /// The end of a jump from the island (a row in it, the pet, an ear). Returns whether the island
+    /// closes; when it closes on cmux without its tab, the row's help has the words.
+    func islandJumpEnded(_ outcome: SessionActivator.JumpOutcome, for sessionID: String) -> Bool {
+        let closes = AgentRowTraceRules.closesIsland(after: outcome, tabLineSaid: tabLineSaid)
+        remember(outcome, for: sessionID)
+        showLine(of: closes ? .landed : outcome, for: sessionID)
+        if outcome == .withoutTab { tabLineSaid = true }
+        return closes
+    }
+
+    /// A tab that a later jump did select is no longer missed. Any other end says nothing of it.
+    private func remember(_ outcome: SessionActivator.JumpOutcome, for sessionID: String) {
+        if outcome == .withoutTab, !missedTabs.contains(sessionID) {
+            missedTabs.insert(sessionID)
+        } else if outcome == .landed, missedTabs.contains(sessionID) {
+            missedTabs.remove(sessionID)
+        }
+    }
+
+    /// One that landed takes an earlier jump's line away and leaves a decision's.
+    private func showLine(of outcome: SessionActivator.JumpOutcome, for sessionID: String) {
         if let kind = AgentRowTraceRules.kind(outcome) {
             show(AgentRowTrace(kind: kind, request: nil), for: sessionID)
         } else if let standing = bySession[sessionID], !AgentRowTraceRules.endsAHold(standing.kind) {

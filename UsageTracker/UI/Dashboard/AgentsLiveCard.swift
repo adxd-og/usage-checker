@@ -118,6 +118,7 @@ struct AgentsLiveCard: View {
             resources: Self.resourceText(for: session, figures: figures, scale: scale, cores: cores),
             held: broker.pending(for: session.id),
             trace: traces.bySession[session.id],
+            missedTab: traces.missedTabs.contains(session.id),
             onAllow: { AgentsSection.answer(session, .allow) },
             onDeny: { AgentsSection.answer(session, .deny) },
             action: { SessionActivator.jump(to: session) }

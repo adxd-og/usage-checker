@@ -155,4 +155,80 @@ final class AgentRowTracesTests: XCTestCase {
         }
         XCTAssertEqual(spoken, [])
     }
+
+    // MARK: cmux without its tab (O25): the island stays for it once in a launch
+
+    func testTheIslandClosesAfterALandingAndAfterWordsAlreadySaid() {
+        let failures: [SessionActivator.JumpOutcome] = [
+            .openedFolder(.gone), .nothingToOpen(.gone), .openedFolder(.unknown), .nothingToOpen(.unknown),
+            .stayedBehind,
+        ]
+        for said in [false, true] {
+            XCTAssertTrue(AgentRowTraceRules.closesIsland(after: .landed, tabLineSaid: said))
+            XCTAssertEqual(AgentRowTraceRules.closesIsland(after: .withoutTab, tabLineSaid: said), said)
+            for failure in failures {
+                XCTAssertFalse(AgentRowTraceRules.closesIsland(after: failure, tabLineSaid: said), "\(failure)")
+            }
+        }
+    }
+
+    func testCmuxWithoutItsTabKeepsTheIslandOpenOnceInALaunch() {
+        let traces = makeTraces()
+        XCTAssertFalse(traces.islandJumpEnded(.withoutTab, for: "claude:s1"))
+        XCTAssertEqual(traces.bySession["claude:s1"]?.kind, .withoutTab)
+        XCTAssertTrue(traces.islandJumpEnded(.withoutTab, for: "claude:s1"))
+        XCTAssertNil(traces.bySession["claude:s1"], "as after a landing")
+        XCTAssertTrue(traces.islandJumpEnded(.withoutTab, for: "codex:s2"), "once for all sessions together")
+        XCTAssertNil(traces.bySession["codex:s2"])
+        XCTAssertFalse(makeTraces().islandJumpEnded(.withoutTab, for: "claude:s1"), "the next launch says it again")
+    }
+
+    func testAnotherEndInBetweenNeitherUsesUpTheOneTimeNorGivesItBack() {
+        let others: [SessionActivator.JumpOutcome] = [
+            .openedFolder(.gone), .nothingToOpen(.unknown), .stayedBehind, .landed,
+        ]
+        let traces = makeTraces()
+        for other in others { XCTAssertEqual(traces.islandJumpEnded(other, for: "claude:s1"), other == .landed) }
+        XCTAssertFalse(traces.islandJumpEnded(.withoutTab, for: "claude:s1"), "the first of its kind")
+        for other in others { XCTAssertEqual(traces.islandJumpEnded(other, for: "claude:s1"), other == .landed) }
+        XCTAssertTrue(traces.islandJumpEnded(.withoutTab, for: "claude:s1"), "already said")
+    }
+
+    /// The Agents tab stays open anyway, and a banner's click has no row in sight.
+    func testAJumpFromElsewhereLeavesTheIslandItsOneTime() {
+        let traces = makeTraces()
+        for _ in 0..<2 {
+            traces.jumpEnded(.withoutTab, for: "claude:s1")
+            XCTAssertEqual(traces.bySession["claude:s1"]?.kind, .withoutTab)
+        }
+        XCTAssertFalse(traces.islandJumpEnded(.withoutTab, for: "claude:s1"))
+    }
+
+    func testTheRowsHelpCarriesTheWordsUntilAJumpSelectsTheTab() {
+        let traces = makeTraces()
+        let host = AgentHostInfo(pid: 900, bundleID: "com.cmuxterm.app", tty: nil)
+        let session = Fixture.agentSession(projectName: "alpha", state: .working, host: host)
+        func help() -> String {
+            AgentRowText.jumpHelp(for: session, missedTab: traces.missedTabs.contains(session.id))
+        }
+        func hint() -> String {
+            AgentRowText.jumpHint(for: session, missedTab: traces.missedTabs.contains(session.id))
+        }
+        XCTAssertEqual(help(), "Jump to alpha")
+        for _ in 0..<2 {
+            _ = traces.islandJumpEnded(.withoutTab, for: session.id)
+            XCTAssertEqual(help(), "Jump to alpha. Last time cmux came to the front but did not select the tab")
+            XCTAssertEqual(
+                hint(),
+                "Brings the window running this session to the front. "
+                    + "Last time cmux came to the front but did not select the tab"
+            )
+        }
+        XCTAssertEqual(traces.missedTabs, [session.id], "only the row it happened to")
+        _ = traces.islandJumpEnded(.stayedBehind, for: session.id)
+        XCTAssertEqual(traces.missedTabs, [session.id])
+        _ = traces.islandJumpEnded(.landed, for: session.id)
+        XCTAssertEqual(help(), "Jump to alpha")
+        XCTAssertEqual(hint(), "Brings the window running this session to the front")
+    }
 }

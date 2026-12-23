@@ -194,6 +194,19 @@ enum AgentRowText {
             : "Brings the window running this session to the front"
     }
 
+    /// The same two, with what this session's last jump left undone.
+    static func jumpHelp(for session: AgentSession, missedTab: Bool) -> String {
+        noting(missedTab, after: jumpHelp(for: session))
+    }
+
+    static func jumpHint(for session: AgentSession, missedTab: Bool) -> String {
+        noting(missedTab, after: jumpHint(for: session))
+    }
+
+    private static func noting(_ missedTab: Bool, after words: String) -> String {
+        missedTab ? "\(words). Last time \(AgentRowTraceRules.text(.withoutTab))" : words
+    }
+
     /// No terminal is known for this row: one the scan found, or hooks that named none. A click can
     /// only open its folder. tmux is taken to be there, so nothing touches the disk for a tooltip.
     static func opensTheFolder(_ session: AgentSession) -> Bool {
@@ -483,6 +496,8 @@ struct OMAgentRow: View {
     var held: PendingPermission? = nil
     /// What became of the session's last request (`AgentRowTraces.bySession`).
     var trace: AgentRowTrace? = nil
+    /// This session's last jump brought cmux forward without its tab (`AgentRowTraces.missedTabs`).
+    var missedTab: Bool = false
     /// Called by the row's **Allow** / **Deny**. Defaults do nothing so previews and
     /// any host that does not deal in permissions can ignore them. They precede
     /// `action`, which is why every call site passes `action:` by name: an unlabeled
@@ -561,10 +576,10 @@ struct OMAgentRow: View {
                 }
                 .buttonStyle(.plain)
                 .focusEffectDisabled()
-                .help(AgentRowText.jumpHelp(for: session))
+                .help(AgentRowText.jumpHelp(for: session, missedTab: missedTab))
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(AgentRowText.accessibilityLabel(for: session, resources: resources, look: look))
-                .accessibilityHint(AgentRowText.jumpHint(for: session))
+                .accessibilityHint(AgentRowText.jumpHint(for: session, missedTab: missedTab))
                 .accessibilityAddTraits(.isButton)
 
                 if fullText != nil { disclosure }
