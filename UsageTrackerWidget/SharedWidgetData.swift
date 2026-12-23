@@ -32,12 +32,20 @@ struct WidgetService: Codable, Equatable, Sendable, Identifiable {
     /// would throw `keyNotFound` on a file an older build wrote — so the decoder
     /// below is what actually makes an old snapshot readable.
     var isRetained: Bool = false
+    /// When a retained provider's numbers were true (`ServiceSnapshot.retainedAt`). nil for a
+    /// live provider and in a file 4.4.0 or older wrote; decoded below as absent for the reason
+    /// `isRetained` is, and an older widget ignores the key.
+    var retainedAt: Date? = nil
+    /// Why they stopped, in the app's own word (`RetainedCopy.chipText`: "Not running"). The word
+    /// and not the state's raw value, so a state or a wording the app gains needs nothing here.
+    /// nil where `retainedAt` is.
+    var stateWord: String? = nil
 
     /// Spelled out rather than synthesized: the custom decoder below needs them, and
     /// pinning the names here means a renamed property can't silently orphan a key
     /// that is already on disk.
     enum CodingKeys: String, CodingKey {
-        case id, name, icon, plan, buckets, spendLabel, isRetained
+        case id, name, icon, plan, buckets, spendLabel, isRetained, retainedAt, stateWord
     }
 
     /// A provider with neither windows nor spend has nothing to draw.
@@ -80,6 +88,8 @@ extension WidgetService {
         self.buckets = try c.decodeIfPresent([WidgetBucket].self, forKey: .buckets) ?? []
         self.spendLabel = try c.decodeIfPresent(String.self, forKey: .spendLabel)
         self.isRetained = try c.decodeIfPresent(Bool.self, forKey: .isRetained) ?? false
+        self.retainedAt = try c.decodeIfPresent(Date.self, forKey: .retainedAt)
+        self.stateWord = try c.decodeIfPresent(String.self, forKey: .stateWord)
     }
 }
 

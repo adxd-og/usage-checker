@@ -128,7 +128,11 @@ enum WidgetBridge {
                     spendLabel: spendLabel,
                     // Retained numbers go through unchanged; the flag is what lets the
                     // widget draw them as old rather than as current.
-                    isRetained: service.isRetained
+                    isRetained: service.isRetained,
+                    // When they were true and why they stopped, for the row that says so. A live
+                    // provider's entry has neither key.
+                    retainedAt: service.retainedAt,
+                    stateWord: service.isRetained ? RetainedCopy.chipText(for: service.state) : nil
                 )
             }
             // A signed-out provider would just clutter the widget.
