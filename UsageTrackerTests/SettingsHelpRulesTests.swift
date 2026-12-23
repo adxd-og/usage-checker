@@ -1,0 +1,16 @@
+import XCTest
+@testable import Omelette
+
+/// Spec 2026-12-23 UX pass § U3, S36: help that lived only in a tooltip was found by accident and
+/// out of the keyboard's reach.
+final class SettingsHelpRulesTests: XCTestCase {
+    func testOnlyARowWithHelpHasTheButton() {
+        XCTAssertEqual(SettingsHelpRules.text("Fires in the last 15 minutes."), "Fires in the last 15 minutes.")
+        XCTAssertNil(SettingsHelpRules.text(nil))
+        XCTAssertNil(SettingsHelpRules.text("  "))
+    }
+
+    func testVoiceOverHearsWhichRowTheButtonExplains() {
+        XCTAssertEqual(SettingsHelpRules.label("Status line"), "About Status line")
+    }
+}

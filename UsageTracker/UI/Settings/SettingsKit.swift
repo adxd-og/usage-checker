@@ -118,6 +118,26 @@ enum SettingsStepperRules {
     }
 }
 
+/// The info button of a row that has help (spec 2026-12-23 UX pass § U3, S36). The hover tooltip
+/// stays: the button is for whoever does not know it is there, and for the keyboard.
+enum SettingsHelpRules {
+    static let symbol = "info.circle"
+    static let symbolSize: CGFloat = 12
+    static let titleSpacing: CGFloat = 5
+    static let width: CGFloat = 320
+    static let padding: CGFloat = 14
+
+    /// The words the button opens; nil for a row without any, which has no button.
+    static func text(_ help: String?) -> String? {
+        guard let help, !help.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+        return help
+    }
+
+    static func label(_ title: String) -> String {
+        "About \(title)"
+    }
+}
+
 /// Words more than one Settings tab uses.
 enum SettingsCopy {
     /// "just now", "12s ago", "4m ago", "2h ago", "3d ago". A clock that runs behind the
@@ -311,10 +331,15 @@ struct SettingsRow<Trailing: View>: View {
                 SettingsLogoView(logo: logo)
             }
             VStack(alignment: .leading, spacing: SettingsRowRules.captionSpacing) {
-                Text(title)
-                    .font(.system(size: SettingsRowRules.titleSize, weight: .medium))
-                    .foregroundStyle(.om(.text))
-                    .fixedSize(horizontal: false, vertical: true)
+                HStack(alignment: .firstTextBaseline, spacing: SettingsHelpRules.titleSpacing) {
+                    Text(title)
+                        .font(.system(size: SettingsRowRules.titleSize, weight: .medium))
+                        .foregroundStyle(.om(.text))
+                        .fixedSize(horizontal: false, vertical: true)
+                    if let text = SettingsHelpRules.text(help) {
+                        SettingsHelpButton(title: title, text: text)
+                    }
+                }
                 if let caption {
                     SettingsCaptionText(caption: SettingsCaption(text: caption, token: .secondary))
                 }
@@ -352,6 +377,34 @@ struct SettingsSwitchRow: View {
     var body: some View {
         SettingsRow(title: title, caption: caption, help: help) {
             SettingsSwitch(label: title, isOn: isOn)
+        }
+    }
+}
+
+/// A row's help on demand: the text the tooltip carries, in a popover.
+struct SettingsHelpButton: View {
+    let title: String
+    let text: String
+    @State private var isOpen = false
+
+    var body: some View {
+        Button {
+            isOpen.toggle()
+        } label: {
+            Image(systemName: SettingsHelpRules.symbol)
+                .font(.system(size: SettingsHelpRules.symbolSize))
+                .foregroundStyle(.om(.secondary))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(SettingsHelpRules.label(title))
+        .popover(isPresented: $isOpen, arrowEdge: .bottom) {
+            Text(text)
+                .font(.system(size: SettingsRowRules.captionSize))
+                .foregroundStyle(.om(.text))
+                .textSelection(.enabled)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(width: SettingsHelpRules.width, alignment: .leading)
+                .padding(SettingsHelpRules.padding)
         }
     }
 }
