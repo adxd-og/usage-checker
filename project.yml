@@ -51,6 +51,7 @@ targets:
       # The widget's rules, by path for the reason SharedWidgetData.swift is: the extension is
       # its own module, and the test bundle reaches only what the app compiles.
       - path: UsageTrackerWidget/WidgetLook.swift
+      - path: UsageTrackerWidget/WidgetCopy.swift
       # Design tokens, OMRing and BarSegment: pure SwiftUI, no AppKit, so the widget
       # extension can compile them too. Same trick as ProviderIconView.swift above —
       # the appex is its own module, so "shared" means compiled into both targets.
