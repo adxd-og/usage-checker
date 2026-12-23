@@ -90,9 +90,9 @@ struct AgentsSection: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .modifier(ListSurface(embedded: embedded))
             if !hooksInstalled {
-                Button("Enable precise status", action: onEnable)
+                Button(AgentListCopy.installHooks, action: onEnable)
                     .buttonStyle(.omLink)
-                    .help("Install Brioche's hooks so states are exact instead of guessed from log files")
+                    .help(AgentListCopy.installHooksLinkHelp)
                     .padding(.horizontal, textInset)
             }
         }

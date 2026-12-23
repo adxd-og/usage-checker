@@ -160,14 +160,14 @@ struct PopoverView: View {
         let helperPath = AgentPaths.helperSymlinkURL.path
         let claudeSettings = AgentPaths.claudeSettingsURL
         let codexConfig = AgentPaths.codexConfigURL
-        // Claude's raw status travels back too: the prompt row and the "Enable
-        // precise status" link are two answers to the same file read, and reading
+        // Claude's raw status travels back too: the prompt row and the "Install
+        // hooks" link are two answers to the same file read, and reading
         // it twice could disagree with itself.
         let read = await Task.detached(priority: .utility) { () -> (claude: HookInstallStatus, claudeSatisfied: Bool, codexSatisfied: Bool, claudePresent: Bool, antigravityInstalled: Bool) in
             // "Satisfied" = nothing the island's link could improve: installed,
             // owned by another tool (conflict), or no config file at all because
             // that CLI isn't on this machine. Only "not installed" / "outdated"
-            // earn the "Enable precise status" link.
+            // earn the "Install hooks" link.
             func satisfied(_ status: HookInstallStatus, _ configURL: URL) -> Bool {
                 switch status {
                 case .installed, .conflict: return true
@@ -748,7 +748,7 @@ struct PopoverView: View {
         }
     }
 
-    /// What the lower row's agents card lists and whether its "Enable precise status" link
+    /// What the lower row's agents card lists and whether its "Install hooks" link
     /// shows.
     private struct LowerRowAgents {
         let sessions: [AgentSession]

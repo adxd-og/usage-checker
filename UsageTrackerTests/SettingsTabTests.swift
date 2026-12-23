@@ -39,7 +39,7 @@ final class SettingsTabTests: XCTestCase {
         XCTAssertEqual(SettingsTab.route(legacyID: "account"), .providers)
     }
 
-    /// `PopoverView` ("Enable precise status") and `UsageNotifier` (a hooks install that
+    /// `PopoverView` ("Install hooks") and `UsageNotifier` (a hooks install that
     /// failed from the banner) park `SettingsRoute.agentsTab`; both want the hooks.
     @MainActor
     func testThePopoverAndTheHooksBannerStillLandWhereTheHooksAre() {

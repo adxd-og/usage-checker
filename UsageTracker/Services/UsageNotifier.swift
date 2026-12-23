@@ -438,7 +438,7 @@ final class UsageNotifier: NSObject {
     /// causes.
     ///
     /// Three categories carry a button: "needs you" (**Open**), the one-time hooks
-    /// prompt (**Enable**) and a held permission request (**Allow** / **Deny**).
+    /// prompt (**Install hooks**) and a held permission request (**Allow** / **Deny**).
     /// "Finished" needs none — its whole body is the action, and a click on the body
     /// arrives as `UNNotificationDefaultActionIdentifier`, which `handleAgentResponse`
     /// routes exactly like **Open**.
@@ -478,7 +478,7 @@ final class UsageNotifier: NSObject {
                 actions: [
                     UNNotificationAction(
                         identifier: Self.agentHooksEnableAction,
-                        title: "Enable",
+                        title: AgentListCopy.installHooks,
                         options: [.foreground]
                     )
                 ],
@@ -558,13 +558,13 @@ final class UsageNotifier: NSObject {
         fire(
             title: "See what your agents are doing",
             body: "Brioche can show which Claude Code session is working or waiting for you. "
-                + "Enable adds hooks to ~/.claude/settings.json; reversible in Settings → Agents.",
+                + "\(AgentListCopy.hooksBannerNote); reversible in Settings → Agents.",
             identifier: Self.agentHooksPromptIdentifier,
             category: Self.agentHooksPromptCategory
         )
     }
 
-    /// **Enable** on that banner installs the hooks; a click on the body opens the
+    /// **Install hooks** on that banner installs them; a click on the body opens the
     /// popover, where the same offer is a row with a "Not now" next to it.
     private func handleHooksPromptResponse(action: String) {
         switch action {
