@@ -313,7 +313,7 @@ struct PopoverView: View {
     }
 
     /// A provider tab's state line: its word in its colour ("Not running" in secondary,
-    /// "Sign in" amber, "Error" red); nil while the provider is live.
+    /// "Sign in needed" amber, "Error" red); nil while the provider is live.
     nonisolated static func stateLabel(for service: ServiceSnapshot) -> OMColoredText? {
         guard service.state != .ok else { return nil }
         return OMColoredText(text: RetainedCopy.chipText(for: service.state),
@@ -1295,6 +1295,8 @@ private struct ServiceStateLabel: View {
         if let help = stateHelp {
             Button { showsStateHelp.toggle() } label: { text(showsChevron: true) }
                 .buttonStyle(.plain)
+                .help(ProviderStateHelp.stateHint)
+                .accessibilityHint(ProviderStateHelp.stateHint)
                 .popover(isPresented: $showsStateHelp, arrowEdge: .bottom) { stateHelpContent(help) }
         } else {
             text(showsChevron: false)

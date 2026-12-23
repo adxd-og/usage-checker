@@ -39,7 +39,7 @@ final class OMProviderTileNavigationTests: XCTestCase {
         let service = Fixture.snapshot(id: "codex", displayName: "Codex", buckets: [], state: .notSignedIn)
         XCTAssertEqual(
             OMProviderTile.accessibilityText(for: service, hero: nil, waiting: true),
-            "Codex, Sign in, an agent needs you"
+            "Codex, Sign in needed, an agent needs you"
         )
     }
 

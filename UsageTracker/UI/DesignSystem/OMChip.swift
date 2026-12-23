@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Tinted glass capsule badge ("Sign in", "Not running", "Error") with a white label.
+/// Tinted glass capsule badge ("Sign in needed", "Not running", "Error") with a white label.
 struct OMChip: View {
     let text: String
     let tint: Color
@@ -20,6 +20,6 @@ struct OMChip: View {
 }
 
 #Preview {
-    HStack { OMChip(text: "Sign in", tint: .orange); OMChip(text: "Not running", tint: .secondary); OMChip(text: "Error", tint: .red) }
+    HStack { OMChip(text: "Sign in needed", tint: .orange); OMChip(text: "Not running", tint: .secondary); OMChip(text: "Error", tint: .red) }
         .padding()
 }

@@ -208,8 +208,8 @@ struct OMProviderTile: View {
     }
 
     /// The line under the name: the plan while the provider is live and has numbers;
-    /// otherwise its state, in its colour ("Not running", "Needs agy", "Sign in", "Error",
-    /// "No data").
+    /// otherwise its state, in its colour ("Not running", "Needs agy", "Sign in needed",
+    /// "Error", "No data").
     /// "Has numbers" is `WindowRanking`'s own answer — a hero exists, which counts an
     /// enabled extra-usage or spend limit — or a windowless account's week of dollars,
     /// so a tile that draws a ring never says "No data".

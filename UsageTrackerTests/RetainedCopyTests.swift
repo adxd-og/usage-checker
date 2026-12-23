@@ -80,7 +80,7 @@ final class RetainedCopyTests: XCTestCase {
     func testTheChipKeepsTheWordsTheAppAlreadyUses() {
         XCTAssertEqual(RetainedCopy.chipText(for: .notRunning), "Not running")
         XCTAssertEqual(RetainedCopy.chipText(for: .unavailable), "Needs agy")
-        XCTAssertEqual(RetainedCopy.chipText(for: .notSignedIn), "Sign in")
+        XCTAssertEqual(RetainedCopy.chipText(for: .notSignedIn), "Sign in needed")
         XCTAssertEqual(RetainedCopy.chipText(for: .error), "Error")
         XCTAssertEqual(RetainedCopy.chipText(for: .ok), "No data")
     }

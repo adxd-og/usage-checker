@@ -135,7 +135,7 @@ final class RemainingModeVerification2Tests: XCTestCase {
         let used = OMProviderTile.accessibilityText(for: service, hero: nil, mode: .used)
         let remaining = OMProviderTile.accessibilityText(for: service, hero: nil, mode: .remaining)
         XCTAssertEqual(used, remaining)
-        XCTAssertEqual(used, "Gemini, Sign in")
+        XCTAssertEqual(used, "Gemini, Sign in needed")
     }
 
     // MARK: - OMHero — the wording stays on used, only the number moves
