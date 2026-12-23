@@ -143,7 +143,7 @@ enum TerminalStringFixture {
                     StatusSnapshot.Session(
                         id: string("agent-id"), project: string("Agent project"),
                         state: string("needsYou"), activity: string("Activity"),
-                        cpuPercent: 12.5, memoryBytes: 123_456_789
+                        cpuPercent: 12.5, memoryBytes: 123_456_789, title: string("Agent title")
                     ),
                     StatusSnapshot.Session(
                         id: string("quiet-id"), project: string("Quiet project"), state: string("working")

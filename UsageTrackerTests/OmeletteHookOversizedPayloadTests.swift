@@ -205,4 +205,30 @@ final class OmeletteHookOversizedPayloadTests: XCTestCase {
         XCTAssertEqual(try runHelper(stdin: payload), 0)
         XCTAssertEqual(try onlyEvent().toolRunMarks, AgentRunMarks(sandboxOff: true, inBackground: true))
     }
+
+    /// A long prompt is where the name comes with one (spec 2026-12-23 features 4.5 § F4).
+    func testAnOversizedPromptKeepsTheSessionsName() throws {
+        try startServer()
+        let payload = AgentFixture.claude("UserPromptSubmit", extra: #""session_title":"auth refactor","prompt":"\#(bulk)""#)
+
+        XCTAssertEqual(try runHelper(stdin: payload), 0)
+        let event = try onlyEvent()
+        XCTAssertEqual(event.kind, .promptSubmitted)
+        XCTAssertEqual(event.sessionTitle, "auth refactor")
+    }
+
+    /// Kept only at a name's size: a longer one would leave the line too long to send, and the
+    /// event would go with it.
+    func testAnOversizedNameIsDroppedAndItsPromptStillArrives() throws {
+        try startServer()
+        let names = [String(repeating: "a", count: 2_048), String(repeating: "a", count: 2_049), bulk]
+        for (index, name) in names.enumerated() {
+            let payload = AgentFixture.claude("UserPromptSubmit", extra: #""session_title":"\#(name)","prompt":"\#(bulk)""#)
+            XCTAssertEqual(try runHelper(stdin: payload), 0)
+            XCTAssertTrue(waitForEvents(index + 1), "\(name.count) bytes of name took the event with them")
+        }
+        XCTAssertEqual(server?.droppedCount, 0)
+        XCTAssertEqual(box.events.map(\.kind), Array(repeating: AgentEvent.Kind.promptSubmitted, count: 3))
+        XCTAssertEqual(box.events.map { $0.sessionTitle != nil }, [true, false, false])
+    }
 }

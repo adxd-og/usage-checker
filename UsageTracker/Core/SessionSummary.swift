@@ -12,8 +12,8 @@ struct SessionSummary: Codable, Equatable, Sendable, Identifiable {
     let id: String
     /// "claude", "codex" or "mistral". Grok has no session log.
     let providerID: String
-    /// Claude's `ai-title` or the first human prompt; Codex's `thread_name` or the
-    /// first user prompt. nil when neither exists — the UI falls back to project + date.
+    /// Claude's `custom-title`, `ai-title` or the first human prompt; Codex's `thread_name`
+    /// or the first user prompt. nil when none exists — the UI falls back to project + date.
     let title: String?
     let projectSlug: String
     /// Codex `originator` (`codex-tui`, `codex_exec`, `codex_work_desktop`); nil for Claude.

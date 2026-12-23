@@ -99,6 +99,10 @@ struct AgentEvent: Equatable, Sendable {
     /// `fork`, the agent's own word (`source` in Claude's payload and in Codex's). nil for every
     /// other event, and for a start that does not say.
     let startSource: String?
+    /// The name the user gave the session (`session_title`), cleaned and cut. Claude Code sends it
+    /// with `SessionStart` and `UserPromptSubmit`, and only when there is one; nil for every other
+    /// event and for Codex.
+    let sessionTitle: String?
 
     init(
         source: AgentSource,
@@ -115,7 +119,8 @@ struct AgentEvent: Equatable, Sendable {
         host: AgentHostInfo,
         receivedAt: Date,
         requestID: String? = nil,
-        startSource: String? = nil
+        startSource: String? = nil,
+        sessionTitle: String? = nil
     ) {
         self.source = source
         self.kind = kind
@@ -132,6 +137,7 @@ struct AgentEvent: Equatable, Sendable {
         self.receivedAt = receivedAt
         self.requestID = requestID
         self.startSource = startSource
+        self.sessionTitle = sessionTitle
     }
 
     /// Whether this start lets the "finished" banner print the turns counted on its row. `startup`
@@ -192,6 +198,9 @@ struct AgentSession: Identifiable, Equatable, Sendable {
     /// A turn of this row has finished. A start that comes after it cannot vouch for the turns
     /// before. Only the store sets it.
     var hasFinishedATurn: Bool = false
+    /// The session's own name, shown after the project (`AgentNameRules`). nil when nobody has
+    /// named it. Never in a banner, which macOS shows on a locked screen. Only the store sets it.
+    var name: String? = nil
 
     static func makeID(source: AgentSource, sessionID: String) -> String {
         "\(source.rawValue):\(sessionID)"

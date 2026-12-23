@@ -440,9 +440,21 @@ enum AgentToolSummary {
     /// fillers U+115F, U+1160, U+3164 and U+FFA0, the combining grapheme joiner U+034F, the Khmer
     /// inherent vowels U+17B4 and U+17B5, the joiners, the variation selectors, and the code points
     /// reserved for more of the kind.
-    private static func drawsNothing(_ scalar: Unicode.Scalar) -> Bool {
+    static func drawsNothing(_ scalar: Unicode.Scalar) -> Bool {
         TerminalString.isInvisible(scalar)
             || scalar.value == 0x2800 || scalar.value == 0xFFFC || scalar.properties.isDefaultIgnorableCodePoint
+    }
+
+    /// Those of `drawsNothing`, `TerminalString.isInvisible` apart, that stand where a letter would
+    /// and leave a blank: the two symbols, the Hangul fillers (letters by category) and the reserved
+    /// code points. In a name each is a space (`SessionTitle.words`). The rest are the marks, which
+    /// hang on the letter before them, and the joiners (`Cf`): they are part of a word.
+    static func drawsABlank(_ scalar: Unicode.Scalar) -> Bool {
+        guard !scalar.isASCII, drawsNothing(scalar), !TerminalString.isInvisible(scalar) else { return false }
+        switch scalar.properties.generalCategory {
+        case .nonspacingMark, .format: return false
+        default: return true
+        }
     }
 
     /// The code points no standard gives a character: private use (`Co`) and unassigned (`Cn`, the

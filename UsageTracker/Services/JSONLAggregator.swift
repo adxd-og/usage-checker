@@ -120,8 +120,11 @@ enum ParsedRecord {
     case turn(CLITurn)
     /// `{"type":"ai-title","aiTitle":…,"sessionId":…}`. A chat carries many; the last wins.
     case title(sessionID: String, title: String)
+    /// `{"type":"custom-title","customTitle":…,"sessionId":…}`: what you called the chat. It wins
+    /// over an `ai-title` wherever it stands, since a generated one can come after it.
+    case customTitle(sessionID: String, title: String)
     /// A human prompt of a chat, already collapsed and cut, and when it was typed (nil for
-    /// a line whose time does not read). The first one names a chat with no `ai-title`.
+    /// a line whose time does not read). The first one names a chat with no title.
     case prompt(sessionID: String, text: String, at: Date?)
     /// `{"type":"system","subtype":"compact_boundary",…}` on the chat's own thread: its
     /// context was compacted here.
@@ -151,11 +154,28 @@ enum SessionTitle {
     /// room for, and a prompt is often a whole pasted paragraph.
     static let limit = 80
 
-    /// `ai-title`'s own string. Collapsed and cut like a prompt, so a name nobody
-    /// bounded cannot push a row off the screen.
+    /// Every name a CLI gives a chat comes through here where it enters: Claude Code's titles, in
+    /// the log and in a hook, Codex's `thread_name`, vibe's title. What does not show goes
+    /// (`TerminalString`), whitespace and what draws a blank is one space (`words`), and a name past
+    /// `limit` is cut and marked. nil when nothing is left to see, a joiner or a mark that draws
+    /// nothing included (`AgentToolSummary.drawsNothing`). A name cleaned before comes back as it is
+    /// (spec 2026-12-23 features 4.5 § F4).
     static func clean(_ raw: String?) -> String? {
-        guard let raw else { return nil }
-        return collapse(raw)
+        // `TerminalString.clean` writes "?" for a string that shows nothing; here that is no name.
+        guard let raw, TerminalString.name(raw) != nil else { return nil }
+        let words = words(raw)
+        guard words.unicodeScalars.contains(where: { $0 != " " && !AgentToolSummary.drawsNothing($0) }) else { return nil }
+        return TerminalString.name(words, maxCharacters: limit, maxScalars: limit * 4)
+    }
+
+    /// The whole text `clean` cuts a name from: what does not show goes first, then every run of
+    /// whitespace, and of what draws a blank (`AgentToolSummary.drawsABlank`), is one space. A Codex
+    /// name is compared with the first prompt in this form, both of them
+    /// (`CodexUsageAggregator.opensThePrompt`). Cleaning again what shows something changes nothing.
+    static func words(_ raw: String) -> String {
+        let spaced = TerminalString.clean(raw).unicodeScalars.map { AgentToolSummary.drawsABlank($0) ? " " : $0 }
+        return String(String.UnicodeScalarView(spaced))
+            .split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
     }
 
     /// The first human prompt as a name. `message.content` is a plain string in every
@@ -667,6 +687,9 @@ actor JSONLAggregator: CostLogAggregating {
         /// neither.
         let compactions: [String: [Date]]?
         let prompts: [String: [ChatPrompt]]?
+        /// `custom-title` per chat. Optional in the same way: a snapshot written before they were
+        /// read has none, and a chat gets its own with the next line written to it.
+        let customTitles: [String: String]?
         /// The main transcripts still owed a read-back of their compactions and prompts,
         /// and how far each was read for turns (`chatEventsToReadBack`). nil when none is.
         let chatEventsPending: [String: UInt64]?
@@ -745,8 +768,10 @@ actor JSONLAggregator: CostLogAggregating {
     private var sessionAggs: [String: SessionAgg] = [:]
     /// `ai-title` per chat, the last one Claude Code wrote.
     private var titles: [String: String] = [:]
+    /// `custom-title` per chat, the last one: the name you gave it.
+    private var customTitles: [String: String] = [:]
     /// The first human prompt per chat, already collapsed and cut — the name a chat
-    /// with no `ai-title` goes by.
+    /// with no title goes by.
     private var firstPrompts: [String: String] = [:]
     /// When each chat's own context was compacted, oldest first, for the turns' horizon
     /// (`recentWindow`): the Limits tab cuts a chat into stretches there (spec 2026-10-16
@@ -784,7 +809,7 @@ actor JSONLAggregator: CostLogAggregating {
     private let sessionWindow: TimeInterval = 92 * 24 * 3600
     /// A name can arrive on a poll whose chunk carries no assistant record yet — Claude
     /// Code re-emits `ai-title` throughout a transcript — so an unknown session id is
-    /// not proof the chat has none. Names are only swept when the two maps together
+    /// not proof the chat has none. Names are only swept when the three maps together
     /// pass this, which no real machine reaches.
     private let titleCap = 2_000
     /// The rolling figures reach back 30 days; keep turns one day longer so the
@@ -1186,7 +1211,7 @@ actor JSONLAggregator: CostLogAggregating {
             summaries.append(SessionSummary(
                 id: id,
                 providerID: "claude",
-                title: titles[id] ?? firstPrompts[id],
+                title: title(for: id),
                 projectSlug: agg.projectSlug,
                 origin: nil,
                 firstAt: agg.firstAt,
@@ -1232,7 +1257,7 @@ actor JSONLAggregator: CostLogAggregating {
                 agentID: t.agentID
             ))
             if log.titles[t.sessionID] == nil,
-               let title = titles[t.sessionID] ?? firstPrompts[t.sessionID] {
+               let title = title(for: t.sessionID) {
                 log.titles[t.sessionID] = title
             }
         }
@@ -1244,6 +1269,22 @@ actor JSONLAggregator: CostLogAggregating {
             if let typed = chatPrompts[chat] { log.prompts[chat] = typed }
         }
         return log
+    }
+
+    /// What a chat is called: the name you gave it, else the title Claude Code did, else the first
+    /// thing you typed in it. By kind, not by which was written last (spec 2026-12-23 features 4.5
+    /// § F4).
+    private func title(for chat: String) -> String? {
+        customTitles[chat] ?? titles[chat] ?? firstPrompts[chat]
+    }
+
+    /// The names the log gives its chats, by session id, which is the id Claude Code's hooks send.
+    /// Not the first prompts: a live row and `status.json` say these (spec 2026-12-23 features 4.5
+    /// § F4).
+    func chatNames() -> [String: ChatName] {
+        var names = titles.mapValues { ChatName(generated: $0) }
+        for (chat, title) in customTitles { names[chat, default: ChatName()].custom = title }
+        return names
     }
 
     // MARK: - Day tiers
@@ -1332,6 +1373,12 @@ actor JSONLAggregator: CostLogAggregating {
             case .title(let sessionID, let title):
                 if titles[sessionID] != title {
                     titles[sessionID] = title
+                    dirty = true
+                }
+                continue
+            case .customTitle(let sessionID, let title):
+                if customTitles[sessionID] != title {
+                    customTitles[sessionID] = title
                     dirty = true
                 }
                 continue
@@ -1564,6 +1611,7 @@ actor JSONLAggregator: CostLogAggregating {
             if agg.lastAt < sessionCutoff {
                 sessionAggs.removeValue(forKey: id)
                 titles.removeValue(forKey: id)
+                customTitles.removeValue(forKey: id)
                 firstPrompts.removeValue(forKey: id)
                 sessionsChanged = true
                 continue
@@ -1578,12 +1626,13 @@ actor JSONLAggregator: CostLogAggregating {
         // Names whose chat we have never seen a turn for: kept until there are enough of
         // them to be worth sweeping, because the chunk that named the chat can arrive
         // before the chunk that pays for it.
-        if titles.count + firstPrompts.count > titleCap {
+        if titles.count + customTitles.count + firstPrompts.count > titleCap {
             let known = Set(sessionAggs.keys)
-            let counts = (titles.count, firstPrompts.count)
+            let counts = (titles.count, customTitles.count, firstPrompts.count)
             titles = titles.filter { known.contains($0.key) }
+            customTitles = customTitles.filter { known.contains($0.key) }
             firstPrompts = firstPrompts.filter { known.contains($0.key) }
-            if (titles.count, firstPrompts.count) != counts { sessionsChanged = true }
+            if (titles.count, customTitles.count, firstPrompts.count) != counts { sessionsChanged = true }
         }
         if sessionsChanged { dirty = true }
     }
@@ -1928,8 +1977,7 @@ actor JSONLAggregator: CostLogAggregating {
         oldDays = Self.dayTotals(from: snapshot.oldDays, calendar: calendar)
         seenMessageIDs = Set(snapshot.seenMessageIDs)
         sessionAggs = sessions
-        titles = snapshot.titles
-        firstPrompts = snapshot.firstPrompts
+        restoreNames(from: snapshot)
         chatCompactions = snapshot.compactions ?? [:]
         chatPrompts = snapshot.prompts ?? [:]
         // What is owed a read-back of its compactions and prompts, as far as its turns were
@@ -1976,6 +2024,14 @@ actor JSONLAggregator: CostLogAggregating {
         return converted
     }
 
+    /// The names a snapshot kept. Cleaned here too: a version before 4.5 saved the generated ones as
+    /// the log wrote them, and the file says nothing of the rule either kind was saved under.
+    private func restoreNames(from snapshot: CostCacheSnapshot) {
+        titles = snapshot.titles.compactMapValues { SessionTitle.clean($0) }
+        customTitles = (snapshot.customTitles ?? [:]).compactMapValues { SessionTitle.clean($0) }
+        firstPrompts = snapshot.firstPrompts
+    }
+
     /// The v6 path; a v7 snapshot is converted instead. The day totals and
     /// the chats are what this keeps: most of them come from transcripts Claude Code has
     /// deleted since, and nothing else can recount them. Every chat day decodes as a
@@ -1986,8 +2042,7 @@ actor JSONLAggregator: CostLogAggregating {
     private func carryOver(_ snapshot: CostCacheSnapshot) {
         oldDays = Self.dayTotals(from: snapshot.oldDays, calendar: calendar)
         sessionAggs = snapshot.sessions
-        titles = snapshot.titles
-        firstPrompts = snapshot.firstPrompts
+        restoreNames(from: snapshot)
         rebuiltDays = []
         rebuiltChats = []
         rebinChats()
@@ -2055,6 +2110,7 @@ actor JSONLAggregator: CostLogAggregating {
             firstPrompts: firstPrompts,
             compactions: chatCompactions,
             prompts: chatPrompts,
+            customTitles: customTitles,
             chatEventsPending: chatEventsToReadBack.isEmpty ? nil : chatEventsToReadBack
         )
         do {
@@ -2087,6 +2143,12 @@ actor JSONLAggregator: CostLogAggregating {
             return parseTurn(
                 any, projectSlug: projectSlug, iso: iso, isoNoFraction: isoNoFraction, pool: &pool
             ).map(ParsedRecord.turn)
+        case "custom-title":
+            guard let sessionID = any["sessionId"] as? String, !sessionID.isEmpty,
+                  let title = SessionTitle.clean(any["customTitle"] as? String)
+            else { return nil }
+            return .customTitle(sessionID: pool.intern(sessionID), title: title)
+
         case "ai-title":
             guard let sessionID = any["sessionId"] as? String, !sessionID.isEmpty,
                   let title = SessionTitle.clean(any["aiTitle"] as? String)

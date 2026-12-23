@@ -215,8 +215,9 @@ actor CodexUsageAggregator: CostLogAggregating {
     private var indexMark: (size: UInt64, mtime: Date)?
     /// The first thing the user typed in a chat, for the chats Codex never named — it
     /// writes no index entry for `codex exec` sessions. Kept with the timestamp so the
-    /// earliest wins when a session spans two rollouts.
-    private var firstPrompts: [String: (text: String, at: Date)] = [:]
+    /// earliest wins when a session spans two rollouts. `text` is the title it makes, `opening`
+    /// what Codex's own name is compared with (`promptOpening`).
+    private var firstPrompts: [String: (text: String, opening: String, at: Date)] = [:]
     /// When each chat's own thread was compacted (`compacted`), oldest first, for the
     /// turns' horizon (`recentWindow`): the Limits tab cuts a chat into stretches there
     /// (spec 2026-10-16 limit analytics § The tab, item 5).
@@ -780,8 +781,7 @@ actor CodexUsageAggregator: CostLogAggregating {
         for line in data.split(separator: 0x0A) where !line.isEmpty {
             guard let obj = try? JSONSerialization.jsonObject(with: Data(line)) as? [String: Any],
                   let id = obj["id"] as? String,
-                  let name = obj["thread_name"] as? String,
-                  !name.isEmpty else { continue }
+                  let name = SessionTitle.clean(obj["thread_name"] as? String) else { continue }
             let stamp = obj["updated_at"] as? String
             let at = stamp.flatMap { fractional.date(from: $0) ?? plain.date(from: $0) }
                 ?? .distantPast
@@ -830,7 +830,7 @@ actor CodexUsageAggregator: CostLogAggregating {
         guard !state.sawPrompt else { return }
         state.sawPrompt = true
         if let existing = firstPrompts[sessionID], existing.at <= at { return }
-        firstPrompts[sessionID] = (title, at)
+        firstPrompts[sessionID] = (title, Self.promptOpening(raw), at)
     }
 
     /// A `compacted` line on the chat's own thread: its context was compacted here. A
@@ -852,9 +852,66 @@ actor CodexUsageAggregator: CostLogAggregating {
         return String(collapsed.prefix(80)) + "…"
     }
 
+    /// As much of a prompt as a name can open: cleaned the way a name is, then its first
+    /// `SessionTitle.limit` characters, the most a name has. Not `promptTitle`, whose eighty count
+    /// the characters a name loses.
+    nonisolated static func promptOpening(_ raw: String) -> String {
+        String(SessionTitle.words(raw).prefix(SessionTitle.limit))
+    }
+
     /// Codex's own name for the chat, or the first thing the user typed in it.
     private func title(for sessionID: String) -> String? {
         names[sessionID] ?? firstPrompts[sessionID]?.text
+    }
+
+    /// The names of the index, by thread id, which is the `session_id` Codex's hooks send. Not the
+    /// first prompts, as in `JSONLAggregator.chatNames()`, nor a name that is one. A thread whose
+    /// first prompt is not held gets no name: it could be that prompt, and nothing here can tell.
+    func chatNames() -> [String: ChatName] {
+        names
+            .filter { chat, name in
+                guard let prompt = firstPrompts[chat]?.opening else { return false }
+                return !Self.opensThePrompt(name, prompt: prompt)
+            }
+            .mapValues { ChatName(generated: $0) }
+    }
+
+    /// Codex names a thread by its first words until it has a better name: that is the user's text,
+    /// whole or cut and marked. `name` is a cleaned one, and `prompt`, as typed or its
+    /// `promptOpening`, is cleaned the same way here. Two comparisons, and either refuses the name:
+    /// the scalars as written, since a cut can fall inside a character (between a letter and its
+    /// accent, between two accents, between an emoji and its joiner), and the two texts as they are
+    /// read (`readForm`), since one letter can be written in more than one way.
+    nonisolated static func opensThePrompt(_ name: String, prompt: String) -> Bool {
+        // The space after the last word: a cut in the blank lines a prompt ends with leaves one
+        // before the mark.
+        let words = SessionTitle.words(prompt) + " "
+        return opens(Array(name.unicodeScalars), Array(words.unicodeScalars))
+            || opens(readForm(name), readForm(words))
+    }
+
+    /// Whether `name` without its mark is how `prompt` begins. The mark is every full stop and
+    /// ellipsis at the end: `SessionTitle.clean` can cut a long name again, inside Codex's own
+    /// three dots.
+    private nonisolated static func opens(_ name: [Unicode.Scalar], _ prompt: [Unicode.Scalar]) -> Bool {
+        prompt.starts(with: name.reversed().drop(while: { $0 == "." || $0 == "…" }).reversed())
+    }
+
+    /// A text as the comparison reads it: in lower case, its letters decomposed, so that an "é" of
+    /// one scalar equals an "e" with its accent, and without what draws nothing, a joiner after the
+    /// last word included; the spaces that leaves side by side are one, and none stands at the
+    /// start. Decomposing also puts a letter's accents in one order, which a cut between two of
+    /// them does not survive: that is why the comparison as written stays beside this one
+    /// (`opensThePrompt`). Refusing a name too often is the side to err on: a name refused costs a
+    /// row its name, and a prompt shown as one is what must not happen.
+    nonisolated static func readForm(_ text: String) -> [Unicode.Scalar] {
+        var read: [Unicode.Scalar] = []
+        for scalar in text.lowercased().decomposedStringWithCanonicalMapping.unicodeScalars
+        where !AgentToolSummary.drawsNothing(scalar) {
+            if scalar == " ", read.last ?? " " == " " { continue }
+            read.append(scalar)
+        }
+        return read
     }
 
     private func ingest(_ turns: [Turn]) {

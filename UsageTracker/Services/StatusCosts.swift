@@ -25,6 +25,15 @@ enum StatusCosts {
         /// 2026-10-16 § Published data). Claude and Codex only, and only where a share
         /// applies.
         var shares: [String: PublishedShares] = [:]
+        /// What the logs just refreshed call their chats, by `AgentSession.id`, for the live rows
+        /// (`AgentSessionStore.applyNames`). Claude's and Codex's, the two with live sessions.
+        var names: [String: ChatName] = [:]
+
+        fileprivate mutating func add(_ chatNames: [String: ChatName], of source: AgentSource) {
+            for (chat, name) in chatNames {
+                names[AgentSession.makeID(source: source, sessionID: chat)] = name
+            }
+        }
     }
 
     /// The window the file's chat list covers (§ 5).
@@ -65,11 +74,13 @@ enum StatusCosts {
             await claude.refresh(now: now)
             out.costs["claude"] = entry(await claude.breakdown(now: now))
             out.sessions["claude"] = await claude.sessions(from: start, to: now)
+            out.add(await claude.chatNames(), of: .claude)
         }
         if serviceIDs.contains("codex") {
             await codex.refresh()
             out.costs["codex"] = entry(await codex.breakdown(now: now))
             out.sessions["codex"] = await codex.sessions(from: start, to: now)
+            out.add(await codex.chatNames(), of: .codex)
         }
         // Grok is costed and never listed: its log prices a turn without saying which
         // conversation the turn belonged to (`DashboardState.hasSessionLog`).

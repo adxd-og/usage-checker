@@ -26,6 +26,23 @@ struct AgentRowFoot: Equatable, Sendable {
     let line: String?
 }
 
+/// A row's title, part by part, in the order they are drawn: "Usage tracker · auth refactor ·
+/// Needs you" (spec 2026-12-23 features 4.5 § F4).
+struct AgentRowTitle: Equatable, Sendable {
+    let project: String
+    /// The session's own name.
+    let name: String?
+    /// "Needs you", in the dashboard's row only.
+    let badge: String?
+}
+
+/// How wide the title's project and name are drawn (`AgentRowText.titleWidths`).
+struct AgentTitleWidths: Equatable, Sendable {
+    let project: CGFloat
+    /// nil when the name is left out.
+    let name: CGFloat?
+}
+
 /// Pure text rules for an agent row. They live outside the view so the wording
 /// and the clock arithmetic are unit-tested instead of eyeballed in a preview.
 enum AgentRowText {
@@ -316,19 +333,32 @@ enum AgentRowText {
     /// the terminal, and the row has to say which of the two the buttons do.
     static func jumpHelp(for session: AgentSession) -> String {
         if session.attention != nil, session.pendingPermissionID != nil {
-            return "Allow lets the agent ask; then answer in the terminal"
+            return naming(session, before: "Allow lets the agent ask; then answer in the terminal")
         }
-        if opensTheFolder(session) { return "Opens the project folder: its terminal isn't known" }
-        return session.attention == nil ? "Jump to \(session.projectName)" : "Click to go to the terminal and answer"
+        if opensTheFolder(session) {
+            return naming(session, before: "Opens the project folder: its terminal isn't known")
+        }
+        guard session.attention == nil else {
+            return naming(session, before: "Click to go to the terminal and answer")
+        }
+        return "Jump to \(SessionCopy.liveLabel(project: session.projectName, name: session.name))"
     }
 
-    /// One sentence carrying everything the row shows visually: project,
+    /// A tooltip that says neither the project nor the name gets both in front once the session has
+    /// a name: a row can have no room for it, and two rows of one project look alike without it.
+    private static func naming(_ session: AgentSession, before sentence: String) -> String {
+        guard let name = session.name else { return sentence }
+        return "\(SessionCopy.liveLabel(project: session.projectName, name: name)). \(sentence)"
+    }
+
+    /// One sentence carrying everything the row shows visually: project, the session's name,
     /// provider, state, activity, how long it has been that way, and the session's CPU and
     /// memory when the row shows them.
     static func accessibilityLabel(
         for session: AgentSession, now: Date = Date(), resources: String? = nil, look: AgentHeldLook? = nil
     ) -> String {
-        var parts = [session.projectName, sourceName(session.source), statePhrase(session.state)]
+        var parts = [session.projectName, session.name, sourceName(session.source), statePhrase(session.state)]
+            .compactMap { $0 }
         let activity = session.activity?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         if let look {
             parts.append(look.spokenSummary)
@@ -350,6 +380,32 @@ enum AgentRowText {
     static func titleBadge(_ state: AgentState) -> String? {
         state == .needsYou ? NeedsYouCopy.state : nil
     }
+
+    /// What the title says and in which order. How much of it there is room for is `titleWidths`'.
+    static func title(for session: AgentSession, metrics: OMAgentRowMetrics) -> AgentRowTitle {
+        AgentRowTitle(
+            project: session.projectName, name: session.name,
+            badge: titleBadge(session.state, metrics: metrics)
+        )
+    }
+
+    /// The parts' widths in `room`, from the widths they have whole; `name` counts its " · ". The
+    /// name gives way first: whole when everything fits, else cut to what the project and Needs you
+    /// leave, else left out.
+    static func titleWidths(
+        project: CGFloat, name: CGFloat?, badge: CGFloat, room: CGFloat
+    ) -> AgentTitleWidths {
+        let text = max(0, room - badge)
+        let alone = AgentTitleWidths(project: min(project, text), name: nil)
+        guard let name else { return alone }
+        if project + name <= text { return AgentTitleWidths(project: project, name: name) }
+        guard project + min(name, minimumNameWidth) <= text else { return alone }
+        return AgentTitleWidths(project: project, name: text - project)
+    }
+
+    /// The least of a name worth drawing: " · auth…" at either title size. With less room the row
+    /// says the project alone, and the name is in the tooltip.
+    static let minimumNameWidth: CGFloat = 50
 
     /// The accent word on the title after the project: Needs you in the dashboard's
     /// row only.
@@ -491,6 +547,49 @@ struct OMAgentRowMetrics: Equatable, Sendable {
 
     /// 28 pt logo, 10 pt badge, 13.5 / 12.5 pt text.
     static let dashboard = OMAgentRowMetrics(logoSide: 28, badgeDiameter: 10, titleSize: 13.5, subtitleSize: 12.5)
+}
+
+/// A title's parts on one line, as wide as `AgentRowText.titleWidths` says: the project, the name
+/// when there is one, Needs you when there is one.
+struct AgentTitleLayout: Layout {
+    let hasName: Bool
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        CGSize(
+            width: widths(in: proposal.width, subviews).reduce(0, +),
+            height: subviews.map { $0.sizeThatFits(.unspecified).height }.max() ?? 0
+        )
+    }
+
+    /// Shared out from the width the title was offered, as in `sizeThatFits`, and not from
+    /// `bounds`: a cut text is narrower than its room, and there the name could lose its place.
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var x = bounds.minX
+        for (part, width) in zip(subviews, widths(in: proposal.width, subviews)) {
+            part.place(
+                at: CGPoint(x: x, y: bounds.midY), anchor: .leading,
+                proposal: ProposedViewSize(width: width, height: bounds.height)
+            )
+            x += width
+        }
+    }
+
+    private func widths(in room: CGFloat?, _ parts: Subviews) -> [CGFloat] {
+        var widths = parts.map { $0.sizeThatFits(.unspecified).width }
+        guard let project = widths.first else { return [] }
+        let drawn = AgentRowText.titleWidths(
+            project: project, name: hasName ? widths[1] : nil,
+            badge: widths.dropFirst(hasName ? 2 : 1).reduce(0, +),
+            room: room ?? .infinity
+        )
+        widths[0] = parts[0].sizeThatFits(ProposedViewSize(width: drawn.project, height: nil)).width
+        if hasName {
+            // What a cut project does not use is the name's.
+            let left = drawn.name.map { $0 + drawn.project - widths[0] } ?? 0
+            widths[1] = parts[1].sizeThatFits(ProposedViewSize(width: left, height: nil)).width
+        }
+        return widths
+    }
 }
 
 /// One agent session (`Main.dc.html`'s agents card). The leading mark is the provider
@@ -753,15 +852,26 @@ struct OMAgentRow: View {
         return Text("\(badgeText)\(tailText)")
     }
 
-    /// "test · Needs you" in the dashboard's row: the project, and the badge in the
-    /// accent when there is one. Elsewhere the title is the project alone.
+    /// "test · auth refactor · Needs you": the project, the session's name, and in the dashboard's
+    /// row the badge in the accent.
     private var titleLine: some View {
-        HStack(spacing: 0) {
-            Text(session.projectName)
+        let title = AgentRowText.title(for: session, metrics: metrics)
+        return AgentTitleLayout(hasName: title.name != nil) {
+            Text(title.project)
                 .foregroundStyle(.om(.text))
                 .lineLimit(1)
                 .truncationMode(.middle)
-            if let badge = AgentRowText.titleBadge(session.state, metrics: metrics) {
+            if let name = title.name {
+                Text(verbatim: " · \(name)")
+                    .fontWeight(.regular)
+                    .foregroundStyle(.om(.secondary))
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                    // Left out, it takes no width and draws nothing.
+                    .frame(minWidth: 0, alignment: .leading)
+                    .clipped()
+            }
+            if let badge = title.badge {
                 Text(" · \(badge)")
                     .foregroundStyle(.om(.accentText))
                     .lineLimit(1)

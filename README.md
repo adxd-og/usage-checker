@@ -201,7 +201,8 @@ The island doubles as a control panel for the Claude Code and Codex
 sessions you already have running.
 
 - **Live sessions**: every session, grouped *Needs you / Working / Done /
-  Idle*, with the project and what it's doing. The longest wait is on top, and
+  Idle*, with the project, the session's own name when it has one (yours, or
+  the one the CLI made up) and what it's doing. The longest wait is on top, and
   no row moves up or shrinks while the pointer is over the list
 - **CPU and memory per session**: what each session running in a terminal
   costs the Mac, its tools' builds and tests included. The island adds
@@ -294,13 +295,13 @@ one-click install writes it too.
 
 `brioche mcp` answers three tools from `status.json`. It writes nothing and
 itself sends nothing off your Mac; the agent that asks receives what the file
-holds, each session's project name and activity line included, and passes it on
-to its own model like anything else it reads.
+holds, each session's project, own name and activity line included, and passes
+it on to its own model like anything else it reads.
 
 | Tool | Arguments | Returns |
 |---|---|---|
 | `get_usage` | none | every provider's windows, resets and costs |
-| `get_agents` | none | which sessions are working or waiting on you, and each terminal session's CPU (`cpuPercent`, per core) and memory (`memoryBytes`) |
+| `get_agents` | none | which sessions are working or waiting on you, a session's own name when it has one (`title`), and each terminal session's CPU (`cpuPercent`, per core) and memory (`memoryBytes`) |
 | `get_sessions` | `provider` (`claude`, `codex` or `mistral`, optional), `limit` (1-15, default 10) | the recent chats: title, project, last active, turns, tokens, cost, sub-agent count, and each chat's share of the current limit windows (`sessionShare`, `weekShare`) or of the budget or spend limit (`budgetShare`) |
 
 - One-click install for Claude Code (adds `brioche` to `~/.claude.json`)
@@ -573,9 +574,9 @@ keep their tokens.
   terminal to jump to. In `~/Library/Application Support/UsageTracker/` it
   writes:
   - `status.json` (below), for the sessions listed there: the session's id, the
-    project's name, the state and one activity line about the latest tool call,
-    at most 80 characters (a command, a file's name, a search pattern, a
-    question or a plan's title, for example)
+    project's name, the session's own name when it has one, the state and one
+    activity line about the latest tool call, at most 80 characters (a command,
+    a file's name, a search pattern, a question or a plan's title, for example)
   - `worktrees.json`: the full path of a git worktree a session ran in, with
     the same folder in its repository, kept 366 days after its last use
   - `agent-sessions.jsonl`: of a finished session, the agent, its id, the
@@ -583,7 +584,8 @@ keep their tokens.
     start of Brioche drops what is older than 90 days
 
   A banner, filed with macOS under the session's or the request's id, shows the
-  project's name and the activity line. One that asks for permission also names
+  project's name and the activity line, never the session's own name. One that
+  asks for permission also names
   the tool and adds what is behind it: a command's lines, or the first of them
   under the agent's description, a file's full path, an MCP call's arguments.
   One about a question or a plan adds the options or the opening lines. That
@@ -617,9 +619,14 @@ keep their tokens.
   `~/Library/Application Support/UsageTracker/status.json`, written after
   every poll and when a session's CPU or memory figures change (every 30 s
   at most while they only change, at once when a session gains or loses
-  them). The chat titles in it come from each CLI's own logs: the title the CLI
-  gave the chat or, in Claude Code and Codex when there is none, at most the
-  first 80 characters of the first prompt. An agent you connect to the MCP
+  them). The chat titles in it come from each CLI's own logs: in Claude Code the
+  name you gave the chat, else the title the CLI gave it or, in Claude Code and
+  Codex when there is none, at most the first 80 characters of the first prompt.
+  A running session's own name is the one you gave the chat, else the one Claude
+  Code's hook sends, else the title the CLI gave it, and never the prompt: a
+  Codex title is left out until Brioche has read the chat's first prompt and
+  seen that the title is not its opening. An
+  agent you connect to the MCP
   server receives what the file holds, activity lines and chat titles included,
   and passes it on to its own model. The tool and the server print no string
   from the file before dropping control, bidi and other invisible characters.

@@ -164,6 +164,7 @@ final class StatusFileTerminalStringsTests: XCTestCase {
             XCTAssertEqual(loaded.agents.sessions[0].id, expected, "a session's id: \(kind.name)")
             XCTAssertEqual(loaded.agents.sessions[0].project, expected, "a project: \(kind.name)")
             XCTAssertEqual(loaded.agents.sessions[0].activity, expected, "an activity: \(kind.name)")
+            XCTAssertEqual(loaded.agents.sessions[0].title, expected, "a session's own name: \(kind.name)")
             XCTAssertEqual(service.state, "ok")
             XCTAssertEqual(service.windows[0].kind, "session")
 
@@ -175,7 +176,7 @@ final class StatusFileTerminalStringsTests: XCTestCase {
         }
     }
 
-    /// What the review's own lines print now: the project and the activity of
+    /// What the review's own lines print now: the project, the title and the activity of
     /// `get_agents`, the title and the project of `get_sessions`, the plan and the label
     /// of `get_usage`, the name and the label of `brioche status`.
     func testTheLinesTheReviewNamedPrintTheCleanedStrings() throws {
@@ -190,7 +191,7 @@ final class StatusFileTerminalStringsTests: XCTestCase {
         let usage = MCPSummary.usage(snapshot: loaded, now: now, calendar: calendar, locale: locale)
         let status = StatusText.render(snapshot: loaded, now: now, calendar: calendar, locale: locale)
 
-        XCTAssertTrue(agents.contains("fix]52;c;aGVsbG8= Agent project — needs you: fix]52;c;aGVsbG8= Activity."), agents)
+        XCTAssertTrue(agents.contains("fix]52;c;aGVsbG8= Agent project · fix]52;c;aGVsbG8= Agent title — needs you: fix]52;c;aGVsbG8= Activity."), agents)
         XCTAssertTrue(sessions.hasPrefix("fix]52;c;aGVsbG8= Provider · fix]52;c;aGVsbG8= Title · fix]52;c;aGVsbG8= Project · today "), sessions)
         XCTAssertTrue(usage.hasPrefix("fix]52;c;aGVsbG8= Provider (fix]52;c;aGVsbG8= Plan): fix]52;c;agvsbg8= label $231 used of $250"), usage)
         XCTAssertTrue(status.hasPrefix("fix]52;c;aGVsbG8= Provider  fix]52;c;aGVsbG8= Label $231 used of $250"), status)

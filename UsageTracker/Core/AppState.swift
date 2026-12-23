@@ -597,6 +597,8 @@ final class AppState: ObservableObject {
                 self.lastCosts = gathered.costs
                 self.lastSessions = gathered.sessions
                 self.lastShares = gathered.shares
+                // Before the write, so this poll's file has the names.
+                AgentSessionStore.shared.applyNames(gathered.names)
                 self.publishStatusFile(
                     costs: gathered.costs, sessions: gathered.sessions, shares: gathered.shares
                 )

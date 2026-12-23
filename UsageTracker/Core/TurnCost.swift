@@ -36,8 +36,8 @@ struct TurnCost: Equatable, Sendable {
 /// each chat among them that has one, and when those chats were compacted and prompted.
 struct TurnCostLog: Equatable, Sendable {
     var turns: [TurnCost] = []
-    /// Chat id → its name: Claude's `ai-title` or first human prompt, or Codex's
-    /// `thread_name` or first user prompt. A chat with neither has no entry.
+    /// Chat id → its name: Claude's `custom-title`, `ai-title` or first human prompt, or
+    /// Codex's `thread_name` or first user prompt. A chat with none has no entry.
     var titles: [String: String] = [:]
     /// Chat id → when its own context was compacted, oldest first: Claude Code's
     /// `compact_boundary`, Codex's `compacted`. A sub-agent's compaction is not its chat's.

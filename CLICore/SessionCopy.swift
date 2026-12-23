@@ -15,8 +15,8 @@ enum SessionCopy {
     /// changes; a weekday and a date are names in either style.
     enum TimeStyle: Sendable { case row, sentence }
 
-    /// The chat's own name — Claude's `ai-title` or first prompt, Codex's `thread_name`
-    /// — or, when neither provider found one, the project and the day it started, which
+    /// The chat's own name (Claude's `custom-title`, `ai-title` or first prompt, Codex's
+    /// `thread_name`) or, when neither provider found one, the project and the day it started, which
     /// is what a person recognises a nameless chat by.
     static func rowTitle(
         title: String?, project: String, firstAt: Date,
@@ -26,6 +26,13 @@ enum SessionCopy {
             return title
         }
         return "\(project) · \(dayText(firstAt, calendar: calendar, locale: locale))"
+    }
+
+    /// A session that is running, in one label: "Usage tracker · auth refactor", or the project
+    /// alone when nobody has named it (spec 2026-12-23 features 4.5 § F4).
+    static func liveLabel(project: String, name: String?) -> String {
+        guard let name, !name.isEmpty else { return project }
+        return "\(project) · \(name)"
     }
 
     /// "Today 14:05" today, "Tue 09:12" within the last six days, "3 Sep" beyond — the
