@@ -88,11 +88,12 @@ enum StatusText {
         return out
     }
 
-    /// The words Settings already uses for the same four states.
+    /// The words Settings already uses for the same states.
     static func stateText(_ state: String) -> String {
         switch state {
         case "notSignedIn": return "Sign in needed"
         case "notRunning": return "Not running"
+        case "unavailable": return "Needs agy"
         case "error": return "Error"
         default: return "No data"
         }
