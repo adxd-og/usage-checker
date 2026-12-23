@@ -14,6 +14,11 @@ final class OMFigureTests: XCTestCase {
         XCTAssertEqual(OMFigure.split("6d 9h left"), OMFigure.Parts(value: "6d 9h", unit: " left"))
     }
 
+    /// A warning's figure in Settings.
+    func testAPercentUsedKeepsItsWordWithTheSign() {
+        XCTAssertEqual(OMFigure.split("80% used"), OMFigure.Parts(value: "80", unit: "% used"))
+    }
+
     func testAFigureWithoutAUnitIsWhole() {
         XCTAssertEqual(OMFigure.split("12:50"), OMFigure.Parts(value: "12:50", unit: nil))
         XCTAssertEqual(OMFigure.split("$2,975.97"), OMFigure.Parts(value: "$2,975.97", unit: nil))

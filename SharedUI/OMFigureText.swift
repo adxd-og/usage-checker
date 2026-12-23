@@ -5,7 +5,7 @@ import SwiftUI
 /// because the slim `OMRing` draws its centre figure with it.
 enum OMFigure {
     /// Units a figure can end in. The unit keeps its leading space.
-    static let units = [" left", "%"]
+    static let units = [" left", "% used", "%"]
 
     struct Parts: Equatable, Sendable {
         let value: String
