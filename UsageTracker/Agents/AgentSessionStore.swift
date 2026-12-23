@@ -128,7 +128,7 @@ final class AgentSessionStore: ObservableObject {
         var session = existing
         session.pendingPermissionID = nil
         let isItsWait = subagentAskedAt.map { session.stateSince >= $0 } ?? true
-        if session.state == .needsYou, session.attention == nil, isItsWait {
+        if session.state == .needsYou, session.attention == nil, session.turnEnd == nil, isItsWait {
             transition(&session, to: .working, now: now)
         }
         guard Self.showsAChange(from: existing, to: session) else { return }
@@ -188,6 +188,8 @@ final class AgentSessionStore: ObservableObject {
 
         switch event.kind {
         case .sessionStart:
+            // A new start waits for no Enter. Any other reason stands until the next prompt.
+            if session.turnEnd?.reason == .limitBack { Self.setTurnEnd(nil, on: &session, now: now) }
             // A prompt can overtake its own start, and a compaction sends one in the middle of a
             // turn: the agent works on.
             if !Self.aHookSaidWorking(existing) { transition(&session, to: .idle, now: now) }
@@ -231,8 +233,9 @@ final class AgentSessionStore: ObservableObject {
             // "Waiting for your input" fires 60 seconds into an open question. It is
             // the same wait said again, so a session that is asking something stays
             // in `needsYou` — going idle would withdraw the banner and hide the row
-            // while the terminal still has the prompt up.
-            if session.attention == nil {
+            // while the terminal still has the prompt up. A reason is not over either: the row goes
+            // on to say why it is idle, or waits for an Enter nobody has pressed.
+            if session.attention == nil, session.turnEnd == nil {
                 transition(&session, to: .idle, now: now)
             }
         case .stop, .codexTurnComplete:
@@ -248,7 +251,14 @@ final class AgentSessionStore: ObservableObject {
             Self.setTurnEnd(TurnEndRules.failed(error: event.turnError), on: &session, now: now)
             // An hour that has passed is the last limit's: the poll that says so is still to come.
             if let limitResetsAt, limitResetsAt > now { session = dated(session) }
-        case .interrupted, .limitResumed, .limitBack:
+        case .limitResumed:
+            Self.setTurnEnd(nil, on: &session, now: now)
+            transition(&session, to: .working, now: now)
+        case .limitBack:
+            // The Mac slept through the reset: Claude Code goes on after an Enter in its terminal.
+            transition(&session, to: .needsYou, now: now)
+            Self.setTurnEnd(AgentTurnEnd(reason: .limitBack), on: &session, now: now)
+        case .interrupted:
             break // Known, and still without a state of their own (features 4.5 § F5).
         case .unknown:
             break // lastEventAt is already refreshed; the state is left alone.

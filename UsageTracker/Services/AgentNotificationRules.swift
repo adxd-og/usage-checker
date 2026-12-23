@@ -256,9 +256,10 @@ enum AgentNotificationRules {
 
     /// The tool the session is blocked on — "Bash: xcodegen generate". A needsYou
     /// that arrived as a `Notification` hook rather than `PermissionRequest` has no
-    /// tool input, hence the fallback sentence.
+    /// tool input, hence the fallback sentence. A limit that is back is blocked on nothing but Enter.
     static func body(for session: AgentSession) -> String {
-        truncate(session.activity ?? "Waiting for your approval.")
+        if session.turnEnd?.reason == .limitBack { return TurnEndCopy.limitBack }
+        return truncate(session.activity ?? "Waiting for your approval.")
     }
 
     /// What the turn did and how many turns the session took. The number stands only when the

@@ -49,7 +49,6 @@ final class TurnEndGapTests: XCTestCase {
     }
 
     func testALimitThatResetWhileTheMacSleptNeedsYou() throws {
-        XCTExpectFailure("the notice that Claude Code waits for Enter is unknown")
         let store = makeStore()
         try send(CapturedTurn.prompt, at: 1, to: store)
         try send(DocumentedTurn.failed("rate_limit"), at: 5, to: store)
@@ -60,7 +59,6 @@ final class TurnEndGapTests: XCTestCase {
     /// The idle notice stands for whatever turned the row idle before the reset. Claude Code says it
     /// sends none while it waits for a limit.
     func testATurnThatWentOnAfterTheResetIsWorking() throws {
-        XCTExpectFailure("the notice that Claude Code went on is unknown")
         let store = makeStore()
         try send(CapturedTurn.prompt, at: 1, to: store)
         try send(DocumentedTurn.failed("rate_limit"), at: 5, to: store)

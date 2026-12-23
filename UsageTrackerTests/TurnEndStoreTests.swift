@@ -164,4 +164,65 @@ final class TurnEndStoreTests: XCTestCase {
         send(.turnFailed, at: 7, error: "server_error", to: store)
         XCTAssertNil(try row(store).turnEnd?.resetsAt)
     }
+
+    // MARK: After the reset
+
+    func testALimitThatIsBackNeedsYouOnce() throws {
+        let store = makeStore()
+        var asked: [AgentTurnEnd?] = []
+        store.onNeedsYou = { asked.append($0.turnEnd) }
+        send(.promptSubmitted, at: 1, to: store)
+        send(.turnFailed, at: 5, error: "rate_limit", to: store)
+        send(.limitBack, at: 9_000, to: store)
+        send(.limitBack, at: 9_001, to: store)
+        XCTAssertEqual(try row(store).state, .needsYou)
+        XCTAssertEqual(try row(store).turnEnd, AgentTurnEnd(reason: .limitBack))
+        XCTAssertEqual(try row(store).stateSince, at(9_000))
+        XCTAssertEqual(asked, [AgentTurnEnd(reason: .limitBack)])
+    }
+
+    func testATurnThatWentOnAfterTheResetWorksAndSendsNoBanner() throws {
+        let store = makeStore()
+        var told = 0
+        store.onNeedsYou = { _ in told += 1 }
+        store.onDone = { _ in told += 1 }
+        send(.promptSubmitted, at: 1, to: store)
+        send(.turnFailed, at: 5, error: "rate_limit", to: store)
+        send(.limitResumed, at: 9_000, to: store)
+        XCTAssertEqual(try row(store).state, .working)
+        XCTAssertNil(try row(store).turnEnd)
+        XCTAssertEqual(told, 0)
+    }
+
+    func testTheWaitForEnterOutlivesTheIdleNotice() throws {
+        let store = makeStore()
+        send(.limitBack, at: 1, to: store)
+        send(.notificationIdle, at: 65, to: store)
+        XCTAssertEqual(try row(store).state, .needsYou)
+        XCTAssertEqual(try row(store).turnEnd?.reason, .limitBack)
+    }
+
+    /// An answer given here ends a wait for permission, and this is another one.
+    func testAnAnswerToARequestDoesNotEndTheWaitForEnter() throws {
+        let store = makeStore()
+        send(.limitBack, at: 1, to: store)
+        store.requestAnswered(for: "claude:s1", now: at(9))
+        XCTAssertEqual(try row(store).state, .needsYou)
+        XCTAssertEqual(try row(store).turnEnd?.reason, .limitBack)
+    }
+
+    func testAStartEndsTheWaitForEnterAndLeavesAnotherReasonStanding() throws {
+        let waiting = makeStore()
+        send(.limitBack, at: 1, to: waiting)
+        send(.sessionStart, at: 9, start: "resume", to: waiting)
+        XCTAssertEqual(try row(waiting).state, .idle)
+        XCTAssertNil(try row(waiting).turnEnd)
+
+        let limited = makeStore()
+        send(.promptSubmitted, at: 1, to: limited)
+        send(.turnFailed, at: 5, error: "rate_limit", to: limited)
+        send(.sessionStart, at: 9, start: "compact", to: limited)
+        XCTAssertEqual(try row(limited).state, .idle)
+        XCTAssertEqual(try row(limited).turnEnd?.reason, .limit)
+    }
 }
