@@ -414,6 +414,10 @@ final class AppState: ObservableObject {
     }
 
     private func startRefresh(at now: Date, trigger: ClaudePollCadenceRules.Trigger) {
+        // macOS's keychain dialog holds the lock the first read below waits on, on this thread
+        // (spec 2026-12-23 UX pass § U3, O17). The request polls by itself once access is granted;
+        // otherwise the timer's next poll runs as usual.
+        guard !ClaudeKeychainAccessModel.shared.isAsking else { return }
         // Decided before the stamp (spec 2026-11-02 § Cadence; session ruling 2026-11-02): a
         // poll that shows Claude's last answer instead of asking does not move the popover's
         // floor, so an island opened right after it still asks.

@@ -30,6 +30,14 @@ final class AdminKeySaveTests: XCTestCase {
         XCTAssertEqual(error.localizedDescription, SecCopyErrorMessageString(errSecInteractionNotAllowed, nil) as String?)
         XCTAssertFalse(error.localizedDescription.contains("KeychainStore"))
     }
+
+    /// Spec 2026-12-23 UX pass § U3, O17: a save waits, on the main thread, for the lock macOS's
+    /// dialog holds.
+    func testSaveWaitsForTheKeychainDialog() {
+        XCTAssertTrue(AdvancedSettingsCopy.canSave(draft: "sk-ant-admin01-a", isAsking: false))
+        XCTAssertFalse(AdvancedSettingsCopy.canSave(draft: "sk-ant-admin01-a", isAsking: true))
+        XCTAssertFalse(AdvancedSettingsCopy.canSave(draft: "", isAsking: false))
+    }
 }
 
 /// Spec 2026-12-23 UX pass § U3, O33 (session's rulings): a save deleted the old key before it

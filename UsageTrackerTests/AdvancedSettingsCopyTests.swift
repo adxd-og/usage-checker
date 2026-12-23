@@ -24,6 +24,8 @@ final class AdvancedSettingsCopyTests: XCTestCase {
             AdvancedSettingsCopy.keychainNote(.failed("User canceled")),
             SettingsCaption(text: "Failed: User canceled", token: .warning)
         )
+        XCTAssertNil(AdvancedSettingsCopy.keychainNote(.idle))
+        XCTAssertNil(AdvancedSettingsCopy.keychainNote(.asking), "the spinner says it")
     }
 
     func testAgentMessagesCountBothWays() {
