@@ -12,7 +12,15 @@ struct InsightsView: View {
     // Rebuilt off the main actor only when the inputs actually change — the summary
     // reduces over every daily summary and the full history array, far too heavy to
     // re-run on each body evaluation (same pattern as ActivityGridView's GridCache).
-    @State private var summary = InsightsSummary.empty
+    @State private var build: InsightsBuild?
+
+    private var inputsLoaded: Bool {
+        InsightsRules.inputsLoaded(
+            hasCostLog: dashboard.costSource.hasBreakdown,
+            hasCLI: dashboard.cliBreakdown != nil,
+            historyLoaded: dashboard.historyLoaded
+        )
+    }
 
     /// Read on every body evaluation, so the day in it follows the clock (see
     /// `InsightsCacheKey`).
@@ -23,12 +31,14 @@ struct InsightsView: View {
             historyCount: dashboard.history.count,
             lastHistoryAt: dashboard.history.last?.timestamp ?? .distantPast,
             quotaBucketIDs: dashboard.quotaCoreBucketIDs,
+            inputsLoaded: inputsLoaded,
             now: Date()
         )
     }
 
     @MainActor
     private func rebuildInsights() async {
+        guard inputsLoaded else { return }
         let started = cacheKey
         let cli = dashboard.cliBreakdown
         let history = dashboard.history
@@ -51,14 +61,22 @@ struct InsightsView: View {
         guard DerivedCacheGate.canPublish(
             started: started, current: cacheKey, cancelled: Task.isCancelled
         ) else { return }
-        summary = built
+        build = InsightsBuild(service: started.service, summary: built)
     }
 
     /// The cards the selected provider gets, in the mockup's order.
     private var page: InsightsPage {
         InsightsRules.page(
             hasCostLog: dashboard.costSource.hasBreakdown,
-            hasSessionWindow: dashboard.sessionWindow != nil
+            hasSessionWindow: dashboard.sessionWindow != nil || keepsSessionPlace
+        )
+    }
+
+    private var keepsSessionPlace: Bool {
+        InsightsRules.keepsSessionPlace(
+            isLoaded: dashboard.sessionWindowLoaded,
+            hasCostLog: dashboard.costSource.hasBreakdown,
+            hasSessionBucket: DashboardState.sessionBucket(of: selectedSnapshot) != nil
         )
     }
 
@@ -119,11 +137,11 @@ struct InsightsView: View {
 
     @ViewBuilder
     private func topRow(page: InsightsPage, contentWidth: CGFloat) -> some View {
-        if page.showsSessionWindow, let window = dashboard.sessionWindow {
+        if page.showsSessionWindow {
             switch InsightsLayout.topRow(contentWidth: contentWidth) {
             case let .sideBySide(sessionWidth, cardsWidth):
                 HStack(alignment: .top, spacing: InsightsMetrics.gap) {
-                    sessionWindowCard(window)
+                    sessionCard
                         .frame(width: sessionWidth)
                     VStack(spacing: InsightsMetrics.gap) {
                         ForEach(page.cards) { figure in
@@ -137,7 +155,7 @@ struct InsightsView: View {
                 .fixedSize(horizontal: false, vertical: true)
             case .stacked:
                 VStack(alignment: .leading, spacing: InsightsMetrics.gap) {
-                    sessionWindowCard(window)
+                    sessionCard
                     cardsRow(page.cards)
                 }
             }
@@ -194,7 +212,9 @@ struct InsightsView: View {
     /// Title, value (This week vs last's change beside it), caption: one figure as the
     /// mockup draws it on a card and in the strip alike.
     private func figureBlock(_ figure: InsightsFigure, valueSize: CGFloat) -> some View {
-        let text = InsightsCopy.text(for: figure, summary: summary, quotaBuckets: dashboard.quotaBuckets)
+        let text = InsightsRules.shown(build, for: dashboard.selectedService).map {
+            InsightsCopy.text(for: figure, summary: $0, quotaBuckets: dashboard.quotaBuckets)
+        } ?? InsightsCopy.loadingText(for: figure)
         return VStack(alignment: .leading, spacing: InsightsMetrics.figureSpacing) {
             Text(text.title)
                 .font(.system(size: InsightsMetrics.figureTitleSize, weight: .semibold))
@@ -227,6 +247,29 @@ struct InsightsView: View {
     }
 
     // MARK: - Session window
+
+    /// The window's card, or its place while the window is read.
+    @ViewBuilder
+    private var sessionCard: some View {
+        if let window = dashboard.sessionWindow {
+            sessionWindowCard(window)
+        } else {
+            VStack(alignment: .leading, spacing: InsightsMetrics.sessionSpacing) {
+                Text(InsightsCopy.sessionWindowTitle)
+                    .font(.system(size: InsightsMetrics.sessionTitleSize, weight: .semibold))
+                    .foregroundStyle(.om(.text))
+                    .accessibilityAddTraits(.isHeader)
+                Text(LimitsCopy.loading)
+                    .font(.system(size: InsightsMetrics.figureCaptionSize))
+                    .foregroundStyle(.om(.secondary))
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .insightsCard(
+                vertical: InsightsMetrics.sessionCardVerticalPadding,
+                horizontal: InsightsMetrics.sessionCardHorizontalPadding
+            )
+        }
+    }
 
     /// What ran while the session window filled. Dollars rank the work; they don't
     /// decompose the percentage — the two are measured in different units, and usage

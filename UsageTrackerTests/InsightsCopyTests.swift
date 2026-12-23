@@ -258,4 +258,15 @@ final class InsightsCopyTests: XCTestCase {
         XCTAssertEqual(InsightsCopy.since(nineOhFive, calendar: utc, locale: us), "since 9:05\u{202F}AM")
         XCTAssertEqual(InsightsCopy.hour(9, calendar: utc, locale: us), "9:00\u{202F}AM")
     }
+
+    /// Spec 2026-12-23 UX pass § U3, O28: the title stays, so the page does not change shape.
+    func testAFigureStillLoadingClaimsNothing() {
+        for figure in InsightsFigure.allCases {
+            let ready = InsightsCopy.text(for: figure, summary: summary(), quotaBuckets: [], calendar: utc, locale: us)
+            XCTAssertEqual(
+                InsightsCopy.loadingText(for: figure),
+                InsightsFigureText(title: ready.title, value: "—", delta: nil, caption: "Loading…"), figure.rawValue
+            )
+        }
+    }
 }
