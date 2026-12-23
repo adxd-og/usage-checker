@@ -65,20 +65,22 @@ final class CmuxVerificationTests: XCTestCase {
         XCTAssertLessThan(elapsed, 4, "a refused connection must not wait out the timeout: \(elapsed)s")
     }
 
-    func testALoopbackListenerThatNeverReadsStillSeesTheWriteSucceedWithoutWaitingOutTheTimeout() throws {
-        // "The listener that never reads" from the spec's attack list: a small
-        // newline-delimited payload fits in the kernel's socket send buffer, so
-        // `send` must complete well before the timeout even though nothing on
-        // the other end ever calls read().
+    func testACmuxThatNeverAnswersHoldsTheJumpForTheTimeoutAndNoLonger() throws {
+        // The two lines fit in the kernel's send buffer, so the write goes through although
+        // nobody reads it; the answer never comes. The lower bound is under the timeout:
+        // `poll` counts whole milliseconds.
         let listener = try NonReadingUnixListener()
         defer { listener.close() }
 
         let start = Date()
-        let sent = CmuxSocket.send(lines: CmuxRPC.requests(workspace: UUID(), surface: UUID()), to: [listener.path], timeout: 5)
+        let selected = CmuxSocket.send(
+            lines: CmuxRPC.requests(workspace: UUID(), surface: UUID()), to: [listener.path], timeout: 0.3
+        )
         let elapsed = Date().timeIntervalSince(start)
 
-        XCTAssertTrue(sent)
-        XCTAssertLessThan(elapsed, 4, "a two-line payload must fit in the send buffer without blocking on a reader: \(elapsed)s")
+        XCTAssertFalse(selected)
+        XCTAssertGreaterThan(elapsed, 0.2)
+        XCTAssertLessThan(elapsed, 4)
     }
 }
 

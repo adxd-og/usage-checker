@@ -165,14 +165,12 @@ enum SessionActivator {
     private static func bringBack(_ session: AgentSession) async -> AgentHostInfo? {
         switch route(for: session.host) {
         case .cmux(let target):
-            // cmux's socket is the only thing that can select the tab, and the
-            // selection has to happen before the window comes forward or the user
-            // watches the wrong tab appear and then swap. Without an address there is
-            // nothing to ask for.
-            if let request = cmuxRequest(for: target) {
-                CmuxSocket.send(lines: request.lines, to: request.paths)
+            return await bringCmuxForward(
+                cmuxRequest(for: target),
+                ask: { await CmuxSocket.ask($0.lines, at: $0.paths) }
+            ) {
+                return await activate(pid: session.host.pid, bundleID: session.host.bundleID)
             }
-            return await activate(pid: session.host.pid, bundleID: session.host.bundleID)
         case .tmux(let target):
             // Two short tmux calls and a walk up the client's parents, all off the
             // main actor; only the activation and the Apple Event come back here.
@@ -224,6 +222,22 @@ enum SessionActivator {
     static func tmuxScript(bundleID: String?, client: TmuxJump.Client) -> String? {
         guard let bundleID else { return nil }
         return script(for: bundleID, tty: client.tty)
+    }
+
+    /// The jump to a cmux session: its tab, then its app. cmux's socket is the only thing that
+    /// can select the tab, and the selection has to happen before the window comes forward or
+    /// the user watches the wrong tab appear and then swap: so its answer is waited for. An
+    /// error, no answer in time and no cmux to ask end alike: the app comes forward and the tab
+    /// is wherever it is. Without a request the app comes forward at once. Returns what
+    /// `activate` did.
+    @MainActor
+    static func bringCmuxForward<Answer>(
+        _ request: CmuxRequest?,
+        ask: @MainActor (CmuxRequest) async -> Bool,
+        activate: @MainActor () async -> Answer
+    ) async -> Answer {
+        if let request { _ = await ask(request) }
+        return await activate()
     }
 
     /// Bring the host app to the front: its own process when the pid is still valid,

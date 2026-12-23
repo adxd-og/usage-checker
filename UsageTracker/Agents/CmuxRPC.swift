@@ -1,6 +1,7 @@
 import Foundation
 
-/// The two requests that put a cmux tab in front, as newline-delimited JSON-RPC.
+/// The two requests that put a cmux tab in front, as newline-delimited JSON-RPC, and what
+/// an answer to one means.
 ///
 /// cmux (github.com/manaflow-ai/cmux) exposes no AppleScript and no tty addressing:
 /// its socket takes `workspace.select` then `surface.focus`, the pair cmux's own Feed
@@ -18,5 +19,13 @@ enum CmuxRPC {
             #"{"id":1,"method":"workspace.select","params":{"workspace_id":"\#(workspace.uuidString)"}}"#,
             #"{"id":2,"method":"surface.focus","params":{"surface_id":"\#(surface.uuidString)"}}"#,
         ]
+    }
+
+    /// cmux answers each request with one line, `{"id":…,"ok":true,"result":…}` or
+    /// `{"id":…,"ok":false,"error":…}`, the keys in any order. A client it turns away gets
+    /// a line of plain text instead.
+    static func isAccepted(_ reply: String) -> Bool {
+        let object = try? JSONSerialization.jsonObject(with: Data(reply.utf8)) as? [String: Any]
+        return object?["ok"] as? Bool == true
     }
 }

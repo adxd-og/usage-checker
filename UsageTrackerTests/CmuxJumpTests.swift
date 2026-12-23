@@ -45,6 +45,17 @@ final class CmuxJumpTests: XCTestCase {
         XCTAssertTrue(lines[1].contains(#""id":2"#))
     }
 
+    func testOnlyAReplyThatSaysOKIsAccepted() {
+        XCTAssertTrue(CmuxRPC.isAccepted(#"{"result":{"surface_ref":"surface:3"},"ok":true,"id":2}"#))
+        for reply in [
+            #"{"error":{"code":"invalid_params","message":"Missing or invalid surface_id"},"ok":false,"id":2}"#,
+            "ERROR: Access denied - only processes started inside cmux can connect",
+            #"{"id":2}"#, "[]", "", #"{"ok":tr"#,
+        ] {
+            XCTAssertFalse(CmuxRPC.isAccepted(reply), reply)
+        }
+    }
+
     // MARK: - SessionActivator.cmuxTarget
 
     private func host(workspace: String?, surface: String?, socket: String?) -> AgentHostInfo {
@@ -155,7 +166,7 @@ final class CmuxJumpTests: XCTestCase {
         defer { listener.close() }
 
         XCTAssertTrue(CmuxSocket.send(lines: CmuxRPC.requests(workspace: workspace, surface: surface),
-                                      to: [listener.path]))
+                                      to: [listener.path], timeout: 5))
 
         let received = try XCTUnwrap(listener.wait(timeout: 2))
         XCTAssertEqual(
@@ -176,7 +187,7 @@ final class CmuxJumpTests: XCTestCase {
         defer { cmux.close() }
         let lines = CmuxRPC.requests(workspace: workspace, surface: surface)
 
-        XCTAssertTrue(CmuxSocket.send(lines: lines, to: [socketPath("nobody"), cmux.path]))
+        XCTAssertTrue(CmuxSocket.send(lines: lines, to: [socketPath("nobody"), cmux.path], timeout: 5))
 
         XCTAssertEqual(cmux.wait(timeout: 2), lines.map { $0 + "\n" }.joined())
     }
@@ -222,6 +233,127 @@ final class CmuxJumpTests: XCTestCase {
 
         XCTAssertNotNil(first.wait(timeout: 2))
         XCTAssertNil(second.wait(timeout: 0.2))
+    }
+
+    private static let accessDenied = "ERROR: Access denied - only processes started inside cmux can connect\n"
+    private static let workspaceNotFound =
+        #"{"id":1,"ok":false,"error":{"code":"not_found","message":"Workspace not found"}}"# + "\n"
+    private static let surfaceNotFound =
+        #"{"id":2,"ok":false,"error":{"code":"not_found","message":"Surface not found"}}"# + "\n"
+
+    /// What the two requests come to at a cmux that gives these answers.
+    private func outcome(answers: [String], hangsUp: Bool = false) throws -> Bool {
+        let cmux = try FakeCmux(path: socketPath("cmux"), answers: answers, hangsUp: hangsUp)
+        defer { cmux.close() }
+        return CmuxSocket.send(
+            lines: CmuxRPC.requests(workspace: workspace, surface: surface), to: [cmux.path], timeout: 5
+        )
+    }
+
+    func testAnErrorReplyIsNotASelectedTab() throws {
+        XCTAssertFalse(try outcome(answers: [FakeCmux.selected, Self.surfaceNotFound]))
+    }
+
+    /// The tab was moved and its old workspace closed: cmux still finds the surface.
+    func testAWorkspaceThatIsGoneDoesNotKeepTheTabFromBeingSelected() throws {
+        XCTAssertTrue(try outcome(answers: [Self.workspaceNotFound, FakeCmux.focused]))
+    }
+
+    /// The default of cmux's Socket Control Mode. The refusal ends the wait; the timeout,
+    /// 5 s here, does not have to.
+    func testARefusalIsNotASelectedTabAndIsNotWaitedOut() throws {
+        let start = Date()
+        XCTAssertFalse(try outcome(answers: [Self.accessDenied], hangsUp: true))
+        XCTAssertLessThan(Date().timeIntervalSince(start), 4)
+    }
+
+    func testAnAnswerIsALineHoweverItArrives() throws {
+        let first = FakeCmux.selected + String(FakeCmux.focused.prefix(10))
+        let second = String(FakeCmux.focused.dropFirst(10))
+        XCTAssertTrue(try outcome(answers: [first, second]))
+    }
+
+    /// Something else of the user's may listen where cmux did.
+    func testAnAnswerWithoutAnEndIsGivenUpOn() throws {
+        let start = Date()
+        XCTAssertFalse(try outcome(answers: [String(repeating: "x", count: 100_000)]))
+        XCTAssertLessThan(Date().timeIntervalSince(start), 4)
+    }
+
+    /// cmux answers from its own main thread; ours is not held meanwhile. This stand-in
+    /// answers only once our main thread has run something, so a jump that sat on the main
+    /// actor would wait for an answer that cannot come.
+    @MainActor func testTheMainActorIsFreeWhileCmuxAnswers() async throws {
+        let cmux = try FakeCmux(path: socketPath("cmux"), beforeAnswering: { DispatchQueue.main.sync {} })
+        defer { cmux.close() }
+
+        let selected = await CmuxSocket.ask(
+            CmuxRPC.requests(workspace: workspace, surface: surface), at: [cmux.path], timeout: 5
+        )
+
+        XCTAssertTrue(selected)
+    }
+
+    /// An error, silence and a socket of another user end alike: the tab is asked for first,
+    /// then cmux comes forward.
+    @MainActor func testCmuxComesForwardWhateverItsSocketSays() async throws {
+        let erring = try FakeCmux(path: socketPath("erring"), answers: [FakeCmux.selected, Self.surfaceNotFound])
+        defer { erring.close() }
+        let silent = try FakeCmux(path: socketPath("silent"), answers: [])
+        defer { silent.close() }
+        let foreign = try FakeCmux(path: socketPath("foreign"))
+        defer { foreign.close() }
+        let app = AgentHostInfo(pid: 900, bundleID: "com.cmuxterm.app", tty: nil)
+        let ends: [(name: String, path: String, timeout: TimeInterval, peer: uid_t)] = [
+            ("an error reply", erring.path, 5, geteuid()),
+            ("no reply", silent.path, 0.3, geteuid()),
+            ("another user's socket", foreign.path, 5, geteuid() + 1),
+        ]
+
+        for end in ends {
+            var steps: [String] = []
+            let brought: AgentHostInfo? = await SessionActivator.bringCmuxForward(
+                SessionActivator.CmuxRequest(
+                    lines: CmuxRPC.requests(workspace: workspace, surface: surface), paths: [end.path]
+                ),
+                ask: { request in
+                    let selected = CmuxSocket.send(
+                        lines: request.lines, to: request.paths, timeout: end.timeout, peerUID: { _ in end.peer }
+                    )
+                    steps.append(selected ? "tab selected" : "tab not selected")
+                    return selected
+                },
+                activate: {
+                    steps.append("cmux forward")
+                    return app
+                }
+            )
+            XCTAssertEqual(steps, ["tab not selected", "cmux forward"], end.name)
+            XCTAssertEqual(brought, app, end.name)
+        }
+    }
+
+    @MainActor func testASessionWithAMalformedIDBringsCmuxForwardWithoutAskingIt() async {
+        let target = SessionActivator.cmuxTarget(
+            for: host(workspace: "ws-7", surface: surface.uuidString, socket: nil)
+        )
+        let app = AgentHostInfo(pid: 900, bundleID: "com.cmuxterm.app", tty: nil)
+        var steps: [String] = []
+
+        let brought: AgentHostInfo? = await SessionActivator.bringCmuxForward(
+            SessionActivator.cmuxRequest(for: target),
+            ask: { _ in
+                steps.append("asked")
+                return true
+            },
+            activate: {
+                steps.append("cmux forward")
+                return app
+            }
+        )
+
+        XCTAssertEqual(steps, ["cmux forward"])
+        XCTAssertEqual(brought, app)
     }
 
     func testNoLinesIsANoOp() {
