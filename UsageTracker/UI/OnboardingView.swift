@@ -353,10 +353,7 @@ struct OnboardingView: View {
 
     private func enableAgentHooks() {
         do {
-            try AgentHooksInstaller.installClaude(
-                settingsURL: AgentPaths.claudeSettingsURL,
-                helperPath: AgentPaths.helperSymlinkURL.path
-            )
+            try AgentHooksPrompt.installClaudeHooks()
             agentHooksError = nil
         } catch {
             agentHooksError = "Couldn't write ~/.claude/settings.json: \(error.localizedDescription)"

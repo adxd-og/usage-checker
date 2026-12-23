@@ -24,12 +24,13 @@ enum CommandLineSettingsText {
     /// one state that matters can be tested: an entry that is ours but is not what
     /// this build writes — an older home, or a missing `refreshInterval` — keeps the
     /// write action, worded as an update, with Disable beside it. `nil` means there
-    /// is nothing to write.
-    static func installButtonTitle(_ status: HookInstallStatus) -> String? {
+    /// is nothing to write. `offersUpdate`: the entry is current, and there is more to write
+    /// (`ClaudeHookOffer`).
+    static func installButtonTitle(_ status: HookInstallStatus, offersUpdate: Bool = false) -> String? {
         switch status {
         case .notInstalled, .conflict: return "Enable"
         case .outdated: return "Update"
-        case .installed: return nil
+        case .installed: return offersUpdate ? "Update" : nil
         }
     }
 

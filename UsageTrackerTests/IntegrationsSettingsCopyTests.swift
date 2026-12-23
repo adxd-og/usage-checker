@@ -205,4 +205,27 @@ final class IntegrationsSettingsCopyTests: XCTestCase {
         XCTAssertEqual(IntegrationsSettingsCopy.preview(isRead: false) { "brioche mcp" }, "Checking…")
         XCTAssertEqual(IntegrationsSettingsCopy.preview(isRead: true) { "brioche mcp" }, "brioche mcp")
     }
+
+    // MARK: Newer hooks (spec 2026-12-23 features 4.5 § F5)
+
+    /// Something to gain is no warning; hooks that Claude Code complains about at every start are one.
+    /// The row's status stays "Installed" either way.
+    func testTheHooksRowSaysWhatAnUpdateWouldChange() {
+        func allowed(_ version: String) -> ClaudeHookAllowance {
+            ClaudeHookAllowance(copies: [.init(place: "in the Claude app", version: ClaudeVersion(version))])
+        }
+        XCTAssertEqual(
+            IntegrationsSettingsCopy.claudeHooksOffer(installed: .base, allowed: allowed("2.1.357")),
+            SettingsCaption(text: "Update to show errors and interrupts", token: .secondary)
+        )
+        XCTAssertEqual(
+            IntegrationsSettingsCopy.claudeHooksOffer(installed: .full, allowed: allowed("2.1.90")),
+            SettingsCaption(
+                text: "Claude Code 2.1.90 does not know all of these hooks. Update writes the ones it knows.",
+                token: .warning
+            )
+        )
+        XCTAssertNil(IntegrationsSettingsCopy.claudeHooksOffer(installed: .full, allowed: allowed("2.1.357")))
+        XCTAssertNil(IntegrationsSettingsCopy.claudeHooksOffer(installed: nil, allowed: allowed("2.1.357")))
+    }
 }

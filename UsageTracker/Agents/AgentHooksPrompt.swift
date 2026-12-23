@@ -22,14 +22,15 @@ enum AgentHooksPrompt {
     static let bannerBody = "Brioche can show which Claude Code agent is working or waiting for you. "
         + "\(AgentListCopy.hooksBannerNote); reversible in \(SettingsPath.path(.integrations))."
 
-    /// What both Enable buttons — the popover row and the notification action —
-    /// run, so the two can never install against different paths. The installer
-    /// itself stays pure over its URLs; this is the one place that names the
-    /// real ones.
-    static func installClaudeHooks() throws {
+    /// What every button that installs Claude Code's hooks runs (the popover's row, the
+    /// notification's action, the tour, Settings), so no two of them can write another path or
+    /// another set. The installer itself stays pure over its URLs; this is the one place that names
+    /// the real ones and asks which set the installed Claude Code may get.
+    @MainActor static func installClaudeHooks() throws {
         try AgentHooksInstaller.installClaude(
             settingsURL: AgentPaths.claudeSettingsURL,
-            helperPath: AgentPaths.helperSymlinkURL.path
+            helperPath: AgentPaths.helperSymlinkURL.path,
+            tier: ClaudeHookSupport.shared.allowed.tier
         )
     }
 
