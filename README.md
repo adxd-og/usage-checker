@@ -505,8 +505,9 @@ keep their tokens.
 - Talks only to: `api.anthropic.com` (usage endpoint, plus Enterprise cost
   reports if you add an Admin API key), `models.dev` (public pricing data),
   `cloudcode-pa.googleapis.com` and `oauth2.googleapis.com` (Antigravity's quota
-  while it is closed and agy has no reading, with the sign-in Antigravity saved,
-  whenever the Antigravity provider is on), `grok.com` and
+  while neither the app nor agy gives a reading, with the sign-in CodexBar saved
+  in `~/.codexbar/antigravity/oauth_creds.json`, whenever the Antigravity
+  provider is on and that file exists), `grok.com` and
   `cli-chat-proxy.grok.com` (Grok's plan tier on each poll and its billing when
   the CLI can't answer, with the sign-in the Grok CLI saved, whenever the Grok
   provider is on), `api.mistral.ai` (Mistral's plan and allowances, with the

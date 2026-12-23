@@ -19,8 +19,10 @@ import Foundation
 /// With the app closed, Antigravity's own CLI still answers: `agy -p /usage` prints the
 /// quota groups the language server would, group names included. It runs in the
 /// background (`AgyCommand`, `startAgyRunIfDue(now:)`), and a poll shows its last reading.
-/// The same quotas also live behind Google's web API, which needs only the OAuth
-/// credentials Antigravity already wrote to `~/.antigravity/oauth_creds.json`. That is the
+/// The same quotas also live behind Google's web API. CodexBarCore asks it with the OAuth
+/// credentials CodexBar's own Antigravity sign-in saved to
+/// `~/.codexbar/antigravity/oauth_creds.json` (or those in the environment variable
+/// `ANTIGRAVITY_OAUTH_CREDENTIALS_JSON`), and without either sends nothing. That is the
 /// last fallback, behind agy — a closed app is not a reason to tell the user nothing.
 actor AntigravityProvider: UsageProvider {
     /// Singleton so the throttle caches survive across poll cycles. The one instance that
