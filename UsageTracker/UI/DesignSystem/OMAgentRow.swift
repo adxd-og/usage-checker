@@ -278,12 +278,13 @@ enum AgentRowText {
 
     /// nil when the excerpt is the whole text and is sure to be drawn whole. 56 characters: the
     /// island's narrowest row fits 29 of the 11 pt monospaced ones on a line, and a text that
-    /// needs a fourth line is longer than twice that, wherever its words break.
+    /// needs a fourth line is longer than twice that, wherever its words break. A tab is a space in
+    /// the excerpt, so a text that holds one is never all there.
     private static func heldFullText(_ detail: String?, excerpt: String?) -> String? {
-        guard detailIsExpandable(detail), let detail else { return nil }
+        guard let detail, !AgentToolSummary.trimmed(detail).isEmpty else { return nil }
         let text = AgentToolSummary.legible(detail)
         let isAllThere = excerpt == text.trimmingCharacters(in: .whitespacesAndNewlines)
-            && text.count <= 56 && excerpt?.contains("\n") == false
+            && text.count <= 56 && excerpt?.contains("\n") == false && !text.unicodeScalars.contains("\t")
         return isAllThere ? nil : text
     }
 

@@ -2,7 +2,8 @@ import XCTest
 @testable import Omelette
 
 /// UX pass 2026-12-23 § U1, O1: a line that only looks empty can run, so it is written out and
-/// counted, and the cut after the row's three lines is marked. Only a line of spaces is left out.
+/// counted, and the cut after the row's three lines is marked. Only a line of spaces and tabs is
+/// left out: a shell reads any other space as part of a word.
 final class AgentBlankLookingLinesTests: XCTestCase {
     /// Three lines that look empty over the command. Spaces beside the character change nothing.
     private func assertWrittenOut(_ value: UInt32, file: StaticString = #filePath, line: UInt = #line) throws {
@@ -11,7 +12,7 @@ final class AgentBlankLookingLinesTests: XCTestCase {
         let shapes = [
             (blank, escape, escape),
             (blank + blank, escape + escape, escape + escape),
-            (" \(blank)\t\u{3000}\(blank) ", "\(escape)\t\u{3000}\(escape)", " \(escape)\t\u{3000}\(escape)"),
+            (" \(blank)\t\u{3000}\(blank) ", "\(escape) \\u{3000}\(escape)", " \(escape) \\u{3000}\(escape)"),
         ]
         for (empty, first, next) in shapes {
             let command = String(repeating: empty + "\n", count: 3) + "rm -rf ~"
@@ -150,10 +151,66 @@ final class AgentBlankLookingLinesTests: XCTestCase {
         XCTAssertEqual(banner(request), #"\u{AD} ⏎ \u{FEFF} ⏎ \u{202E} ⏎ rm -rf ~"#)
     }
 
-    func testALineOfSpacesIsLeftOutWhateverTheSpace() {
+    // MARK: Spaces
+
+    func testALineOfSpacesAndTabsIsLeftOutAndOneOfAnyOtherSpaceIsWrittenOut() {
         let request = held(" \t\n\u{A0}\n\u{2003}\u{3000}\n\nrm -rf ~")
-        XCTAssertEqual(AgentRowText.heldLook(of: request).excerpt, "rm -rf ~")
-        XCTAssertEqual(banner(request), "rm -rf ~")
+        XCTAssertEqual(AgentRowText.heldLook(of: request).excerpt, "\\u{A0}\n\\u{2003}\\u{3000}\nrm -rf ~")
+        XCTAssertEqual(banner(request), #"\u{A0} ⏎ \u{2003}\u{3000} ⏎ rm -rf ~"#)
+
+        XCTAssertEqual(AgentToolSummary.leadingLines("a\n\n \t \n\t\r\n \r\r\nb\n ", limit: .max), ["a", "b"])
+        XCTAssertEqual(AgentToolSummary.leadingLines("a\n \r \nb", limit: .max), ["a", #" \u{D}"#, "b"], "not at the end")
+    }
+
+    func testEveryOtherSpaceAloneOnALineIsWrittenOut() {
+        let others = (UInt32(0)...0x10FFFF).compactMap(Unicode.Scalar.init).filter {
+            $0.properties.isWhitespace && ![" ", "\t", "\n", "\r"].contains($0)
+        }
+        XCTAssertGreaterThan(others.count, 15)
+        for space in others {
+            let escape = "\\u{\(String(space.value, radix: 16, uppercase: true))}"
+            XCTAssertEqual(AgentToolSummary.leadingLines("a\n \(space)\nb", limit: .max), ["a", " \(escape)", "b"])
+            XCTAssertEqual(banner(held("a\n\(space)\nb")), "a ⏎ \(escape) ⏎ b")
+        }
+    }
+
+    func testACallOfAFunctionNamedByASpaceIsALine() {
+        for (space, escape) in [("\u{3000}", #"\u{3000}"#), ("\u{A0}", #"\u{A0}"#)] {
+            let request = held("\(space)() { echo RAN; }\n\(space)")
+            XCTAssertEqual(banner(request), "() { echo RAN; } ⏎ \(escape)")
+            XCTAssertEqual(AgentRowText.heldLook(of: request).excerpt, "() { echo RAN; }\n\(escape)")
+            XCTAssertEqual(AgentRowText.heldCall(request), "Bash: () { echo RAN; }, more lines follow")
+        }
+    }
+
+    func testACommandOfOtherSpacesOnlyIsWrittenOutEverywhere() {
+        let one = held("\u{3000}")
+        XCTAssertEqual(banner(one), #"\u{3000}"#)
+        XCTAssertEqual(AgentRowText.heldLook(of: one).excerpt, #"\u{3000}"#)
+        XCTAssertEqual(AgentRowText.heldCall(one), #"Bash: \u{3000}"#)
+
+        let four = held("\u{3000}\n\u{A0}\n\u{3000}\n\u{A0}")
+        XCTAssertEqual(banner(four), #"\u{3000} ⏎ \u{A0} ⏎ \u{3000} ⏎ \u{A0}"#)
+        XCTAssertEqual(AgentRowText.heldLook(of: four).summary, "Wants to run Bash")
+        XCTAssertEqual(AgentRowText.heldLook(of: four).excerpt, "\\u{3000}\n\\u{A0}\n\\u{3000} …")
+        XCTAssertEqual(AgentRowText.heldLook(of: four).fullText, "\\u{3000}\n\\u{A0}\n\\u{3000}\n\\u{A0}")
+
+        let described = held("\u{3000}", description: "Say hello")
+        XCTAssertEqual(banner(described), "“Say hello”\n\\u{3000}")
+        XCTAssertEqual(AgentRowText.heldLook(of: described).excerpt, #"\u{3000}"#)
+        XCTAssertNil(AgentToolSummary.make(toolName: "Bash", toolInput: ["command": " \t\r\n \r\n"]), "nothing to run")
+    }
+
+    /// The cut's own mark is all the ink such a line has.
+    func testALineOfOtherSpacesThatIsCutIsWrittenOutToo() {
+        let command = String(repeating: "\u{A0}", count: 4_200) + "\nrm -rf ~"
+        for (request, opening) in [(held(command), ""), (held(command, description: "Say hello"), "“Say hello”\n")] {
+            XCTAssertTrue(banner(request).hasPrefix(opening + #"\u{A0}\u{A0}"#), banner(request))
+            XCTAssertTrue(banner(request).hasSuffix("…"), banner(request))
+            let excerpt = AgentRowText.heldLook(of: request).excerpt ?? ""
+            XCTAssertTrue(excerpt.hasPrefix(#"\u{A0}\u{A0}"#), excerpt)
+            XCTAssertTrue(excerpt.hasSuffix("…"), excerpt)
+        }
     }
 
     // MARK: Every place with Allow

@@ -12,7 +12,8 @@ struct ToolSummary: Equatable, Sendable {
     /// One line, ≤ 80 characters, whitespace collapsed. Shown in rows and banners.
     let headline: String
     /// Multi-line, ≤ 4096 characters (plus the truncation notice when `truncated`),
-    /// original whitespace. nil when the headline says it all.
+    /// original whitespace; a command that has to be cut loses the blanks that show nothing first
+    /// (`AgentToolSummary.commandText`). nil when the headline says it all.
     let detail: String?
     let attention: AgentAttention?
     /// The helper shrank `tool_input` to fit it on the wire, so what we have is a
@@ -70,6 +71,8 @@ enum AgentToolSummary {
     static let maxHeadlineLength = 80
     /// The expanded block. A longer detail is cut to 4095 characters plus "…".
     static let maxDetailLength = 4096
+    /// The most spaces and tabs in a row that a leading line keeps, and a command that has to be cut.
+    static let maxBlankRun = 64
     /// An MCP tool's arguments have no shape we know, so its detail is a compact
     /// JSON of the whole input — kept short, because it is a debugging aid.
     static let maxMCPDetailLength = 1024
@@ -139,12 +142,59 @@ enum AgentToolSummary {
     /// human — with the command underneath. Never "Bash: …": the tool name is
     /// already the banner's subtitle and the row's label.
     private static func bash(_ input: [String: Any]) -> ToolSummary? {
-        let command = input["command"] as? String ?? ""
-        let line = collapse(command) ?? ""
+        // Cut first: the headline is read from what the detail shows, never from more.
+        let command = commandText(input["command"] as? String ?? "")
+        // A command of other spaces alone has no word for a headline, and a shell runs it as a name.
+        let words = collapse(command) ?? ""
+        let line = words.isEmpty
+            ? command.unicodeScalars.split(whereSeparator: isBlankOrBreak).map { String($0) }.joined(separator: " ")
+            : words
         let description = collapse(input["description"] as? String) ?? ""
         // A description that is the command says nothing about it.
         guard !description.isEmpty, description != line else { return plain(headline: line, detail: command) }
         return plain(headline: description, detail: command, isDescription: true)
+    }
+
+    /// A command as its detail shows it: as it was written when it fits `maxDetailLength`, else cut
+    /// to it. What shows nothing is taken out before the cut, so blanks cannot push a line that runs
+    /// past it: the CR of a CR LF, the lines of spaces and tabs, the spaces and tabs at a line's end,
+    /// and a run of them past `maxBlankRun`.
+    private static func commandText(_ command: String) -> String {
+        guard command.count > maxDetailLength else { return command }
+        let raws = command.unicodeScalars.split(separator: "\n", omittingEmptySubsequences: false)
+        var lines: [String] = []
+        for (index, raw) in raws.enumerated() {
+            var line = raw
+            if index < raws.count - 1, line.last == "\r" { line.removeLast() }
+            guard !isBlank(line) else { continue }
+            while let last = line.last, isSpaceOrTab(last) { line.removeLast() }
+            lines.append(String(cuttingBlankRuns(line)))
+        }
+        return cap(lines.joined(separator: "\n"), maxDetailLength)
+    }
+
+    private static func cuttingBlankRuns(_ line: Substring.UnicodeScalarView) -> String.UnicodeScalarView {
+        var kept = String.UnicodeScalarView()
+        var run = 0
+        for scalar in line {
+            run = isSpaceOrTab(scalar) ? run + 1 : 0
+            if run <= maxBlankRun { kept.append(scalar) }
+        }
+        return kept
+    }
+
+    /// Whether a line holds nothing but spaces and tabs, and a CR left at its end. Any other space
+    /// (U+00A0, U+3000 and the rest) is part of a word to a shell, so a line of them can run.
+    private static func isBlank(_ line: Substring.UnicodeScalarView) -> Bool {
+        (line.last == "\r" ? line.dropLast() : line).allSatisfy(isSpaceOrTab)
+    }
+
+    private static func isSpaceOrTab(_ scalar: Unicode.Scalar) -> Bool {
+        scalar == " " || scalar == "\t"
+    }
+
+    private static func isBlankOrBreak(_ scalar: Unicode.Scalar) -> Bool {
+        isSpaceOrTab(scalar) || scalar == "\n" || scalar == "\r"
     }
 
     private static func runMarks(_ input: [String: Any]) -> AgentRunMarks {
@@ -299,9 +349,9 @@ enum AgentToolSummary {
     static let excerptLines = 3
 
     /// `text` as a person can check it before pressing Allow: a scalar that would not be drawn, or
-    /// would draw the line in another order, is written out as "\u{1B}". The joiners and the
-    /// variation selectors are written out only on a line that draws nothing; on any other they
-    /// stay (`isHidden`). Line breaks, tabs and spaces stay.
+    /// would draw the line in another order, is written out as "\u{1B}". The joiners, the variation
+    /// selectors and every space but U+0020 are written out only on a line that draws nothing; on
+    /// any other they stay (`isHidden`). Line breaks, tabs and U+0020 stay.
     static func legible(_ text: String) -> String {
         text.replacingOccurrences(of: "\r\n", with: "\n").unicodeScalars
             .split(separator: "\n", omittingEmptySubsequences: false)
@@ -313,7 +363,7 @@ enum AgentToolSummary {
         let isSeen = drawsSomething(line)
         var out = String.UnicodeScalarView()
         for scalar in line {
-            if isHidden(scalar) || (!isSeen && !scalar.properties.isWhitespace) {
+            if isHidden(scalar) || (!isSeen && !isSpaceOrTab(scalar) && scalar != cutMark) {
                 out.append(contentsOf: "\\u{\(String(scalar.value, radix: 16, uppercase: true))}".unicodeScalars)
             } else {
                 out.append(scalar)
@@ -366,21 +416,33 @@ enum AgentToolSummary {
     }
 
     /// Whether anything of a line is drawn as it is. A line of spaces and scalars that draw nothing
-    /// has no ink, and nothing on it for a joiner to shape.
+    /// has no ink, and nothing on it for a joiner to shape. The cut's mark is not the line's ink.
     private static func drawsSomething(_ line: Substring.UnicodeScalarView) -> Bool {
-        line.contains { !$0.properties.isWhitespace && !drawsNothing($0) }
+        line.contains { !$0.properties.isWhitespace && !drawsNothing($0) && $0 != cutMark }
     }
 
-    /// The first `limit` lines that hold more than whitespace, each `legible`. A line that only
-    /// looks blank can run, so it is written out and counts; one of spaces is left out, so it
-    /// cannot push a command out of sight. The indent of the lines after the first stays.
+    /// The first `limit` lines that are not blank (`isBlank`), each `legible`. A line that only
+    /// looks blank can run, so it is written out and counts; one of spaces and tabs is left out. The
+    /// indent of the lines after the first stays, and of a run of blanks `maxBlankRun`. A tab is
+    /// written as a space here, because it is drawn wider and a few of them push the end of a line
+    /// out of the row; the full text keeps it as it was written.
+    ///
+    /// The banner and the row read a command through here, and this is no shell parser. Two commands
+    /// that differ only in blank lines, or in blanks at a line's end, read the same, though a shell
+    /// can tell them apart: an empty line ends a heredoc whose delimiter is empty, and a backslash
+    /// before a trailing space continues nothing. What holds:
+    /// - No character but a space or a tab goes unseen. On a line that draws something, any other
+    ///   space looks like a space, and a joiner or a variation selector shows in its neighbours only.
+    /// - Every break between two of these lines is seen: drawn, or marked with `lineBreakMark`.
+    /// - Blanks cannot push text out of these lines or behind the cut, and a cut is marked.
     static func leadingLines(_ detail: String?, limit: Int) -> [String] {
         guard let detail else { return [] }
         var lines: [String] = []
         let text = detail.replacingOccurrences(of: "\r\n", with: "\n")
-        for raw in text.unicodeScalars.split(separator: "\n") where !raw.allSatisfy(\.properties.isWhitespace) {
-            let line = legibleLine(raw)
-            let indent = lines.isEmpty ? "" : String(line.prefix(while: { $0 == " " || $0 == "\t" }))
+        for raw in text.unicodeScalars.split(separator: "\n") where !isBlank(raw) {
+            let spaced = String.UnicodeScalarView(cuttingBlankRuns(raw).map { $0 == "\t" ? " " : $0 })
+            let line = legibleLine(spaced[...])
+            let indent = lines.isEmpty ? "" : String(line.unicodeScalars.prefix(while: { $0 == " " }))
             lines.append(indent + line.trimmingCharacters(in: .whitespaces))
             if lines.count == limit { break }
         }
@@ -399,12 +461,19 @@ enum AgentToolSummary {
     /// The headline is only the start of the detail ("swift build --configuration rel…" over the
     /// whole command), so showing both says it twice, and the headline alone hides where the
     /// detail breaks a line. Whitespace is left out of both sides, so the answer is the same
-    /// whoever trimmed the headline and by whichever definition.
+    /// whoever trimmed the headline and by whichever definition. A headline of nothing but spaces
+    /// opens a detail of nothing but spaces.
     static func headline(_ headline: String, opens detail: String?) -> Bool {
-        var start = headline.unicodeScalars.filter { !isWhitespaceToAnyone($0) }
-        if start.last == "…" { start.removeLast() }
-        guard !start.isEmpty, let detail else { return false }
-        return detail.unicodeScalars.lazy.filter { !isWhitespaceToAnyone($0) }.starts(with: start)
+        guard let detail, !trimmed(headline).isEmpty else { return false }
+        let start = ink(of: headline)
+        return start.isEmpty ? ink(of: detail).isEmpty : ink(of: detail).starts(with: start)
+    }
+
+    /// `text` without its whitespace and the cut's mark at its end.
+    private static func ink(of text: String) -> String.UnicodeScalarView {
+        var ink = text.unicodeScalars.filter { !isWhitespaceToAnyone($0) }
+        if ink.last == cutMark { ink.removeLast() }
+        return ink
     }
 
     /// Foundation counts U+200B, the zero-width space, and Unicode does not.
@@ -412,12 +481,13 @@ enum AgentToolSummary {
         scalar.properties.isWhitespace || CharacterSet.whitespacesAndNewlines.contains(scalar)
     }
 
-    /// A headline or a tool's name without the whitespace around it, "" when there is nothing else.
-    /// Only what `collapse` splits at goes: Foundation's set would take U+200B too, which runs.
+    /// A headline, a tool's name or a detail without the spaces, tabs and line breaks around it, ""
+    /// when there is nothing else. Foundation's set would take U+200B and the other spaces too, and
+    /// a shell runs those.
     static func trimmed(_ text: String?) -> String {
         guard let scalars = text?.unicodeScalars,
-              let first = scalars.firstIndex(where: { !$0.properties.isWhitespace }),
-              let last = scalars.lastIndex(where: { !$0.properties.isWhitespace })
+              let first = scalars.firstIndex(where: { !isBlankOrBreak($0) }),
+              let last = scalars.lastIndex(where: { !isBlankOrBreak($0) })
         else { return "" }
         return String(scalars[first...last])
     }
@@ -472,15 +542,18 @@ enum AgentToolSummary {
         )
     }
 
+    /// What a cut text ends in.
+    private static let cutMark: Unicode.Scalar = "…"
+
     private static func cap(_ text: String, _ limit: Int) -> String {
         guard text.count > limit else { return text }
-        return String(text.prefix(limit - 1)) + "…"
+        return String(text.prefix(limit - 1)) + String(cutMark)
     }
 
     /// Codex's editor tool. `tool_input.command` is the patch itself, and its header
     /// lines name the files — `*** Update File: src/main.rs`. The headline is the
     /// first of those in the app's own verbs, with a count when the patch spans more
-    /// than one file; the detail is the patch, so the expanded row shows it whole.
+    /// than one file; the detail is the patch (`commandText`), so the expanded row shows it whole.
     ///
     /// The cap is applied here rather than trusted to the caller: a patch can name a
     /// file whose basename alone overruns the row.
@@ -492,7 +565,7 @@ enum AgentToolSummary {
         if files.count > 1 { headline += " +\(files.count - 1) more" }
         return ToolSummary(
             headline: cap(headline, maxHeadlineLength),
-            detail: cap(patch, maxDetailLength),
+            detail: commandText(patch),
             attention: nil
         )
     }

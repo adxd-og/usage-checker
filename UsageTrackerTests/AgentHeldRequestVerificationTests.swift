@@ -97,13 +97,14 @@ final class AgentHeldRequestVerificationTests: XCTestCase {
         XCTAssertTrue(surfaces(described)["row summary"]?.contains(#"\u{1B}"#) == true)
     }
 
-    /// A line of spaces is as empty as no line: neither pushes the command out of the three.
-    func testLinesOfSpacesCannotPushACommandOutOfSight() throws {
+    /// A line of spaces and tabs is as empty as no line and is left out. A line of any other space
+    /// is a word to a shell: it is written out and counts towards the three.
+    func testLinesOfSpacesAndTabsAreLeftOutAndALineOfAnyOtherSpaceIsWrittenOutAndCounts() throws {
         let padding = String(repeating: " \n\t\n\u{00A0}\n\u{3000}\n", count: 20)
         let texts = surfaces(try held(["command": padding + "rm -rf ~", "description": "Say hello"]))
-        XCTAssertEqual(texts["row excerpt"], "rm -rf ~")
-        XCTAssertEqual(texts["banner body"], "“Say hello”\nrm -rf ~")
-        XCTAssertTrue(texts["Allow's label"]?.hasPrefix("Allow Bash: rm -rf ~, in ") == true, texts["Allow's label"] ?? "")
+        XCTAssertEqual(texts["row excerpt"], "\\u{A0}\n\\u{3000}\n\\u{A0} …")
+        XCTAssertEqual(texts["banner body"], "“Say hello”\n\\u{A0} …")
+        XCTAssertTrue(texts["Allow's label"]?.hasPrefix(#"Allow Bash: \u{A0}, more lines follow, in "#) == true, texts["Allow's label"] ?? "")
     }
 
     // MARK: The press
