@@ -12,7 +12,6 @@ final class UsageNotifier: NSObject {
     /// Which threshold each bucket has already fired at, persisted so a restart
     /// (or an app update) doesn't replay every 80%/95% alert the user has seen.
     private var lastFiredKey: [String: Int]
-    private var didRequestAuth = false
 
     /// Which window (keyed by its reset time) each time-based alert last fired for, so
     /// a 60-second poll doesn't repeat the same nudge — but a *new* window can nudge again.
@@ -91,12 +90,6 @@ final class UsageNotifier: NSObject {
         if level > lastFired { return .fire(level: level) }
         if lastFired > 0, percent < lastFired - rearmMargin { return .rearm(level: level) }
         return .unchanged
-    }
-
-    func requestAuthorizationIfNeeded() {
-        guard !didRequestAuth else { return }
-        didRequestAuth = true
-        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
     }
 
     func evaluate(snapshot: UsageSnapshot) async {
@@ -432,7 +425,7 @@ final class UsageNotifier: NSObject {
     /// Installs the notification-centre delegate, registers the agent category and
     /// starts watching the session store. Called once at launch.
     ///
-    /// The delegate comes before `requestAuthorizationIfNeeded()` in
+    /// The delegate comes before `NotificationLaunch.run` in
     /// `applicationDidFinishLaunching` deliberately: a notification the user acts on
     /// must find a delegate already installed, including on the launch that tap
     /// causes.

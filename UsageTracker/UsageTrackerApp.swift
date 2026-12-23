@@ -90,11 +90,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Delegate and category first: an authorization prompt can be answered, and
         // a notification acted on, before the next statement would have run.
         UsageNotifier.shared.startAgentNotifications()
-        // Once per install, for someone already running Claude Code without hooks:
-        // its Enable action needs the category above to exist first.
-        UsageNotifier.shared.promptForHooksIfNeeded()
-        if NotificationLaunch.asksAtLaunch(hasSeenOnboarding: SettingsStore.shared.hasSeenOnboarding) {
-            UsageNotifier.shared.requestAuthorizationIfNeeded()
+        // The permission, once the tour is over, then the hooks offer for someone already
+        // running Claude Code without them: its Enable action needs the category above.
+        let hasSeenOnboarding = SettingsStore.shared.hasSeenOnboarding
+        Task { @MainActor in
+            await NotificationLaunch.run(
+                hasSeenOnboarding: hasSeenOnboarding, client: .live,
+                promptForHooks: { UsageNotifier.shared.promptForHooksIfNeeded() }
+            )
         }
         scheduleOnboardingIfNeeded()
         island.openIfTheUpdateTookTheItem()

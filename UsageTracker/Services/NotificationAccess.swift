@@ -1,4 +1,53 @@
 import Foundation
+import UserNotifications
+
+/// What macOS lets Brioche deliver (spec 2026-12-23 UX pass § U3, O3 and O4).
+/// `UNNotificationSettings` has no initialiser of its own, so the rule takes its three fields.
+enum NotificationAccess: Equatable, Sendable {
+    /// Never asked.
+    case notAsked
+    /// The user said no: nothing arrives.
+    case denied
+    /// Delivered without a banner: provisional, or allowed with banners off. Notification Centre only.
+    case quiet
+    case allowed
+
+    static func access(
+        authorization: UNAuthorizationStatus, alerts: UNNotificationSetting, alertStyle: UNAlertStyle
+    ) -> NotificationAccess {
+        switch authorization {
+        case .notDetermined: return .notAsked
+        case .denied: return .denied
+        case .provisional: return .quiet
+        case .authorized, .ephemeral: return alerts == .enabled && alertStyle != .none ? .allowed : .quiet
+        @unknown default: return .notAsked
+        }
+    }
+
+    /// Something sent now reaches the user somewhere.
+    var canDeliver: Bool { self == .allowed || self == .quiet }
+}
+
+/// The notification centre as this package uses it, so a test can stand in for it.
+struct NotificationAccessClient: Sendable {
+    var read: @Sendable () async -> NotificationAccess
+    /// Raises macOS's dialog the first time; later calls answer from memory. Returns once answered.
+    var request: @Sendable () async -> Void
+
+    static let live = NotificationAccessClient(
+        read: {
+            let settings = await UNUserNotificationCenter.current().notificationSettings()
+            return NotificationAccess.access(
+                authorization: settings.authorizationStatus,
+                alerts: settings.alertSetting,
+                alertStyle: settings.alertStyle
+            )
+        },
+        request: {
+            _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])
+        }
+    )
+}
 
 /// What launch does about notifications (spec 2026-12-23 UX pass § U3, O3).
 enum NotificationLaunch {
@@ -7,5 +56,17 @@ enum NotificationLaunch {
     /// asked, so a launch after the tour raises a dialog only if the tour's card was passed over.
     static func asksAtLaunch(hasSeenOnboarding: Bool) -> Bool {
         hasSeenOnboarding
+    }
+
+    /// Ask if this launch may, wait for the answer, and send the one-time hooks banner only when
+    /// macOS would show it: it is marked as sent the moment it is scheduled.
+    @MainActor
+    static func run(hasSeenOnboarding: Bool, client: NotificationAccessClient, promptForHooks: () -> Void) async {
+        if asksAtLaunch(hasSeenOnboarding: hasSeenOnboarding) {
+            await client.request()
+        }
+        if await client.read().canDeliver {
+            promptForHooks()
+        }
     }
 }
