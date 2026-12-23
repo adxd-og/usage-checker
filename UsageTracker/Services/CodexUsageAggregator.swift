@@ -1085,7 +1085,8 @@ actor CodexUsageAggregator: CostLogAggregating {
         return s.allSatisfy { $0 == "-" || $0.isHexDigit }
     }
 
-    private func parseTail(at url: URL, key: String, state: inout FileState) {
+    /// `now` is the moment the file's lines are dated against (`billedAt`).
+    private func parseTail(at url: URL, key: String, state: inout FileState, now: Date = Date()) {
         guard let handle = try? FileHandle(forReadingFrom: url) else { return }
         defer { try? handle.close() }
         do { try handle.seek(toOffset: state.consumed) } catch { return }
@@ -1105,7 +1106,9 @@ actor CodexUsageAggregator: CostLogAggregating {
                 let i = UnsafeRawPointer(nl) - base
                 if i > lineStart {
                     let line = Data(bytes: base.advanced(by: lineStart), count: i - lineStart)
-                    if let turn = parseLine(line, state: &state, fallbackSlug: fallbackSlug, fileKey: key) {
+                    if let turn = parseLine(
+                        line, state: &state, fallbackSlug: fallbackSlug, fileKey: key, now: now
+                    ) {
                         turns.append(turn)
                     }
                 }
@@ -1124,7 +1127,7 @@ actor CodexUsageAggregator: CostLogAggregating {
     /// the turn a `token_count` delta completes, if any — or, at a `turn_context`, the
     /// turn that names deltas which arrived before the file had a model.
     private func parseLine(
-        _ data: Data, state: inout FileState, fallbackSlug: String, fileKey: String
+        _ data: Data, state: inout FileState, fallbackSlug: String, fileKey: String, now: Date
     ) -> Turn? {
         guard let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let type = obj["type"] as? String else { return nil }
@@ -1190,7 +1193,7 @@ actor CodexUsageAggregator: CostLogAggregating {
 
         // The authoritative per-response bill, when the file writes one.
         if type == "token_usage_record" {
-            return recordTurn(obj, state: &state, fallbackSlug: fallbackSlug, fileKey: fileKey)
+            return recordTurn(obj, state: &state, fallbackSlug: fallbackSlug, fileKey: fileKey, now: now)
         }
 
         if type == "response_item" {
@@ -1204,6 +1207,8 @@ actor CodexUsageAggregator: CostLogAggregating {
               let info = payload["info"] as? [String: Any],
               let total = info["total_token_usage"] as? [String: Any]
         else { return nil }
+        // Before the baseline moves: the next reading is measured from the last one that counted.
+        guard let ts = billedAt(obj, now: now) else { return nil }
 
         // Clamped at zero, as a record's counters are: a total below it is damage, and two
         // counters at or above it cannot be too far apart for an `Int`.
@@ -1248,7 +1253,6 @@ actor CodexUsageAggregator: CostLogAggregating {
             cacheWrite1h: 0,
             thinking: max(0, delta.reasoning)
         )
-        let ts = (obj["timestamp"] as? String).flatMap { isoFormatter.date(from: $0) } ?? Date()
 
         // Every real rollout writes `turn_context` before its first `token_count`; when
         // one doesn't, the tokens are real but nameless, so they wait in the file's state
@@ -1268,10 +1272,13 @@ actor CodexUsageAggregator: CostLogAggregating {
     /// Unlike the cumulative counter it covers compaction calls, which is the spend
     /// `token_count` silently omits.
     private func recordTurn(
-        _ obj: [String: Any], state: inout FileState, fallbackSlug: String, fileKey: String
+        _ obj: [String: Any], state: inout FileState, fallbackSlug: String, fileKey: String, now: Date
     ) -> Turn? {
         guard let payload = obj["payload"] as? [String: Any],
               let usage = payload["usage"] as? [String: Any] else { return nil }
+        // Before the file's state hears of it: a skipped record neither stops the counters from
+        // billing nor marks its response as seen.
+        guard let ts = billedAt(obj, now: now) else { return nil }
         // Set before the dedupe returns: a file that writes records bills from records
         // even when this particular line is one it has already seen.
         state.sawRecord = true
@@ -1302,7 +1309,6 @@ actor CodexUsageAggregator: CostLogAggregating {
             cacheWrite1h: 0,
             thinking: reasoning
         )
-        let ts = (obj["timestamp"] as? String).flatMap { isoFormatter.date(from: $0) } ?? Date()
         let ctx = Self.context(
             forTurn: payload["turn_id"] as? String, in: state.contexts, latest: state.latestContext
         )
@@ -1315,6 +1321,13 @@ actor CodexUsageAggregator: CostLogAggregating {
         }
         return turn(tokens: tokens, model: model, effort: ctx?.effort ?? state.currentEffort,
                     at: ts, state: state, fallbackSlug: fallbackSlug, fileKey: fileKey)
+    }
+
+    /// When a line that bills tokens was written: `now` for one whose date cannot be read, nil for
+    /// one dated outside real time, which counts nothing.
+    private func billedAt(_ obj: [String: Any], now: Date) -> Date? {
+        let written = (obj["timestamp"] as? String).flatMap { isoFormatter.date(from: $0) } ?? now
+        return LogTimeRules.isRealTime(written, now: now) ? written : nil
     }
 
     /// The `turn_context` a record belongs to: the one that opened its `turn_id`, and

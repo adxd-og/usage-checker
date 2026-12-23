@@ -1356,6 +1356,10 @@ actor JSONLAggregator: CostLogAggregating {
                 }
                 continue
             case .turn(let turn):
+                // Skipped like a line that cannot be read, and before its id is remembered or a
+                // calendar sees it: the other records of its response count as if it were not
+                // there.
+                guard LogTimeRules.isRealTime(turn.timestamp, now: now) else { continue }
                 let hash = Self.stableHash(turn.id)
                 // A repeat of an id we already hold is the same response told again, with
                 // better numbers; anything else about it (time, model, project) is settled
