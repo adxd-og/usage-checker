@@ -319,4 +319,43 @@ final class TerminalStringTests: XCTestCase {
         XCTAssertEqual(StatusLineInput.maximumModelNameLength, 64)
         XCTAssertEqual(StatusLineInput.maximumModelNameScalars, 256)
     }
+
+    // MARK: - A name (spec 2026-12-23 backlog closure § P3, C)
+
+    func testANameLosesWhatNobodySeesAndItsOuterSpaces() {
+        XCTAssertEqual(TerminalString.name("\u{202E}Fa\u{200B}ble\u{1B}[0m "), "Fable[0m")
+        XCTAssertEqual(TerminalString.name("  Claude Max\u{00A0}"), "Claude Max")
+        XCTAssertEqual(TerminalString.name("Opus\n5"), "Opus5", "unlike `clean`, a break leaves no space")
+    }
+
+    func testANameWithNothingToShowIsNone() {
+        for raw in ["", "   ", "\u{1B}\u{200B}", "\u{200D}\u{200C}", "\u{00A0}\u{3000}", " \u{200D} \u{202E}"] {
+            XCTAssertNil(TerminalString.name(raw), "\(scalars(raw))")
+        }
+    }
+
+    func testAPersianNameAndAJoinedEmojiKeepTheirJoiners() {
+        for raw in ["می\u{200C}خواهم", "👩\u{200D}👩\u{200D}👧\u{200D}👦 team"] {
+            XCTAssertEqual(TerminalString.name(raw).map(scalars), scalars(raw))
+        }
+    }
+
+    func testANameIsCutToItsCapsInWholeCharacters() {
+        let family = "👩\u{200D}👩\u{200D}👧\u{200D}👦"   // one character, seven scalars
+        XCTAssertEqual(TerminalString.name(String(repeating: "x", count: 65))?.count, 64)
+        XCTAssertEqual(TerminalString.name("abcdef", maxCharacters: 3), "abc")
+        XCTAssertEqual(TerminalString.name("ab cd", maxCharacters: 3), "ab", "a cut that ends on a space")
+        XCTAssertEqual(TerminalString.name(family + family, maxScalars: 10), family)
+        XCTAssertNil(TerminalString.name(family, maxScalars: 6), "one character too large by itself")
+        XCTAssertNil(TerminalString.name("e" + String(repeating: "\u{301}", count: 300)))
+        XCTAssertEqual(
+            TerminalString.name(String(repeating: "\u{200B}", count: 100) + "Fable"), "Fable",
+            "what nobody sees goes before the cut"
+        )
+    }
+
+    func testANameWithNoCapIsNotCut() {
+        let long = String(repeating: "x", count: 1_000)
+        XCTAssertEqual(TerminalString.name(long, maxCharacters: .max, maxScalars: .max), long)
+    }
 }

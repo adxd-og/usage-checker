@@ -9,7 +9,9 @@ import Foundation
 /// another order (a bidi override). `JSONEncoder` and `JSONSerialization` escape C0 only,
 /// so the JSON outputs carried DEL, the C1 controls and the format characters as raw UTF-8.
 ///
-/// Two functions. `clean` is the rule for one string. `cleaningStrings(inJSON:)` applies it
+/// `clean` is the rule for one string. `name` is the one for a short name a server sent, in
+/// the app as well. `echo` (`TerminalString+Echo.swift`) is what an error may repeat of the
+/// words it was given. `cleaningStrings(inJSON:)` applies `clean`
 /// to every string of a JSON text, and `StatusFile` runs each read through it, so the
 /// decoder, `brioche status --json` and everything printed after them only ever see cleaned
 /// strings: a string field added to `StatusSnapshot` later is cleaned without a line here
@@ -25,8 +27,8 @@ enum TerminalString {
     /// separators (Zs) stay; the joiners stay too, but show nothing alone
     /// (`isVisibleOnItsOwn`).
     ///
-    /// The one definition: the status line's model name (`StatusLineInput.printable`) and
-    /// `clean` both drop exactly these, so the two cannot drift.
+    /// The one definition: `name` and `clean` both drop exactly these, so the two cannot
+    /// drift.
     static func isInvisible(_ scalar: Unicode.Scalar) -> Bool {
         switch scalar.properties.generalCategory {
         case .control, .lineSeparator, .paragraphSeparator: return true
@@ -111,6 +113,44 @@ enum TerminalString {
     /// rest. The only whitespace left once the `isInvisible` scalars are gone.
     private static func isSpace(_ scalar: Unicode.Scalar) -> Bool {
         scalar.value == 0x20 || scalar.properties.generalCategory == .spaceSeparator
+    }
+
+    // MARK: - A name
+
+    /// The most characters of a name that are shown, counted as a reader counts them
+    /// (`Character`, a grapheme cluster).
+    static let maximumNameLength = 64
+
+    /// The most scalars of a name that are shown. A character has no size of its own: one
+    /// letter can carry any number of combining marks and joiners chain emoji without end, so
+    /// a count of characters alone bounds nothing. Four scalars a character on average is more
+    /// than any real name needs.
+    static let maximumNameScalars = 256
+
+    /// A server's short text (a model, a window, a plan, an account) as it may be shown, in
+    /// the terminal and in the app: every `isInvisible` scalar dropped, trimmed, cut to its
+    /// first `maxCharacters` characters (whole clusters, so an emoji sequence or a letter with
+    /// its marks is never split), then to `maxScalars` scalars by dropping whole characters
+    /// from the end, and trimmed again, since a cut can end on a space. nil when what is left
+    /// holds nothing but `joiners` and whitespace: a name nobody can see is no name, and the
+    /// caller's own fallback applies. Dropped before the cut, so invisible padding cannot push
+    /// the visible name out; checked after it, so the name shown is the one checked.
+    ///
+    /// Unlike `clean`, a line break leaves no space and nothing left is nil, never `unseen`.
+    /// An id does not come through here: files, history and alerts are keyed by it.
+    static func name(
+        _ raw: String, maxCharacters: Int = maximumNameLength, maxScalars: Int = maximumNameScalars
+    ) -> String? {
+        let visible = String(String.UnicodeScalarView(raw.unicodeScalars.filter { !isInvisible($0) }))
+        var kept = visible.trimmingCharacters(in: .whitespacesAndNewlines).prefix(maxCharacters)
+        while kept.unicodeScalars.count > maxScalars { kept = kept.dropLast() }
+        let name = kept.trimmingCharacters(in: .whitespacesAndNewlines)
+        return name.unicodeScalars.contains(where: isVisibleOnItsOwn) ? name : nil
+    }
+
+    /// A scalar that shows something by itself: neither one of the `joiners` nor whitespace.
+    private static func isVisibleOnItsOwn(_ scalar: Unicode.Scalar) -> Bool {
+        !joiners.contains(scalar.value) && !CharacterSet.whitespacesAndNewlines.contains(scalar)
     }
 
     // MARK: - A JSON text

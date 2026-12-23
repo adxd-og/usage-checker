@@ -192,49 +192,19 @@ struct StatusLineInput: Equatable, Sendable {
         return trimmed.isEmpty ? nil : trimmed
     }
 
-    /// The most characters of a model name the line prints, counted as a reader counts them
-    /// (`Character`, a grapheme cluster): a longer name is cut to it.
-    static let maximumModelNameLength = 64
+    /// The most characters of a model name the line prints.
+    static let maximumModelNameLength = TerminalString.maximumNameLength
 
-    /// The most scalars of a model name the line prints. A character has no size of its own:
-    /// one letter can carry any number of combining marks and joiners chain emoji without end,
-    /// so a count of characters alone bounds nothing. Four scalars a character on average is
-    /// more than any real name needs.
-    static let maximumModelNameScalars = 256
+    /// The most scalars of a model name the line prints.
+    static let maximumModelNameScalars = TerminalString.maximumNameScalars
 
-    /// A string on its way to a terminal: what the terminal would not show dropped
-    /// (`TerminalString.isInvisible`, the one definition, shared with every string read
-    /// from the snapshot), trimmed as `text` trims, cut to its first `maximumModelNameLength`
-    /// characters (whole clusters, so an emoji sequence or a letter with its marks is never
-    /// split), then to `maximumModelNameScalars` scalars by dropping whole characters from the
-    /// end, and trimmed again, since a cut can end on a space. nil when what is left holds
-    /// nothing but the joiners (`TerminalString.joiners`) and whitespace: a name nobody can see is no name, and the
-    /// line's own fallback applies. Dropped before the cut, so invisible padding cannot push
-    /// the visible name out; checked after it, so the name printed is the one checked. Only
-    /// the model name comes through here: the session id is a file name that
-    /// `StatusLineDrop` checks and never cleans (spec 2026-11-10 hook input hardening
-    /// § Design › Status line strings; spec 2026-11-20 small backlog 2 § B).
+    /// The model name as a terminal may show it (`TerminalString.name`); nil when it is no
+    /// string or shows nothing, and the line's own fallback applies. Only the model name comes
+    /// through here: the session id is a file name that `StatusLineDrop` checks and never
+    /// cleans (spec 2026-11-10 hook input hardening § Design › Status line strings).
     private static func printable(_ value: Any?) -> String? {
-        guard let raw = value as? String,
-              let shown = text(String(String.UnicodeScalarView(raw.unicodeScalars.filter { !TerminalString.isInvisible($0) }))),
-              let name = text(String(withinScalarLimit(shown.prefix(maximumModelNameLength))))
-        else { return nil }
-        return name.unicodeScalars.contains(where: isVisibleOnItsOwn) ? name : nil
-    }
-
-    /// `name` without its last characters until it holds at most `maximumModelNameScalars`
-    /// scalars. Whole characters go, so nothing is split; a single character that is too
-    /// large by itself leaves nothing, and the name is then no name.
-    private static func withinScalarLimit(_ name: Substring) -> Substring {
-        var kept = name
-        while kept.unicodeScalars.count > maximumModelNameScalars { kept = kept.dropLast() }
-        return kept
-    }
-
-    /// A scalar that shows something by itself: neither one of the joiners
-    /// (`TerminalString.joiners`) nor the whitespace `text` trims.
-    private static func isVisibleOnItsOwn(_ scalar: Unicode.Scalar) -> Bool {
-        !TerminalString.joiners.contains(scalar.value) && !CharacterSet.whitespacesAndNewlines.contains(scalar)
+        guard let raw = value as? String else { return nil }
+        return TerminalString.name(raw, maxCharacters: maximumModelNameLength, maxScalars: maximumModelNameScalars)
     }
 
     /// A finite number, written as a JSON number or as a numeric string.
