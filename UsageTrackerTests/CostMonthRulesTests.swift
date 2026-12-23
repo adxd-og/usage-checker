@@ -128,6 +128,234 @@ final class CostMonthRulesTests: XCTestCase {
         )
     }
 
+    // MARK: - The same days of the month before
+
+    func testTheSameDaysOfTheMonthBeforeStopAtTodaysDay() {
+        let rows = [row(date(2026, 10, 31), 1), row(date(2026, 11, 1), 2), row(date(2026, 11, 23), 4),
+                    row(date(2026, 11, 24), 8), row(date(2026, 12, 1), 16)]
+        XCTAssertEqual(
+            CostMonthRules.sameDaysOfPreviousMonth(daily: rows, now: now, calendar: utc),
+            CostMonth(start: date(2026, 11, 1), cost: 6, recordedFrom: nil)
+        )
+    }
+
+    /// 31 March has no 31 February to stop at: the whole of February is counted, leap day
+    /// included, and nothing of March.
+    func testTheEndOfALongMonthIsComparedWithTheWholeShorterOne() {
+        let rows = [row(date(2026, 1, 31), 1), row(date(2026, 2, 1), 2), row(date(2026, 2, 28), 4), row(date(2026, 3, 1), 8)]
+        func february(on day: Int) -> CostMonth? {
+            CostMonthRules.sameDaysOfPreviousMonth(daily: rows, now: date(2026, 3, day, hour: 11), calendar: utc)
+        }
+        let whole = CostMonth(start: date(2026, 2, 1), cost: 6, recordedFrom: nil)
+        XCTAssertEqual(february(on: 31), whole)
+        XCTAssertEqual(february(on: 29), whole)
+        XCTAssertEqual(february(on: 27)?.cost, 2)
+
+        let leap = [row(date(2028, 1, 31), 1), row(date(2028, 2, 1), 2), row(date(2028, 2, 29), 4)]
+        XCTAssertEqual(CostMonthRules.sameDaysOfPreviousMonth(daily: leap, now: date(2028, 3, 31), calendar: utc)?.cost, 6)
+        XCTAssertEqual(CostMonthRules.sameDaysOfPreviousMonth(daily: leap, now: date(2028, 3, 28), calendar: utc)?.cost, 2)
+    }
+
+    func testJanuaryIsComparedWithTheDecemberBeforeIt() {
+        let rows = [row(date(2026, 1, 15), 1), row(date(2026, 12, 1), 2), row(date(2026, 12, 15), 4),
+                    row(date(2026, 12, 16), 8), row(date(2027, 1, 1), 16)]
+        XCTAssertEqual(
+            CostMonthRules.sameDaysOfPreviousMonth(daily: rows, now: date(2027, 1, 15, hour: 11), calendar: utc),
+            CostMonth(start: date(2026, 12, 1), cost: 6, recordedFrom: nil)
+        )
+    }
+
+    func testOnTheFirstTheComparisonIsOneDay() {
+        let rows = [row(date(2026, 10, 31), 1), row(date(2026, 11, 1), 2), row(date(2026, 11, 2), 4)]
+        XCTAssertEqual(
+            CostMonthRules.sameDaysOfPreviousMonth(daily: rows, now: date(2026, 12, 1, hour: 9), calendar: utc),
+            CostMonth(start: date(2026, 11, 1), cost: 2, recordedFrom: nil)
+        )
+    }
+
+    /// $0.00 would read as "nothing spent", and the app cannot tell that from "not recorded".
+    func testSameDaysWithNothingRecordedAreNoFigure() {
+        func sameDays(_ rows: [CLIDailySummary]) -> CostMonth? {
+            CostMonthRules.sameDaysOfPreviousMonth(daily: rows, now: now, calendar: utc)
+        }
+        XCTAssertNil(sameDays([]))
+        XCTAssertNil(sameDays([row(date(2026, 11, 24), 1), row(date(2026, 12, 1), 2)]), "the log begins after them")
+        XCTAssertNil(sameDays([row(date(2026, 10, 5), 1), row(date(2026, 12, 1), 2)]), "a month without a row")
+    }
+
+    func testSameDaysTheLogBeginsAmongAreDatedFromItsFirstDay() {
+        let rows = [row(date(2026, 11, 12), 2), row(date(2026, 11, 23), 4), row(date(2026, 11, 24), 8)]
+        let sameDays = CostMonthRules.sameDaysOfPreviousMonth(daily: rows, now: now, calendar: utc)
+        XCTAssertEqual(sameDays, CostMonth(start: date(2026, 11, 1), cost: 6, recordedFrom: date(2026, 11, 12)))
+        XCTAssertEqual(sameDays?.isPartial, true)
+    }
+
+    /// Asked on the 23-hour day in March and on the day after the 25-hour one in October.
+    func testAClockChangeMovesNoDayOutOfTheComparison() {
+        let spring = [row(date(2026, 1, 31, in: berlin), 1), row(date(2026, 2, 1, in: berlin), 2),
+                      row(date(2026, 2, 28, in: berlin), 4), row(date(2026, 3, 1, in: berlin), 8)]
+        XCTAssertEqual(
+            CostMonthRules.sameDaysOfPreviousMonth(
+                daily: spring, now: date(2026, 3, 29, hour: 12, in: berlin), calendar: berlin
+            ),
+            CostMonth(start: date(2026, 2, 1, in: berlin), cost: 6, recordedFrom: nil)
+        )
+        let autumn = [row(date(2026, 8, 31, in: berlin), 1), row(date(2026, 9, 26, in: berlin), 2),
+                      row(date(2026, 9, 27, in: berlin), 4)]
+        XCTAssertEqual(
+            CostMonthRules.sameDaysOfPreviousMonth(
+                daily: autumn, now: date(2026, 10, 26, hour: 12, in: berlin), calendar: berlin
+            ),
+            CostMonth(start: date(2026, 9, 1, in: berlin), cost: 2, recordedFrom: nil)
+        )
+    }
+
+    /// A model without a price leaves days and no dollars. "$0.00" would read as free days.
+    func testSameDaysThatCostNothingAreNoFigureEither() {
+        let unpriced = [row(date(2026, 11, 10), 0), row(date(2026, 11, 20), 0)]
+        XCTAssertNil(CostMonthRules.sameDaysOfPreviousMonth(daily: unpriced, now: now, calendar: utc))
+        let priced = unpriced + [row(date(2026, 11, 21), 3)]
+        XCTAssertEqual(CostMonthRules.sameDaysOfPreviousMonth(daily: priced, now: now, calendar: utc)?.cost, 3)
+    }
+
+    // MARK: - The change, over whole days
+
+    /// A row for every day from `first` through `last`, each of the same cost.
+    private func everyDay(
+        from first: Date, through last: Date, cost: Double = 1, in calendar: Calendar? = nil
+    ) -> [CLIDailySummary] {
+        var rows: [CLIDailySummary] = []
+        var day = first
+        while day <= last {
+            rows.append(row(day, cost))
+            day = (calendar ?? utc).date(byAdding: .day, value: 1, to: day)!
+        }
+        return rows
+    }
+
+    /// The dollars the card's change compares, this month's first; nil where it shows none.
+    private func costs(_ rows: [CLIDailySummary], at now: Date, in calendar: Calendar? = nil) -> [Double]? {
+        CostMonthRules.wholeDayComparison(daily: rows, now: now, calendar: calendar ?? utc)
+            .map { [$0.thisMonth.cost, $0.lastMonth.cost] }
+    }
+
+    func testTheChangeComparesTheDaysThroughYesterday() {
+        let rows = [row(date(2026, 11, 1), 1), row(date(2026, 11, 22), 2), row(date(2026, 11, 23), 4),
+                    row(date(2026, 12, 1), 8), row(date(2026, 12, 22), 16), row(date(2026, 12, 23), 32)]
+        XCTAssertEqual(
+            CostMonthRules.wholeDayComparison(daily: rows, now: now, calendar: utc),
+            CostMonthComparison(
+                thisMonth: CostMonth(start: date(2026, 12, 1), cost: 24, recordedFrom: nil),
+                lastMonth: CostMonth(start: date(2026, 11, 1), cost: 3, recordedFrom: nil)
+            )
+        )
+    }
+
+    /// $24 a day, read at ten in the morning with $10 of it spent so far.
+    func testASteadySpenderSeesNoFalseDropInTheFirstDaysOfAMonth() {
+        func costsOn(_ day: Int) -> [Double]? {
+            let whole = Array(everyDay(from: date(2026, 10, 1), through: date(2026, 12, day), cost: 24).dropLast())
+            return costs(whole + [row(date(2026, 12, day), 10)], at: date(2026, 12, day, hour: 10))
+        }
+        XCTAssertNil(costsOn(1), "no day of December is over")
+        XCTAssertEqual(costsOn(2), [24, 24])
+        XCTAssertEqual(costsOn(3), [48, 48])
+        XCTAssertEqual(costsOn(4), [72, 72])
+    }
+
+    /// February has no 29th or 30th to set against March's. November has a 30th for the last
+    /// day of December.
+    func testThereIsNoChangeAgainstAMonthTooShortForIt() {
+        let year = everyDay(from: date(2026, 1, 1), through: date(2026, 12, 31))
+        XCTAssertEqual(costs(year, at: date(2026, 3, 29, hour: 11)), [28, 28])
+        XCTAssertNil(costs(year, at: date(2026, 3, 30, hour: 11)))
+        XCTAssertNil(costs(year, at: date(2026, 3, 31, hour: 11)))
+        XCTAssertEqual(costs(year, at: date(2026, 12, 31, hour: 11)), [30, 30])
+
+        let leap = everyDay(from: date(2028, 1, 1), through: date(2028, 3, 31))
+        XCTAssertEqual(costs(leap, at: date(2028, 3, 30, hour: 11)), [29, 29])
+        XCTAssertNil(costs(leap, at: date(2028, 3, 31, hour: 11)))
+    }
+
+    /// One old chat begins this log in May, and its days are only really there from 10 August.
+    /// Neither July nor August is the month it begins in, so nothing else says they are short.
+    func testThereIsNoChangeAgainstAMonthThatIsOnlyPartlyOnRecord() {
+        let september = date(2026, 9, 23, hour: 11)
+        let august = date(2026, 8, 20, hour: 11)
+        let holes = [row(date(2026, 5, 29), 1), row(date(2026, 7, 9), 1)]
+            + everyDay(from: date(2026, 8, 10), through: date(2026, 9, 23))
+        XCTAssertNil(costs(holes, at: september), "13 of the 22 days of August are there")
+        XCTAssertNil(costs(holes, at: august), "1 of the 19 days of July is there")
+        XCTAssertEqual(
+            CostMonthRules.sameDaysOfPreviousMonth(daily: holes, now: september, calendar: utc),
+            CostMonth(start: date(2026, 8, 1), cost: 14, recordedFrom: nil),
+            "what is on record is still a row"
+        )
+
+        let steady = everyDay(from: date(2026, 5, 29), through: date(2026, 9, 23))
+        XCTAssertEqual(costs(steady, at: september), [22, 22])
+        XCTAssertEqual(costs(steady, at: august), [19, 19])
+    }
+
+    /// A day that cost nothing is a day on record. Two rows of one day, keyed in two zones,
+    /// are one day.
+    func testTheChangeNeedsFourRecordedDaysOfLastMonthForEveryFiveOfThisOne() {
+        let december = everyDay(from: date(2026, 12, 1), through: date(2026, 12, 22))
+        func november(_ days: Int) -> [CLIDailySummary] {
+            [row(date(2026, 10, 31), 1)] + everyDay(from: date(2026, 11, 1), through: date(2026, 11, days))
+        }
+        XCTAssertEqual(costs(november(18) + december, at: now), [22, 18])
+        XCTAssertNil(costs(november(17) + december, at: now))
+        XCTAssertEqual(costs(november(17) + [row(date(2026, 11, 18), 0)] + december, at: now), [22, 17])
+        XCTAssertNil(costs(november(17) + [row(date(2026, 11, 17, hour: 1), 1)] + december, at: now))
+
+        let sixth = date(2026, 12, 6, hour: 11)
+        XCTAssertEqual(costs(november(4) + december, at: sixth), [5, 4])
+        XCTAssertNil(costs(november(3) + december, at: sixth))
+    }
+
+    func testThereIsNoChangeAgainstAMonthTheLogBeginsIn() {
+        func costsOfALogBegun(on day: Int) -> [Double]? {
+            costs(everyDay(from: date(2026, 11, day), through: date(2026, 12, 23)), at: now)
+        }
+        XCTAssertNil(costsOfALogBegun(on: 3), "20 of 22 days would be enough, but the first two are not in the log")
+        XCTAssertEqual(costsOfALogBegun(on: 1), [22, 22])
+    }
+
+    func testThereIsNoChangeAgainstDaysThatCostNothing() {
+        let unpriced = everyDay(from: date(2026, 10, 1), through: date(2026, 11, 30), cost: 0)
+        let december = everyDay(from: date(2026, 12, 1), through: date(2026, 12, 23))
+        XCTAssertNil(costs(unpriced + december, at: now))
+        XCTAssertNil(costs(december, at: now))
+        XCTAssertNil(costs([], at: now))
+    }
+
+    /// Back from five days away with $40 spent today: "↓ 100%" beside "$40.00" would be false
+    /// on its face, and a day without a row may be one the log does not hold.
+    func testAMonthWithNothingOnRecordBeforeTodayHasNoChange() {
+        let november = everyDay(from: date(2026, 11, 1), through: date(2026, 11, 30))
+        XCTAssertNil(costs(november + [row(date(2026, 12, 6), 40)], at: date(2026, 12, 6, hour: 11)))
+    }
+
+    /// A day is over at New York's midnight, five hours after UTC's.
+    func testYesterdayAndTheSameDaysTurnAtTheCalendarsOwnMidnight() {
+        let rows = everyDay(
+            from: date(2026, 10, 1, in: newYork), through: date(2026, 12, 23, in: newYork), in: newYork
+        )
+        let twentyThird = date(2026, 12, 23, in: newYork)
+        XCTAssertEqual(costs(rows, at: twentyThird - 1, in: newYork), [21, 21])
+        XCTAssertEqual(costs(rows, at: twentyThird + 1, in: newYork), [22, 22])
+
+        func sameDays(_ now: Date) -> CostMonth? {
+            CostMonthRules.sameDaysOfPreviousMonth(daily: rows, now: now, calendar: newYork)
+        }
+        let first = date(2026, 12, 1, in: newYork)
+        XCTAssertEqual(sameDays(first - 1), CostMonth(start: date(2026, 10, 1, in: newYork), cost: 30, recordedFrom: nil))
+        XCTAssertEqual(sameDays(first + 1), CostMonth(start: date(2026, 11, 1, in: newYork), cost: 1, recordedFrom: nil))
+        XCTAssertEqual(costs(rows, at: first - 1, in: newYork), [29, 29])
+        XCTAssertNil(costs(rows, at: first + 1, in: newYork))
+    }
+
     // MARK: - A month the log covers in part
 
     /// The log's first day is its earliest row, in whatever order the rows come and whatever

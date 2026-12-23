@@ -22,6 +22,14 @@ enum OverviewCLIRules {
     static let figureNoteSpacing: CGFloat = 8
     /// Between the two figures where the card is too narrow for them side by side.
     static let figureStackSpacing: CGFloat = 10
+    /// The change beside the month so far, at the size Insights draws its own.
+    static let figureChangeSize: CGFloat = 13
+    /// The rows under the figures.
+    static let monthRowSize: CGFloat = 12
+    static let monthRowSpacing: CGFloat = 4
+    /// How wide those rows run: on a card that has the window's width to itself, a label and
+    /// its dollars would stand too far apart to read as one row.
+    static let monthRowsMaxWidth: CGFloat = 360
     static let captionSize: CGFloat = 11
     /// Between the "By model" title and its rows, and between rows.
     static let modelRowSpacing: CGFloat = 3
@@ -94,10 +102,15 @@ struct OverviewCLICard: View {
             }
             if let cli {
                 OverviewDayBarsView(bars: OverviewCLIRules.bars(daily: cli.daily, now: now, calendar: .current))
+                let month = CostMonthRules.monthToDate(daily: cli.daily, now: now, calendar: .current)
+                let sameDays = CostMonthRules.sameDaysOfPreviousMonth(daily: cli.daily, now: now, calendar: .current)
+                let comparison = CostMonthRules.wholeDayComparison(daily: cli.daily, now: now, calendar: .current)
                 figures(
                     week: OverviewCLIRules.cost(daily: cli.daily, lastDays: OverviewCLIRules.weekDays, now: now, calendar: .current),
-                    month: CostMonthRules.monthToDate(daily: cli.daily, now: now, calendar: .current)
+                    month: month,
+                    change: OverviewCopy.monthChange(comparison)
                 )
+                monthRows(OverviewCopy.monthLines(sameDays: sameDays, now: now))
                 byModel(OverviewCLIRules.modelRows(cli.byModelToday))
                 if let caption {
                     Text(caption)
@@ -119,6 +132,39 @@ struct OverviewCLICard: View {
         .padding(.bottom, OverviewCLIRules.bottomPadding)
         .frame(maxHeight: .infinity, alignment: .top)
         .dashboardCard(padding: 0)
+    }
+
+    /// A row per line: the label, "from 12 Aug" when there is one, the dollars at the right.
+    /// Where a row is too narrow the label is cut, never the dollars.
+    @ViewBuilder
+    private func monthRows(_ lines: [OverviewMonthLine]) -> some View {
+        if !lines.isEmpty {
+            VStack(spacing: OverviewCLIRules.monthRowSpacing) {
+                ForEach(lines) { line in
+                    HStack(alignment: .firstTextBaseline, spacing: OverviewCLIRules.figureNoteSpacing) {
+                        Text(line.label)
+                            .font(.system(size: OverviewCLIRules.monthRowSize))
+                            .foregroundStyle(.om(.secondary))
+                            .lineLimit(1)
+                        Spacer(minLength: 0)
+                        if let from = line.note {
+                            Text(from)
+                                .font(.system(size: OverviewCLIRules.captionSize))
+                                .foregroundStyle(.om(.secondary))
+                                .lineLimit(1)
+                                .layoutPriority(1)
+                        }
+                        Text(line.value)
+                            .font(OMFont.numerals(size: OverviewCLIRules.monthRowSize, weight: .semibold))
+                            .foregroundStyle(.om(.text))
+                            .lineLimit(1)
+                            .layoutPriority(1)
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+            }
+            .frame(maxWidth: OverviewCLIRules.monthRowsMaxWidth, alignment: .leading)
+        }
     }
 
     /// Today's models by cost, under the figures (spec § Decisions, "Overview by-model
@@ -144,24 +190,26 @@ struct OverviewCLICard: View {
 
     /// The last 7 days and the month so far: side by side where both fit on a line, one above
     /// the other where they do not.
-    private func figures(week: Double, month: CostMonth) -> some View {
+    private func figures(week: Double, month: CostMonth, change: OverviewMonthChange?) -> some View {
         ViewThatFits(in: .horizontal) {
             HStack(alignment: .top, spacing: OverviewCLIRules.figureSpacing) {
-                figurePair(week: week, month: month)
+                figurePair(week: week, month: month, change: change)
             }
             VStack(alignment: .leading, spacing: OverviewCLIRules.figureStackSpacing) {
-                figurePair(week: week, month: month)
+                figurePair(week: week, month: month, change: change)
             }
         }
     }
 
     @ViewBuilder
-    private func figurePair(week: Double, month: CostMonth) -> some View {
+    private func figurePair(week: Double, month: CostMonth, change: OverviewMonthChange?) -> some View {
         figure(OverviewCopy.lastSevenDays, week)
-        figure(OverviewCopy.monthSoFar(month), month.cost, note: OverviewCopy.recordedFrom(month))
+        figure(OverviewCopy.monthSoFar(month), month.cost, change: change, note: OverviewCopy.recordedFrom(month))
     }
 
-    private func figure(_ label: String, _ dollars: Double, note: String? = nil) -> some View {
+    private func figure(
+        _ label: String, _ dollars: Double, change: OverviewMonthChange? = nil, note: String? = nil
+    ) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(label)
                 .font(.system(size: OverviewCLIRules.figureLabelSize))
@@ -172,6 +220,15 @@ struct OverviewCLICard: View {
                     .font(OMFont.numerals(size: OverviewCLIRules.figureSize, weight: .semibold))
                     .foregroundStyle(.om(.text))
                     .lineLimit(1)
+                if let change {
+                    // A direction, not a verdict, in Insights' colour for its own.
+                    Text(change.text)
+                        .font(.system(size: OverviewCLIRules.figureChangeSize, weight: .semibold))
+                        .foregroundStyle(.om(.accentText))
+                        .lineLimit(1)
+                        .help(change.help)
+                        .accessibilityLabel(change.accessibilityLabel)
+                }
                 if let note {
                     Text(note)
                         .font(.system(size: OverviewCLIRules.figureNoteSize))

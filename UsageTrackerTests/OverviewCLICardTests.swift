@@ -81,6 +81,59 @@ final class OverviewCLICardTests: XCTestCase {
         }
     }
 
+    /// The `day`th of December 2026, when the card is read.
+    private func december(_ day: Int) -> Date {
+        calendar.date(from: DateComponents(year: 2026, month: 12, day: day, hour: 11))!
+    }
+
+    func testTheComparisonIsNamedAfterTheMonthBefore() {
+        XCTAssertEqual(
+            OverviewCopy.sameDaysLabel(month(2026, 11), now: december(23), calendar: calendar), "Same days of November"
+        )
+        XCTAssertEqual(
+            OverviewCopy.sameDaysLabel(month(2026, 11), now: december(1), calendar: calendar), "Same day of November"
+        )
+    }
+
+    private func comparison(_ thisMonth: Double, _ lastMonth: Double) -> CostMonthComparison {
+        CostMonthComparison(thisMonth: month(2026, 12, cost: thisMonth), lastMonth: month(2026, 11, cost: lastMonth))
+    }
+
+    func testTheMonthsChangeReadsAsInsightsThisWeekVsLast() {
+        func change(_ thisMonth: Double, _ lastMonth: Double) -> String? {
+            OverviewCopy.monthChange(comparison(thisMonth, lastMonth), calendar: calendar)?.text
+        }
+        XCTAssertEqual(change(2_727.56, 2_199.10), "↑ 24%")
+        XCTAssertEqual(change(2_727.56, 2_199.10),
+                       InsightsCopy.weekDelta(WeekOverWeek(thisWeek: 2_727.56, lastWeek: 2_199.10)))
+        XCTAssertEqual(change(50, 100), "↓ 50%")
+        XCTAssertEqual(change(100.2, 100), "0%")
+        XCTAssertNil(OverviewCopy.monthChange(nil, calendar: calendar))
+    }
+
+    /// The figure beside it counts today, and the change does not.
+    func testTheChangeSaysItRunsThroughYesterday() {
+        XCTAssertEqual(
+            OverviewCopy.monthChange(comparison(2_727.56, 2_199.10), calendar: calendar),
+            OverviewMonthChange(
+                text: "↑ 24%",
+                help: "December through yesterday, against November through the same day",
+                accessibilityLabel: "↑ 24%, December through yesterday, against November through the same day"
+            )
+        )
+    }
+
+    func testTheSameDaysAreARowOfTheirNameAndDollars() {
+        func lines(_ sameDays: CostMonth?) -> [OverviewMonthLine] {
+            OverviewCopy.monthLines(sameDays: sameDays, now: december(23), calendar: calendar, locale: us)
+        }
+        XCTAssertEqual(lines(month(2026, 11, cost: 2_199.10)),
+                       [OverviewMonthLine(label: "Same days of November", note: nil, value: "$2,199.10")])
+        XCTAssertEqual(lines(month(2026, 11, cost: 2_199.10, recordedFrom: 12)),
+                       [OverviewMonthLine(label: "Same days of November", note: "from 12 Nov", value: "$2,199.10")])
+        XCTAssertEqual(lines(nil), [])
+    }
+
     // MARK: - Days
 
     func testTheLastSevenAndThirtyDaysAreCalendarDaysEndingToday() {

@@ -68,6 +68,25 @@ extension OverviewCopy {
 
 // MARK: - CLI card's months (spec 2026-12-23 features 4.5 § F2)
 
+/// One row under the card's figures: "Same days of November · from 12 Nov · $2,199.10".
+struct OverviewMonthLine: Equatable, Identifiable {
+    let label: String
+    /// "from 12 Aug", when the log begins inside the month; nil for a whole one.
+    let note: String?
+    let value: String
+
+    var id: String { label }
+}
+
+/// The change beside the month so far, and what it compares.
+struct OverviewMonthChange: Equatable {
+    /// "↑ 24%".
+    let text: String
+    /// The tooltip: the dollars beside it count today, and it does not.
+    let help: String
+    let accessibilityLabel: String
+}
+
 extension OverviewCopy {
     /// "December so far": the month's dollars through today.
     static func monthSoFar(_ month: CostMonth, calendar: Calendar = .current) -> String {
@@ -82,6 +101,48 @@ extension OverviewCopy {
     /// "from 12 Aug", beside the dollars of the month the log begins in; nil for a whole one.
     static func recordedFrom(_ month: CostMonth, calendar: Calendar = .current) -> String? {
         month.recordedFrom.map { "from \(english($0, "d MMM", calendar: calendar))" }
+    }
+
+    /// "Same days of November": days 1 to today's number in the month before. On the first
+    /// that is one day.
+    static func sameDaysLabel(_ month: CostMonth, now: Date, calendar: Calendar = .current) -> String {
+        let days = calendar.component(.day, from: now) == 1 ? "day" : "days"
+        return "Same \(days) of \(monthName(month, calendar: calendar))"
+    }
+
+    /// "↑ 24%": this month against the last one over whole days, through the function behind
+    /// Insights' "This week vs last", so the two read alike. The card's dollars count today,
+    /// so the tooltip and VoiceOver say where the change stops.
+    static func monthChange(
+        _ comparison: CostMonthComparison?, calendar: Calendar = .current
+    ) -> OverviewMonthChange? {
+        guard let comparison,
+              let change = InsightsCopy.weekDelta(WeekOverWeek(
+                  thisWeek: comparison.thisMonth.cost, lastWeek: comparison.lastMonth.cost
+              ))
+        else { return nil }
+        let help = "\(monthName(comparison.thisMonth, calendar: calendar)) through yesterday, "
+            + "against \(monthName(comparison.lastMonth, calendar: calendar)) through the same day"
+        return OverviewMonthChange(text: change, help: help, accessibilityLabel: "\(change), \(help)")
+    }
+
+    /// The rows under the figures.
+    static func monthLines(
+        sameDays: CostMonth?, now: Date, calendar: Calendar = .current, locale: Locale = .current
+    ) -> [OverviewMonthLine] {
+        guard let sameDays else { return [] }
+        let label = sameDaysLabel(sameDays, now: now, calendar: calendar)
+        return [monthLine(label, sameDays, calendar: calendar, locale: locale)]
+    }
+
+    private static func monthLine(
+        _ label: String, _ month: CostMonth, calendar: Calendar, locale: Locale
+    ) -> OverviewMonthLine {
+        OverviewMonthLine(
+            label: label,
+            note: recordedFrom(month, calendar: calendar),
+            value: money(month.cost, locale: locale)
+        )
     }
 
     /// English on every Mac, as `InsightsCopy.day` is: the words around the date are. In the
