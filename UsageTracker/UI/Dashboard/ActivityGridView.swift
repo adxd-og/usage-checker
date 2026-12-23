@@ -511,11 +511,8 @@ struct GridCache: Sendable {
         var values: [Date: DayValue] = [:]
         for peak in peaks {
             let label = labels[peak.peakBucketID] ?? QuotaAnalytics.prettifiedLabel(for: peak.peakBucketID)
-            let tooltip = String(
-                format: "%@: peak %.0f%% (%@)",
-                formatters.date.string(from: peak.day),
-                peak.peak,
-                label
+            let tooltip = HistoryCopy.quotaTooltip(
+                date: formatters.date.string(from: peak.day), peak: peak.peak, window: label
             )
             values[peak.day] = DayValue(value: peak.peak, tooltip: tooltip)
         }
@@ -542,12 +539,12 @@ struct GridCache: Sendable {
                 ),
                 GridStat(
                     label: "Average daily peak",
-                    value: insights.averageDailyPeak.map { String(format: "%.0f%%", $0) } ?? "—",
+                    value: insights.averageDailyPeak.map { InsightsCopy.percent($0) } ?? "—",
                     sub: nil
                 ),
                 GridStat(
                     label: "Busiest day",
-                    value: insights.busiestDay.map { String(format: "%.0f%%", $0.peak) } ?? "—",
+                    value: insights.busiestDay.map { InsightsCopy.percent($0.peak) } ?? "—",
                     sub: busiestSub
                 )
             ],

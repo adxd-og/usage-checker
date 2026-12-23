@@ -111,6 +111,15 @@ final class InsightsCopyTests: XCTestCase {
         )
     }
 
+    /// Spec 2026-12-23 UX pass § U5, S32: one function rounds and writes every percent, so a
+    /// peak of 72.5 is 73% here as it is on the ring.
+    func testAQuotaFigureIsRoundedAsEveryOtherPercentIs() {
+        XCTAssertEqual(InsightsCopy.percent(72.5), PercentDisplay.percentText(72.5, mode: .used))
+        XCTAssertEqual(InsightsCopy.percent(72.5), "73%")
+        XCTAssertEqual(InsightsCopy.soFarToday(54.5), "55% so far today")
+        XCTAssertEqual(InsightsCopy.percent(.infinity), "–")
+    }
+
     /// Through the user's own clock format: "14:00" is the wrong answer on a machine that
     /// shows 2 PM everywhere else.
     func testAnHourIsPrintedOnTheUsersClock() {

@@ -75,7 +75,7 @@ struct TokensTodayCard: View {
     /// nil when there was no input at all to have a share of.
     nonisolated static func cacheShareCaption(_ breakdown: TokenBreakdown) -> String? {
         guard let share = breakdown.cacheHitShare else { return nil }
-        return "\(Int((share * 100).rounded()))% of context came from cache"
+        return "\(PercentDisplay.wholePercent(share * 100)) of context came from cache"
     }
 
     /// The Tokens bar: each kind's count, in `TokenCategory` order, empty kinds dropped.

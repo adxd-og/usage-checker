@@ -285,6 +285,14 @@ final class HistoryCopyCalendarTests: XCTestCase {
         XCTAssertEqual(HistoryCopy.activeDays(0), "0 active days")
     }
 
+    /// Spec 2026-12-23 UX pass § U5, S32: a quota square's tooltip, its peak rounded as the ring's.
+    func testAQuotaSquareNamesItsDayItsPeakAndTheWindowThatPeaked() {
+        XCTAssertEqual(
+            HistoryCopy.quotaTooltip(date: "Sep 6, 2026", peak: 72.5, window: "All models"),
+            "Sep 6, 2026: peak 73% (All models)"
+        )
+    }
+
     func testAQuotaCalendarSaysHowManyRecordedDaysHitTheLimit() {
         XCTAssertEqual(HistoryCopy.daysAtLimit(3, of: 28), "3 of 28 days at limit")
         XCTAssertEqual(HistoryCopy.daysAtLimit(0, of: 1), "0 of 1 day at limit")

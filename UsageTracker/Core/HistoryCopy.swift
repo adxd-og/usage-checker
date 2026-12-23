@@ -193,7 +193,7 @@ extension HistoryCopy {
 extension HistoryCopy {
     /// "29%".
     static func percent(_ value: Double) -> String {
-        "\(Int(value.rounded()))%"
+        PercentDisplay.wholePercent(value)
     }
 
     /// The quota chart's time axis: the hour for a day, the month for a year, the day
@@ -254,6 +254,11 @@ extension HistoryCopy {
     /// "Cost per day, last year"; a quota-only provider's squares are daily peaks.
     static func calendarTitle(range: TimeRange, showsQuota: Bool) -> String {
         "\(showsQuota ? "Daily peak" : "Cost per day"), \(rangePhrase(range))"
+    }
+
+    /// A quota square's tooltip: "Sep 6, 2026: peak 73% (All models)".
+    static func quotaTooltip(date: String, peak: Double, window: String) -> String {
+        "\(date): peak \(percent(peak)) (\(window))"
     }
 
     static func activeDays(_ n: Int) -> String {

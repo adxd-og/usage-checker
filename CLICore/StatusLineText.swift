@@ -99,7 +99,7 @@ enum StatusLineText {
         let filled = Int((clamped / 100 * Double(barWidth)).rounded())
         let bar = "[" + String(repeating: barFilled, count: filled)
             + String(repeating: barEmpty, count: barWidth - filled) + "]"
-        let percent = "\(Int(clamped.rounded()))%"
+        let percent = PercentDisplay.wholePercent(clamped)
         guard colour else { return "\(name) \(bar) \(percent)" }
         let barColour = clamped >= 80 ? ANSI.tight : (clamped >= 50 ? ANSI.filling : ANSI.roomy)
         return ANSI.model + name + ANSI.reset

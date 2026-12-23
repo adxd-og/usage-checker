@@ -114,7 +114,7 @@ enum SettingsStepperRules {
 
     /// "80%".
     static func figure(_ percent: Int) -> String {
-        "\(percent)%"
+        PercentDisplay.wholePercent(Double(percent))
     }
 }
 

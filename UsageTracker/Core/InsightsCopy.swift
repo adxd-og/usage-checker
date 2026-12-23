@@ -151,7 +151,7 @@ enum InsightsCopy {
 
     /// "days the peak reached 95%", worded from the threshold that decides the count.
     static var daysAtLimitCaption: String {
-        String(format: "days the peak reached %.0f%%", QuotaAnalytics.capacityThreshold)
+        "days the peak reached \(percent(QuotaAnalytics.capacityThreshold))"
     }
 
     // MARK: - Daily average, biggest day, most-used model
@@ -178,12 +178,12 @@ enum InsightsCopy {
 
     /// "72%": a quota figure in whole percent.
     static func percent(_ value: Double) -> String {
-        String(format: "%.0f%%", value)
+        PercentDisplay.wholePercent(value)
     }
 
     /// "55% so far today"
     static func soFarToday(_ peak: Double) -> String {
-        String(format: "%.0f%% so far today", peak)
+        "\(percent(peak)) so far today"
     }
 
     /// An hour of the day on the user's own clock: "14:00", or "2:00 PM" where the user

@@ -275,7 +275,7 @@ extension OverviewRingsRules {
             parts.append("resets \(absolute)")
         }
         if let elapsed = bucket.elapsedFraction(now: now), OMRing.paceMarkerVisible(elapsed) {
-            parts.append("dot: \(Int((elapsed * 100).rounded()))% of the window elapsed")
+            parts.append("dot: \(PercentDisplay.wholePercent(elapsed * 100)) of the window elapsed")
         }
         return parts.joined(separator: " · ")
     }
