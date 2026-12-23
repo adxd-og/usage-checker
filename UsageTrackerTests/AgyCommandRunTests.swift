@@ -260,6 +260,34 @@ final class AgyCommandRunTests: XCTestCase {
         }
     }
 
+    /// The same through a real link, into an application made up in this test's folder: nothing
+    /// is started. Only this folder's files count, so no agy of this Mac is found instead.
+    func testALinkIntoAnApplicationIsNeverStarted() async throws {
+        let root = directory.path
+        let launcher = directory.appendingPathComponent("Editor.app/Contents/Resources/app/bin/editor")
+        let bin = directory.appendingPathComponent("bin", isDirectory: true)
+        for folder in [launcher.deletingLastPathComponent(), bin] {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        }
+        try "#!/bin/sh\n: > '\(root)/started'\n".write(to: launcher, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: launcher.path)
+        try FileManager.default.createSymbolicLink(at: bin.appendingPathComponent("agy"), withDestinationURL: launcher)
+        do {
+            _ = try await AgyCommand.fetch(
+                environment: ["PATH": bin.path],
+                homeDirectory: root,
+                isExecutable: { $0.hasPrefix(root) && FileManager.default.isExecutableFile(atPath: $0) },
+                keychainState: { .unlocked },
+                directory: directory,
+                logDirectory: directory
+            )
+            XCTFail("a link into an application is no agy")
+        } catch {
+            XCTAssertEqual(error as? AgyUsageError, .notInstalled)
+        }
+        XCTAssertFalse(FileManager.default.fileExists(atPath: root + "/started"), "the launcher was never started")
+    }
+
     /// agy reads its sign-in from the login keychain on every run, and a locked keychain
     /// answers with a password panel no background poll may raise (session ruling D3).
     func testALockedKeychainNeverStartsAgy() async throws {

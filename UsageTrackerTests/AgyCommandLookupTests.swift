@@ -10,7 +10,10 @@ final class AgyCommandLookupTests: XCTestCase {
     private let home = "/home/omelette"
 
     private func lookup(_ environment: [String: String], executables: Set<String>) -> String? {
-        AgyCommand.executablePath(environment: environment, homeDirectory: home, isExecutable: { executables.contains($0) })
+        AgyCommand.executablePath(
+            environment: environment, homeDirectory: home,
+            isExecutable: { executables.contains($0) }, resolvingLinks: { $0 }
+        )
     }
 
     func testAGYBINWinsWhenItNamesAnExecutable() {
@@ -119,6 +122,48 @@ final class AgyCommandLookupTests: XCTestCase {
                    executables: ["/opt/agy/bin/agy", "/opt/agy/bin/agy/agy", "/usr/local/bin/agy"]),
             "/opt/agy/bin/agy"
         )
+    }
+
+    /// Session ruling of 2026-12-23: a link into an application is an editor's launcher, which
+    /// must never be started unattended. It is skipped wherever it lies, and the search goes on.
+    func testAnEditorsLauncherNamedAgyIsSkippedInEveryFolder() {
+        let launcher = "/Applications/Antigravity.app/Contents/Resources/app/bin/antigravity"
+        let cask = "/opt/homebrew/Caskroom/antigravity-cli/1.6.2/agy"
+        let places = [
+            "/home/omelette/.local/bin/agy", "/opt/tools/bin/agy", "/opt/homebrew/bin/agy", "/usr/local/bin/agy",
+        ]
+        for place in places {
+            func found(leadingTo target: String) -> String? {
+                AgyCommand.executablePath(
+                    environment: ["PATH": "/opt/tools/bin"], homeDirectory: home,
+                    isExecutable: { $0 == place }, resolvingLinks: { _ in target }
+                )
+            }
+            XCTAssertNil(found(leadingTo: launcher), place)
+            XCTAssertEqual(found(leadingTo: cask), place)
+        }
+        XCTAssertEqual(
+            AgyCommand.executablePath(
+                environment: ["PATH": "/opt/old/bin:/opt/tools/bin"], homeDirectory: home,
+                isExecutable: { $0 == "/opt/old/bin/agy" || $0 == "/opt/tools/bin/agy" },
+                resolvingLinks: { $0 == "/opt/old/bin/agy" ? launcher : $0 }
+            ),
+            "/opt/tools/bin/agy"
+        )
+    }
+
+    /// A full path in `AGY_BIN` is the user's word. A bare name is looked up, so it is not.
+    func testAnExplicitPathIsTakenAsGivenWhateverItLeadsTo() {
+        func found(_ bin: String, at place: String) -> String? {
+            AgyCommand.executablePath(
+                environment: ["AGY_BIN": bin, "PATH": "/opt/tools/bin"], homeDirectory: home,
+                isExecutable: { $0 == place },
+                resolvingLinks: { _ in "/Applications/Antigravity.app/Contents/Resources/app/bin/antigravity" }
+            )
+        }
+        XCTAssertEqual(found("/opt/old/bin/agy", at: "/opt/old/bin/agy"), "/opt/old/bin/agy")
+        XCTAssertEqual(found("~/old/agy", at: "/home/omelette/old/agy"), "/home/omelette/old/agy")
+        XCTAssertNil(found("agy-old", at: "/opt/tools/bin/agy-old"))
     }
 
     func testNoAgyAnywhereIsNil() {
