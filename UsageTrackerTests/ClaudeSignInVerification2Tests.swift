@@ -380,6 +380,42 @@ final class ClaudeSignInVerification2Tests: XCTestCase {
         XCTAssertFalse(ClaudeRenewalMarker.isRenewal(environment: [key.lowercased(): "1"]))
     }
 
+    /// What a test tells the helper of a renewal start. The budget counts only under a socket
+    /// override inside the temp folder, so the helper is told both. Nothing listens there, and the
+    /// start of a renewal sends nothing.
+    private func renewalEnvironment(budgetMilliseconds: Int) -> [String: String] {
+        [
+            "PATH": "/usr/bin:/bin",
+            "TMPDIR": NSTemporaryDirectory(),
+            ClaudeRenewalMarker.environmentKey: ClaudeRenewalMarker.value,
+            AgentPaths.socketEnvironmentKey: AgentFixture.temporarySocketURL().path,
+            AgentPaths.hookBudgetEnvironmentKey: String(budgetMilliseconds),
+        ]
+    }
+
+    /// Nothing is written and the pipe stays open, so the helper can leave only through its
+    /// watchdog, however late it starts: 75 when it honours the budget it was given, 0 when it
+    /// ignores it and keeps its own 800 ms. The test below would pass either way.
+    func testTheHelperOfARenewalStartHonoursTheBudgetItsTestGivesIt() throws {
+        let process = Process()
+        process.executableURL = AgentPaths.bundledHelperURL
+        process.arguments = []
+        process.environment = renewalEnvironment(budgetMilliseconds: 200)
+        let stdin = Pipe()
+        process.standardInput = stdin
+        process.standardOutput = FileHandle.nullDevice
+        process.standardError = FileHandle.nullDevice
+        let left = expectation(description: "the watchdog ends the helper")
+        process.terminationHandler = { _ in left.fulfill() }
+        try process.run()
+        wait(for: [left], timeout: 30)
+        // One that outlived the wait reads an empty payload now and leaves by itself.
+        try stdin.fileHandleForWriting.close()
+        process.waitUntilExit()
+
+        XCTAssertEqual(process.terminationStatus, 75)
+    }
+
     func testTheHelperOfARenewalStartStillReadsItsPayloadBeforeItExits() throws {
         // Claude Code writes the hook payload into the helper's stdin. A helper that exited
         // before reading would hand it a closed pipe. The payload comes late here, after the
@@ -389,7 +425,7 @@ final class ClaudeSignInVerification2Tests: XCTestCase {
         let process = Process()
         process.executableURL = AgentPaths.bundledHelperURL
         process.arguments = []
-        process.environment = ["PATH": "/usr/bin:/bin", ClaudeRenewalMarker.environmentKey: ClaudeRenewalMarker.value]
+        process.environment = renewalEnvironment(budgetMilliseconds: 60_000)
         let stdin = Pipe()
         process.standardInput = stdin
         process.standardOutput = FileHandle.nullDevice

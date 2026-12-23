@@ -45,6 +45,7 @@ final class TmuxHookWireTests: XCTestCase {
         process.executableURL = AgentPaths.bundledHelperURL
         var environment = ProcessInfo.processInfo.environment
         environment[AgentPaths.socketEnvironmentKey] = socketURL.path
+        environment[AgentPaths.hookBudgetEnvironmentKey] = "60000"
         for key in ["TMUX", "TMUX_PANE"] { environment.removeValue(forKey: key) }
         for (key, value) in tmux { environment[key] = value }
         process.environment = environment
@@ -145,6 +146,7 @@ final class TmuxHookWireTests: XCTestCase {
         process.executableURL = AgentPaths.bundledHelperURL
         var environment = ProcessInfo.processInfo.environment
         environment[AgentPaths.socketEnvironmentKey] = listener.path
+        environment[AgentPaths.hookBudgetEnvironmentKey] = "60000"
         for key in ["TMUX", "TMUX_PANE"] { environment.removeValue(forKey: key) }
         process.environment = environment
         let stdin = Pipe()
