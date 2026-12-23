@@ -20,6 +20,10 @@ enum ServerReadingRules {
     /// The most dollars one week can have cost; a figure above it is no reading.
     static let maximumWeekCost: Double = 10_000_000
 
+    /// The most characters of a state's message that are kept, the ellipsis included. A
+    /// provider's error can be a whole response body.
+    static let maximumMessageLength = 200
+
     /// The earliest date a reading can name: 2000-01-01 00:00 UTC. A server's 0 reads as 1970,
     /// and a reset there said "resets now" for good.
     static let earliestDate = Date(timeIntervalSince1970: 946_684_800)
@@ -38,7 +42,7 @@ enum ServerReadingRules {
             extraUsage: service.extraUsage.flatMap { checked($0) },
             weekCost: service.weekCost.flatMap { $0.isFinite && $0 <= maximumWeekCost ? $0 : nil },
             state: service.state,
-            stateMessage: service.stateMessage,
+            stateMessage: service.stateMessage.flatMap { message($0) },
             fetchedAt: service.fetchedAt,
             retryAfter: service.retryAfter,
             isCarriedOver: service.isCarriedOver,
@@ -84,6 +88,16 @@ enum ServerReadingRules {
         case .modelSpecific: return "Model-specific"
         case .other: return "Usage"
         }
+    }
+
+    /// Why a provider is not reporting, as it may be shown: a sentence, so `TerminalString.clean`
+    /// and not `name`, held to `maximumMessageLength`. nil when nothing in it can be seen
+    /// (`clean` answers `unseen`), and the state's own words stand alone.
+    static func message(_ raw: String) -> String? {
+        let shown = TerminalString.clean(raw)
+        guard !shown.isEmpty, shown != TerminalString.unseen else { return nil }
+        guard shown.count > maximumMessageLength else { return shown }
+        return String(shown.prefix(maximumMessageLength - 1)) + "…"
     }
 
     /// Whether a pool's dollars are numbers.

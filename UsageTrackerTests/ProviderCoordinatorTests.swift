@@ -185,4 +185,18 @@ final class ProviderCoordinatorTests: XCTestCase {
             isEnabled: true, monthlyLimit: sent.monthlyLimit, usedCredits: sent.usedCredits, utilization: 0
         ))
     }
+
+    /// The stale notice's tooltip and Settings print `lastError`: the first message left after
+    /// the check.
+    func testThePollsErrorIsTheFirstMessageWithSomethingToShow() async {
+        let at = now
+        var asked = fetches(Asked())
+        asked.codex = { Fixture.snapshot(id: "codex", state: .error, stateMessage: "\u{202E}\u{1B}", at: at) }
+        asked.grok = { Fixture.snapshot(id: "grok", state: .error, stateMessage: "HTTP 502: \u{202E}bad\u{1B} gateway", at: at) }
+        let poll = await ProviderCoordinator(fetches: asked).snapshot(
+            polled: ["codex", "grok"], adminKey: nil, betaHeader: "", preferAdmin: false, now: now
+        )
+        XCTAssertEqual(poll.services.map(\.stateMessage), [nil, "HTTP 502: bad gateway"])
+        XCTAssertEqual(poll.lastError, "HTTP 502: bad gateway")
+    }
 }

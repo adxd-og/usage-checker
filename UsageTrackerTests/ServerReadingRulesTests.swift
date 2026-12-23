@@ -279,4 +279,51 @@ final class ServerReadingRulesTests: XCTestCase {
         }
         XCTAssertNil(checked(Fixture.snapshot(extraUsage: limit(10, used: .infinity), at: now)).extraUsage)
     }
+
+    // MARK: - Error messages
+
+    /// A provider that failed with `message`, after the check.
+    private func failed(_ message: String?) -> ServiceSnapshot {
+        checked(Fixture.snapshot(id: "grok", state: .error, stateMessage: message, at: now))
+    }
+
+    func testAnErrorMessageLosesItsEscapesAndBidiControls() {
+        XCTAssertEqual(
+            failed("HTTP 502:\n\u{1B}[31mbad \u{202E}gate\u{200B}way\u{1B}[0m\r\n").stateMessage,
+            "HTTP 502: [31mbad gateway[0m"
+        )
+    }
+
+    func testAnErrorMessageIsHeldToTwoHundredCharacters() {
+        let cut = failed(String(repeating: "x", count: 500))
+        XCTAssertEqual(cut.stateMessage, String(repeating: "x", count: 199) + "…")
+        XCTAssertEqual(cut.stateMessage?.count, 200)
+        XCTAssertEqual(checked(cut), cut, "a second check cuts nothing more")
+
+        let whole = String(repeating: "x", count: 200)
+        XCTAssertEqual(failed(whole).stateMessage, whole)
+        XCTAssertEqual(
+            failed(String(repeating: "\u{200B}", count: 500) + "gone").stateMessage, "gone",
+            "what nobody sees goes before the cut"
+        )
+    }
+
+    func testAnErrorMessageWithNothingToShowReadsAsNone() {
+        for message in ["", "  \n ", "\u{1B}\u{202E}", "\u{200D}"] {
+            XCTAssertEqual(failed(message), failed(nil))
+        }
+    }
+
+    /// `ProviderStateHelp` finds Mistral's help by comparing the message with ours.
+    func testAPlainMessageIsUnchanged() {
+        let messages = [
+            ClaudeSignInCopy.notFoundMessage, ClaudeSignInCopy.expiredMessage, ClaudeSignInCopy.deniedMessage,
+            MistralCopy.notSignedInMessage, MistralCopy.signedOutMessage, MistralCopy.noUsageAccessMessage,
+            MistralCopy.rateLimitedMessage, CodexProvider.noLimitsMessage,
+            "Antigravity isn't running", "HTTP 503 (service unavailable)", "Größe 日本語 — 3 ‰",
+        ]
+        for message in messages {
+            XCTAssertEqual(failed(message).stateMessage, message)
+        }
+    }
 }
