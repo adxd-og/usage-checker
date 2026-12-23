@@ -18,6 +18,10 @@ enum ModelsDevPricing {
     /// nothing else could price a turn: a first launch offline, with no copy on disk,
     /// left every Codex turn at $0 until the next day's check.
     static let retryAfterFailure: TimeInterval = 15 * 60
+    /// The most of an answer that is read (spec 2026-12-23 backlog closure § P5, item 7), about
+    /// four times what models.dev sends today. Counted after decompression, since that is what
+    /// fills the memory, and a compressed answer does not say how long it will be.
+    static let maximumAnswerBytes = 32 * 1024 * 1024
     /// The most a rate models.dev publishes may be, in dollars per million tokens (spec
     /// 2026-11-20 small backlog 2 § C). Above it, or negative, or not a finite number, a
     /// rate is a slip in the dataset rather than a price, and its row prices nothing, as a
@@ -94,18 +98,35 @@ enum ModelsDevPricing {
     }
 
     /// Not private: the default fetch of `ModelsDevRefresher.init`. It carries no credential,
-    /// so it stays on `URLSession.shared` (whose cache `NetworkCachePolicy` empties).
-    static func fetchLive() async throws -> Table {
+    /// so it stays on `URLSession.shared` (whose cache `NetworkCachePolicy` empties). An answer
+    /// longer than `limit` is a failed fetch. A test passes a stubbed session and a small limit.
+    static func fetchLive(session: URLSession = .shared, limit: Int = maximumAnswerBytes) async throws -> Table {
         var request = URLRequest(url: apiURL)
         request.timeoutInterval = 20
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let (bytes, response) = try await session.bytes(for: request)
+        // Whatever ends the read early must end the download too.
+        defer { bytes.task.cancel() }
         guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
             throw URLError(.badServerResponse)
         }
+        let data = try await bounded(bytes, limit: limit)
         guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
             throw URLError(.cannotParseResponse)
         }
         return try table(root)
+    }
+
+    /// Everything `bytes` holds, up to `limit`. One byte more throws
+    /// `URLError.dataLengthExceedsMaximum`, and nothing after that byte is asked for.
+    static func bounded<Bytes: AsyncSequence>(
+        _ bytes: Bytes, limit: Int
+    ) async throws -> Data where Bytes.Element == UInt8 {
+        var buffer: [UInt8] = []
+        for try await byte in bytes {
+            guard buffer.count < limit else { throw URLError(.dataLengthExceedsMaximum) }
+            buffer.append(byte)
+        }
+        return Data(buffer)
     }
 
     /// Both tables out of one answer. Throws when the four families price nothing, as `parse`.
