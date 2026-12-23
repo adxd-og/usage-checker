@@ -22,7 +22,7 @@ enum OnboardingCopy {
     }
 
     /// The agents page's card.
-    static let agentsDescription = "Brioche can also show which Claude Code agents are running, which one is **waiting for your approval**, and take you back to it in one click. Turning this on adds hooks to `~/.claude/settings.json` that call a small helper inside Brioche. \(IntegrationsSettingsCopy.claudeHooksCaption) Claude Code waits on only one of the hooks: with the switch below on, the permission hook holds a request for up to two minutes while the terminal is not in front, so you can answer it here. \(SettingsPath.path(.integrations)) shows the exact JSON, adds Codex, and removes all of it again."
+    static let agentsDescription = "Brioche can also show which Claude Code agents are running, which one is **waiting for your approval**, and take you back to it in one click. Turning this on adds hooks to `~/.claude/settings.json` that call a small helper inside Brioche. \(IntegrationsSettingsCopy.claudeHooksCaption) With the switch below on, the permission hook holds a request for up to two minutes while the terminal is not in front, so you can answer it here. Claude Code waits for that one and, where there is one, for the hook that reports an interrupt, which answers at once. It waits for no other. \(SettingsPath.path(.integrations)) shows the exact JSON, adds Codex, and removes all of it again."
 
     /// The agents page's button.
     static func hooksButton(_ status: HookInstallStatus) -> String {

@@ -28,12 +28,14 @@ final class OnboardingCopyTests: XCTestCase {
         )
     }
 
-    /// Spec 2026-12-23 UX pass § U3, O8: seven hooks are async; the permission hook is not, and the
-    /// tour said Claude Code never waits.
+    /// Spec 2026-12-23 UX pass § U3, O8: the tour said Claude Code never waits, and it waits for the
+    /// permission hook. Since features 4.5 § F5 also for the interrupt's, where that one is installed.
     @MainActor func testTheAgentsPageSaysThePermissionHookHoldsARequest() {
         XCTAssertEqual(PermissionBroker.holdWindow, 120, "\"two minutes\" below is this hold")
         let words = OnboardingCopy.agentsDescription
         XCTAssertTrue(words.contains("the permission hook holds a request for up to two minutes while the terminal is not in front"), words)
+        XCTAssertTrue(words.contains("Claude Code waits for that one and, where there is one, for the hook that reports an interrupt, which answers at once. It waits for no other."), words)
+        XCTAssertFalse(words.contains("only one of the hooks"), words)
         XCTAssertFalse(words.contains("never waits on them"), words)
     }
 

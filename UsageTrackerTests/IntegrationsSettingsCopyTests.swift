@@ -180,7 +180,14 @@ final class IntegrationsSettingsCopyTests: XCTestCase {
             XCTAssertTrue(words.contains("an agent that asks Brioche's MCP server receives them"), words)
             XCTAssertFalse(words.contains("sent anywhere"), words)
         }
-        XCTAssertTrue(IntegrationsSettingsCopy.claudeHooksHelp.contains("Claude Code waits for none of them but the permission hook."))
+    }
+
+    /// Spec 2026-12-23 features 4.5 § F5: Claude Code ignores `async` on the interrupt's hook, so it
+    /// waits for that one too. True with each of the three sets.
+    func testTheHooksHelpSaysWhatClaudeCodeWaitsFor() {
+        let words = IntegrationsSettingsCopy.claudeHooksHelp
+        XCTAssertTrue(words.contains("While Allow / Deny is on, Claude Code waits for the permission hook, up to two minutes when the terminal is not in front. It also waits for the hook that reports an interrupt, where there is one, and that one answers at once. It waits for no other."), words)
+        XCTAssertFalse(words.contains("none of them but the permission hook"), words)
     }
 
     /// Spec 2026-12-23 UX pass § U3, O26: until the first read lands a row claims nothing.
