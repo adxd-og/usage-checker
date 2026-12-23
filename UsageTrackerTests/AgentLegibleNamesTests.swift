@@ -123,7 +123,7 @@ final class AgentLegibleNamesTests: XCTestCase {
         XCTAssertEqual(body(held("Edit", ["file_path": "notes.md\nnpm test"])), "Edit notes.md npm test")
         XCTAssertEqual(
             body(held("Edit", ["file_path": "~/alpha/notes.md\r\nnpm\ttest"])),
-            "Edit notes.md npm test\n~/alpha/notes.md …"
+            "Edit notes.md npm test\n~/alpha/notes.md\\u{D} …"
         )
         XCTAssertEqual(body(held("Edit", ["file_path": "~/alpha/my  notes.md"])), "Edit my  notes.md\n~/alpha/my  notes.md")
     }

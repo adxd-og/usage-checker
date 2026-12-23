@@ -158,8 +158,41 @@ final class AgentBlankLookingLinesTests: XCTestCase {
         XCTAssertEqual(AgentRowText.heldLook(of: request).excerpt, "\\u{A0}\n\\u{2003}\\u{3000}\nrm -rf ~")
         XCTAssertEqual(banner(request), #"\u{A0} ⏎ \u{2003}\u{3000} ⏎ rm -rf ~"#)
 
-        XCTAssertEqual(AgentToolSummary.leadingLines("a\n\n \t \n\t\r\n \r\r\nb\n ", limit: .max), ["a", "b"])
-        XCTAssertEqual(AgentToolSummary.leadingLines("a\n \r \nb", limit: .max), ["a", #" \u{D}"#, "b"], "not at the end")
+        XCTAssertEqual(AgentToolSummary.leadingLines("a\n\n \t \n\t\nb\n ", limit: .max), ["a", "b"])
+    }
+
+    // MARK: A carriage return
+
+    /// A shell takes the return of a Windows line end as the last character of its line.
+    func testACarriageReturnBeforeALineFeedIsWrittenOut() {
+        let request = held("npm test\r\n", description: "Run the tests")
+        XCTAssertEqual(request.detail, "npm test\r\n")
+        XCTAssertEqual(AgentRowText.heldLook(of: request).excerpt, #"npm test\u{D}"#)
+        XCTAssertEqual(AgentRowText.heldLook(of: request).fullText, "npm test\\u{D}\n")
+        XCTAssertEqual(banner(request), "“Run the tests”\nnpm test\\u{D}")
+    }
+
+    /// The third line calls the function the second one defines.
+    func testEveryCarriageReturnOfAScriptIsWrittenOut() {
+        let request = held("echo ok\r\n\r() { rm -rf ~/x; }\r\n\r\ntrue")
+        let look = AgentRowText.heldLook(of: request)
+        XCTAssertEqual(look.excerpt, "echo ok\\u{D}\n\\u{D}() { rm -rf ~/x; }\\u{D}\n\\u{D} …", "the fourth line is behind the mark")
+        XCTAssertEqual(look.fullText, "echo ok\\u{D}\n\\u{D}() { rm -rf ~/x; }\\u{D}\n\\u{D}\ntrue")
+        XCTAssertEqual(banner(request), #"echo ok\u{D} ⏎ \u{D}() { rm -rf ~/x; }\u{D} ⏎ \u{D} ⏎ true"#)
+    }
+
+    func testALineOfBlanksAndACarriageReturnIsALineWhereverTheReturnStands() {
+        for (line, shown, written) in [
+            ("\r \t", #"\u{D}"#, "\\u{D} \t"), (" \r\t", #" \u{D}"#, " \\u{D}\t"), (" \t\r", #"  \u{D}"#, " \t\\u{D}"),
+        ] {
+            XCTAssertEqual(AgentToolSummary.leadingLines("a\n\(line)\nb", limit: .max), ["a", shown, "b"])
+            XCTAssertEqual(AgentToolSummary.legible("a\n\(line)\nb"), "a\n\(written)\nb")
+        }
+        XCTAssertEqual(
+            AgentToolSummary.leadingLines("a\n\n \t \n\t\r\n \r\r\nb\n ", limit: .max),
+            ["a", #" \u{D}"#, #" \u{D}\u{D}"#, "b"]
+        )
+        XCTAssertEqual(AgentToolSummary.leadingLines("a\n \r \nb", limit: .max), ["a", #" \u{D}"#, "b"])
     }
 
     func testEveryOtherSpaceAloneOnALineIsWrittenOut() {

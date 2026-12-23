@@ -157,16 +157,13 @@ enum AgentToolSummary {
 
     /// A command as its detail shows it: as it was written when it fits `maxDetailLength`, else cut
     /// to it. What shows nothing is taken out before the cut, so blanks cannot push a line that runs
-    /// past it: the CR of a CR LF, the lines of spaces and tabs, the spaces and tabs at a line's end,
-    /// and a run of them past `maxBlankRun`.
+    /// past it: the lines of spaces and tabs, the spaces and tabs at a line's end, and a run of them
+    /// past `maxBlankRun`. A CR is a character of its line, before an LF too, and stays.
     private static func commandText(_ command: String) -> String {
         guard command.count > maxDetailLength else { return command }
-        let raws = command.unicodeScalars.split(separator: "\n", omittingEmptySubsequences: false)
         var lines: [String] = []
-        for (index, raw) in raws.enumerated() {
+        for raw in command.unicodeScalars.split(separator: "\n", omittingEmptySubsequences: false) where !isBlank(raw) {
             var line = raw
-            if index < raws.count - 1, line.last == "\r" { line.removeLast() }
-            guard !isBlank(line) else { continue }
             while let last = line.last, isSpaceOrTab(last) { line.removeLast() }
             lines.append(String(cuttingBlankRuns(line)))
         }
@@ -183,10 +180,11 @@ enum AgentToolSummary {
         return kept
     }
 
-    /// Whether a line holds nothing but spaces and tabs, and a CR left at its end. Any other space
-    /// (U+00A0, U+3000 and the rest) is part of a word to a shell, so a line of them can run.
+    /// Whether a line holds nothing but spaces and tabs. A CR, the one before an LF too, and any
+    /// other space (U+00A0, U+3000 and the rest) are part of a word to a shell, so a line that holds
+    /// one can run.
     private static func isBlank(_ line: Substring.UnicodeScalarView) -> Bool {
-        (line.last == "\r" ? line.dropLast() : line).allSatisfy(isSpaceOrTab)
+        line.allSatisfy(isSpaceOrTab)
     }
 
     private static func isSpaceOrTab(_ scalar: Unicode.Scalar) -> Bool {
@@ -351,9 +349,10 @@ enum AgentToolSummary {
     /// `text` as a person can check it before pressing Allow: a scalar that would not be drawn, or
     /// would draw the line in another order, is written out as "\u{1B}". The joiners, the variation
     /// selectors and every space but U+0020 are written out only on a line that draws nothing; on
-    /// any other they stay (`isHidden`). Line breaks, tabs and U+0020 stay.
+    /// any other they stay (`isHidden`). LF breaks a line; tabs and U+0020 stay. A CR is written
+    /// out, before an LF too: a shell takes it as the last character of its line.
     static func legible(_ text: String) -> String {
-        text.replacingOccurrences(of: "\r\n", with: "\n").unicodeScalars
+        text.unicodeScalars
             .split(separator: "\n", omittingEmptySubsequences: false)
             .map(legibleLine)
             .joined(separator: "\n")
@@ -438,8 +437,7 @@ enum AgentToolSummary {
     static func leadingLines(_ detail: String?, limit: Int) -> [String] {
         guard let detail else { return [] }
         var lines: [String] = []
-        let text = detail.replacingOccurrences(of: "\r\n", with: "\n")
-        for raw in text.unicodeScalars.split(separator: "\n") where !isBlank(raw) {
+        for raw in detail.unicodeScalars.split(separator: "\n") where !isBlank(raw) {
             let spaced = String.UnicodeScalarView(cuttingBlankRuns(raw).map { $0 == "\t" ? " " : $0 })
             let line = legibleLine(spaced[...])
             let indent = lines.isEmpty ? "" : String(line.unicodeScalars.prefix(while: { $0 == " " }))

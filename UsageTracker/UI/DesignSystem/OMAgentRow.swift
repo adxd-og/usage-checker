@@ -290,7 +290,7 @@ enum AgentRowText {
     /// twice that, wherever its words break. Any other character can be drawn wider, and a tab is a
     /// space in the excerpt.
     private static func isAllThere(_ text: String) -> Bool {
-        let lines = text.replacingOccurrences(of: "\r\n", with: "\n").unicodeScalars.split(separator: "\n")
+        let lines = text.unicodeScalars.split(separator: "\n")
         guard lines.count == 1, let line = lines.first else { return false }
         return line.count <= 56 && line.allSatisfy { (" "..."~").contains($0) }
     }

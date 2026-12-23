@@ -35,12 +35,37 @@ final class AgentCommandTextTests: XCTestCase {
     }
 
     func testBlankLinesOverADescribedCommandDoNotHideIt() {
-        for blank in ["\n", "\r\n", " \t\n", "\t \r\n"] {
+        for blank in ["\n", " \t\n"] {
             let request = held(String(repeating: blank, count: 4_200) + "rm -rf ~", description: "Say hello")
             XCTAssertEqual(banner(request), "“Say hello”\nrm -rf ~", blank.debugDescription)
             XCTAssertEqual(AgentRowText.heldLook(of: request).excerpt, "rm -rf ~", blank.debugDescription)
             XCTAssertEqual(AgentRowText.heldCall(request), "Bash: rm -rf ~", blank.debugDescription)
         }
+    }
+
+    /// A line of a carriage return can run, so it is no blank line: each is shown, and the cut
+    /// that falls before the command is marked.
+    func testLinesOfACarriageReturnOverACommandAreShownAndTheCutIsMarked() {
+        for (line, first, next) in [("\r\n", #"\u{D}"#, #"\u{D}"#), ("\t \r\n", #"\u{D}"#, #"  \u{D}"#)] {
+            let request = held(String(repeating: line, count: 4_200) + "rm -rf ~", description: "Say hello")
+            XCTAssertEqual(banner(request), "“Say hello”\n\(first) …", line.debugDescription)
+            XCTAssertEqual(
+                AgentRowText.heldLook(of: request).excerpt, "\(first)\n\(next)\n\(next) …", line.debugDescription
+            )
+            XCTAssertEqual(AgentRowText.heldCall(request), "Bash: \(first), more lines follow", line.debugDescription)
+            XCTAssertEqual(request.detail?.hasSuffix("…"), true, line.debugDescription)
+        }
+    }
+
+    func testACommandThatIsCutKeepsEveryCarriageReturn() {
+        XCTAssertEqual(
+            detail("echo ok\r\n\r() { rm -rf ~/x; }\r\n\(spaces)\n\r"), "echo ok\r\n\r() { rm -rf ~/x; }\r\n\r"
+        )
+        let kept = String(repeating: " ", count: 64)
+        XCTAssertEqual(
+            detail("true\n\r \t\n \r\t\n \t\r\n\(spaces)\r"), "true\n\r\n \r\n \t\r\n\(kept)\r",
+            "first, in the middle and last on its line"
+        )
     }
 
     func testARunOfBlanksInsideALineIsCutTo64() {
@@ -64,8 +89,11 @@ final class AgentCommandTextTests: XCTestCase {
     // MARK: What is taken out
 
     func testOnlyWhatShowsNothingIsTakenOut() {
-        XCTAssertEqual(detail("  one  \r\n \t\r\n\r\n  two\t \n\nthree \t\n\(spaces)"), "  one\n  two\nthree")
-        XCTAssertEqual(detail("a\r\n\u{301}b\n\(spaces)"), "a\n\u{301}b", "a break before a combining mark")
+        XCTAssertEqual(
+            detail("  one  \r\n \t\r\n\r\n  two\t \n\nthree \t\n\(spaces)"), "  one  \r\n \t\r\n\r\n  two\nthree",
+            "a carriage return is the last character of its line, and the blanks before it are inside the line"
+        )
+        XCTAssertEqual(detail("a\r\n\u{301}b\n\(spaces)"), "a\r\n\u{301}b", "a break before a combining mark")
         XCTAssertEqual(detail("\(spaces)\na\rb\r"), "a\rb\r", "a carriage return with no line feed is seen")
     }
 
@@ -92,8 +120,8 @@ final class AgentCommandTextTests: XCTestCase {
     /// Other spaces are a name to a shell; the blanks around them are not.
     func testAShortCommandOfOtherSpacesAmongBlanksIsWrittenOut() {
         let request = held(" \n\u{3000}\r\n \t\n\u{A0} \n")
-        XCTAssertEqual(banner(request), #"\u{3000} ⏎ \u{A0}"#)
-        XCTAssertEqual(AgentRowText.heldLook(of: request).excerpt, "\\u{3000}\n\\u{A0}")
+        XCTAssertEqual(banner(request), #"\u{3000}\u{D} ⏎ \u{A0}"#)
+        XCTAssertEqual(AgentRowText.heldLook(of: request).excerpt, "\\u{3000}\\u{D}\n\\u{A0}")
         XCTAssertNil(AgentToolSummary.make(toolName: "Bash", toolInput: ["command": " \n\t\r\n "]))
     }
 

@@ -22,8 +22,11 @@ final class AgentBannerLineBreakTests: XCTestCase {
         XCTAssertEqual(body("\n \nnpm test\n\n \t\n\nrm -rf ~\n\n"), "npm test ⏎ rm -rf ~")
     }
 
-    func testAWindowsLineBreakIsOneMark() {
-        XCTAssertEqual(body("npm ci\r\nnpm test\r\n\r\nrm -rf ~\r\n"), "npm ci ⏎ npm test ⏎ rm -rf ~")
+    /// A shell takes the return as the last character of its line, so each one stands before its mark.
+    func testAWindowsLineBreakShowsItsCarriageReturnBeforeTheMark() {
+        XCTAssertEqual(
+            body("npm ci\r\nnpm test\r\n\r\nrm -rf ~\r\n"), #"npm ci\u{D} ⏎ npm test\u{D} ⏎ \u{D} ⏎ rm -rf ~\u{D}"#
+        )
     }
 
     func testACommandOfOneLineHasNoMark() {

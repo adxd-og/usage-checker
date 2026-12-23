@@ -121,10 +121,8 @@ final class AgentHeldLookTests: XCTestCase {
                 XCTAssertNil(look.fullText, words ?? "its own headline")
             }
         }
-        for broken in ["\nnpm test\n", "npm test\r\n"] {
-            let look = AgentRowText.heldLook(of: held("Bash", ["command": broken, "description": "Run the tests"]))
-            XCTAssertNil(look.fullText, "the breaks around one line are not in it")
-        }
+        let broken = AgentRowText.heldLook(of: held("Bash", ["command": "\nnpm test\n", "description": "Run the tests"]))
+        XCTAssertNil(broken.fullText, "the breaks around one line are not in it")
     }
 
     /// What is written out in the excerpt is not plain, and a headline keeps its lines.
@@ -133,6 +131,8 @@ final class AgentHeldLookTests: XCTestCase {
         XCTAssertEqual(hidden.fullText, #"ls\u{200B}"#)
         let returned = AgentRowText.heldLook(of: held("Bash", ["command": "ls\r", "description": "List"]))
         XCTAssertEqual(returned.fullText, #"ls\u{D}"#)
+        let windows = AgentRowText.heldLook(of: held("Bash", ["command": "npm test\r\n", "description": "Run the tests"]))
+        XCTAssertEqual(windows.fullText, "npm test\\u{D}\n", "the return of a Windows line end is a character too")
         let lines = AgentRowText.heldLook(of: Fixture.heldRequest(summary: "ls\u{202E}\nrm -rf ~", detail: nil))
         XCTAssertEqual(lines.excerpt, "ls\\u{202E}\nrm -rf ~")
         XCTAssertEqual(lines.fullText, "ls\\u{202E}\nrm -rf ~")
@@ -147,7 +147,7 @@ final class AgentHeldLookTests: XCTestCase {
     func testControlAndDirectionCharactersAreWrittenOutNotDrawn() {
         XCTAssertEqual(AgentToolSummary.legible("echo \u{1B}[2K\rrm"), #"echo \u{1B}[2K\u{D}rm"#)
         XCTAssertEqual(AgentToolSummary.legible("a\u{202E}b"), #"a\u{202E}b"#)
-        XCTAssertEqual(AgentToolSummary.legible("a\r\nb\tc"), "a\nb\tc")
+        XCTAssertEqual(AgentToolSummary.legible("a\r\nb\tc"), "a\\u{D}\nb\tc")
         XCTAssertEqual(AgentToolSummary.legible("👩‍💻 ok"), "👩‍💻 ok", "a joiner holds an emoji together")
     }
 
