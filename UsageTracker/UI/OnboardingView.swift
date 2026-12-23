@@ -22,6 +22,15 @@ enum OnboardingCopy {
 
     /// The agents page's card.
     static let agentsDescription = "Brioche can also show which Claude Code sessions are running, which one is **waiting for your approval**, and take you back to it in one click. Turning this on adds eight hooks to `~/.claude/settings.json` that call a small helper inside Brioche. \(IntegrationsSettingsCopy.claudeHooksCaption) Claude Code never waits on seven of the hooks; with the switch below on, the permission hook holds a request for up to two minutes while the terminal is not in front, so you can answer it here. \(SettingsPath.path(.integrations)) shows the exact JSON, adds Codex, and removes all of it again."
+
+    /// The agents page's button.
+    static func hooksButton(_ status: HookInstallStatus) -> String {
+        switch status {
+        case .installed: return "Installed"
+        case .outdated: return "Update"
+        case .notInstalled, .conflict: return AgentListCopy.installHooks
+        }
+    }
 }
 
 struct OnboardingView: View {
@@ -219,7 +228,7 @@ struct OnboardingView: View {
                         .lineLimit(1)
                         .help(agentHooksLabel)
                     Spacer()
-                    Button(agentHooksButtonLabel) {
+                    Button(OnboardingCopy.hooksButton(agentHooks)) {
                         enableAgentHooks()
                     }
                     .glassButtonStyle()
@@ -278,14 +287,6 @@ struct OnboardingView: View {
         case .outdated: return .orange
         case .notInstalled: return .secondary
         case .conflict: return .red
-        }
-    }
-
-    private var agentHooksButtonLabel: String {
-        switch agentHooks {
-        case .installed: return "Enabled"
-        case .outdated: return "Update"
-        case .notInstalled, .conflict: return "Enable"
         }
     }
 
