@@ -41,6 +41,13 @@ actor AntigravityProvider: UsageProvider {
 
     private static let icon = "circle.grid.cross"
 
+    /// What an open Antigravity that cannot be read says (`ServiceState.unavailable`): on its
+    /// page, in the caption over kept numbers and in the help behind its state. One message
+    /// without an agy, one for an agy that gives no reading. Both stay within the caption's
+    /// 120 characters (`RetainedCopy.maxMessageLength`), so it carries them whole.
+    static let agyMissingMessage = "Antigravity is open, but this version doesn't share its limits. Install its agy CLI, run it and sign in once."
+    static let agyNoReadingMessage = "Antigravity is open but doesn't share its limits, and agy gave no reading. Run agy in a terminal and sign in."
+
     /// Local port-scan probe is cheap, but there's no point re-probing on rapid
     /// re-polls; concurrent callers serialize on the actor. Holds the probe's own answers
     /// only (`fetch(now:)`).
