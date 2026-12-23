@@ -2,14 +2,12 @@ import AppKit
 
 /// "Jump to session": put the window the agent is running in back in front of
 /// the user. Best case that is the exact terminal tab; worst case it is the
-/// project folder in Finder. Every failure is silent — a jump that doesn't work
-/// must never interrupt anyone with an alert, and half a jump (the app is
-/// frontmost, the tab is not) is still most of the value.
+/// project folder in Finder. No failure interrupts anyone with an alert; the
+/// session's row says it for a moment (`AgentRowTraces`). Half a jump (the app is
+/// frontmost, the tab is not) is still most of the value and counts as one.
 enum SessionActivator {
     static let terminalBundleID = "com.apple.Terminal"
     static let iTermBundleID = "com.googlecode.iterm2"
-    /// Finder: where a jump with no window left lands, on the project folder.
-    static let finderBundleID = "com.apple.finder"
     /// Omelette activating itself is asynchronous: after a refused hand-over the jump looks for
     /// Omelette's activation every 50 ms, for at most half a second, before it hands it on again.
     static let selfActivationChecks: [TimeInterval] = Array(repeating: 0.05, count: 10)
@@ -135,41 +133,101 @@ enum SessionActivator {
         return .finder
     }
 
-    /// Brings the session back. `landed`, when given, hears whether the session's app came to the
-    /// front (notch-island spec 2026-10-29 § 3.5, Jump from the island): from the non-activating
-    /// island Omelette may not be the active app, so the activation's answer and the app in front
-    /// afterwards are both checked; the island closes when it landed and stays when it did not. A
-    /// failure stays silent either way. nil: nobody waits for the answer (the Dashboard, a
-    /// notification). The work runs in one main-actor task, so the waits never block a click.
+    /// Why a jump had no terminal to go to.
+    enum LostTerminal: Equatable, Sendable {
+        /// One was known, and it does not run any more.
+        case gone
+        /// None is known: a row the scan found, hooks that named none (over ssh), a detached tmux.
+        case unknown
+    }
+
+    /// What a jump came to, for the row's line and for the island.
+    enum JumpOutcome: Equatable, Sendable {
+        /// The session's app is in front.
+        case landed
+        /// No terminal to go to: Finder shows the project folder.
+        case openedFolder(LostTerminal)
+        /// No terminal to go to, and no folder either.
+        case nothingToOpen(LostTerminal)
+        /// The terminal runs, and it did not come forward.
+        case stayedBehind
+        /// cmux is in front, on whatever tab it had.
+        case withoutTab
+    }
+
+    /// How far a jump got before anyone looked at the app in front.
+    enum Brought: Equatable, Sendable {
+        case asked(AgentHostInfo)
+        /// cmux was asked to come forward and had not selected the session's tab.
+        case withoutTab(AgentHostInfo)
+        case refused
+        case folder(LostTerminal)
+        case nothing(LostTerminal)
+    }
+
+    /// Brings the session back and says on its row when that failed. `landed`, when given, hears
+    /// whether the session's window came to the front (notch-island spec 2026-10-29 § 3.5, Jump from
+    /// the island): from the non-activating island Omelette may not be the active app, so the
+    /// activation's answer and the app in front afterwards are both checked; the island closes
+    /// when it landed and stays, with the row's line, when it did not. The work runs in one
+    /// main-actor task, so the waits never block a click.
     @MainActor
     static func jump(to session: AgentSession, landed: (@MainActor @Sendable (Bool) -> Void)? = nil) {
         Task { @MainActor in
-            let target = await bringBack(session)
-            guard let landed else { return }
-            guard let target else {
-                landed(false)
-                return
+            let brought = await bringBack(session)
+            let ended = await outcome(of: brought) { target in
+                await confirmLanding(
+                    on: target,
+                    frontmost: { PresenceMonitor.systemFrontmost() },
+                    wait: { try? await Task.sleep(for: .seconds($0)) }
+                )
             }
-            let didLand = await confirmLanding(
-                on: target,
-                frontmost: { PresenceMonitor.systemFrontmost() },
-                wait: { try? await Task.sleep(for: .seconds($0)) }
-            )
-            landed(didLand)
+            AgentRowTraces.shared.jumpEnded(ended, for: session.id)
+            landed?(ended == .landed)
         }
     }
 
-    /// The session's window to the front by its route: the app it asked to come forward; nil when
-    /// nothing could be.
+    /// Finder in front of everything is not the session, and neither is cmux on another tab: only
+    /// the session's own window counts.
     @MainActor
-    private static func bringBack(_ session: AgentSession) async -> AgentHostInfo? {
+    static func outcome(
+        of brought: Brought, confirm: @MainActor (AgentHostInfo) async -> Bool
+    ) async -> JumpOutcome {
+        switch brought {
+        case .asked(let target): return await confirm(target) ? .landed : .stayedBehind
+        case .withoutTab(let target): return await confirm(target) ? .withoutTab : .stayedBehind
+        case .refused: return .stayedBehind
+        case .folder(let lost): return .openedFolder(lost)
+        case .nothing(let lost): return .nothingToOpen(lost)
+        }
+    }
+
+    /// cmux takes the window and the tab separately. An error, no answer in time, a socket of
+    /// another user and ids nothing can be asked with all mean that nobody selected the tab.
+    static func cmuxBrought(_ brought: Brought, tabSelected: Bool) -> Brought {
+        guard case .asked(let app) = brought, !tabSelected else { return brought }
+        return .withoutTab(app)
+    }
+
+    /// The host named its app, so an app that does not run any more is a terminal that is gone.
+    /// Under cmux-hosted tmux, or over ssh, the helper names none: nothing is known to be gone.
+    static func namesAnApp(_ host: AgentHostInfo) -> Bool {
+        host.pid != nil || host.bundleID != nil
+    }
+
+    /// The session's window to the front by its route, or its folder when no terminal is left.
+    @MainActor
+    private static func bringBack(_ session: AgentSession) async -> Brought {
         switch route(for: session.host) {
         case .cmux(let target):
             return await bringCmuxForward(
                 cmuxRequest(for: target),
                 ask: { await CmuxSocket.ask($0.lines, at: $0.paths) }
-            ) {
-                return await activate(pid: session.host.pid, bundleID: session.host.bundleID)
+            ) { (tabSelected: Bool) async -> Brought in
+                guard let brought = await activate(pid: session.host.pid, bundleID: session.host.bundleID) else {
+                    return namesAnApp(session.host) ? revealInFinder(session.cwd, .gone) : .refused
+                }
+                return cmuxBrought(brought, tabSelected: tabSelected)
             }
         case .tmux(let target):
             // Two short tmux calls and a walk up the client's parents, all off the
@@ -177,17 +235,20 @@ enum SessionActivator {
             guard let client = await TmuxJump.selectPane(target) else {
                 // Nothing is attached: the session is running in a detached tmux
                 // and there is no window to bring forward.
-                return revealInFinder(session.cwd)
+                return revealInFinder(session.cwd, .unknown)
             }
             let clientPID = client.pid
             let terminal = await Task.detached { HostWalk.describe(from: clientPID) }.value
-            let brought = await activate(pid: terminal.pid, bundleID: terminal.bundleID)
+            guard let brought = await activate(pid: terminal.pid, bundleID: terminal.bundleID) else {
+                let host = AgentHostInfo(pid: terminal.pid, bundleID: terminal.bundleID, tty: terminal.tty)
+                return namesAnApp(host) ? revealInFinder(session.cwd, .gone) : .refused
+            }
             if let source = tmuxScript(bundleID: terminal.bundleID, client: client) { run(source) }
             return brought
         case .process(let pid):
             guard let app = NSRunningApplication(processIdentifier: pid) else {
                 // The terminal has quit since the event; the folder is what is left.
-                return revealInFinder(session.cwd)
+                return revealInFinder(session.cwd, .gone)
             }
             // macOS 14 activation model: hand Omelette's own activation to the terminal;
             // `bringForward` takes Omelette's first when there was none to hand on, as from the
@@ -200,18 +261,25 @@ enum SessionActivator {
             }
             return brought
         case .finder:
-            return revealInFinder(session.cwd)
+            return revealInFinder(session.cwd, .unknown)
         }
     }
 
-    /// No host process (passive scan, a detached tmux, or the terminal has since
-    /// quit): the project folder is the only thing left that still identifies the
-    /// session. Finder, which it asks to come forward; nil with no folder to show.
+    /// No terminal to go to: the project folder is the only thing left that still identifies the
+    /// session.
     @MainActor
-    private static func revealInFinder(_ cwd: String?) -> AgentHostInfo? {
-        guard let cwd, !cwd.isEmpty else { return nil }
-        NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: cwd)])
-        return AgentHostInfo(pid: nil, bundleID: finderBundleID, tty: nil)
+    private static func revealInFinder(_ cwd: String?, _ lost: LostTerminal) -> Brought {
+        guard let folder = folderToOpen(cwd, exists: { FileManager.default.fileExists(atPath: $0) }) else {
+            return .nothing(lost)
+        }
+        NSWorkspace.shared.activateFileViewerSelecting([folder])
+        return .folder(lost)
+    }
+
+    /// The folder to show; nil with none known, or with one that has been deleted since.
+    static func folderToOpen(_ cwd: String?, exists: (String) -> Bool) -> URL? {
+        guard let cwd, !cwd.isEmpty, exists(cwd) else { return nil }
+        return URL(fileURLWithPath: cwd)
     }
 
     /// The AppleScript for a tmux jump. The tty is always the attached *client's* —
@@ -228,25 +296,25 @@ enum SessionActivator {
     /// can select the tab, and the selection has to happen before the window comes forward or
     /// the user watches the wrong tab appear and then swap: so its answer is waited for. An
     /// error, no answer in time and no cmux to ask end alike: the app comes forward and the tab
-    /// is wherever it is. Without a request the app comes forward at once. Returns what
-    /// `activate` did.
+    /// is wherever it is. Without a request the app comes forward at once. `activate` hears
+    /// whether the tab was selected, for the row's line. Returns what `activate` did.
     @MainActor
     static func bringCmuxForward<Answer>(
         _ request: CmuxRequest?,
         ask: @MainActor (CmuxRequest) async -> Bool,
-        activate: @MainActor () async -> Answer
+        activate: @MainActor (_ tabSelected: Bool) async -> Answer
     ) async -> Answer {
-        if let request { _ = await ask(request) }
-        return await activate()
+        var tabSelected = false
+        if let request { tabSelected = await ask(request) }
+        return await activate(tabSelected)
     }
 
     /// Bring the host app to the front: its own process when the pid is still valid,
     /// otherwise whichever running app carries that bundle id. Deliberately not
     /// `NSWorkspace.openApplication`, which would *launch* a terminal that has since
-    /// quit — starting an empty cmux is not a jump to a session. The app it asked to come
-    /// forward; nil when there was none, or AppKit refused.
+    /// quit — starting an empty cmux is not a jump to a session. nil when no such app runs.
     @MainActor
-    private static func activate(pid: Int32?, bundleID: String?) async -> AgentHostInfo? {
+    private static func activate(pid: Int32?, bundleID: String?) async -> Brought? {
         if let pid, let app = NSRunningApplication(processIdentifier: pid) {
             return await bringForward(app)
         }
@@ -257,16 +325,17 @@ enum SessionActivator {
     }
 
     /// `app` to the front by `bringForward(activate:activateSelf:selfIsActive:wait:)`: the app it
-    /// asked to come forward, nil when the activation could not be handed on.
+    /// asked to come forward, or a refusal when the activation could not be handed on.
     @MainActor
-    private static func bringForward(_ app: NSRunningApplication) async -> AgentHostInfo? {
+    private static func bringForward(_ app: NSRunningApplication) async -> Brought {
         let asked = await bringForward(
             activate: { app.activate(from: .current, options: [.activateAllWindows]) },
             activateSelf: { NSApp.activate() },
             selfIsActive: { NSApp.isActive },
             wait: { try? await Task.sleep(for: .seconds($0)) }
         )
-        return asked ? AgentHostInfo(pid: app.processIdentifier, bundleID: app.bundleIdentifier, tty: nil) : nil
+        guard asked else { return .refused }
+        return .asked(AgentHostInfo(pid: app.processIdentifier, bundleID: app.bundleIdentifier, tty: nil))
     }
 
     /// The activation from the island (notch-island spec 2026-10-29 § 3.5): Omelette hands its own

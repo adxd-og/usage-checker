@@ -87,4 +87,44 @@ final class AgentRowTracesTests: XCTestCase {
         let second = Fixture.heldRequest(id: "r2", summary: "npm test")
         XCTAssertEqual(AgentRowText.heldLook(for: next, held: second, trace: trace)?.excerpt, "npm test")
     }
+
+    // MARK: A jump (O25)
+
+    func testAJumpThatDidNotLandSaysWhy() {
+        XCTAssertNil(AgentRowTraceRules.kind(.landed))
+        let lines: [(SessionActivator.JumpOutcome, String)] = [
+            (.openedFolder(.gone), "Its terminal is gone — opened the folder"),
+            (.nothingToOpen(.gone), "Its terminal is gone — nothing to open"),
+            (.openedFolder(.unknown), "Its terminal isn't known — opened the folder"),
+            (.nothingToOpen(.unknown), "Its terminal isn't known — nothing to open"),
+            (.stayedBehind, "Its terminal did not come to the front"),
+            (.withoutTab, "cmux came to the front but did not select the tab"),
+        ]
+        for (outcome, line) in lines {
+            let traces = makeTraces()
+            traces.jumpEnded(outcome, for: "claude:s1")
+            let trace = traces.bySession["claude:s1"]
+            XCTAssertEqual(trace.map { AgentRowTraceRules.text($0.kind) }, line)
+            XCTAssertNil(trace?.request)
+            XCTAssertEqual(timers.last?.delay, 6, "Finder has just covered the user's attention")
+        }
+    }
+
+    func testAJumpThatLandsTakesAnOldJumpsLineAwayButNotADecisions() {
+        let traces = makeTraces()
+        traces.jumpEnded(.stayedBehind, for: "claude:s1")
+        traces.jumpEnded(.landed, for: "claude:s1")
+        XCTAssertNil(traces.bySession["claude:s1"])
+        traces.show(AgentRowTrace(kind: .allowed, request: request), for: "claude:s1")
+        traces.jumpEnded(.landed, for: "claude:s1")
+        XCTAssertEqual(traces.bySession["claude:s1"]?.kind, .allowed)
+    }
+
+    /// The buttons still work with the terminal gone, so the line stands under them.
+    func testAJumpsLineStandsUnderTheButtonsOfAHeldRequest() {
+        XCTAssertEqual(
+            AgentRowText.foot(showsButtons: true, trace: AgentRowTrace(kind: .openedFolder(.gone), request: nil)),
+            AgentRowFoot(showsButtons: true, line: "Its terminal is gone — opened the folder")
+        )
+    }
 }

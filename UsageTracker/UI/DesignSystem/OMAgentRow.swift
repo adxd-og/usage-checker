@@ -245,12 +245,10 @@ enum AgentRowText {
         return trace?.request.map(heldLook(of:))
     }
 
-    /// A hold beats the line of the one before it.
+    /// A hold beats the line of the one before it; a jump's line stands under the buttons.
     static func foot(showsButtons: Bool, trace: AgentRowTrace?) -> AgentRowFoot {
-        AgentRowFoot(
-            showsButtons: showsButtons,
-            line: showsButtons ? nil : trace.map { AgentRowTraceRules.text($0.kind) }
-        )
+        let shown = trace.flatMap { showsButtons && AgentRowTraceRules.endsAHold($0.kind) ? nil : $0 }
+        return AgentRowFoot(showsButtons: showsButtons, line: shown.map { AgentRowTraceRules.text($0.kind) })
     }
 
     /// nil when the excerpt is the whole text and is sure to be drawn whole. 56 characters: the
