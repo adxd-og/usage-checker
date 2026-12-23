@@ -37,6 +37,12 @@ final class OnboardingCopyTests: XCTestCase {
         XCTAssertFalse(words.contains("never waits on them"), words)
     }
 
+    /// Spec 2026-12-23 UX pass § U5, S37.
+    func testTheAgentsPageCallsWhatRunsAnAgent() {
+        let words = OnboardingCopy.agentsDescription
+        XCTAssertTrue(words.contains("which Claude Code agents are running, which one is **waiting for your approval**"), words)
+    }
+
     /// The tour's switch and Settings' are one stored value, by one key.
     @MainActor func testTheToursPermissionSwitchIsTheSettingTheBrokerReads() {
         XCTAssertEqual(SettingsStore.agentsAnswerPermissionsKey, "agentsAnswerPermissions")

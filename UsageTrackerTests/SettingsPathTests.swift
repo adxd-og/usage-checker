@@ -34,7 +34,7 @@ final class SettingsPathTests: XCTestCase {
         XCTAssertEqual(AgentHooksPrompt.bannerTitle, "See what your agents are doing")
         XCTAssertEqual(
             AgentHooksPrompt.bannerBody,
-            "Brioche can show which Claude Code session is working or waiting for you. Install hooks adds them to ~/.claude/settings.json; reversible in Settings › Integrations."
+            "Brioche can show which Claude Code agent is working or waiting for you. Install hooks adds them to ~/.claude/settings.json; reversible in Settings › Integrations."
         )
     }
 }

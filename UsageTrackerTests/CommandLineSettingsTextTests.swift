@@ -155,7 +155,8 @@ final class CommandLineSettingsTextTests: XCTestCase {
     func testTheMCPCaptionSaysWhoReceivesWhatItAnswers() {
         XCTAssertFalse(CommandLineSettingsText.mcpCaption.contains("nothing leaves"))
         XCTAssertTrue(CommandLineSettingsText.mcpCaption.contains("Brioche itself sends none of it off your Mac"))
-        XCTAssertTrue(CommandLineSettingsText.mcpCaption.contains("each session's project, own name and activity line included"))
+        XCTAssertTrue(CommandLineSettingsText.mcpCaption.contains("(which agents are working or waiting for you)"))
+        XCTAssertTrue(CommandLineSettingsText.mcpCaption.contains("each agent's project, chat name and activity line included"))
         XCTAssertTrue(CommandLineSettingsText.mcpCaption.contains("passes it on to its own model"))
     }
 }
