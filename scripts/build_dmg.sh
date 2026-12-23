@@ -19,14 +19,18 @@ if [ ! -f signing.xcconfig ]; then
   exit 1
 fi
 
-# Where the archive step makes its packages folder. A place below /Users/ is
-# refused, through a link too: a release image should not depend on the machine
-# it was built on.
-TEMP_ROOT="${TMPDIR:-/private/tmp}"
-case "$TEMP_ROOT/$(cd "$TEMP_ROOT" 2>/dev/null && pwd -P)/" in
+# Where the archive step makes its packages folder: under /private/tmp, or under
+# the folder BRIOCHE_PACKAGES_ROOT names. TMPDIR is not read for it. The path is
+# resolved once, so the place checked here is the place mktemp gets. One below
+# /Users/ is refused, through a link too: a release image should not depend on the
+# machine it was built on.
+CHOSEN_ROOT="${BRIOCHE_PACKAGES_ROOT:-/private/tmp}"
+PACKAGES_ROOT="$(cd "$CHOSEN_ROOT" 2>/dev/null && pwd -P)" \
+  || { echo "ERROR: cannot enter the folder BRIOCHE_PACKAGES_ROOT names: $CHOSEN_ROOT"; exit 1; }
+case "$PACKAGES_ROOT/" in
   */Users/*)
-    echo "ERROR: the temporary folder lies below /Users/: $TEMP_ROOT"
-    echo "Set TMPDIR to a folder outside it, such as /private/tmp."
+    echo "ERROR: the packages folder would lie below /Users/: $CHOSEN_ROOT"
+    echo "Set BRIOCHE_PACKAGES_ROOT to a folder outside it, such as /private/tmp."
     exit 1
     ;;
 esac
@@ -56,7 +60,7 @@ echo "==> Archiving Release build"
 #
 # The packages are checked out in a folder made for this build. mktemp makes one
 # only this user can open; it goes when this script ends, however it ends.
-PACKAGES_DIR="$(mktemp -d "${TEMP_ROOT%/}/brioche-packages.XXXXXX")"
+PACKAGES_DIR="$(mktemp -d "${PACKAGES_ROOT%/}/brioche-packages.XXXXXX")"
 trap 'rm -rf "$PACKAGES_DIR"' EXIT
 # It starts as a copy of what an earlier build checked out, when there is one, so
 # that is not fetched again. -c clones the files where the volume can.

@@ -4,9 +4,9 @@ import XCTest
 /// The scripts that make a release image (spec 2026-12-23-backlog-closure § P6). Each test
 /// copies the real scripts into a temp directory of its own and runs them with stand-ins for
 /// `xcodegen`, `xcodebuild`, `xcrun`, `codesign`, `spctl`, `curl` and `hdiutil` first on PATH and
-/// with TMPDIR inside that directory: nothing is built, signed, imaged or sent anywhere, the
-/// checkout's `build/` is never touched, and nothing is written anywhere else. The directory's
-/// name holds a space, as a checkout's may.
+/// with BRIOCHE_PACKAGES_ROOT and TMPDIR inside that directory: nothing is built, signed, imaged
+/// or sent anywhere, the checkout's `build/` is never touched, and nothing is written anywhere
+/// else. The directory's name holds a space, as a checkout's may.
 final class ReleaseScriptsTests: XCTestCase {
     private var directory: URL!
 
@@ -82,7 +82,7 @@ final class ReleaseScriptsTests: XCTestCase {
         XCTAssertEqual(run.status, 0, run.output)
         XCTAssertEqual(written("build/Brioche.dmg"), "image")
         let packages = try XCTUnwrap(written("packages.path"), "the archive is given a packages folder")
-        XCTAssertTrue(packages.hasPrefix(temporary.path + "/brioche-packages."), packages)
+        XCTAssertTrue(packages.hasPrefix(try resolved(temporary) + "/brioche-packages."), packages)
         XCTAssertEqual(written("packages.fresh"), "yes", "the folder is there and empty when xcodebuild starts")
         XCTAssertFalse(FileManager.default.fileExists(atPath: packages), "it goes when the script ends")
     }
@@ -108,18 +108,50 @@ final class ReleaseScriptsTests: XCTestCase {
         XCTAssertNil(written("xcodebuild.calls"), "xcodebuild is never started")
     }
 
-    /// A TMPDIR below `/Users/` is refused, named directly or through a link.
-    func testATemporaryFolderBelowUsersStopsTheScriptBeforeAnythingIsBuilt() throws {
+    /// A chosen folder is resolved once: what was checked is what the archive gets, also when the
+    /// folder is given as a link.
+    func testTheArchiveIsGivenTheResolvedPathOfAChosenLink() throws {
+        let link = directory.appendingPathComponent("elsewhere")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: temporary)
+
+        let run = try runScript("build_dmg.sh", environment: ["BRIOCHE_PACKAGES_ROOT": link.path])
+
+        XCTAssertEqual(run.status, 0, run.output)
+        let packages = try XCTUnwrap(written("packages.path"), "the archive is given a packages folder")
+        XCTAssertTrue(packages.hasPrefix(try resolved(temporary) + "/brioche-packages."), packages)
+    }
+
+    /// A chosen folder that is not there, is a file, or lets nobody in is named in one line.
+    func testAPackagesRootThatCannotBeEnteredStopsTheScriptBeforeAnythingIsBuilt() throws {
+        let missing = directory.appendingPathComponent("missing")
+        let file = directory.appendingPathComponent("file")
+        try Data().write(to: file)
+        let locked = directory.appendingPathComponent("locked")
+        try FileManager.default.createDirectory(at: locked, withIntermediateDirectories: true, attributes: [.posixPermissions: 0])
+
+        for chosen in [missing.path, file.path, locked.path] {
+            let run = try runScript("build_dmg.sh", environment: ["BRIOCHE_PACKAGES_ROOT": chosen])
+
+            XCTAssertEqual(run.status, 1, run.output)
+            XCTAssertEqual(run.output, "ERROR: cannot enter the folder BRIOCHE_PACKAGES_ROOT names: \(chosen)\n")
+            XCTAssertNil(written("xcodegen.calls"), chosen)
+            XCTAssertNil(written("xcodebuild.calls"), chosen)
+        }
+    }
+
+    /// A BRIOCHE_PACKAGES_ROOT below `/Users/` is refused, named directly or through a link.
+    func testAPackagesRootBelowUsersStopsTheScriptBeforeAnythingIsBuilt() throws {
         let below = directory.appendingPathComponent("Users/someone/tmp")
         try FileManager.default.createDirectory(at: below, withIntermediateDirectories: true)
         let link = directory.appendingPathComponent("elsewhere")
         try FileManager.default.createSymbolicLink(at: link, withDestinationURL: below)
 
         for chosen in [below.path, link.path] {
-            let run = try runScript("build_dmg.sh", environment: ["TMPDIR": chosen])
+            let run = try runScript("build_dmg.sh", environment: ["BRIOCHE_PACKAGES_ROOT": chosen])
 
             XCTAssertEqual(run.status, 1, run.output)
-            XCTAssertTrue(run.output.contains("the temporary folder lies below /Users/: \(chosen)\n"), run.output)
+            XCTAssertTrue(run.output.contains("the packages folder would lie below /Users/: \(chosen)\n"), run.output)
+            XCTAssertTrue(run.output.contains("Set BRIOCHE_PACKAGES_ROOT to a folder outside it"), run.output)
             XCTAssertNil(written("xcodegen.calls"), chosen)
             XCTAssertNil(written("xcodebuild.calls"), chosen)
             XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: below.path), [], chosen)
@@ -287,10 +319,10 @@ final class ReleaseScriptsTests: XCTestCase {
         let output: String
     }
 
-    /// A script of the copy, with the stand-ins first on PATH, TMPDIR in the test's directory and
-    /// nothing else of this process's environment (an App Store Connect key in it would change
-    /// what build_dmg.sh passes on); `environment` adds to that or replaces it. Stdout and stderr
-    /// together.
+    /// A script of the copy, with the stand-ins first on PATH, BRIOCHE_PACKAGES_ROOT and TMPDIR in
+    /// the test's directory and nothing else of this process's environment (an App Store Connect
+    /// key in it would change what build_dmg.sh passes on); `environment` adds to that or replaces
+    /// it. Stdout and stderr together.
     private func runScript(_ name: String, _ arguments: String..., environment: [String: String] = [:]) throws -> Run {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/bin/bash")
@@ -298,6 +330,7 @@ final class ReleaseScriptsTests: XCTestCase {
         process.currentDirectoryURL = directory
         process.environment = [
             "PATH": directory.appendingPathComponent("bin").path + ":/usr/bin:/bin:/usr/sbin:/sbin",
+            "BRIOCHE_PACKAGES_ROOT": temporary.path,
             "TMPDIR": temporary.path,
         ].merging(environment) { _, given in given }
         let output = Pipe()
@@ -308,6 +341,14 @@ final class ReleaseScriptsTests: XCTestCase {
         let data = output.fileHandleForReading.readDataToEndOfFile()
         process.waitUntilExit()
         return Run(status: process.terminationStatus, output: String(decoding: data, as: UTF8.self))
+    }
+
+    /// A folder's path with every link in it followed, as `pwd -P` prints it. Foundation's own
+    /// call drops the leading `/private`.
+    private func resolved(_ folder: URL) throws -> String {
+        let path = try XCTUnwrap(realpath(folder.path, nil), folder.path)
+        defer { free(path) }
+        return String(cString: path)
     }
 
     /// `make_dmg.sh` on an app, for the image the other scripts make.

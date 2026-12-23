@@ -3,10 +3,10 @@ import XCTest
 
 /// Spec 2026-12-23-backlog-closure § P6 (and amendments A3, A9), what `ReleaseScriptsTests` and
 /// the appcast tests leave open: where in a bundle the search looks, what counts as a match, when
-/// the upload refusal comes, the directory a script is started from, the temporary folder with no
-/// TMPDIR, and the signing tool an earlier release build left. The scripts run as copies in a temp
-/// directory with stand-ins first on PATH: nothing is built, signed, imaged or sent, and nothing
-/// is written outside that directory.
+/// the upload refusal comes, the directory a script is started from, the packages folder with no
+/// BRIOCHE_PACKAGES_ROOT, and the signing tool an earlier release build left. The scripts run as
+/// copies in a temp directory with stand-ins first on PATH: nothing is built, signed, imaged or
+/// sent, and nothing is written outside that directory.
 final class ReleaseScriptsVerificationTests: XCTestCase {
     private var directory: URL!
 
@@ -123,13 +123,14 @@ final class ReleaseScriptsVerificationTests: XCTestCase {
 
     // MARK: - The packages folder
 
-    /// With no TMPDIR, or an empty one, the folder is asked for under /private/tmp. The
-    /// `mktemp` stand-in keeps what it was asked and makes the folder inside the test's own.
-    func testWithoutATMPDIRThePackagesFolderIsMadeUnderPrivateTmp() throws {
+    /// With no BRIOCHE_PACKAGES_ROOT, or an empty one, the folder is asked for under /private/tmp,
+    /// also when TMPDIR points elsewhere, as it does in every run here. The `mktemp` stand-in
+    /// keeps what it was asked and makes the folder inside the test's own.
+    func testWithoutAChosenRootThePackagesFolderIsMadeUnderPrivateTmpWhateverTMPDIRIs() throws {
         try standIn("mktemp", "echo \"$@\" > \(quoted("mktemp.asked")); mkdir \(quoted("made")) && echo \(quoted("made"))")
 
-        for environment in [[:], ["TMPDIR": ""]] {
-            let run = try runScript("build_dmg.sh", environment: environment, temporary: false)
+        for environment in [[:], ["BRIOCHE_PACKAGES_ROOT": ""]] {
+            let run = try runScript("build_dmg.sh", environment: environment, packagesRoot: false)
 
             XCTAssertEqual(run.status, 0, run.output)
             let asked = try XCTUnwrap(written("mktemp.asked"), run.output)
@@ -167,20 +168,25 @@ final class ReleaseScriptsVerificationTests: XCTestCase {
     }
 
     /// A script of the copy, with the stand-ins first on PATH and nothing else of this process's
-    /// environment; `temporary` puts TMPDIR inside the test's directory. Stdout and stderr together.
+    /// environment. TMPDIR is inside the test's directory; `packagesRoot` puts
+    /// BRIOCHE_PACKAGES_ROOT there too. Stdout and stderr together.
     private func runScript(
         _ name: String,
         _ arguments: String...,
         environment: [String: String] = [:],
-        temporary: Bool = true,
+        packagesRoot: Bool = true,
         from folder: String? = nil
     ) throws -> Run {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/bin/bash")
         process.arguments = [directory.appendingPathComponent("scripts/\(name)").path] + arguments
         process.currentDirectoryURL = folder.map { directory.appendingPathComponent($0) } ?? directory
-        var variables = ["PATH": directory.appendingPathComponent("bin").path + ":/usr/bin:/bin:/usr/sbin:/sbin"]
-        if temporary { variables["TMPDIR"] = directory.appendingPathComponent("tmp").path }
+        let temporary = directory.appendingPathComponent("tmp").path
+        var variables = [
+            "PATH": directory.appendingPathComponent("bin").path + ":/usr/bin:/bin:/usr/sbin:/sbin",
+            "TMPDIR": temporary,
+        ]
+        if packagesRoot { variables["BRIOCHE_PACKAGES_ROOT"] = temporary }
         process.environment = variables.merging(environment) { _, given in given }
         let output = Pipe()
         process.standardOutput = output
