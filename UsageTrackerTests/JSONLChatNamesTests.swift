@@ -150,6 +150,18 @@ final class JSONLChatNamesTests: XCTestCase {
         XCTAssertEqual(found[chat], "Fix the ring")
     }
 
+    /// The names you gave go through the same rule on the way back, and one with nothing to see is no
+    /// name: the chat goes by its generated title again.
+    func testANameYouGaveIsCleanedOnTheNextLaunchToo() async throws {
+        try write([turn(in: chat), customTitle("auth", chat: chat)], chat: chat)
+        try write([turn(in: otherChat), aiTitle("Fix the ring", chat: otherChat)], chat: otherChat)
+        let (id, otherID) = (chat, otherChat)
+        let found = try await titlesAfterARelaunch {
+            $0["customTitles"] = [id: "auth\u{07} \u{200B} refactor", otherID: "\u{3164}\u{200B} \u{2800}"]
+        }
+        XCTAssertEqual(found, [chat: "auth refactor", otherChat: "Fix the ring"])
+    }
+
     // MARK: - The name you gave it
 
     /// By kind, not by order: in the one transcript of this Mac that holds both, the generated

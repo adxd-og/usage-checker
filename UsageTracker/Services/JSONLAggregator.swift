@@ -2024,11 +2024,11 @@ actor JSONLAggregator: CostLogAggregating {
         return converted
     }
 
-    /// The names a snapshot kept. Cleaned here too: a version before 4.5 saved them as the log
-    /// wrote them.
+    /// The names a snapshot kept. Cleaned here too: a version before 4.5 saved the generated ones as
+    /// the log wrote them, and the file says nothing of the rule either kind was saved under.
     private func restoreNames(from snapshot: CostCacheSnapshot) {
         titles = snapshot.titles.compactMapValues { SessionTitle.clean($0) }
-        customTitles = snapshot.customTitles ?? [:]
+        customTitles = (snapshot.customTitles ?? [:]).compactMapValues { SessionTitle.clean($0) }
         firstPrompts = snapshot.firstPrompts
     }
 
