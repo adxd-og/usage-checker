@@ -109,6 +109,7 @@ final class AppState: ObservableObject {
 
     func bootstrap() {
         observeSystemState()
+        NetworkPath.shared.start()
         // Package 1's AgentChannel delivers hook events on the main actor. The router
         // registers a held PermissionRequest with the broker before the session store
         // applies it (see AgentEventRouter for why the order matters).
