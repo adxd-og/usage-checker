@@ -106,6 +106,24 @@ final class AgentSessionStore: ObservableObject {
         sessions[index].pendingPermissionID = id
     }
 
+    /// The user answered this session's request here: the wait is over now, not at the agent's next
+    /// event, which for a long command comes when the command ends. The next event corrects the
+    /// state as it always did. Two waits outlive the answer: an open question or plan, which is
+    /// typed in the terminal, and the parent's own when a subagent asked. A subagent's events never
+    /// reach a row, so a wait that began before it asked (`subagentAskedAt`) is not about it.
+    func requestAnswered(for sessionID: String, subagentAskedAt: Date? = nil, now: Date = Date()) {
+        pendingPermissionIDs.removeValue(forKey: sessionID)
+        guard let existing = sessions.first(where: { $0.id == sessionID }) else { return }
+        var session = existing
+        session.pendingPermissionID = nil
+        let isItsWait = subagentAskedAt.map { session.stateSince >= $0 } ?? true
+        if session.state == .needsYou, session.attention == nil, isItsWait {
+            transition(&session, to: .working, now: now)
+        }
+        guard Self.showsAChange(from: existing, to: session) else { return }
+        publish(sessions.filter { $0.id != sessionID } + [session])
+    }
+
     // MARK: - Hook events
 
     func apply(_ event: AgentEvent, now: Date = Date()) {

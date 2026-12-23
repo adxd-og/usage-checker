@@ -64,6 +64,7 @@ final class PermissionBroker: ObservableObject {
     private struct Held {
         let reply: AgentReply
         let host: AgentHostInfo
+        let isSubagent: Bool
         var expiry: Task<Void, Never>?
     }
     private var held: [String: Held] = [:]
@@ -191,7 +192,7 @@ final class PermissionBroker: ObservableObject {
             receivedAt: now, expiresAt: now.addingTimeInterval(holdWindow),
             summaryIsDescription: event.toolSummaryIsDescription, runMarks: event.toolRunMarks
         )
-        held[id] = Held(reply: reply, host: host, expiry: nil)
+        held[id] = Held(reply: reply, host: host, isSubagent: event.isSubagent, expiry: nil)
         pending.insert(request, at: 0)
         store.setPendingPermission(id: id, for: sessionID)
         reply.onPeerClosed { [weak self] in
@@ -228,10 +229,10 @@ final class PermissionBroker: ObservableObject {
     }
 
     /// User action. Idempotent: a second click, or a click after expiry, does nothing.
-    func answer(id: String, _ decision: PermissionDecision) {
+    func answer(id: String, _ decision: PermissionDecision, now: Date = Date()) {
         guard held[id] != nil else { return }
         answeredCount += 1
-        resolve(id: id, decision: decision, as: .answered(decision))
+        resolve(id: id, decision: decision, as: .answered(decision), now: now)
     }
 
     /// No decision — the user went back to the terminal. Idempotent.
@@ -274,13 +275,23 @@ final class PermissionBroker: ObservableObject {
 
     /// Consumes the id: sends (at most once — `AgentReply` is idempotent too), cancels
     /// the expiry, drops the row, clears the store field, and only then tells the UI.
-    private func resolve(id: String, decision: PermissionDecision?, as resolution: PermissionResolution) {
+    private func resolve(
+        id: String, decision: PermissionDecision?, as resolution: PermissionResolution, now: Date = Date()
+    ) {
         guard let entry = held.removeValue(forKey: id),
               let index = pending.firstIndex(where: { $0.id == id }) else { return }
         entry.expiry?.cancel()
         entry.reply.send(decision)
         let request = pending.remove(at: index)
-        store.setPendingPermission(id: nil, for: request.sessionID)
+        switch resolution {
+        case .answered:
+            store.requestAnswered(
+                for: request.sessionID, subagentAskedAt: entry.isSubagent ? request.receivedAt : nil, now: now
+            )
+        case .releasedForPresence, .expired:
+            // Nobody answered: the agent asks in the terminal, and the session still waits.
+            store.setPendingPermission(id: nil, for: request.sessionID)
+        }
         if held.isEmpty {
             presenceRecheck?.cancel()
             presenceRecheck = nil

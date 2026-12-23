@@ -327,7 +327,7 @@ final class PermissionBrokerTests: XCTestCase {
         XCTAssertEqual(resolved.first?.1, .answered(.allow))
         XCTAssertEqual(resolved.first?.2, 0, "onResolved runs after the request left pending")
         XCTAssertNil(store.sessions.first?.pendingPermissionID)
-        XCTAssertEqual(store.sessions.first?.state, .needsYou, "the store's state is Claude Code's to change, via the next hook")
+        XCTAssertEqual(store.sessions.first?.state, .working, "answered: nobody waits for the user any more")
     }
 
     func testDenyIsWrittenAsDeny() {
@@ -588,5 +588,161 @@ final class PermissionBrokerTests: XCTestCase {
         let (reply, _) = reply()
         broker.register(event: event(), reply: reply, session: nil, now: t0)
         XCTAssertTrue(traces.bySession.isEmpty)
+    }
+
+    // MARK: - An answer ends the wait (UX pass 2026-12-23 § U1, O21)
+
+    private static let everyReader: Set<String> = [
+        "the menu bar's pill", "the floating window", "the pet", "the ears", "the tile's dot", "the row's badge",
+        "status.json", "brioche status", "get_agents", "the needs-you banner",
+    ]
+
+    /// Who still says that claude:s1 waits, asked about the store as it stands.
+    private func readersThatSeeAWait(now: Date) -> Set<String> {
+        let sessions = store.sessions
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+        let mood = PetMoodInput(
+            sessions: sessions, services: [], enabledIDs: nil, claudeBinaryFound: true, keepAwake: .idle
+        )
+        let ears = IslandEarRules.ears(
+            IslandEarInput(mood: mood, mode: .used, petOn: true, showsEars: true, statusItemShown: true, earHeight: 32),
+            now: now, calendar: calendar, locale: Locale(identifier: "en_US_POSIX")
+        )
+        let summary = StatusFileWriter.AgentSummary(sessions: sessions)
+        let written = StatusSnapshot.Agents(
+            needsYou: summary.needsYou, working: summary.working, sessions: summary.sessions
+        )
+        var readers: Set<String> = []
+        if store.needsYouCount > 0 { readers.insert("the menu bar's pill") }
+        if FloatingMiniLayout.agents(sessions)?.text == "1 needs you" { readers.insert("the floating window") }
+        if case .needsYou = PetMoodRules.mood(mood, now: now, calendar: calendar) { readers.insert("the pet") }
+        if ears.left != nil { readers.insert("the ears") }
+        if ProviderGridRules.showsWaitingDot(serviceID: "claude", waiting: store.roster.waiting) {
+            readers.insert("the tile's dot")
+        }
+        if sessions.contains(where: { AgentRowText.carriesAction($0) }) { readers.insert("the row's badge") }
+        if written.needsYou > 0 || written.sessions.contains(where: { $0.state == "needsYou" }) {
+            readers.insert("status.json")
+        }
+        if StatusText.agentsLine(written) == "Agents: 1 needs you" { readers.insert("brioche status") }
+        if MCPSummary.countPhrase(needsYou: written.needsYou, working: written.working).hasPrefix("1 session needs") {
+            readers.insert("get_agents")
+        }
+        if AgentNotificationRules.resolvedSessionIDs(notified: ["claude:s1"], sessions: sessions).isEmpty {
+            readers.insert("the needs-you banner")
+        }
+        return readers
+    }
+
+    func testAnAnswerEndsTheWaitWhereverItIsCounted() {
+        for decision in [PermissionDecision.allow, .deny] {
+            store = AgentSessionStore(historyURL: directory.appendingPathComponent("\(decision.rawValue).jsonl"))
+            let broker = makeBroker()
+            let (reply, _) = reply()
+            broker.register(event: event(), reply: reply, session: nil, now: t0)
+            store.apply(event(), now: t0)
+            XCTAssertEqual(readersThatSeeAWait(now: t0), Self.everyReader)
+
+            let answeredAt = t0.addingTimeInterval(40)
+            broker.answer(id: AgentFixture.requestID, decision, now: answeredAt)
+
+            XCTAssertEqual(readersThatSeeAWait(now: answeredAt), [], decision.rawValue)
+            XCTAssertEqual(store.sessions.first?.state, .working)
+            XCTAssertEqual(store.sessions.first?.stateSince, answeredAt, "the row counts from the answer")
+            XCTAssertNil(store.sessions.first?.pendingPermissionID)
+        }
+    }
+
+    func testAnAnsweredSessionNoLongerLeadsTheWaits() {
+        let broker = makeBroker()
+        let (reply, _) = reply()
+        broker.register(event: event(), reply: reply, session: nil, now: t0)
+        store.apply(event(), now: t0)
+        store.apply(event(sessionID: "s2", requestID: String(repeating: "b", count: 32)), now: t0.addingTimeInterval(30))
+        XCTAssertEqual(AgentsSection.rows(store.sessions, grouped: true).map(\.sessionID), ["s1", "s2"])
+
+        broker.answer(id: AgentFixture.requestID, .allow, now: t0.addingTimeInterval(40))
+
+        XCTAssertEqual(AgentsSection.rows(store.sessions, grouped: true).map(\.sessionID), ["s2", "s1"])
+    }
+
+    /// The agent asks in the terminal now: the user is still the one it waits for.
+    func testARequestThatGoesBackToTheTerminalLeavesTheWaitAsItWas() {
+        let broker = makeBroker()
+        let second = String(repeating: "b", count: 32)
+        let (first, _) = reply()
+        let (next, _) = reply(second)
+        broker.register(event: event(), reply: first, session: nil, now: t0)
+        store.apply(event(), now: t0)
+        // The next request of the same session: the first one ends as expired.
+        broker.register(event: event(requestID: second), reply: next, session: nil, now: t0.addingTimeInterval(5))
+        XCTAssertEqual(store.sessions.first?.stateSince, t0)
+        broker.release(id: second)
+        XCTAssertNil(store.sessions.first?.pendingPermissionID)
+        XCTAssertEqual(store.sessions.first?.state, .needsYou)
+        XCTAssertEqual(store.sessions.first?.stateSince, t0)
+        XCTAssertEqual(readersThatSeeAWait(now: t0.addingTimeInterval(10)), Self.everyReader)
+    }
+
+    func testTheNextEventStillDecidesWhatTheSessionDoes() {
+        let broker = makeBroker()
+        let (reply, _) = reply()
+        broker.register(event: event(), reply: reply, session: nil, now: t0)
+        store.apply(event(), now: t0)
+        broker.answer(id: AgentFixture.requestID, .deny, now: t0.addingTimeInterval(1))
+        store.apply(
+            AgentEvent(source: .claude, kind: .stop, sessionID: "s1", cwd: nil, toolName: nil, toolSummary: nil,
+                       isSubagent: false, host: iterm, receivedAt: t0),
+            now: t0.addingTimeInterval(2)
+        )
+        XCTAssertEqual(store.sessions.first?.state, .done)
+    }
+
+    // MARK: Waits an answer does not end
+
+    private func other(_ kind: AgentEvent.Kind, isSubagent: Bool = false) -> AgentEvent {
+        AgentEvent(source: .claude, kind: kind, sessionID: "s1", cwd: nil, toolName: isSubagent ? "Bash" : nil,
+                   toolSummary: isSubagent ? "npm test" : nil, isSubagent: isSubagent, host: iterm, receivedAt: t0,
+                   requestID: isSubagent ? AgentFixture.requestID : nil)
+    }
+
+    /// The store ignores a subagent's request, but the prompt it raises reaches the parent's row.
+    func testASubagentsAnswerEndsTheWaitItsOwnRequestBegan() {
+        let broker = makeBroker()
+        let (reply, _) = reply()
+        store.apply(other(.promptSubmitted), now: t0.addingTimeInterval(-60))
+        broker.register(event: other(.permissionRequested, isSubagent: true), reply: reply, session: store.sessions.first, now: t0)
+        store.apply(other(.notificationPermission), now: t0.addingTimeInterval(6))
+        XCTAssertEqual(store.sessions.first?.state, .needsYou)
+        broker.answer(id: AgentFixture.requestID, .allow, now: t0.addingTimeInterval(10))
+        XCTAssertEqual(store.sessions.first?.state, .working)
+    }
+
+    func testASubagentsAnswerLeavesItsParentsOlderWait() {
+        let broker = makeBroker()
+        let (reply, _) = reply()
+        store.apply(other(.notificationPermission), now: t0.addingTimeInterval(-30))
+        broker.register(event: other(.permissionRequested, isSubagent: true), reply: reply, session: store.sessions.first, now: t0)
+        broker.answer(id: AgentFixture.requestID, .allow, now: t0.addingTimeInterval(10))
+        XCTAssertEqual(store.sessions.first?.state, .needsYou)
+        XCTAssertEqual(store.sessions.first?.stateSince, t0.addingTimeInterval(-30))
+        XCTAssertNil(store.sessions.first?.pendingPermissionID)
+    }
+
+    func testAnOpenQuestionOutlivesTheAnswerToAnotherRequest() {
+        let broker = makeBroker()
+        let (reply, _) = reply()
+        store.apply(
+            AgentEvent(source: .claude, kind: .toolStarted, sessionID: "s1", cwd: nil, toolName: "AskUserQuestion",
+                       toolSummary: "Question: Ship today?", attention: .question(count: 1, multiSelect: false),
+                       isSubagent: false, host: iterm, receivedAt: t0),
+            now: t0.addingTimeInterval(-30)
+        )
+        broker.register(event: event(), reply: reply, session: store.sessions.first, now: t0)
+        store.apply(event(), now: t0)
+        broker.answer(id: AgentFixture.requestID, .allow, now: t0.addingTimeInterval(10))
+        XCTAssertEqual(store.sessions.first?.state, .needsYou, "the question is still open in the terminal")
+        XCTAssertEqual(store.sessions.first?.stateSince, t0.addingTimeInterval(-30))
     }
 }
