@@ -91,6 +91,19 @@ final class PetAlertSelectorTests: XCTestCase {
         XCTAssertNil(PetAlertSelector.alert(in: [retained, failed], finalWarning: 90, enabledIDs: all))
     }
 
+    /// Spec 2026-12-23 UX pass § U2, S8: a window Claude Code feeds is current while Claude's own fetch
+    /// fails, and alarms as any live window does; the week beside it was not fed and stays quiet.
+    func testAFailedProvidersWindowFiresWhileItsOwnReadingIsCurrent() {
+        func alarm(fed minutes: Double, session: Double, week: Double) -> String? {
+            let claude = Fixture.claudeFedByTheStatusLine(minutesAgo: minutes, now: now, session: session, week: week)
+            return PetAlertSelector.alert(in: [claude], finalWarning: 90, enabledIDs: all, now: now)?.bucket.id
+        }
+        XCTAssertEqual(alarm(fed: 1, session: 99, week: 40), "five_hour")
+        XCTAssertEqual(alarm(fed: 1, session: 92, week: 99), "five_hour", "the week is fuller, and last known")
+        XCTAssertNil(alarm(fed: 1, session: 40, week: 99))
+        XCTAssertNil(alarm(fed: 61, session: 99, week: 40))
+    }
+
     func testPromotionalAndPrepaidPoolsNeverFire() {
         let promo = Fixture.bucket(id: "seven_day_promotional", label: "Promotional", percent: 99, kind: .weekly)
         XCTAssertTrue(promo.isPromotional)

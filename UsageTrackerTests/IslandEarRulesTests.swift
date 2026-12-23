@@ -67,6 +67,17 @@ final class IslandEarRulesTests: XCTestCase {
         }
     }
 
+    /// Spec 2026-12-23 UX pass § U2, S8.
+    func testTheEarsShowAWindowClaudeCodeFeedsWhileClaudesOwnFetchFails() {
+        let fed = ears(input(services: [Fixture.claudeFedByTheStatusLine(minutesAgo: 1, now: now)]))
+        XCTAssertEqual(fed.right?.mark, .number(lines: ["99%"]))
+        XCTAssertEqual(fed.right?.action, .open(subject: "claude", reveal: nil))
+        XCTAssertEqual(fed.left?.mark, .head)
+        XCTAssertEqual(
+            ears(input(services: [Fixture.claudeFedByTheStatusLine(minutesAgo: 61, now: now)])), IslandEars.none
+        )
+    }
+
     func testOneWaitingAgentPutsTheHeadOnTheLeftAndAClickJumps() {
         let session = waiting("a")
         let shown = ears(input(sessions: [session]))

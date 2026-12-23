@@ -59,7 +59,7 @@ enum PetMoodRules {
         }
 
         if let alert = PetAlertSelector.alert(
-            in: input.services, finalWarning: input.finalWarning, enabledIDs: input.enabledIDs
+            in: input.services, finalWarning: input.finalWarning, enabledIDs: input.enabledIDs, now: now
         ) {
             return .alert(alert)
         }

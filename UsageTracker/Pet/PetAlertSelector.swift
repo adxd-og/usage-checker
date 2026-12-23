@@ -13,8 +13,8 @@ struct PetAlert: Equatable, Sendable {
 }
 
 /// Which reading the pet alarms for (notch-island spec 2026-10-29 § 3.5, § 3.9
-/// `PetAlertSelector`). Eligible: the live windows of enabled providers (never a retained or
-/// failed one), except prepaid credit pools and promotional pools, and except model-scoped
+/// `PetAlertSelector`). Eligible: the live windows of enabled providers (never a last-known one,
+/// `ServiceSnapshot.isLastKnown`), except prepaid credit pools and promotional pools, and except model-scoped
 /// windows, as in `UsageNotifier.watchableBuckets` and `headlinePercent`: a saturated "Fable only"
 /// is not the limit, and can sit at 100 % for days with nothing to act on (ruling R2, which narrows
 /// § 3.5). Unless scoping is all a provider has: then its per-model windows are its
@@ -27,14 +27,18 @@ enum PetAlertSelector {
     /// The alert among `services` (the snapshot's, in display order), or nil. `finalWarning` is
     /// the used percent a window alarms from (`SettingsStore.finalWarningPercent`), and has no
     /// default. `enabledIDs` is the set switched on this moment (`AppState.switchedOnIDs`); nil,
-    /// before the first poll, limits nothing.
-    static func alert(in services: [ServiceSnapshot], finalWarning: Double, enabledIDs: Set<String>?) -> PetAlert? {
+    /// before the first poll, limits nothing. `now` is what a window Claude Code feeds is dated
+    /// against: current for an hour, also while Claude's own fetch fails.
+    static func alert(
+        in services: [ServiceSnapshot], finalWarning: Double, enabledIDs: Set<String>?, now: Date = Date()
+    ) -> PetAlert? {
         var best: (alert: PetAlert, rank: Rank)?
-        for (order, service) in services.enumerated() where service.state == .ok {
+        for (order, service) in services.enumerated() {
             if let enabledIDs, !enabledIDs.contains(service.id) { continue }
             let hasCoreWindow = service.buckets.contains { !$0.isBonusPool && $0.kind != .modelSpecific }
             for (index, bucket) in service.buckets.enumerated()
             where !bucket.isBonusPool
+                && !service.isLastKnown(bucket, now: now)
                 && LimitStatusCopy.isNearLimit(bucket.clampedPercent, finalWarning: finalWarning)
                 && (!hasCoreWindow || bucket.kind != .modelSpecific) {
                 let rank = Rank(

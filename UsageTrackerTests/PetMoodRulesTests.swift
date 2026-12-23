@@ -65,6 +65,15 @@ final class PetMoodRulesTests: XCTestCase {
         XCTAssertEqual(mood(input(services: [claude(week: 40)])), .idle)
     }
 
+    /// Spec 2026-12-23 UX pass § U2, S8.
+    func testThePetAlarmsForAWindowClaudeCodeFeedsWhileClaudesOwnFetchFails() {
+        let fed = Fixture.claudeFedByTheStatusLine(minutesAgo: 1, now: day)
+        XCTAssertEqual(
+            mood(input(services: [fed])), .alert(PetAlert(serviceID: "claude", serviceName: "Claude", bucket: fed.buckets[0]))
+        )
+        XCTAssertEqual(mood(input(services: [Fixture.claudeFedByTheStatusLine(minutesAgo: 61, now: day)])), .idle)
+    }
+
     func testAWaitingAgentOutranksEveryOtherRow() {
         let waiting = session("s1", .needsYou)
         let everything = input(
