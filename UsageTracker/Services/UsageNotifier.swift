@@ -38,24 +38,45 @@ final class UsageNotifier: NSObject {
 
     static let firedLevelsKey = "notifierFiredLevels"
     static let firedWindowsKey = "notifierFiredWindows"
+    static let providerProblemsKey = "notifierProviderProblems"
     /// How close to a reset counts as "about to start over".
     private static let resetLead: TimeInterval = 15 * 60
     /// How far a reading has to fall below the level it fired at before that level is
     /// armed again. See `thresholdOutcome`.
     nonisolated static let rearmMargin = 3
 
+    /// Which providers have stopped being watched, fed at every poll (spec 2026-12-23 UX pass § U2,
+    /// O12). Who has been announced is kept beside the fired levels: a relaunch says nothing twice.
+    private var providerWatch: ProviderWatch {
+        didSet {
+            guard providerWatch.announced != oldValue.announced else { return }
+            UserDefaults.standard.set(providerWatch.announced, forKey: Self.providerProblemsKey)
+        }
+    }
+
     private override init() {
         fired = FiredAlerts(
             levels: UserDefaults.standard.dictionary(forKey: Self.firedLevelsKey) as? [String: Int] ?? [:],
             windows: UserDefaults.standard.dictionary(forKey: Self.firedWindowsKey) as? [String: Double] ?? [:]
         )
+        providerWatch = ProviderWatch(
+            announced: UserDefaults.standard.dictionary(forKey: Self.providerProblemsKey) as? [String: String] ?? [:]
+        )
         super.init()
+    }
+
+    /// The Mac slept or was locked, or came back from it: polls stopped, so a provider that was
+    /// being counted out is counted anew.
+    func restartProviderWatch() {
+        providerWatch.restart()
     }
 
     /// Drops every "already fired" record. A settings reset should let the alerts speak
     /// again from the new thresholds rather than inherit the old ones' history.
     func forgetFiredState() {
         fired = FiredAlerts()
+        providerWatch = ProviderWatch()
+        UserDefaults.standard.removeObject(forKey: Self.providerProblemsKey)
         UserDefaults.standard.removeObject(forKey: Self.firedLevelsKey)
         UserDefaults.standard.removeObject(forKey: Self.firedWindowsKey)
     }
@@ -90,7 +111,8 @@ final class UsageNotifier: NSObject {
         return .unchanged
     }
 
-    func evaluate(snapshot: UsageSnapshot) async {
+    /// `isOnline`: whether the Mac had a network for this poll (`NetworkPath`).
+    func evaluate(snapshot: UsageSnapshot, isOnline: Bool) async {
         let now = Date()
         let inQuiet = isInQuietHours(at: now)
         let canDeliver = await access.read().canDeliver
@@ -122,6 +144,22 @@ final class UsageNotifier: NSObject {
         }
 
         await evaluatePacing(snapshot: snapshot, now: now, inQuiet: inQuiet, canDeliver: canDeliver)
+
+        let problems = providerWatch.take(
+            snapshot.services, now: now, isOnline: isOnline,
+            speaks: !inQuiet && canDeliver
+        )
+        if let banner = problems.banner {
+            fire(
+                title: banner.title, body: banner.body, identifier: banner.identifier,
+                category: Self.providerProblemCategory
+            )
+        }
+        if !problems.withdrawn.isEmpty {
+            let center = UNUserNotificationCenter.current()
+            center.removePendingNotificationRequests(withIdentifiers: problems.withdrawn)
+            center.removeDeliveredNotifications(withIdentifiers: problems.withdrawn)
+        }
 
         // Daily summary
         checkDailySummary(
@@ -412,8 +450,10 @@ final class UsageNotifier: NSObject {
 
     // MARK: - Agent sessions
 
+    static let providerProblemCategory = "PROVIDER_PROBLEM"
     static let agentNeedsYouCategory = "AGENT_NEEDS_YOU"
-    static let agentOpenAction = "AGENT_OPEN"
+    /// `nonisolated`: `providerPage` reads it off the main actor.
+    nonisolated static let agentOpenAction = "AGENT_OPEN"
     static let agentHooksPromptCategory = "AGENT_HOOKS_PROMPT"
     static let agentHooksEnableAction = "AGENT_HOOKS_ENABLE"
     /// Fixed, because there is only ever one of these.
@@ -450,8 +490,8 @@ final class UsageNotifier: NSObject {
     /// must find a delegate already installed, including on the launch that tap
     /// causes.
     ///
-    /// Three categories carry a button: "needs you" (**Open**), the one-time hooks
-    /// prompt (**Install hooks**) and a held permission request (**Allow** / **Deny**).
+    /// Four categories carry a button: a provider's problem and "needs you" (**Open**), the
+    /// one-time hooks prompt (**Install hooks**) and a held permission request (**Allow** / **Deny**).
     /// "Finished" needs none — its whole body is the action, and a click on the body
     /// arrives as `UNNotificationDefaultActionIdentifier`, which `handleAgentResponse`
     /// routes exactly like **Open**.
@@ -476,6 +516,18 @@ final class UsageNotifier: NSObject {
             }
         }
         center.setNotificationCategories([
+            UNNotificationCategory(
+                identifier: Self.providerProblemCategory,
+                actions: [
+                    UNNotificationAction(
+                        identifier: Self.agentOpenAction,
+                        title: "Open",
+                        options: [.foreground]
+                    )
+                ],
+                intentIdentifiers: [],
+                options: []
+            ),
             UNNotificationCategory(
                 identifier: Self.agentNeedsYouCategory,
                 actions: [
@@ -763,11 +815,23 @@ final class UsageNotifier: NSObject {
         )
     }
 
+    /// The provider whose page a response to its "provider problems" banner opens: a click on the
+    /// body or on **Open**. Nil for any other banner, and for one that was only closed.
+    nonisolated static func providerPage(identifier: String, action: String) -> String? {
+        guard action == UNNotificationDefaultActionIdentifier || action == agentOpenAction else { return nil }
+        return ProviderProblemCopy.serviceID(fromIdentifier: identifier)
+    }
+
     /// Routes a tap on an agent notification to the session it names. A session that
     /// has since ended has nothing to jump to, so the popover — where the remaining
-    /// sessions are — opens instead. The two banners that name no session are handled
-    /// first: the hooks prompt, and a permission request (which names a request id).
+    /// sessions are — opens instead. The three banners that name no session are handled
+    /// first: a provider's problem, which opens that provider's page, the hooks prompt,
+    /// and a permission request (which names a request id).
     func handleAgentResponse(identifier: String, action: String) {
+        if let serviceID = Self.providerPage(identifier: identifier, action: action) {
+            NotificationCenter.default.post(name: .showPopover, object: serviceID)
+            return
+        }
         if identifier == Self.agentHooksPromptIdentifier {
             handleHooksPromptResponse(action: action)
             return
@@ -824,7 +888,7 @@ final class UsageNotifier: NSObject {
 }
 
 extension UsageNotifier: UNUserNotificationCenterDelegate {
-    /// Tapping the banner, or its **Open** action, jumps to the session.
+    /// Tapping the banner, or its **Open** action, goes where `handleAgentResponse` says.
     nonisolated func userNotificationCenter(
         _ center: UNUserNotificationCenter,
         didReceive response: UNNotificationResponse,

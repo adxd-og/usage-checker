@@ -238,7 +238,8 @@ extension Notification.Name {
     static let snapshotUpdated = Notification.Name("com.usagetracker.snapshotUpdated")
     /// Posted when something outside the status item wants the island on screen: an agent
     /// notification the user acted on (`UsageNotifier`). Opens it on the display under the
-    /// pointer and leaves an open island open (notch-island spec 2026-10-29 § 3.1).
+    /// pointer and leaves an open island open (notch-island spec 2026-10-29 § 3.1). `object` may be
+    /// a provider's id: the island then shows that provider's page.
     static let showPopover = Notification.Name("com.usagetracker.showPopover")
 }
 

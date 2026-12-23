@@ -80,6 +80,7 @@ final class SettingsStoreTests: XCTestCase {
         UserDefaults.standard.set("claude=projects", forKey: LimitsRules.groupingKey)
         UserDefaults.standard.set("all=812/161", forKey: PopoverHeightRules.fixedHeightsKey)
         UserDefaults.standard.set(["claude:five_hour": 95], forKey: UsageNotifier.firedLevelsKey)
+        UserDefaults.standard.set(["claude": "provider-problem:1:claude"], forKey: UsageNotifier.providerProblemsKey)
         UserDefaults.standard.set(
             ["reset:claude:five_hour": Date().timeIntervalSince1970],
             forKey: UsageNotifier.firedWindowsKey
@@ -138,6 +139,7 @@ final class SettingsStoreTests: XCTestCase {
         XCTAssertNil(UserDefaults.standard.string(forKey: "selectedProviderTab"), message)
         XCTAssertNil(UserDefaults.standard.dictionary(forKey: UsageNotifier.firedLevelsKey), message)
         XCTAssertNil(UserDefaults.standard.dictionary(forKey: UsageNotifier.firedWindowsKey), message)
+        XCTAssertNil(UserDefaults.standard.dictionary(forKey: UsageNotifier.providerProblemsKey), message)
         XCTAssertNil(UserDefaults.standard.string(forKey: LimitsRules.windowKey), message)
         XCTAssertNil(UserDefaults.standard.string(forKey: LimitsRules.groupingKey), message)
     }

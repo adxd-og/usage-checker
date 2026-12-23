@@ -362,6 +362,7 @@ final class AppState: ObservableObject {
         if let locked { screenLocked = locked }
         if wasSuspended != isSuspended {
             AgentResourceMonitor.shared.setSuspended(isSuspended)
+            UsageNotifier.shared.restartProviderWatch()
         }
         // Coming back from sleep/lock: the data on screen is stale — refresh
         // right away instead of waiting out the remainder of the poll interval.
@@ -614,7 +615,7 @@ final class AppState: ObservableObject {
         }
         // Deliberately after the history append: the pace alert predicts from a slice
         // that has to include this poll's data point to be current.
-        await UsageNotifier.shared.evaluate(snapshot: next)
+        await UsageNotifier.shared.evaluate(snapshot: next, isOnline: NetworkPath.shared.isOnline)
         NotificationCenter.default.post(name: .snapshotUpdated, object: nil)
         await scanAgentsPassively()
         publishStatusFileAfterPoll()

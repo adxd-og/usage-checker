@@ -1,3 +1,4 @@
+import UserNotifications
 import XCTest
 @testable import Omelette
 
@@ -52,6 +53,18 @@ final class ProviderProblemCopyTests: XCTestCase {
         XCTAssertEqual(banner?.body, "Their limits are not being watched.")
         XCTAssertEqual(banner?.serviceID, "claude")
         XCTAssertEqual(title([signedOut(.expired), signedOut(nil, id: "codex")]), "Claude and Codex can't be read")
+    }
+
+    /// The banner's body and its **Open** button go to the page; closing it goes nowhere.
+    func testAClickOnTheBannerOpensTheProvidersPage() throws {
+        let banner = try XCTUnwrap(ProviderProblemCopy.banner(for: [signedOut(nil, id: "codex")], at: now))
+        func page(_ action: String, identifier: String) -> String? {
+            UsageNotifier.providerPage(identifier: identifier, action: action)
+        }
+        XCTAssertEqual(page(UNNotificationDefaultActionIdentifier, identifier: banner.identifier), "codex")
+        XCTAssertEqual(page("AGENT_OPEN", identifier: banner.identifier), "codex")
+        XCTAssertNil(page(UNNotificationDismissActionIdentifier, identifier: banner.identifier))
+        XCTAssertNil(page(UNNotificationDefaultActionIdentifier, identifier: "agent-needsyou-1"))
     }
 
     func testTheIdentifierNamesThePageAClickOpens() {
