@@ -81,8 +81,9 @@ final class StatusTextVerificationTests: XCTestCase {
     }
 
     /// A service whose name is longer than every other name, on its own — `nameWidth`
-    /// must not shrink the column below that single name's own length even though
-    /// `padding(toLength:)` would otherwise truncate it were `max` absent.
+    /// must not shrink the column below that single name's own length, and a width narrower
+    /// than the name adds no padding: `String(repeating:count:)` traps on a negative count
+    /// were `max` absent.
     func testASingleServiceNameIsNeverTruncated() {
         let text = StatusText.serviceLine(
             service(id: "x", name: "X", windows: [

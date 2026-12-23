@@ -88,6 +88,30 @@ final class StatusTextTests: XCTestCase {
         """)
     }
 
+    /// One character can be many UTF-16 units: "Team" and a joined family is 6 characters in
+    /// 16 units, "Cafe" with a combining accent 4 in 5. The column is counted in characters
+    /// (spec 2026-12-23 backlog closure § P4, item 6).
+    private let familyName = "Team \u{1F468}\u{200D}\u{1F469}\u{200D}\u{1F467}\u{200D}\u{1F466}"
+    private let accentedName = "Cafe\u{301}"
+
+    func testANameWithAJoinedEmojiOrACombiningMarkPrintsWhole() {
+        for name in [familyName, accentedName] {
+            let text = render(snapshot([
+                service(name: name, windows: [window("five_hour", "Session", 42, kind: "session")]),
+            ]))
+            XCTAssertEqual(text, "\(name)  Session 42%\n")
+        }
+    }
+
+    /// Six characters over four: two spaces of padding, then the gap.
+    func testTheNameColumnIsPaddedByCharacters() {
+        let text = render(snapshot([
+            service(id: "a", name: familyName, windows: [window("five_hour", "Session", 42, kind: "session")]),
+            service(id: "b", name: accentedName, windows: [window("seven_day", "Weekly", 18, kind: "weekly")]),
+        ]))
+        XCTAssertEqual(text, "\(familyName)  Session 42%\n\(accentedName)    Weekly 18%\n")
+    }
+
     func testAWindowWithNoResetPrintsJustThePercent() {
         // `.distantFuture` never reaches the file — StatusFileWriter drops it — so a
         // missing reset here means the provider genuinely reports none.

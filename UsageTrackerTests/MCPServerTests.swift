@@ -184,6 +184,40 @@ final class MCPServerTests: XCTestCase {
         )
     }
 
+    /// The two messages that repeat the request: an escape (U+001B), a C1 control (U+009B)
+    /// and a bidi override (U+202E) in it do not come back, the rest does, and the message
+    /// says so (spec 2026-12-23 backlog closure § P4, item 5).
+    func testAnErrorThatRepeatsTheRequestIsSafeToPrint() {
+        XCTAssertEqual(
+            handle(#"{"jsonrpc":"2.0","id":3,"method":"res\u001b[2Jources\u009b31m\u202e/list"}"#),
+            #"{"error":{"code":-32601,"message":"Method not found: res[2Jources31m/list (invisible characters removed)"},"id":3,"jsonrpc":"2.0"}"#
+        )
+        XCTAssertEqual(
+            handle(#"{"jsonrpc":"2.0","id":9,"method":"tools/call","params":{"name":"delete\u001b[2J\u009b31m\u202e_everything"}}"#, snapshot: sample()),
+            #"{"error":{"code":-32602,"message":"Unknown tool: delete[2J31m_everything (invisible characters removed)"},"id":9,"jsonrpc":"2.0"}"#
+        )
+    }
+
+    func testARequestNamingNothingVisibleReadsAsAQuestionMark() {
+        XCTAssertEqual(
+            handle(#"{"jsonrpc":"2.0","id":3,"method":"\u202e\u200b"}"#),
+            #"{"error":{"code":-32601,"message":"Method not found: ? (invisible characters removed)"},"id":3,"jsonrpc":"2.0"}"#
+        )
+        XCTAssertEqual(
+            handle(#"{"jsonrpc":"2.0","id":9,"method":"tools/call","params":{"name":"\u001b"}}"#, snapshot: sample()),
+            #"{"error":{"code":-32602,"message":"Unknown tool: ? (invisible characters removed)"},"id":9,"jsonrpc":"2.0"}"#
+        )
+    }
+
+    /// `tools/list` and a newline is not `tools/list`, and the message must not read as if the
+    /// server did not have the method it lists.
+    func testAMethodOffByAnInvisibleCharacterSaysSo() {
+        XCTAssertEqual(
+            handle(#"{"jsonrpc":"2.0","id":3,"method":"tools/list\n"}"#),
+            #"{"error":{"code":-32601,"message":"Method not found: tools/list (invisible characters removed)"},"id":3,"jsonrpc":"2.0"}"#
+        )
+    }
+
     func testToolsCallWithNoNameIsMinus32602() {
         XCTAssertEqual(
             handle(#"{"jsonrpc":"2.0","id":9,"method":"tools/call","params":{}}"#, snapshot: sample()),

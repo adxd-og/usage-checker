@@ -11,7 +11,8 @@ enum CLICommand: Equatable, Sendable {
     /// when Claude Code piped a session in, and this can only take that away.
     case statusLine(provider: String, colour: Bool)
     case mcp
-    /// Bad arguments, with the sentence to print before the usage text.
+    /// Bad arguments, with the sentence to print before the usage text. An argument the
+    /// sentence repeats goes through `TerminalString.echo` where the sentence is made.
     case usageError(String)
 
     /// `arguments` is `CommandLine.arguments.dropFirst()` — the program name is gone.
@@ -32,10 +33,12 @@ enum CLICommand: Equatable, Sendable {
         case "statusline":
             return parseStatusLine(rest)
         case "mcp":
-            guard rest.isEmpty else { return .usageError("`mcp` takes no options: \(rest[0])") }
+            guard rest.isEmpty else {
+                return .usageError("`mcp` takes no options: \(TerminalString.echo(rest[0]))")
+            }
             return .mcp
         default:
-            return .usageError("Unknown command: \(first)")
+            return .usageError("Unknown command: \(TerminalString.echo(first))")
         }
     }
 
@@ -44,7 +47,7 @@ enum CLICommand: Equatable, Sendable {
         for argument in arguments {
             switch argument {
             case "--json": json = true
-            default: return .usageError("Unknown option for `status`: \(argument)")
+            default: return .usageError("Unknown option for `status`: \(TerminalString.echo(argument))")
             }
         }
         return .status(json: json)
@@ -68,7 +71,7 @@ enum CLICommand: Equatable, Sendable {
                 // is read: the same rule on this side of the comparison.
                 provider = TerminalString.clean(arguments[index])
             default:
-                return .usageError("Unknown option for `statusline`: \(argument)")
+                return .usageError("Unknown option for `statusline`: \(TerminalString.echo(argument))")
             }
             index += 1
         }
