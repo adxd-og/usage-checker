@@ -22,9 +22,23 @@ final class OMHeroLookTests: XCTestCase {
             id: "five_hour", label: "Current session", percent: 100, resetsAt: now.addingTimeInterval(100 * 60), kind: .session
         )
         let label = OMHero.accessibilityText(
-            for: session, mode: .used, finalWarning: 95, now: now, calendar: calendar, locale: Locale(identifier: "en_GB")
+            for: session, mode: .used, finalWarning: 95, muted: false, now: now, calendar: calendar, locale: Locale(identifier: "en_GB")
         )
         XCTAssertTrue(label.hasPrefix("Current session, 100 percent used, limit reached, back at 13:00"), label)
+    }
+
+    /// Spec 2026-12-23 UX pass § U2, S8: the provider stopped reporting, so nothing is said about now.
+    func testALastKnownWindowHasNoStatusPhraseAndVoiceOverHearsThatItIsLastKnown() {
+        for percent in [20.0, 92, 100] {
+            let session = Fixture.bucket(id: "five_hour", label: "Current session", percent: percent, kind: .session)
+            XCTAssertNil(OMHero.statusText(for: session, finalWarning: 90, muted: true), "\(percent)")
+            XCTAssertEqual(
+                OMHero.accessibilityText(for: session, mode: .used, finalWarning: 90, muted: true),
+                "Current session, \(Int(percent)) percent used, last known"
+            )
+        }
+        let live = Fixture.bucket(id: "five_hour", label: "Current session", percent: 92, kind: .session)
+        XCTAssertEqual(OMHero.statusText(for: live, finalWarning: 90, muted: false), "Almost at the limit")
     }
 
     func testAVerdictThatHitsTheLimitIsAmber() {

@@ -64,6 +64,87 @@ final class ProviderTabRulesTests: XCTestCase {
         XCTAssertEqual(PopoverView.extraUsageValue(extra), "$431.26 / $1,500")
     }
 
+    // MARK: - A last-known page (spec 2026-12-23 UX pass § U2, S8)
+
+    /// Session 53 % used, read at 12:00 with two of its five hours left; the app closed after that.
+    private var closed: ServiceSnapshot {
+        let window = Fixture.bucket(
+            id: "five_hour", label: "Current session", percent: 53,
+            resetsAt: october4.addingTimeInterval(2 * 3_600), kind: .session, windowLength: 5 * 3_600
+        )
+        return Fixture.snapshot(
+            id: "antigravity", displayName: "Antigravity", plan: nil, buckets: [window], state: .notRunning, at: october4
+        )
+    }
+
+    func testALastKnownPageStillShowsItsNumbersDatedAndDimmed() {
+        XCTAssertTrue(closed.isRetained)
+        XCTAssertEqual(WindowRanking.detailHero(for: closed)?.clampedPercent, 53)
+        XCTAssertEqual(
+            RetainedCopy.caption(for: closed, now: october4.addingTimeInterval(3_600), calendar: utcGB, locale: gb),
+            "Last known values from 12:00"
+        )
+        XCTAssertEqual(PopoverView.readingOpacity(isLastKnown: true), 0.55)
+        XCTAssertEqual(PopoverView.readingOpacity(isLastKnown: false), 1)
+        XCTAssertEqual(PopoverView.limitsOpacity(closed.buckets, of: closed, now: october4), 0.55)
+        XCTAssertEqual(PopoverView.limitsOpacity([], of: closed, now: october4), 0.55, "nothing but the fold in it")
+    }
+
+    func testALastKnownWindowHasNoPace() throws {
+        let window = try XCTUnwrap(closed.buckets.first)
+        XCTAssertEqual(try XCTUnwrap(PopoverView.pace(for: window, isLastKnown: false, now: october4)), 0.6, accuracy: 0.000_1)
+        XCTAssertNil(PopoverView.pace(for: window, isLastKnown: true, now: october4))
+    }
+
+    /// Claude's own fetch has failed since 12:00; Claude Code's status line fed the named windows at
+    /// 13:28. It is 13:30.
+    private func failingClaude(fed: Set<String>) -> ServiceSnapshot {
+        func window(_ id: String, _ label: String, _ percent: Double, _ kind: BucketKind) -> UsageBucket {
+            Fixture.bucket(
+                id: id, label: label, percent: percent, resetsAt: october4.addingTimeInterval(2 * 3_600), kind: kind,
+                source: fed.contains(id) ? .statusLine : nil,
+                asOf: fed.contains(id) ? october4.addingTimeInterval(88 * 60) : nil
+            )
+        }
+        return Fixture.snapshot(
+            id: "claude",
+            buckets: [
+                window("five_hour", "Current session", 92, .session),
+                window("seven_day", "All models", 61, .weekly),
+                window("seven_day_opus", "Opus only", 30, .modelSpecific),
+            ],
+            state: .error, stateMessage: "Rate limited by usage API", at: october4
+        )
+    }
+    private var halfPastOne: Date { october4.addingTimeInterval(90 * 60) }
+
+    func testAWindowTheStatusLineFeedsKeepsItsLiveWordsOnAPageThatIsLastKnown() throws {
+        let claude = failingClaude(fed: ["five_hour"])
+        let session = try XCTUnwrap(WindowRanking.detailHero(for: claude))
+        XCTAssertEqual(session.id, "five_hour")
+        let muted = claude.isLastKnown(session, now: halfPastOne)
+        XCTAssertFalse(muted)
+        XCTAssertEqual(OMHero.statusText(for: session, finalWarning: 90, muted: muted, now: halfPastOne), "Almost at the limit")
+        XCTAssertNotNil(PopoverView.pace(for: session, isLastKnown: muted, now: halfPastOne))
+        let label = OMHero.accessibilityText(
+            for: session, mode: .used, finalWarning: 90, muted: muted, now: halfPastOne, calendar: utcGB, locale: gb
+        )
+        XCTAssertTrue(label.hasPrefix("Current session, 92 percent used, Almost at the limit"), label)
+        XCTAssertTrue(claude.isLastKnown(session, now: halfPastOne.addingTimeInterval(3_600)), "fed an hour ago, and not since")
+    }
+
+    /// The weekly nobody feeds is dimmed; the card around it only when nothing in it is current.
+    func testTheLimitsCardIsDimmedWholeOnlyWhileEveryWindowInItIsLastKnown() {
+        func strengths(fed: Set<String>) -> [Double] {
+            let claude = failingClaude(fed: fed)
+            let rows = claude.buckets.filter { $0.kind != .session }
+            return [PopoverView.limitsOpacity(rows, of: claude, now: halfPastOne)]
+                + rows.map { PopoverView.rowOpacity($0, in: rows, of: claude, now: halfPastOne) }
+        }
+        XCTAssertEqual(strengths(fed: ["five_hour"]), [0.55, 1, 1], "the card dims its rows")
+        XCTAssertEqual(strengths(fed: ["five_hour", "seven_day"]), [1, 1, 0.55])
+    }
+
     func testACreditRowsTooltipSaysWhenTheCreditsExpire() {
         XCTAssertEqual(
             PopoverView.creditRowHelp(Fixture.cloudCredits, now: october4, calendar: utcGB, locale: gb),

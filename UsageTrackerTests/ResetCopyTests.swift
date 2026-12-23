@@ -38,10 +38,26 @@ final class ResetCopyTests: XCTestCase {
         XCTAssertNil(ResetCopy.absolute(resetsAt: .distantFuture, now: now, calendar: calendar, locale: locale))
     }
 
+    /// Spec 2026-12-23 UX pass § U2, S8: "now" is a claim about this minute, and a provider that
+    /// stopped reporting makes none. A reset still ahead stays true.
+    func testALastKnownWindowThatHasResetSinceSaysNothing() {
+        XCTAssertNil(ResetCopy.both(resetsAt: now.addingTimeInterval(-5), now: now, isRetained: true, calendar: calendar, locale: locale))
+        XCTAssertEqual(
+            ResetCopy.both(resetsAt: now.addingTimeInterval(100 * 60), now: now, isRetained: true, calendar: calendar, locale: locale),
+            "resets in 1h 40m (13:00)"
+        )
+        let passed = Fixture.bucket(
+            id: "five_hour", label: "Current session", percent: 53, resetsAt: now.addingTimeInterval(-5), kind: .session
+        )
+        XCTAssertEqual(
+            WindowRanking.sessionRowValue(passed, isRetained: true, now: now, calendar: calendar, locale: locale), "53%"
+        )
+    }
+
     func testBothKeepsTheCountdownAloneWithinTheHour() {
-        XCTAssertEqual(ResetCopy.both(resetsAt: now.addingTimeInterval(45 * 60), now: now, calendar: calendar, locale: locale), "resets in 45m")
-        XCTAssertEqual(ResetCopy.both(resetsAt: now.addingTimeInterval(100 * 60), now: now, calendar: calendar, locale: locale), "resets in 1h 40m (13:00)")
-        XCTAssertEqual(ResetCopy.both(resetsAt: now.addingTimeInterval(-5), now: now, calendar: calendar, locale: locale), "resets now")
-        XCTAssertNil(ResetCopy.both(resetsAt: .distantFuture, now: now, calendar: calendar, locale: locale))
+        XCTAssertEqual(ResetCopy.both(resetsAt: now.addingTimeInterval(45 * 60), now: now, isRetained: false, calendar: calendar, locale: locale), "resets in 45m")
+        XCTAssertEqual(ResetCopy.both(resetsAt: now.addingTimeInterval(100 * 60), now: now, isRetained: false, calendar: calendar, locale: locale), "resets in 1h 40m (13:00)")
+        XCTAssertEqual(ResetCopy.both(resetsAt: now.addingTimeInterval(-5), now: now, isRetained: false, calendar: calendar, locale: locale), "resets now")
+        XCTAssertNil(ResetCopy.both(resetsAt: .distantFuture, now: now, isRetained: false, calendar: calendar, locale: locale))
     }
 }

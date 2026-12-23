@@ -48,7 +48,7 @@ final class MistralBudgetRulesTests: XCTestCase {
         let noReset = MistralBudgetRules.bucket(from: MistralBudgetEntry(key: "vibe_budget", usagePercentage: 5))
         XCTAssertEqual(noReset.resetsAt, .distantFuture)
         XCTAssertNil(noReset.windowLength)
-        XCTAssertNil(ResetCopy.both(resetsAt: noReset.resetsAt, now: now), "no reset line")
+        XCTAssertNil(ResetCopy.both(resetsAt: noReset.resetsAt, now: now, isRetained: false), "no reset line")
     }
 
     func testEachWindowCarriesItsAllowanceInDollars() throws {

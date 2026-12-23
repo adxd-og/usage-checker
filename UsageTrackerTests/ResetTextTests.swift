@@ -29,7 +29,7 @@ final class ResetTextTests: XCTestCase {
 
     func testARowBeyondAnHourCarriesTheWallClockTime() {
         XCTAssertEqual(
-            WindowRanking.sessionRowValue(bucket(37, in: 100 * 60), now: now, calendar: calendar, locale: locale),
+            WindowRanking.sessionRowValue(bucket(37, in: 100 * 60), isRetained: false, now: now, calendar: calendar, locale: locale),
             "37% · resets in 1h 40m (13:00)"
         )
     }
@@ -38,7 +38,7 @@ final class ResetTextTests: XCTestCase {
         // The parenthesis is what could wrap a row onto a second line; within the
         // hour the countdown is the useful half anyway.
         XCTAssertEqual(
-            WindowRanking.sessionRowValue(bucket(37, in: 45 * 60), now: now, calendar: calendar, locale: locale),
+            WindowRanking.sessionRowValue(bucket(37, in: 45 * 60), isRetained: false, now: now, calendar: calendar, locale: locale),
             "37% · resets in 45m"
         )
     }
@@ -47,7 +47,7 @@ final class ResetTextTests: XCTestCase {
         XCTAssertEqual(
             WindowRanking.sessionRowValue(
                 bucket(76, in: 4 * 86_400 + 175 * 60, id: "seven_day", label: "All models", kind: .weekly),
-                now: now, calendar: calendar, locale: locale
+                isRetained: false, now: now, calendar: calendar, locale: locale
             ),
             "76% · resets in 4d 2h (Thu 14:15)"
         )
@@ -55,7 +55,7 @@ final class ResetTextTests: XCTestCase {
 
     func testAPassedWindowSaysResetsNow() {
         XCTAssertEqual(
-            WindowRanking.sessionRowValue(bucket(12, in: -5), now: now, calendar: calendar, locale: locale),
+            WindowRanking.sessionRowValue(bucket(12, in: -5), isRetained: false, now: now, calendar: calendar, locale: locale),
             "12% · resets now"
         )
     }
@@ -64,14 +64,14 @@ final class ResetTextTests: XCTestCase {
         let unknown = Fixture.bucket(id: "seven_day_sonnet", label: "Sonnet only", percent: 0,
                                      resetsAt: .distantFuture, kind: .modelSpecific)
         XCTAssertEqual(
-            WindowRanking.sessionRowValue(unknown, now: now, calendar: calendar, locale: locale),
+            WindowRanking.sessionRowValue(unknown, isRetained: false, now: now, calendar: calendar, locale: locale),
             "0%"
         )
     }
 
     func testThePercentageIsRoundedAndClamped() {
         let over = Fixture.bucket(id: "five_hour", percent: 130, resetsAt: .distantFuture, kind: .session)
-        XCTAssertEqual(WindowRanking.sessionRowValue(over, now: now, calendar: calendar, locale: locale), "100%")
+        XCTAssertEqual(WindowRanking.sessionRowValue(over, isRetained: false, now: now, calendar: calendar, locale: locale), "100%")
     }
 
     // MARK: - OMRingRow

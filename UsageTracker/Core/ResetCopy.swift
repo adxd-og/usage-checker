@@ -30,10 +30,14 @@ enum ResetCopy {
     }
 
     /// "resets in 1h 10m (13:00)"; drops the parenthesis within the hour, where the
-    /// countdown is the useful half; "resets now" past the moment; nil when unknown.
-    static func both(resetsAt: Date, now: Date, calendar: Calendar = .current, locale: Locale = .current) -> String? {
+    /// countdown is the useful half; "resets now" past the moment; nil when unknown, and nil past
+    /// the moment for a last-known reading (`isRetained`), which cannot speak about now. No default:
+    /// every surface says which it prints.
+    static func both(
+        resetsAt: Date, now: Date, isRetained: Bool, calendar: Calendar = .current, locale: Locale = .current
+    ) -> String? {
         guard let rel = relative(resetsAt: resetsAt, now: now) else { return nil }
-        guard rel != "now" else { return "resets now" }
+        guard rel != "now" else { return isRetained ? nil : "resets now" }
         guard resetsAt.timeIntervalSince(now) > 3600,
               let abs = absolute(resetsAt: resetsAt, now: now, calendar: calendar, locale: locale)
         else { return "resets \(rel)" }

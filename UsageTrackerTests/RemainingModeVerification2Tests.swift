@@ -143,11 +143,11 @@ final class RemainingModeVerification2Tests: XCTestCase {
     func testHeroAccessibilityTextKeepsTheStatusPhraseAndSwitchesTheNumber() {
         let hero = Fixture.bucket(id: "five_hour", label: "Session", percent: 92, kind: .session)
         XCTAssertEqual(
-            OMHero.accessibilityText(for: hero, mode: .used, finalWarning: 90),
+            OMHero.accessibilityText(for: hero, mode: .used, finalWarning: 90, muted: false),
             "Session, 92 percent used, Almost at the limit"
         )
         XCTAssertEqual(
-            OMHero.accessibilityText(for: hero, mode: .remaining, finalWarning: 90),
+            OMHero.accessibilityText(for: hero, mode: .remaining, finalWarning: 90, muted: false),
             "Session, 8 percent left, Almost at the limit"
         )
     }

@@ -41,7 +41,7 @@ enum MCPSummary {
             let percent = "\(window.label.lowercased()) \(PercentDisplay.wholePercent(window.percent))"
                 + (sourceWords(window, now: now, calendar: calendar, locale: locale).map { " \($0)" } ?? "")
             guard let at = window.resetsAt,
-                  let reset = ResetCopy.both(resetsAt: at, now: now, calendar: calendar, locale: locale)
+                  let reset = ResetCopy.both(resetsAt: at, now: now, isRetained: false, calendar: calendar, locale: locale)
             else { return percent }
             return "\(percent), \(reset)"
         }
@@ -108,7 +108,7 @@ enum MCPSummary {
         }
         var clause = "\(reading) is \(percent) used"
         if let at = worst.window.resetsAt,
-           let reset = ResetCopy.both(resetsAt: at, now: now, calendar: calendar, locale: locale) {
+           let reset = ResetCopy.both(resetsAt: at, now: now, isRetained: false, calendar: calendar, locale: locale) {
             clause += " and \(reset)"
         }
         if level >= 90 { return clause + " — heavy work should wait for the reset or move to a cheaper model." }

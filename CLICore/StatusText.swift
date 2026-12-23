@@ -67,7 +67,7 @@ enum StatusText {
         }
         let head = "\(window.label) \(PercentDisplay.percentPhrase(window.percent, mode: mode))"
         guard let at = window.resetsAt,
-              let reset = ResetCopy.both(resetsAt: at, now: now, calendar: calendar, locale: locale)
+              let reset = ResetCopy.both(resetsAt: at, now: now, isRetained: false, calendar: calendar, locale: locale)
         else { return head }
         return "\(head), \(reset)"
     }

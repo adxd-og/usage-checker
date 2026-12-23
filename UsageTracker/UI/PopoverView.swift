@@ -271,6 +271,34 @@ struct PopoverView: View {
         bucket.kind == .modelSpecific && bucket.clampedPercent < 0.05
     }
 
+    /// How strong a provider's page draws a part of itself: the tile's dimming for what is last known.
+    nonisolated static func readingOpacity(isLastKnown: Bool) -> Double {
+        isLastKnown ? OMProviderTile.retainedOpacity : 1
+    }
+
+    /// How strong the limits card is drawn: dimmed whole while every window in it is last known, as
+    /// the rest of a closed provider's page.
+    nonisolated static func limitsOpacity(
+        _ windows: [UsageBucket], of service: ServiceSnapshot, now: Date = Date()
+    ) -> Double {
+        readingOpacity(isLastKnown: service.isRetained && windows.allSatisfy { service.isLastKnown($0, now: now) })
+    }
+
+    /// One row's own dimming in that card: a last-known window beside one that Claude Code's status
+    /// line feeds. None in a card that is dimmed whole.
+    nonisolated static func rowOpacity(
+        _ bucket: UsageBucket, in windows: [UsageBucket], of service: ServiceSnapshot, now: Date = Date()
+    ) -> Double {
+        guard limitsOpacity(windows, of: service, now: now) == 1 else { return 1 }
+        return readingOpacity(isLastKnown: service.isLastKnown(bucket, now: now))
+    }
+
+    /// Where a window's pace mark goes on a provider's page; nil for none. A last-known window has no
+    /// pace: the clock moves and the number does not.
+    nonisolated static func pace(for bucket: UsageBucket, isLastKnown: Bool, now: Date = Date()) -> Double? {
+        isLastKnown ? nil : bucket.elapsedFraction(now: now)
+    }
+
     /// Whether a provider tab draws its spend card: the week's dollars (as the headline
     /// of a windowless account, or under a hero), an enabled extra-usage or spend
     /// limit, or a prepaid credit pool.
@@ -1118,6 +1146,10 @@ private struct ProviderDetail: View {
         ProviderGridRules.weeklyRows(for: service, hero: hero, showsUnused: showUnusedWindows)
     }
     private var nothingToShow: Bool { PopoverView.nothingToShow(service) }
+    /// Every window of the limits card, the folded ones with them: what its dimming asks.
+    private var cardWindows: [UsageBucket] { sessionRows + weeklyBuckets.filter { $0.id != hero?.id } }
+    /// What the provider said about itself and not about one window: its allowance, its dollars.
+    private var readingOpacity: Double { PopoverView.readingOpacity(isLastKnown: service.isRetained) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: OMSpacing.m) {
@@ -1145,18 +1177,18 @@ private struct ProviderDetail: View {
                 }
             }
             // Last-good data is retained through a failure, so the numbers below stay
-            // on screen whatever the state chip says — dimmed, because they're old.
+            // on screen whatever the state chip says.
             usageBlock
-                .opacity(service.isRetained ? 0.55 : 1)
             if showsHooksPrompt {
                 OMHooksPromptRow(onEnable: onEnableHooks, onDismiss: onDismissHooksPrompt)
             }
         }
     }
 
-    /// Everything the provider itself reported, as one block so the dimming for
-    /// last-known values is a single decision: the hero ring, the limits card
-    /// (`Popover-Claude.dc.html`: weekly limits as bars) and the spend card.
+    /// The hero ring, the limits card (`Popover-Claude.dc.html`: weekly limits as bars) and the
+    /// spend card. What is old is dimmed, and a window is old by its own reading
+    /// (`ServiceSnapshot.isLastKnown`): Claude Code's status line may feed Claude's session while
+    /// Claude's own fetch fails.
     @ViewBuilder
     private var usageBlock: some View {
         VStack(alignment: .leading, spacing: OMSpacing.m) {
@@ -1165,17 +1197,21 @@ private struct ProviderDetail: View {
                 // reporting isn't burning anything, whatever the last slope said.
                 // The caption under the state already says the numbers are frozen —
                 // same call the dashboard's hero makes (`OverviewView.heroCard`).
+                let isLastKnown = service.isLastKnown(hero)
                 OMHero(
                     hero: hero,
                     mode: mode,
                     finalWarning: finalWarning,
+                    muted: isLastKnown,
                     verdict: service.isRetained
                         ? nil
                         : BurnVerdict.make(burn: burn, sessionBuckets: sessionBuckets)
                 )
+                .opacity(PopoverView.readingOpacity(isLastKnown: isLastKnown))
             }
             if !sessionRows.isEmpty || !weeklyRows.shown.isEmpty || weeklyRows.showsToggle {
                 limitsGroup
+                    .opacity(PopoverView.limitsOpacity(cardWindows, of: service))
             }
             // A window counted in dollars says how many (spec 2026-11-10 Mistral provider
             // § Windows): the provider's own count, dimmed with the rest when retained.
@@ -1184,9 +1220,11 @@ private struct ProviderDetail: View {
                     .font(.system(size: 11))
                     .foregroundStyle(.om(.secondary))
                     .fixedSize(horizontal: false, vertical: true)
+                    .opacity(readingOpacity)
             }
             if PopoverView.showsSpendGroup(service: service, hasHero: hero != nil) {
                 spendGroup
+                    .opacity(readingOpacity)
             }
             if service.state == .ok, nothingToShow {
                 Text("Server responded but returned no usage data.")
@@ -1204,12 +1242,13 @@ private struct ProviderDetail: View {
             ForEach(sessionRows) { bucket in
                 OMKeyValueRow(
                     label: bucket.label,
-                    value: WindowRanking.sessionRowValue(bucket, mode: mode),
+                    value: WindowRanking.sessionRowValue(bucket, mode: mode, isRetained: service.isLastKnown(bucket)),
                     barUsedPercent: bucket.clampedPercent,
                     barMode: mode,
-                    pace: bucket.elapsedFraction(),
+                    pace: PopoverView.pace(for: bucket, isLastKnown: service.isLastKnown(bucket)),
                     help: Self.resetTooltip(bucket)
                 )
+                .opacity(PopoverView.rowOpacity(bucket, in: cardWindows, of: service))
             }
             if !weeklyRows.shown.isEmpty {
                 OMSectionHeader(title: PopoverCopy.limitsHeader(for: weeklyRows.shown), trailing: weeklyReset)
@@ -1221,12 +1260,12 @@ private struct ProviderDetail: View {
                         value: PercentDisplay.percentText(bucket.clampedPercent, mode: mode),
                         barUsedPercent: bucket.clampedPercent,
                         barMode: mode,
-                        pace: bucket.elapsedFraction(),
+                        pace: PopoverView.pace(for: bucket, isLastKnown: service.isLastKnown(bucket)),
                         help: OMRingRow.tooltip(for: bucket),
                         valueStyle: .figure,
                         accessibilityText: OMRingRow.accessibilityLabel(for: bucket, mode: mode)
                     )
-                    .opacity(PopoverView.limitRowOpacity(bucket))
+                    .opacity(PopoverView.limitRowOpacity(bucket) * PopoverView.rowOpacity(bucket, in: cardWindows, of: service))
                 }
             }
             unusedToggle
@@ -1290,7 +1329,7 @@ private struct ProviderDetail: View {
     private var weeklyReset: String? {
         guard let weekly = weeklyBuckets.first(where: { $0.id == "seven_day" }) ?? weeklyBuckets.first
         else { return nil }
-        return ResetCopy.both(resetsAt: weekly.resetsAt, now: Date())
+        return ResetCopy.both(resetsAt: weekly.resetsAt, now: Date(), isRetained: service.isLastKnown(weekly))
     }
 
     // A toggle row costs as much space as a ring row, so only fold when there
