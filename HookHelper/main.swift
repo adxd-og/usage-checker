@@ -171,7 +171,7 @@ enum HookMain {
     /// `last_assistant_message`, `tool_response` or `prompt` no longer loses the event.
     static let keptPayloadKeys: Set<String> = [
         "hook_event_name", "session_id", "tool_name", "tool_input",
-        "notification_type", "agent_id", "cwd",
+        "notification_type", "agent_id", "cwd", "source",
         "type", "thread-id",
     ]
 
