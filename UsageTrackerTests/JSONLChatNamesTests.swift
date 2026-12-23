@@ -11,6 +11,7 @@ final class JSONLChatNamesTests: XCTestCase {
     /// 2026-09-06 12:00 UTC, a Sunday.
     private let noon = Date(timeIntervalSince1970: 1_788_696_000)
     private let chat = "d5dff4f0-3038-4ed6-81d6-ddccee879027"
+    private let otherChat = "90a2e89b-86f7-438b-bbb1-d0b5735809e3"
     private let utc: Calendar = {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "UTC")!
@@ -40,6 +41,10 @@ final class JSONLChatNamesTests: XCTestCase {
 
     private func aiTitle(_ title: String, chat: String) -> String {
         #"{"type":"ai-title","aiTitle":"\#(title)","sessionId":"\#(chat)"}"#
+    }
+
+    private func customTitle(_ title: String, chat: String) -> String {
+        #"{"type":"custom-title","customTitle":"\#(title)","sessionId":"\#(chat)"}"#
     }
 
     private func write(_ lines: [String], chat: String) throws {
@@ -115,5 +120,63 @@ final class JSONLChatNamesTests: XCTestCase {
         let id = chat
         let found = try await titlesAfterARelaunch { $0["titles"] = [id: "Fix\u{202E} the\n ring"] }
         XCTAssertEqual(found[chat], "Fix the ring")
+    }
+
+    // MARK: - The name you gave it
+
+    /// By kind, not by order: in the one transcript of this Mac that holds both, the generated
+    /// title comes last.
+    func testTheNameYouGaveAChatWinsWhicheverCameLast() async throws {
+        try write([
+            turn(in: chat), customTitle("auth refactor", chat: chat), aiTitle("Refactor the sign-in", chat: chat),
+        ], chat: chat)
+        try write([
+            turn(in: otherChat), aiTitle("Refactor the ring", chat: otherChat), customTitle("ring", chat: otherChat),
+        ], chat: otherChat)
+        let log = log()
+        await log.refresh(now: noon)
+        let found = await titles(log)
+        XCTAssertEqual(found, [chat: "auth refactor", otherChat: "ring"])
+    }
+
+    func testTheLastNameYouGaveWinsAndAnEmptyOneIsNoName() async throws {
+        try write([
+            turn(in: chat), customTitle("auth", chat: chat), customTitle("auth refactor", chat: chat),
+            customTitle("", chat: chat),
+        ], chat: chat)
+        let log = log()
+        await log.refresh(now: noon)
+        let found = await titles(log)
+        XCTAssertEqual(found[chat], "auth refactor")
+    }
+
+    func testLimitsCallsTheChatByThatNameToo() async throws {
+        try write([
+            turn(in: chat), customTitle("auth refactor", chat: chat), aiTitle("Refactor the sign-in", chat: chat),
+        ], chat: chat)
+        let log = log()
+        await log.refresh(now: noon)
+        let turns = await log.turnCosts(from: noon.addingTimeInterval(-86_400), to: noon)
+        XCTAssertEqual(turns.titles, [chat: "auth refactor"])
+    }
+
+    func testTheNameYouGaveSurvivesARelaunch() async throws {
+        try write([
+            turn(in: chat), customTitle("auth refactor", chat: chat), aiTitle("Refactor the sign-in", chat: chat),
+        ], chat: chat)
+        let found = try await titlesAfterARelaunch()
+        XCTAssertEqual(found[chat], "auth refactor")
+    }
+
+    /// 4.4.0's cache has no such key and the same version: it is kept, not read again.
+    func testACacheFromBeforeTheKeyIsStillGood() async throws {
+        try write([
+            turn(in: chat), customTitle("auth refactor", chat: chat), aiTitle("Refactor the sign-in", chat: chat),
+        ], chat: chat)
+        let found = try await titlesAfterARelaunch { cache in
+            let kept = cache.removeValue(forKey: "customTitles")
+            XCTAssertNotNil(kept, "the key the cache keeps them under")
+        }
+        XCTAssertEqual(found[chat], "Refactor the sign-in", "until the chat is written to again")
     }
 }

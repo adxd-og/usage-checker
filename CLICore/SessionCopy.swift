@@ -15,8 +15,8 @@ enum SessionCopy {
     /// changes; a weekday and a date are names in either style.
     enum TimeStyle: Sendable { case row, sentence }
 
-    /// The chat's own name — Claude's `ai-title` or first prompt, Codex's `thread_name`
-    /// — or, when neither provider found one, the project and the day it started, which
+    /// The chat's own name (Claude's `custom-title`, `ai-title` or first prompt, Codex's
+    /// `thread_name`) or, when neither provider found one, the project and the day it started, which
     /// is what a person recognises a nameless chat by.
     static func rowTitle(
         title: String?, project: String, firstAt: Date,
