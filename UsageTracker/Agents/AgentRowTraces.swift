@@ -1,5 +1,6 @@
+import Accessibility
+import AppKit
 import Combine
-import Foundation
 
 /// What became of a request or of a jump, said on the session's row for a moment (UX pass 2026-12-23 § U1, O21, O25).
 struct AgentRowTrace: Equatable, Sendable {
@@ -66,6 +67,11 @@ enum AgentRowTraceRules {
         }
     }
 
+    /// What VoiceOver says as the line appears; nil for a jump's, which comes with another app.
+    static func announcement(_ kind: AgentRowTrace.Kind) -> String? {
+        endsAHold(kind) ? text(kind) : nil
+    }
+
     /// Two seconds for a decision the user just made. Six for a jump, whose line has to outlast
     /// the Finder window that opened over it.
     static func duration(_ kind: AgentRowTrace.Kind) -> TimeInterval {
@@ -87,9 +93,14 @@ final class AgentRowTraces: ObservableObject {
     private var tickets: [String: Int] = [:]
     private var lastTicket = 0
     private let after: After
+    private let announce: Announce
 
-    init(after: @escaping After = AgentRowTraces.sleep) {
+    /// Says a line aloud; the tests hand in a list.
+    typealias Announce = @MainActor (String) -> Void
+
+    init(after: @escaping After = AgentRowTraces.sleep, announce: @escaping Announce = AgentRowTraces.speak) {
         self.after = after
+        self.announce = announce
     }
 
     func show(_ trace: AgentRowTrace, for sessionID: String) {
@@ -97,6 +108,7 @@ final class AgentRowTraces: ObservableObject {
         let ticket = lastTicket
         tickets[sessionID] = ticket
         bySession[sessionID] = trace
+        if let words = AgentRowTraceRules.announcement(trace.kind) { announce(words) }
         after(AgentRowTraceRules.duration(trace.kind)) { [weak self] in
             guard let self, self.tickets[sessionID] == ticket else { return }
             self.clear(sessionID)
@@ -123,5 +135,14 @@ final class AgentRowTraces: ObservableObject {
             try? await Task.sleep(for: .seconds(delay))
             run()
         }
+    }
+
+    /// High priority: the button that had the focus has just gone, and VoiceOver speaks about the
+    /// next element at the same moment.
+    static func speak(_ words: String) {
+        guard NSWorkspace.shared.isVoiceOverEnabled else { return }
+        var line = AttributedString(words)
+        line.accessibilitySpeechAnnouncementPriority = .high
+        AccessibilityNotification.Announcement(line).post()
     }
 }

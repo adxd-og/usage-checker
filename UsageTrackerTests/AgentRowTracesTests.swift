@@ -8,8 +8,14 @@ final class AgentRowTracesTests: XCTestCase {
     private var timers: [(delay: TimeInterval, run: @MainActor () -> Void)] = []
 
     private func makeTraces() -> AgentRowTraces {
-        AgentRowTraces(after: { [unowned self] delay, run in self.timers.append((delay, run)) })
+        AgentRowTraces(
+            after: { [unowned self] delay, run in self.timers.append((delay, run)) },
+            announce: { [unowned self] in self.spoken.append($0) }
+        )
     }
+
+    /// What VoiceOver was given to say, in order.
+    private var spoken: [String] = []
 
     private func fire() { timers.removeFirst().run() }
 
@@ -126,5 +132,27 @@ final class AgentRowTracesTests: XCTestCase {
             AgentRowText.foot(showsButtons: true, trace: AgentRowTrace(kind: .openedFolder(.gone), request: nil)),
             AgentRowFoot(showsButtons: true, line: "Its terminal is gone — opened the folder")
         )
+    }
+
+    // MARK: VoiceOver
+
+    /// The button that had the focus is gone: the words are said when their line appears, and its
+    /// going is silent.
+    func testTheEndOfAHoldIsSaidOnceWhenItsLineAppears() {
+        let traces = makeTraces()
+        for kind in [AgentRowTrace.Kind.allowed, .denied, .backInTerminal] {
+            traces.show(AgentRowTrace(kind: kind, request: request), for: "claude:s1")
+            fire()
+        }
+        XCTAssertEqual(spoken, ["Allowed", "Denied", "Back in the terminal"])
+    }
+
+    /// Another app has just come to the front, and VoiceOver says that itself.
+    func testAJumpsLineIsNotSaid() {
+        let traces = makeTraces()
+        for outcome in [SessionActivator.JumpOutcome.openedFolder(.gone), .nothingToOpen(.unknown), .stayedBehind, .withoutTab, .landed] {
+            traces.jumpEnded(outcome, for: "claude:s1")
+        }
+        XCTAssertEqual(spoken, [])
     }
 }

@@ -23,7 +23,7 @@ final class PermissionBrokerTests: XCTestCase {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         store = AgentSessionStore(historyURL: directory.appendingPathComponent("agent-sessions.jsonl"))
         presence = PresenceMonitor(frontmost: { [weak self] in self?.frontmost }, hostHasVisibleWindow: { [weak self] _ in self?.hostVisible ?? true })
-        traces = AgentRowTraces(after: { _, _ in })
+        traces = AgentRowTraces(after: { _, _ in }, announce: { _ in })
     }
 
     override func tearDown() async throws {
