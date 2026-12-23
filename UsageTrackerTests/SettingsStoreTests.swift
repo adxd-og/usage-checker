@@ -212,6 +212,7 @@ final class SettingsStoreTests: XCTestCase {
         let switches: [(stored: ReferenceWritableKeyPath<SettingsStore, Bool>, field: WritableKeyPath<LimitAlertSettings, Bool>)] = [
             (\.notificationsEnabled, \.limits),
             (\.resetAlertsEnabled, \.reset),
+            (\.paceAlertsEnabled, \.pace),
         ]
         for one in switches { settings[keyPath: one.stored] = false }
         let off = LimitAlertSettings(settings)

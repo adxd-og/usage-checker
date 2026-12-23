@@ -19,6 +19,15 @@ enum LimitAlertCopy {
             )
         case .isBack:
             return isBack(alert, mode: mode, now: now, calendar: calendar, locale: locale)
+        case .runsOutEarly(let secondsToLimit):
+            let runsOut = now.addingTimeInterval(secondsToLimit)
+            let time = ResetCopy.absolute(resetsAt: runsOut, now: now, calendar: calendar, locale: locale) ?? ""
+            let when = calendar.isDate(runsOut, inSameDayAs: now) ? "at \(time)" : time
+            let ahead = DurationCopy.compact(alert.window.resetsAt.timeIntervalSince(runsOut))
+            return (
+                "\(name(alert)) is running out before it resets",
+                "At this pace it runs out \(when), \(ahead) before it resets."
+            )
         }
     }
 

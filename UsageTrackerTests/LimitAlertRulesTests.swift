@@ -322,6 +322,100 @@ final class LimitAlertRulesTests: XCTestCase {
         XCTAssertEqual(nudge(fired, percent: 85, resetsAt: 600 + 5 * hour), .aboutToReset)
     }
 
+    // MARK: - A week
+
+    /// The kind is not the test: Grok's and Mistral's `.weekly` are months, the budget has no reset.
+    func testWhichWindowsAreAWeekLong() {
+        func isWeek(_ service: String, _ id: String, length: TimeInterval?, kind: BucketKind = .weekly) -> Bool {
+            LimitAlertRules.isWeekLong(
+                Fixture.bucket(id: id, percent: 60, resetsAt: time(2 * day), kind: kind, windowLength: length),
+                serviceID: service
+            )
+        }
+        XCTAssertTrue(isWeek("claude", "seven_day", length: nil), "Claude states no length")
+        XCTAssertTrue(isWeek("codex", "codex_weekly", length: 7 * day))
+        XCTAssertTrue(isWeek("antigravity", "antigravity_gemini", length: 7 * day))
+        XCTAssertTrue(isWeek("codex", "codex_weekly", length: 6 * day))
+        XCTAssertTrue(isWeek("codex", "codex_weekly", length: 8 * day))
+
+        XCTAssertFalse(isWeek("codex", "codex_weekly", length: 6 * day - 60))
+        XCTAssertFalse(isWeek("codex", "codex_weekly", length: 8 * day + 60))
+        XCTAssertFalse(isWeek("codex", "codex_weekly", length: 30 * day), "the free plan's month")
+        XCTAssertFalse(isWeek("claude", "five_hour", length: nil, kind: .session))
+        XCTAssertFalse(isWeek("grok", "grok_credits", length: 30 * day))
+        XCTAssertFalse(isWeek("grok", "grok_credits", length: nil), "a billing period of unknown length")
+        XCTAssertTrue(isWeek("grok", "grok_credits", length: 7 * day), "a period stated as seven days")
+        XCTAssertFalse(isWeek("claude", "fourteen_day", length: nil), "a key that names another length")
+        XCTAssertFalse(isWeek("mistral", "mistral_vibe", length: 31 * day))
+        XCTAssertFalse(isWeek("claude", AppState.payAsYouGoBudgetBucketID, length: nil), "the user's own budget")
+        XCTAssertFalse(isWeek("claude", "seven_day_promotional", length: nil))
+    }
+
+    private let early = LimitAlertSettings(limits: true, pace: true)
+
+    /// Three days old and half used, a week ends in three more: a day before its reset.
+    func testAWeekThatRunsOutBeforeItsResetIsToldOnce() {
+        var fired = FiredAlerts()
+        XCTAssertEqual(poll(&fired, [week(50, resetsAt: 4 * day)], at: 0, wanted: early), ["Claude · All models"])
+        XCTAssertEqual(poll(&fired, [week(52, resetsAt: 4 * day + 1)], at: 60, wanted: early), [], "a second later")
+        XCTAssertEqual(poll(&fired, [week(54, resetsAt: 4 * day - hour)], at: 2 * hour, wanted: early), [], "an hour earlier")
+        XCTAssertEqual(
+            poll(&fired, [week(60, resetsAt: 11 * day)], at: 7 * day, wanted: early), ["Claude · All models"], "the next week"
+        )
+    }
+
+    /// A plan change can move a week's reset. By less than a day it is the same week.
+    func testAResetMovedByMoreThanADayIsToldAgain() {
+        var fired = FiredAlerts()
+        XCTAssertEqual(poll(&fired, [week(60, resetsAt: 4 * day)], at: 0, wanted: early), ["Claude · All models"])
+        XCTAssertEqual(poll(&fired, [week(60, resetsAt: 5 * day - 60)], at: 60, wanted: early), [])
+        XCTAssertEqual(poll(&fired, [week(60, resetsAt: 5 * day + 60)], at: 120, wanted: early), ["Claude · All models"])
+    }
+
+    /// Seconds to the limit for a week of this age at its average pace, when that is news.
+    private func toLimit(_ percent: Double, age: TimeInterval) -> TimeInterval? {
+        LimitAlertRules.runsOutEarly(week(percent, resetsAt: 7 * day - age), serviceID: "claude", now: start)
+    }
+
+    func testAWeekRunsOutEarlyOnlyMoreThanTwelveHoursAhead() {
+        XCTAssertEqual(toLimit(50, age: 3 * day), 3 * day)
+        XCTAssertNil(toLimit(50, age: 78 * hour), "exactly twelve hours before the reset")
+        XCTAssertEqual(toLimit(50, age: 78 * hour - 60), 78 * hour - 60)
+    }
+
+    func testAWeekHasAPaceOnceItIsADayOldAndHalfUsed() {
+        XCTAssertNil(toLimit(60, age: day - 1))
+        XCTAssertEqual(toLimit(60, age: day) ?? 0, 16 * hour, accuracy: 0.001)
+        XCTAssertNil(toLimit(49.4, age: 3 * day), "49% on the screen")
+        XCTAssertNotNil(toLimit(49.5, age: 3 * day), "50% on the screen")
+        XCTAssertNil(toLimit(100, age: 3 * day), "it has run out")
+        XCTAssertNil(toLimit(60, age: 7 * day + 1), "its reset has passed")
+        XCTAssertNil(LimitAlertRules.runsOutEarly(week(60), serviceID: "claude", now: start), "no reset named")
+    }
+
+    /// It is worked out anew once it can be shown, so a week that slowed down says nothing.
+    func testTheWeeksWarningWaitsForQuietHoursAndIsSentIfStillTrue() {
+        var fired = FiredAlerts()
+        XCTAssertEqual(poll(&fired, [week(50, resetsAt: 4 * day)], at: 0, inQuiet: true, wanted: early), [])
+        XCTAssertEqual(fired, FiredAlerts(), "nothing was sent, so nothing is remembered")
+        var slowed = fired
+        XCTAssertEqual(poll(&slowed, [week(50, resetsAt: 4 * day)], at: 9 * hour, wanted: early), [])
+        XCTAssertEqual(poll(&fired, [week(55, resetsAt: 4 * day)], at: 9 * hour, wanted: early), ["Claude · All models"])
+    }
+
+    func testAWeekNobodyReadOrAskedAboutSaysNothing() {
+        let windows = [week(80, resetsAt: 4 * day)]
+        var fired = FiredAlerts()
+        XCTAssertEqual(poll(&fired, windows, at: 0, state: .error, wanted: early), [])
+        XCTAssertEqual(poll(&fired, windows, at: 0, isOnline: false, wanted: early), [])
+        XCTAssertEqual(poll(&fired, windows, at: 0, wanted: .init()), [])
+        let fable = Fixture.bucket(
+            id: "seven_day_fable", label: "Fable only", percent: 80, resetsAt: time(4 * day), kind: .modelSpecific
+        )
+        XCTAssertEqual(poll(&fired, [week(10, resetsAt: 4 * day), fable], at: 0, wanted: early), [], "not watched")
+        XCTAssertEqual(fired, FiredAlerts())
+    }
+
     /// A bonus pool that ran dry hands over to the plan's own windows.
     func testAPoolThatRanDryIsNoLimit() {
         var fired = FiredAlerts()

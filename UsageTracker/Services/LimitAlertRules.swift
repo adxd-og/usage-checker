@@ -6,6 +6,8 @@ struct LimitAlertSettings: Equatable, Sendable {
     var limits = false
     /// "Tell me when a limit is about to reset or is back".
     var reset = false
+    /// "Warn when a limit is burning fast".
+    var pace = false
     /// The two warnings, in used percent. Whatever is stored, the step reads it into its range.
     var firstWarning = SettingsStore.Defaults.threshold80
     var finalWarning = SettingsStore.Defaults.threshold95
@@ -14,6 +16,7 @@ struct LimitAlertSettings: Equatable, Sendable {
     /// The page shows their section by it, the notifier sends by it.
     var offersTiming: Bool { limits }
     var isBack: Bool { offersTiming && reset }
+    var runsOutEarly: Bool { offersTiming && pace }
 }
 
 extension LimitAlertSettings {
@@ -22,6 +25,7 @@ extension LimitAlertSettings {
         self.init(
             limits: settings.notificationsEnabled,
             reset: settings.resetAlertsEnabled,
+            pace: settings.paceAlertsEnabled,
             firstWarning: settings.firstWarning,
             finalWarning: settings.finalWarning
         )
@@ -35,6 +39,8 @@ struct LimitAlert: Equatable, Sendable {
         case crossed(level: Int, isFinal: Bool)
         /// The window ran out and can be used again.
         case isBack
+        /// At its average pace a week reaches its limit this long from now, well before it resets.
+        case runsOutEarly(secondsToLimit: TimeInterval)
     }
 
     /// A limit of the provider that is still used up, and when it is back.
@@ -204,6 +210,17 @@ enum LimitAlertRules {
         return alerts
     }
 
+    static let weekLengths: ClosedRange<TimeInterval> = (6 * 24 * 3600)...(8 * 24 * 3600)
+    /// A week younger than this has no pace worth speaking of.
+    static let weekMinimumAge: TimeInterval = 24 * 3600
+    /// Half of a week, in the whole percent shown.
+    static let weekHalf = 50
+    /// How long before its reset a week has to run out to be news.
+    static let earlyMargin: TimeInterval = 12 * 3600
+    /// A week's reset that moves by a second or an hour is still that week's: the next is seven days
+    /// away.
+    static let weekMatchTolerance: TimeInterval = 24 * 3600
+
     /// `canSpeak` is false in quiet hours and while macOS would not show a banner: an alert then
     /// waits, and is sent later if it is still true. A window nobody can speak for now fires nothing
     /// and clears nothing.
@@ -228,8 +245,45 @@ enum LimitAlertRules {
                     standing: standing(of: service, now: now)
                 ))
             }
+            for window in windows {
+                let key = "\(service.id):\(window.id)"
+                if wanted.runsOutEarly,
+                   let secondsToLimit = runsOutEarly(window, serviceID: service.id, now: now),
+                   next.once(
+                       "weekpace:\(key)", window: window.resetsAt, now: now, canDeliver: canSpeak,
+                       tolerance: weekMatchTolerance
+                   ) {
+                    alerts.append(LimitAlert(
+                        kind: .runsOutEarly(secondsToLimit: secondsToLimit), service: service.displayName, window: window
+                    ))
+                }
+            }
         }
         return alerts
+    }
+
+    /// A limit that runs for about a week, by its length. The kind is not the test: Grok's and
+    /// Mistral's `.weekly` are billing months. The length has to be stated, because `windowDuration`
+    /// takes any `.weekly` without one for seven days; Claude states none, and its key names it.
+    static func isWeekLong(_ window: UsageBucket, serviceID: String) -> Bool {
+        guard !window.isBonusPool, window.id != AppState.payAsYouGoBudgetBucketID else { return false }
+        if let length = window.windowLength, length > 0 { return weekLengths.contains(length) }
+        return serviceID == ClaudeOAuthProvider.serviceID && window.id.hasPrefix("seven_day")
+    }
+
+    /// How long until a week reaches its limit at its average pace since it began, when that is more
+    /// than `earlyMargin` before its reset; nil otherwise. The half-hour burn rate the session
+    /// warning uses says nothing about a week.
+    static func runsOutEarly(_ window: UsageBucket, serviceID: String, now: Date) -> TimeInterval? {
+        guard isWeekLong(window, serviceID: serviceID), let length = window.windowDuration,
+              window.elapsedFraction(now: now) != nil, !LimitStatusCopy.isUsedUp(window),
+              (PercentDisplay.whole(window.clampedPercent) ?? 0) >= weekHalf
+        else { return nil }
+        let untilReset = window.resetsAt.timeIntervalSince(now)
+        let elapsed = length - untilReset
+        guard elapsed >= weekMinimumAge else { return nil }
+        let secondsToLimit = (100 - window.clampedPercent) / window.clampedPercent * elapsed
+        return untilReset - secondsToLimit > earlyMargin ? secondsToLimit : nil
     }
 
     /// Whether a session window about to reset says so. One that ran out says that it is back

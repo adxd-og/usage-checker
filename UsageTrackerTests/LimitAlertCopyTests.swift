@@ -66,6 +66,16 @@ final class LimitAlertCopyTests: XCTestCase {
         )
     }
 
+    /// The title may be cut at its end, so the first sentence says it whole.
+    func testAWeekThatRunsOutEarlySaysWhen() {
+        func early(in seconds: TimeInterval) -> (title: String, body: String) {
+            words(alert(.runsOutEarly(secondsToLimit: seconds), percent: 60, resetsIn: seconds + 2 * 86_400))
+        }
+        XCTAssertEqual(early(in: 86_100).title, "Claude — All models is running out before it resets")
+        XCTAssertEqual(early(in: 86_100).body, "At this pace it runs out Thu 14:00, 2d before it resets.")
+        XCTAssertEqual(early(in: 10_500).body, "At this pace it runs out at 17:00, 2d before it resets.", "today")
+    }
+
     /// Right after a reset the reading names no time, or still the one that has passed.
     func testALimitThatIsBackPrintsNoResetThatIsNotAhead() {
         for resetsIn in [nil, -60, 0] as [TimeInterval?] {

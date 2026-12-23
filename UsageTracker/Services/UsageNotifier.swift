@@ -222,8 +222,8 @@ final class UsageNotifier: NSObject {
     /// Two nudges a percentage can't express: "at this pace the window runs out before it
     /// resets" and "the window you're squeezed against is about to start over".
     ///
-    /// Only session windows qualify. A weekly cap resets on a horizon nobody can act on,
-    /// and burn rate over a week is dominated by whether you worked yesterday.
+    /// Only session windows qualify. A week has rules of its own (`LimitAlertRules`): the last half
+    /// hour says nothing about it, and its reset is news a day ahead, not a quarter of an hour.
     private func evaluatePacing(snapshot: UsageSnapshot, now: Date, inQuiet: Bool, canDeliver: Bool) async {
         guard !inQuiet, SettingsStore.shared.notificationsEnabled else { return }
         let wantsPace = SettingsStore.shared.paceAlertsEnabled

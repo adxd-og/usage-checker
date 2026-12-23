@@ -168,7 +168,8 @@ final class SettingsStore: ObservableObject {
     var finalWarningPercent: Double { Double(finalWarning) }
     /// One notification when a provider's sign-in expires or it cannot be read (`ProviderWatch`).
     @AppStorage("providerProblemsEnabled") var providerProblemsEnabled: Bool = Defaults.providerProblemsEnabled
-    /// "At this pace you'll run out before the window resets."
+    /// "At this pace you'll run out before the window resets": a session window by its last half
+    /// hour, a weekly one by its average (`LimitAlertRules`).
     @AppStorage("paceAlertsEnabled") var paceAlertsEnabled: Bool = Defaults.paceAlertsEnabled
     /// How far ahead the pace alert warns, in minutes.
     @AppStorage("paceAlertLeadMinutes") var paceAlertLeadMinutes: Int = Defaults.paceAlertLeadMinutes

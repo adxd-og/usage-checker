@@ -56,9 +56,13 @@ struct FiredAlerts: Equatable, Sendable {
     }
 
     /// Whether a nudge about a window goes out now: once for each, identified by its reset time.
-    mutating func once(_ key: String, window: Date, now: Date, canDeliver: Bool) -> Bool {
+    /// `tolerance` is how far the reset may move and still be the same window's.
+    mutating func once(
+        _ key: String, window: Date, now: Date, canDeliver: Bool,
+        tolerance: TimeInterval = FiredAlerts.windowMatchTolerance
+    ) -> Bool {
         let stamp = window.timeIntervalSince1970
-        if let fired = windows[key], abs(fired - stamp) < Self.windowMatchTolerance { return false }
+        if let fired = windows[key], abs(fired - stamp) < tolerance { return false }
         guard canDeliver else { return false }
         windows[key] = stamp
         // Entries for windows long past are dead weight; drop them as we go.

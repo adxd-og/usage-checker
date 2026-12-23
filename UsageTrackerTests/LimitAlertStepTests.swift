@@ -8,7 +8,7 @@ final class LimitAlertStepTests: XCTestCase {
     /// 2026-12-23 14:05 UTC.
     private let now = Date(timeIntervalSince1970: 1_798_034_700)
     private let day: TimeInterval = 86_400
-    private let all = LimitAlertSettings(limits: true, reset: true)
+    private let all = LimitAlertSettings(limits: true, reset: true, pace: true)
 
     private func provider(_ id: String, _ window: UsageBucket) -> ServiceSnapshot {
         Fixture.snapshot(id: id, buckets: [window], at: now)
@@ -22,6 +22,11 @@ final class LimitAlertStepTests: XCTestCase {
                 windowLength: 30 * day
             )),
             provider("claude", Fixture.bucket(id: "five_hour", percent: 0, kind: .session)),
+            // Three days old and 60% used: out two days before it resets.
+            provider("codex", Fixture.bucket(
+                id: "codex_weekly", percent: 60, resetsAt: now.addingTimeInterval(4 * day), kind: .weekly,
+                windowLength: 7 * day
+            )),
         ]
     }
 
@@ -44,6 +49,7 @@ final class LimitAlertStepTests: XCTestCase {
         XCTAssertEqual(poll(all).alerts.map(\.service), everyone)
         let switches: [(field: WritableKeyPath<LimitAlertSettings, Bool>, governs: String)] = [
             (\.reset, "Claude"),
+            (\.pace, "Codex"),
         ]
         for one in switches {
             var settings = all
