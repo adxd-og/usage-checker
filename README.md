@@ -632,7 +632,8 @@ keep their tokens.
     project's name, the chat's own name when it has one, the state and one
     activity line about the latest tool call, at most 80 characters (a command,
     a file's name, a search pattern, a question or a plan's title, for example),
-    and what ended the last turn (`limit`, or `error` and its kind)
+    and what ended the last turn or what the session still waits for (`limit`,
+    `limitBack`, `interrupted`, `background`, or `error` with its kind)
   - `worktrees.json`: the full path of a git worktree a session ran in, with
     the same folder in its repository, kept 366 days after its last use
   - `agent-sessions.jsonl`: of a finished session, the agent, its id, the
