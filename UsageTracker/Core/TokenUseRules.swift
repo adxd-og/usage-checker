@@ -5,7 +5,9 @@ import Foundation
 /// Nothing here is called waste: a rebuild after lunch is the price of a break.
 enum TokenUseRules {
     /// How long a prompt cache lasts after the last turn that wrote or read it: Anthropic's
-    /// default lifetime and its longer one. The log says which with the counter a write is in.
+    /// default lifetime and its longer one. Claude's log says which with the counter a write is
+    /// in. Codex's reader files a write under the five-minute counter for its price, so a Codex
+    /// log that carried writes would be read with five minutes, which nobody has measured.
     static let shortCacheLifetime: TimeInterval = 5 * 60
     static let longCacheLifetime: TimeInterval = 60 * 60
     /// A rebuild writes at least this many tokens, and at least half the prompt before it.
