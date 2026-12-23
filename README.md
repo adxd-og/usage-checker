@@ -422,8 +422,12 @@ Next: [Notifications](#notifications).
 - **Threshold alerts** at 80% and 95% used (configurable), with quiet-hours
   support. The final warning is also where the ears, the pet and the menu bar's
   pulse start. With "Count down remaining" on, an alert says what is left
-- **Session-timing alerts**: "burning fast" (would hit the limit before
-  the window resets) and "resets soon"
+- **Timing alerts**, while threshold alerts are on: "burning fast" (a session
+  window that would hit its limit before it resets), "running out before it
+  resets" (a weekly limit that would end more than 12 hours early at its average
+  pace), "resets in 12m", and "is back" once a limit you ran out of can be used
+  again, with what is still at its limit and until when. Off by default: a weekly
+  limit that resets within a day with more than half of it unused
 - **Provider problems**: one notification when a provider is still signed out
   or can't be read after three refreshes in a row and at least six minutes,
   because its limits are not being watched then. None while the Mac has no
@@ -521,7 +525,7 @@ A sidebar window with seven tabs.
   Claude Code is installed, the install link when it is not, and **Grant
   keychain access** when macOS keeps the sign-in from Brioche
 - **Notifications**: whether macOS lets them through, the two limit warnings,
-  session timing, provider problems, agent alerts, quiet hours and the daily
+  timing alerts, provider problems, agent alerts, quiet hours and the daily
   summary with its hour
 - **Integrations**: Claude Code (hooks, status line, MCP server), Codex
   (hooks, `notify`, MCP server, the trust line), the Allow/Deny switch and the
