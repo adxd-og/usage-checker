@@ -6,11 +6,25 @@ import XCTest
 /// phrase in the ok text colour.
 final class OMHeroLookTests: XCTestCase {
     func testOnTrackIsGreenTextAndTheWarningsAreAmberAndRed() {
-        XCTAssertEqual(OMHero.statusPhrase(53), "On track")
+        XCTAssertEqual(LimitStatusCopy.phrase(53, finalWarning: 90, resetsAt: .distantFuture, now: Date()), "On track")
         XCTAssertEqual(OMHero.statusToken(53), .okText)
         XCTAssertEqual(OMHero.statusToken(20), .okText)
         XCTAssertEqual(OMHero.statusToken(75), .warning)
         XCTAssertEqual(OMHero.statusToken(95), .critical)
+    }
+
+    /// Spec 2026-12-23 UX pass § U2, O5.
+    func testVoiceOverHearsThatAUsedUpWindowIsBackAndWhen() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+        let now = calendar.date(from: DateComponents(year: 2026, month: 9, day: 6, hour: 11, minute: 20))!
+        let session = Fixture.bucket(
+            id: "five_hour", label: "Current session", percent: 100, resetsAt: now.addingTimeInterval(100 * 60), kind: .session
+        )
+        let label = OMHero.accessibilityText(
+            for: session, mode: .used, finalWarning: 95, now: now, calendar: calendar, locale: Locale(identifier: "en_GB")
+        )
+        XCTAssertTrue(label.hasPrefix("Current session, 100 percent used, limit reached, back at 13:00"), label)
     }
 
     func testAVerdictThatHitsTheLimitIsAmber() {

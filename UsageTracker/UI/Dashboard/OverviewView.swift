@@ -90,6 +90,7 @@ struct OverviewView: View {
             OverviewRingsCard(
                 service: service,
                 mode: settings.percentMode,
+                finalWarning: settings.finalWarningPercent,
                 footer: OverviewCopy.footer(
                     verdict: verdict(for: service),
                     burn: dashboard.sessionBurn,
@@ -156,6 +157,7 @@ struct OverviewView: View {
         guard let secs = burn.secondsToLimit else {
             return burn.percentPerMinute > 0 ? "Stable" : "Idle"
         }
+        guard secs > 0 else { return LimitStatusCopy.reached }
         return "Hit limit in \(DurationCopy.compact(secs))"
     }
 }

@@ -148,6 +148,9 @@ final class SettingsStore: ObservableObject {
     @AppStorage("notificationsEnabled") var notificationsEnabled: Bool = Defaults.notificationsEnabled
     @AppStorage("threshold80") var threshold80: Int = Defaults.threshold80
     @AppStorage("threshold95") var threshold95: Int = Defaults.threshold95
+    /// Where "near the limit" starts everywhere (spec 2026-12-23 UX pass § U2, O31): the final
+    /// warning, in used percent.
+    var finalWarningPercent: Double { Double(threshold95) }
     /// "At this pace you'll run out before the window resets."
     @AppStorage("paceAlertsEnabled") var paceAlertsEnabled: Bool = Defaults.paceAlertsEnabled
     /// How far ahead the pace alert warns, in minutes.

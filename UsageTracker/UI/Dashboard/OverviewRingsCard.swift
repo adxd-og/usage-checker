@@ -81,6 +81,8 @@ struct OverviewRings: View {
 struct OverviewRingsCard: View {
     let service: ServiceSnapshot
     let mode: PercentDisplay.Mode
+    /// `SettingsStore.finalWarningPercent`: where the verdict says "Almost at the limit".
+    let finalWarning: Double
     /// The legend's last line: the burn verdict, or "Burn rate: idle".
     let footer: OverviewLine
     /// Last-known numbers: when they were true and why they stopped (`RetainedCopy`).
@@ -140,7 +142,7 @@ struct OverviewRingsCard: View {
                     .font(.system(size: OverviewRingsRules.legendTitleSize, weight: .semibold))
                     .foregroundStyle(.om(.text))
                 Spacer(minLength: 0)
-                if let status = OverviewRingsRules.status(for: service) {
+                if let status = OverviewRingsRules.status(for: service, finalWarning: finalWarning, now: now) {
                     Text(status.text)
                         .font(.system(size: OverviewRingsRules.statusSize, weight: .semibold))
                         .foregroundStyle(.om(status.token))

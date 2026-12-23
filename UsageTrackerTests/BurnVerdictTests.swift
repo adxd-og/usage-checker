@@ -36,6 +36,13 @@ final class BurnVerdictTests: XCTestCase {
         XCTAssertEqual(verdict, BurnVerdict(willHit: false, text: "At this pace you won't hit the limit before reset"))
     }
 
+    /// Spec 2026-12-23 UX pass § U2, O5: "limit in ~0m" under "Limit reached" is no news.
+    func testAUsedUpWindowIsNotExtrapolated() {
+        let now = Date(timeIntervalSince1970: 1_790_000_000)
+        let session = Fixture.bucket(id: "five_hour", percent: 100, resetsAt: now.addingTimeInterval(3_600), kind: .session)
+        XCTAssertNil(BurnVerdict.make(burn: Fixture.prediction(secondsToLimit: 0), sessionBuckets: [session], now: now))
+    }
+
     func testNilWhenPredictionIsStaleOrForAnotherBucket() {
         let now = Date()
         let session = Fixture.bucket(id: "five_hour", percent: 40, resetsAt: now.addingTimeInterval(3600), kind: .session)
@@ -66,6 +73,13 @@ final class OverviewBurnCardTests: XCTestCase {
 
     func testNoPredictionAtAllSaysSo() {
         XCTAssertEqual(OverviewView.burnValue(nil), "Not enough data")
+    }
+
+    /// Spec 2026-12-23 UX pass § U2, O5: the line under the Overview's rings with no verdict.
+    func testALimitAlreadyReachedIsNotADuration() {
+        let burn = Fixture.prediction(secondsToLimit: 0)
+        XCTAssertEqual(OverviewView.burnValue(burn), "Limit reached")
+        XCTAssertEqual(OverviewCopy.burnLine(burn: burn, retained: false), "Burn rate: limit reached")
     }
 
     func testAPredictedLimitKeepsTheOldWording() {

@@ -24,19 +24,19 @@ final class PopoverRemainingTests: XCTestCase {
     func testTheHeroSaysWhatIsLeftAndStillCallsItAlmostAtTheLimit() {
         let hero = Fixture.bucket(id: "seven_day", label: "All models", percent: 93, kind: .weekly)
         XCTAssertEqual(
-            OMHero.accessibilityText(for: hero, mode: .used),
+            OMHero.accessibilityText(for: hero, mode: .used, finalWarning: 90),
             "All models, 93 percent used, Almost at the limit"
         )
         // The phrase and the colour are the warning; only the number turns around.
         XCTAssertEqual(
-            OMHero.accessibilityText(for: hero, mode: .remaining),
+            OMHero.accessibilityText(for: hero, mode: .remaining, finalWarning: 90),
             "All models, 7 percent left, Almost at the limit"
         )
     }
 
     func testTheHerosPhraseIsStillDecidedByUsage() {
-        XCTAssertEqual(OMHero.statusPhrase(93), "Almost at the limit")
-        XCTAssertEqual(OMHero.statusPhrase(7), "Plenty of headroom")
+        XCTAssertEqual(LimitStatusCopy.phrase(93, finalWarning: 90, resetsAt: .distantFuture, now: Date()), "Almost at the limit")
+        XCTAssertEqual(LimitStatusCopy.phrase(7, finalWarning: 90, resetsAt: .distantFuture, now: Date()), "Plenty of headroom")
     }
 
     // MARK: - OMProviderTile

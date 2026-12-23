@@ -156,10 +156,18 @@ enum OverviewRingsRules {
     /// The legend title's verdict: the worst core window's phrase ("On track") in its
     /// gauge tone, as the provider tab says it. Model-scoped windows and promotional pools
     /// do not drive it. nil on last-known numbers, which describe no present state.
-    static func status(for service: ServiceSnapshot) -> OverviewLine? {
+    static func status(
+        for service: ServiceSnapshot,
+        finalWarning: Double,
+        now: Date = Date(),
+        calendar: Calendar = .current,
+        locale: Locale = .current
+    ) -> OverviewLine? {
         guard !service.isRetained, let worst = WindowRanking.heroBucket(for: service) else { return nil }
         return OverviewLine(
-            text: OMHero.statusPhrase(worst.clampedPercent),
+            text: LimitStatusCopy.phrase(
+                for: worst, finalWarning: finalWarning, now: now, calendar: calendar, locale: locale
+            ),
             token: OMHero.statusToken(worst.clampedPercent)
         )
     }

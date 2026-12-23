@@ -663,6 +663,7 @@ struct PopoverView: View {
             ProviderDetail(
                 service: service,
                 mode: settings.percentMode,
+                finalWarning: settings.finalWarningPercent,
                 burn: dashboard.burn(for: service.id),
                 // The offer is about Claude's settings.json, so it belongs on Claude's page
                 // and nowhere else.
@@ -1077,6 +1078,8 @@ private struct FooterShortcut: ViewModifier {
 private struct ProviderDetail: View {
     let service: ServiceSnapshot
     let mode: PercentDisplay.Mode
+    /// Where the hero says "Almost at the limit" (`SettingsStore.finalWarningPercent`).
+    let finalWarning: Double
     let burn: BurnRatePrediction?
     var showsHooksPrompt: Bool = false
     var onEnableHooks: () -> Void = {}
@@ -1150,6 +1153,7 @@ private struct ProviderDetail: View {
                 OMHero(
                     hero: hero,
                     mode: mode,
+                    finalWarning: finalWarning,
                     verdict: service.isRetained
                         ? nil
                         : BurnVerdict.make(burn: burn, sessionBuckets: sessionBuckets)
@@ -1465,6 +1469,7 @@ private struct ServiceStateLabel: View {
             fetchedAt: Date()
         ),
         mode: .used,
+        finalWarning: 95,
         burn: BurnRatePrediction(secondsToLimit: 65 * 60, percentPerMinute: 1.0, bucketId: "five_hour", isStale: false)
     )
     .padding(OMSpacing.l)

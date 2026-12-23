@@ -172,10 +172,10 @@ final class WindowRankingTests: XCTestCase {
 
     // MARK: hero phrase
     func testStatusPhraseWording() {
-        XCTAssertEqual(OMHero.statusPhrase(10), "Plenty of headroom")
-        XCTAssertEqual(OMHero.statusPhrase(50), "On track")
-        XCTAssertEqual(OMHero.statusPhrase(70), "Running hot")
-        XCTAssertEqual(OMHero.statusPhrase(90), "Almost at the limit")
+        XCTAssertEqual(LimitStatusCopy.phrase(10, finalWarning: 90, resetsAt: .distantFuture, now: Date()), "Plenty of headroom")
+        XCTAssertEqual(LimitStatusCopy.phrase(50, finalWarning: 90, resetsAt: .distantFuture, now: Date()), "On track")
+        XCTAssertEqual(LimitStatusCopy.phrase(70, finalWarning: 90, resetsAt: .distantFuture, now: Date()), "Running hot")
+        XCTAssertEqual(LimitStatusCopy.phrase(90, finalWarning: 90, resetsAt: .distantFuture, now: Date()), "Almost at the limit")
     }
 
     // MARK: OMRing sizes
