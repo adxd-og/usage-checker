@@ -101,7 +101,8 @@ enum WidgetBridge {
                         label: bucket.label,
                         percent: bucket.utilization,
                         resetsAt: bucket.resetsAt < .distantFuture ? bucket.resetsAt : nil,
-                        kind: bucket.kind.rawValue
+                        kind: bucket.kind.rawValue,
+                        asOf: bucket.asOf
                     )
                 }
                 // A spend limit is a real limit — the popover and notifications both

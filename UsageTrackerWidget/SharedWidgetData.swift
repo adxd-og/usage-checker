@@ -9,6 +9,11 @@ struct WidgetBucket: Codable, Equatable, Sendable, Identifiable {
     var resetsAt: Date? = nil
     /// "session" / "weekly" / "modelSpecific" / "other" — mirrors BucketKind.rawValue.
     var kind: String? = nil
+    /// When this window's own number was read, where Claude Code's status line fed it
+    /// (`UsageBucket.asOf`). nil for the provider's own fetch, which the provider's date or the
+    /// file's dates, and in a file 4.4.0 or older wrote. An optional, so the synthesized decoder
+    /// takes an absent key for nil; an older widget ignores the key.
+    var asOf: Date? = nil
 
     var isSession: Bool { kind == "session" }
     /// Promo pools stay visible in rows but never drive the widget's headline ring.

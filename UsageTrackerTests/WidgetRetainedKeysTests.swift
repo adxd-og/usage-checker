@@ -73,6 +73,7 @@ final class WidgetRetainedKeysTests: XCTestCase {
         XCTAssertNil(service.retainedAt, "absent is not a decoding failure: one would empty every widget")
         XCTAssertNil(service.stateWord)
         XCTAssertEqual(service.buckets.first?.percent, 62)
+        XCTAssertEqual(service.buckets.map(\.asOf), [nil])
     }
 
     func testTheReader440ShipsIgnoresTheNewKeys() throws {
@@ -87,6 +88,45 @@ final class WidgetRetainedKeysTests: XCTestCase {
         XCTAssertEqual(old.updatedAt, at)
         XCTAssertTrue(old.showsRemaining)
         XCTAssertEqual(old.enabledProviderIDs, ["antigravity"])
+    }
+
+    // MARK: - A window's own date
+
+    /// Claude signed out three hours ago while Claude Code's status line feeds the session.
+    private var fedClaude: ServiceSnapshot {
+        Fixture.snapshot(
+            id: "claude", displayName: "Claude", plan: "Max 5x",
+            buckets: [
+                Fixture.bucket(
+                    id: "five_hour", label: "Current session", percent: 23.5, kind: .session,
+                    source: .statusLine, asOf: at.addingTimeInterval(-60)
+                ),
+                Fixture.bucket(id: "seven_day_opus", label: "Opus only", percent: 70, kind: .modelSpecific),
+            ],
+            state: .notSignedIn, at: at.addingTimeInterval(-3 * 3_600)
+        )
+    }
+
+    func testAWindowTheStatusLineFedCarriesItsOwnDate() throws {
+        let mapped = try XCTUnwrap(WidgetBridge.widgetServices(from: [fedClaude]).first)
+        XCTAssertTrue(mapped.isRetained)
+        XCTAssertEqual(mapped.retainedAt, at.addingTimeInterval(-3 * 3_600))
+        XCTAssertEqual(mapped.buckets.map(\.asOf), [at.addingTimeInterval(-60), nil])
+    }
+
+    func testAWindowOfTheProvidersOwnFetchWritesNoDate() throws {
+        let snapshot = WidgetBridge.snapshot(from: [antigravity(.ok)], at: at, mode: .used)
+        let file = String(decoding: try encoder.encode(snapshot), as: UTF8.self)
+        XCTAssertFalse(file.contains("asOf"), file)
+    }
+
+    func testTheReader440ShipsIgnoresAWindowsDate() throws {
+        let snapshot = WidgetBridge.snapshot(from: [fedClaude], at: at, mode: .used)
+        let written = try encoder.encode(snapshot)
+        XCTAssertEqual(try decoder.decode(WidgetSnapshot.self, from: written), snapshot)
+        let old = try decoder.decode(Reader440.self, from: written)
+        XCTAssertEqual(old.services.first?.buckets.map(\.id), ["five_hour", "seven_day_opus"])
+        XCTAssertEqual(old.services.first?.buckets.map(\.percent), [23.5, 70])
     }
 }
 
