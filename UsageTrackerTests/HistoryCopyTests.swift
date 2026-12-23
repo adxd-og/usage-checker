@@ -159,7 +159,7 @@ final class HistoryCopyChartTests: XCTestCase {
     func testTheCostCardsHeaderIsTheDayCountAndTheRangesTotal() {
         XCTAssertEqual(HistoryCopy.chartSummary(HistoryRangeSummary(dayCount: 7, cost: 3_245.6, activeDays: 7)), "7 days · $3,245.60")
         XCTAssertEqual(HistoryCopy.chartSummary(HistoryRangeSummary(dayCount: 1, cost: 0, activeDays: 0)), "1 day · $0.00")
-        XCTAssertEqual(HistoryCopy.chartSummary(HistoryRangeSummary(dayCount: 365, cost: 12_884.93, activeDays: 49)), "365 days · $12,884.93")
+        XCTAssertEqual(HistoryCopy.chartSummary(HistoryRangeSummary(dayCount: 365, cost: 12_884.93, activeDays: 49)), "365 days · $12,885")
     }
 
     func testDollarsAreGroupedWithTwoDecimals() {

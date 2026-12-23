@@ -6,8 +6,7 @@ import Foundation
 /// below is one part of the page.
 ///
 /// A share is percent points of a limit window, a budget, a period's spend or a spend
-/// limit. Dollars are US-grouped after a "$" whatever the Mac's region, as History's
-/// (`HistoryCopy.numberLocale`).
+/// limit. Dollars are `MoneyCopy`'s, as on every other page.
 enum LimitsCopy {}
 
 // MARK: - Figures
@@ -39,10 +38,7 @@ extension LimitsCopy {
     /// "$1,358", "$62", "$6.20": whole dollars from $10, as the mockup prints them; cents
     /// below, where a whole dollar would hide the figure.
     static func dollars(_ amount: Double) -> String {
-        let digits = abs(amount) >= 10 ? 0 : 2
-        return amount.formatted(
-            .currency(code: "USD").precision(.fractionLength(digits)).locale(HistoryCopy.numberLocale)
-        )
+        MoneyCopy.short(amount)
     }
 
     /// "130 M", "9.5 M", "2.5 B", "84 k": a token count and its unit, whole from ten of a

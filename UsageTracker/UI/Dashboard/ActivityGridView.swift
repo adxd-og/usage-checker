@@ -412,7 +412,9 @@ struct GridCache: Sendable {
         let formatters = Formatters()
         var values: [Date: DayValue] = [:]
         for daily in dailies where daily.totalCost > 0 {
-            let tooltip = String(format: "%@: $%.2f", formatters.date.string(from: daily.day), daily.totalCost)
+            let tooltip = HistoryCopy.calendarTooltip(
+                date: formatters.date.string(from: daily.day), cost: daily.totalCost
+            )
             values[daily.day] = DayValue(value: daily.totalCost, tooltip: tooltip)
         }
 
@@ -440,9 +442,9 @@ struct GridCache: Sendable {
             scaleMax: maxCost,
             monthMarkers: layout.markers,
             stats: [
-                GridStat(label: "Last 30 days", value: String(format: "$%.2f", c30), sub: nil),
-                GridStat(label: "Last 90 days", value: String(format: "$%.2f", c90), sub: nil),
-                GridStat(label: "Last year", value: String(format: "$%.2f", cy), sub: "\(active) active days")
+                GridStat(label: "Last 30 days", value: MoneyCopy.cents(c30), sub: nil),
+                GridStat(label: "Last 90 days", value: MoneyCopy.cents(c90), sub: nil),
+                GridStat(label: "Last year", value: MoneyCopy.cents(cy), sub: HistoryCopy.activeDays(active))
             ],
             legendLow: "Less",
             legendHigh: "More",

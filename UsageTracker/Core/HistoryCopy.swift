@@ -31,13 +31,13 @@ extension HistoryCopy {
 // MARK: - Sessions card
 
 extension HistoryCopy {
-    /// Counts and dollars are grouped the US way ("1,729", "$1,352.28") whatever the
-    /// Mac's region, like every "$" figure in the app, so a count never reads
-    /// differently from the dollars beside it.
+    /// The tokens axis' figures.
     static let numberLocale = Locale(identifier: "en_US")
 
+    /// "1,729": grouped as `MoneyCopy` groups the dollars beside it, whatever the Mac's
+    /// region, so a count never reads differently from them.
     static func count(_ n: Int) -> String {
-        n.formatted(.number.locale(numberLocale))
+        n.formatted(.number.locale(MoneyCopy.locale))
     }
 
     static let sessionsTitle = "Sessions"
@@ -120,13 +120,12 @@ extension HistoryCopy {
 
     /// "$1,352.28".
     static func dollars(_ value: Double) -> String {
-        "$" + value.formatted(.number.precision(.fractionLength(2)).locale(numberLocale))
+        MoneyCopy.cents(value)
     }
 
     /// The cost axis: "$1,500", or cents when a tick falls between dollars.
     static func costAxisLabel(_ value: Double) -> String {
-        guard value == value.rounded() else { return dollars(value) }
-        return "$" + value.formatted(.number.precision(.fractionLength(0)).locale(numberLocale))
+        MoneyCopy.chosen(value)
     }
 
     /// The tokens axis: "2.5B", "500M", "1.5M", "250k".
@@ -142,8 +141,7 @@ extension HistoryCopy {
 
     /// A cost bar's figure: whole dollars from $10 ("$1,352"), cents below.
     static func costBarLabel(_ value: Double) -> String {
-        guard value >= 10 else { return dollars(value) }
-        return "$" + value.rounded().formatted(.number.precision(.fractionLength(0)).locale(numberLocale))
+        MoneyCopy.short(value)
     }
 
     static func tokenBarLabel(_ tokens: Int) -> String {
@@ -259,6 +257,11 @@ extension HistoryCopy {
     /// A quota square's tooltip: "Sep 6, 2026: peak 73% (All models)".
     static func quotaTooltip(date: String, peak: Double, window: String) -> String {
         "\(date): peak \(percent(peak)) (\(window))"
+    }
+
+    /// A square's tooltip: "Sep 6, 2026: $1,234.50".
+    static func calendarTooltip(date: String, cost: Double) -> String {
+        "\(date): \(MoneyCopy.cents(cost))"
     }
 
     static func activeDays(_ n: Int) -> String {

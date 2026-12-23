@@ -55,8 +55,11 @@ final class LimitsCopyVerificationTests: XCTestCase {
 
     // MARK: - Dollars
 
-    func testDollarsBelowTenCarryExactlyTwoDecimalPlaces() {
-        for amount in [0, 0.004, 0.05, 0.42, 6.2, 9.99, 9.995, 9.9999] {
+    /// Spec 2026-12-23 UX pass § U5, S33: until then 9.995 read "$10.00". A figure that rounds to
+    /// ten dollars is one of the whole ones.
+    func testDollarsThatReadBelowTenCarryExactlyTwoDecimalPlaces() {
+        XCTAssertEqual([9.995, 9.9999].map { LimitsCopy.dollars($0) }, ["$10", "$10"])
+        for amount in [0, 0.004, 0.05, 0.42, 6.2, 9.99, 9.994] {
             let text = LimitsCopy.dollars(amount)
             XCTAssertTrue(text.range(of: #"^\$\d+\.\d\d$"#, options: .regularExpression) != nil, "\(amount) read \(text)")
         }
