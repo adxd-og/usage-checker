@@ -13,4 +13,14 @@ final class SettingsHelpRulesTests: XCTestCase {
     func testVoiceOverHearsWhichRowTheButtonExplains() {
         XCTAssertEqual(SettingsHelpRules.label("Status line"), "About Status line")
     }
+
+    /// § U3, S36: "an installer's row offers its preview there" — built when it is asked for.
+    func testAnInstallersPreviewIsItsTitleAndTheTextEnableWouldWrite() {
+        var builds = 0
+        let preview = SettingsPreview(title: CommandLineSettingsText.statusLinePreviewTitle, text: { builds += 1; return "{}" })
+        XCTAssertEqual(preview.title, "What will be written")
+        XCTAssertEqual(builds, 0)
+        XCTAssertEqual(preview.text(), "{}")
+        XCTAssertEqual(SettingsHelpRules.copyButton, "Copy")
+    }
 }

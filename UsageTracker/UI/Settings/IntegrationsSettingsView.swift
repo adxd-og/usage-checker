@@ -338,7 +338,8 @@ struct IntegrationsSettingsView: View {
             note: note,
             noteAction: noteAction,
             error: failure?.installer == id ? failure?.message : nil,
-            help: help
+            help: help,
+            preview: SettingsPreview(title: CommandLineSettingsText.statusLinePreviewTitle, text: preview)
         ) {
             SettingsStatusLabel(status: IntegrationsSettingsCopy.installStatus(status))
             if let installTitle = CommandLineSettingsText.installButtonTitle(status) {

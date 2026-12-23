@@ -126,6 +126,8 @@ enum SettingsHelpRules {
     static let titleSpacing: CGFloat = 5
     static let width: CGFloat = 320
     static let padding: CGFloat = 14
+    static let copyButton = ProviderStateHelp.copyButton
+    static let previewMaxHeight: CGFloat = 220
 
     /// The words the button opens; nil for a row without any, which has no button.
     static func text(_ help: String?) -> String? {
@@ -188,6 +190,12 @@ struct SettingsLogo: Equatable, Sendable {
 struct SettingsLinkAction {
     let title: String
     let action: @MainActor () -> Void
+}
+
+/// What an installer would write, shown under its row's help. Built when the popover opens.
+struct SettingsPreview {
+    let title: String
+    let text: () -> String
 }
 
 // MARK: - Views
@@ -323,6 +331,8 @@ struct SettingsRow<Trailing: View>: View {
     var error: String? = nil
     var logo: SettingsLogo? = nil
     var help: String? = nil
+    /// What an installer would write, shown under `help` by the info button.
+    var preview: SettingsPreview? = nil
     @ViewBuilder var trailing: () -> Trailing
 
     var body: some View {
@@ -337,7 +347,7 @@ struct SettingsRow<Trailing: View>: View {
                         .foregroundStyle(.om(.text))
                         .fixedSize(horizontal: false, vertical: true)
                     if let text = SettingsHelpRules.text(help) {
-                        SettingsHelpButton(title: title, text: text)
+                        SettingsHelpButton(title: title, text: text, preview: preview)
                     }
                 }
                 if let caption {
@@ -385,6 +395,7 @@ struct SettingsSwitchRow: View {
 struct SettingsHelpButton: View {
     let title: String
     let text: String
+    var preview: SettingsPreview? = nil
     @State private var isOpen = false
 
     var body: some View {
@@ -398,14 +409,44 @@ struct SettingsHelpButton: View {
         .buttonStyle(.plain)
         .accessibilityLabel(SettingsHelpRules.label(title))
         .popover(isPresented: $isOpen, arrowEdge: .bottom) {
-            Text(text)
-                .font(.system(size: SettingsRowRules.captionSize))
-                .foregroundStyle(.om(.text))
-                .textSelection(.enabled)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(width: SettingsHelpRules.width, alignment: .leading)
-                .padding(SettingsHelpRules.padding)
+            VStack(alignment: .leading, spacing: OMSpacing.s) {
+                Text(text)
+                    .font(.system(size: SettingsRowRules.captionSize))
+                    .foregroundStyle(.om(.text))
+                    .fixedSize(horizontal: false, vertical: true)
+                if let preview {
+                    previewBlock(title: preview.title, text: preview.text())
+                }
+            }
+            .textSelection(.enabled)
+            .frame(width: SettingsHelpRules.width, alignment: .leading)
+            .padding(SettingsHelpRules.padding)
         }
+    }
+
+    @ViewBuilder
+    private func previewBlock(title: String, text: String) -> some View {
+        let code = Text(text)
+            .font(.system(size: 11, design: .monospaced))
+            .foregroundStyle(.om(.secondary))
+            .frame(maxWidth: .infinity, alignment: .leading)
+        HStack {
+            Text(title)
+                .font(.system(size: SettingsRowRules.captionSize, weight: .semibold))
+                .foregroundStyle(.om(.text))
+            Spacer()
+            Button(SettingsHelpRules.copyButton) {
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(text, forType: .string)
+            }
+            .buttonStyle(.settings)
+        }
+        // One line stays one line; the hooks' JSON scrolls.
+        ViewThatFits(in: .vertical) {
+            code
+            ScrollView { code }
+        }
+        .frame(maxHeight: SettingsHelpRules.previewMaxHeight)
     }
 }
 
