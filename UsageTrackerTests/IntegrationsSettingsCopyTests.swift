@@ -180,7 +180,7 @@ final class IntegrationsSettingsCopyTests: XCTestCase {
             XCTAssertTrue(words.contains("an agent that asks Brioche's MCP server receives them"), words)
             XCTAssertFalse(words.contains("sent anywhere"), words)
         }
-        XCTAssertTrue(IntegrationsSettingsCopy.claudeHooksHelp.contains("All but the permission hook are async, so Claude Code does not wait for them."))
+        XCTAssertTrue(IntegrationsSettingsCopy.claudeHooksHelp.contains("Claude Code waits for none of them but the permission hook."))
     }
 
     /// Spec 2026-12-23 UX pass § U3, O26: until the first read lands a row claims nothing.
@@ -227,5 +227,16 @@ final class IntegrationsSettingsCopyTests: XCTestCase {
         )
         XCTAssertNil(IntegrationsSettingsCopy.claudeHooksOffer(installed: .full, allowed: allowed("2.1.357")))
         XCTAssertNil(IntegrationsSettingsCopy.claudeHooksOffer(installed: nil, allowed: allowed("2.1.357")))
+    }
+
+    /// Eight, nine or ten, by Claude Code's version (`ClaudeHookTier`).
+    func testNoWordsCountClaudeCodesHooks() {
+        for words in [IntegrationsSettingsCopy.claudeHooksHelp, OnboardingCopy.agentsDescription] {
+            XCTAssertTrue(words.contains("~/.claude/settings.json"), words)
+            for number in ["seven", "eight", "nine", "ten"] {
+                let counts = words.range(of: "\\b\(number)\\b", options: [.regularExpression, .caseInsensitive])
+                XCTAssertNil(counts, "\(number): \(words)")
+            }
+        }
     }
 }
