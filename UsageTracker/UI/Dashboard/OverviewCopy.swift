@@ -126,13 +126,20 @@ extension OverviewCopy {
         return OverviewMonthChange(text: change, help: help, accessibilityLabel: "\(change), \(help)")
     }
 
-    /// The rows under the figures.
+    /// The rows under the figures: the same days of the last month, which the month so far is
+    /// compared with, then the months before this one as they are handed over.
     static func monthLines(
-        sameDays: CostMonth?, now: Date, calendar: Calendar = .current, locale: Locale = .current
+        sameDays: CostMonth?, past: [CostMonth] = [], now: Date,
+        calendar: Calendar = .current, locale: Locale = .current
     ) -> [OverviewMonthLine] {
-        guard let sameDays else { return [] }
-        let label = sameDaysLabel(sameDays, now: now, calendar: calendar)
-        return [monthLine(label, sameDays, calendar: calendar, locale: locale)]
+        var lines = past.map {
+            monthLine(monthName($0, calendar: calendar), $0, calendar: calendar, locale: locale)
+        }
+        if let sameDays {
+            let label = sameDaysLabel(sameDays, now: now, calendar: calendar)
+            lines.insert(monthLine(label, sameDays, calendar: calendar, locale: locale), at: 0)
+        }
+        return lines
     }
 
     private static func monthLine(

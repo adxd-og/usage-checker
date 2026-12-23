@@ -76,6 +76,20 @@ enum CostMonthRules {
         return CostMonthComparison(thisMonth: later.month, lastMonth: earlier.month)
     }
 
+    /// How many months before this one the card lists.
+    static let pastMonthCount = 3
+
+    /// The last `count` months before this one, newest first. One the log has no row for, or
+    /// only rows that cost nothing, is left out, and no older one takes its place.
+    static func pastMonths(
+        count: Int = pastMonthCount, daily: [CLIDailySummary], now: Date, calendar: Calendar
+    ) -> [CostMonth] {
+        let recorded = recordedDays(daily, now: now, calendar: calendar)
+        return stride(from: 1, through: count, by: 1).compactMap { back in
+            monthSpan(back: back, throughDay: .max, log: recorded, now: now, calendar: calendar)?.month
+        }
+    }
+
     /// Whether the log begins inside the month `month` falls in, after its first day. A log
     /// that begins on the first covers the month whole.
     static func isPartial(month: Date, firstRecordedDay: Date?, calendar: Calendar) -> Bool {

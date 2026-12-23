@@ -134,6 +134,24 @@ final class OverviewCLICardTests: XCTestCase {
         XCTAssertEqual(lines(nil), [])
     }
 
+    func testThePastMonthsFollowTheSameDaysNewestFirst() {
+        let past = [month(2026, 11, cost: 2_840.12), month(2026, 10, cost: 1_120), month(2026, 9, cost: 310.44, recordedFrom: 12)]
+        let rows = [
+            OverviewMonthLine(label: "November", note: nil, value: "$2,840.12"),
+            OverviewMonthLine(label: "October", note: nil, value: "$1,120.00"),
+            OverviewMonthLine(label: "September", note: "from 12 Sep", value: "$310.44"),
+        ]
+        XCTAssertEqual(
+            OverviewCopy.monthLines(
+                sameDays: month(2026, 11, cost: 2_199.10), past: past, now: december(23), calendar: calendar, locale: us
+            ),
+            [OverviewMonthLine(label: "Same days of November", note: nil, value: "$2,199.10")] + rows
+        )
+        XCTAssertEqual(
+            OverviewCopy.monthLines(sameDays: nil, past: past, now: december(23), calendar: calendar, locale: us), rows
+        )
+    }
+
     // MARK: - Days
 
     func testTheLastSevenAndThirtyDaysAreCalendarDaysEndingToday() {

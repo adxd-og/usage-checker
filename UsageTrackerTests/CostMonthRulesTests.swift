@@ -356,6 +356,102 @@ final class CostMonthRulesTests: XCTestCase {
         XCTAssertNil(costs(rows, at: first + 1, in: newYork))
     }
 
+    // MARK: - The months before
+
+    func testThePastMonthsAreTheLastThreeWholeOnesNewestFirst() {
+        let rows = [row(date(2026, 8, 31), 1), row(date(2026, 9, 1), 2), row(date(2026, 9, 30), 4),
+                    row(date(2026, 10, 15), 8), row(date(2026, 11, 1), 16), row(date(2026, 11, 30), 32),
+                    row(date(2026, 12, 1), 64)]
+        XCTAssertEqual(CostMonthRules.pastMonthCount, 3)
+        XCTAssertEqual(CostMonthRules.pastMonths(daily: rows, now: now, calendar: utc), [
+            CostMonth(start: date(2026, 11, 1), cost: 48, recordedFrom: nil),
+            CostMonth(start: date(2026, 10, 1), cost: 8, recordedFrom: nil),
+            CostMonth(start: date(2026, 9, 1), cost: 6, recordedFrom: nil),
+        ])
+    }
+
+    func testAMonthWithNothingRecordedIsLeftOutAndNoOlderOneTakesItsPlace() {
+        let rows = [row(date(2026, 8, 31), 1), row(date(2026, 9, 10), 2), row(date(2026, 11, 10), 4)]
+        XCTAssertEqual(CostMonthRules.pastMonths(daily: rows, now: now, calendar: utc), [
+            CostMonth(start: date(2026, 11, 1), cost: 4, recordedFrom: nil),
+            CostMonth(start: date(2026, 9, 1), cost: 2, recordedFrom: nil),
+        ])
+    }
+
+    func testThePastMonthTheLogBeginsInIsDatedFromItsFirstDay() {
+        let rows = [row(date(2026, 10, 12), 2), row(date(2026, 11, 1), 4)]
+        XCTAssertEqual(CostMonthRules.pastMonths(daily: rows, now: now, calendar: utc), [
+            CostMonth(start: date(2026, 11, 1), cost: 4, recordedFrom: nil),
+            CostMonth(start: date(2026, 10, 1), cost: 2, recordedFrom: date(2026, 10, 12)),
+        ])
+    }
+
+    func testALogThatBeginsThisMonthHasNoPastMonths() {
+        XCTAssertEqual(CostMonthRules.pastMonths(daily: [row(date(2026, 12, 12), 2)], now: now, calendar: utc), [])
+        XCTAssertEqual(CostMonthRules.pastMonths(daily: [], now: now, calendar: utc), [])
+    }
+
+    func testJanuaryListsTheMonthsOfTheYearBefore() {
+        let rows = [row(date(2026, 9, 30), 1), row(date(2026, 10, 1), 2), row(date(2026, 11, 1), 4),
+                    row(date(2026, 12, 31), 8), row(date(2027, 1, 2), 16)]
+        XCTAssertEqual(CostMonthRules.pastMonths(daily: rows, now: date(2027, 1, 15, hour: 11), calendar: utc), [
+            CostMonth(start: date(2026, 12, 1), cost: 8, recordedFrom: nil),
+            CostMonth(start: date(2026, 11, 1), cost: 4, recordedFrom: nil),
+            CostMonth(start: date(2026, 10, 1), cost: 2, recordedFrom: nil),
+        ])
+    }
+
+    func testOnTheFirstTheMonthThatEndedYesterdayLeadsThePastOnes() {
+        let rows = [row(date(2026, 8, 31), 1), row(date(2026, 11, 30), 2), row(date(2026, 12, 1), 4)]
+        XCTAssertEqual(
+            CostMonthRules.pastMonths(daily: rows, now: date(2026, 12, 1, hour: 9), calendar: utc),
+            [CostMonth(start: date(2026, 11, 1), cost: 2, recordedFrom: nil)]
+        )
+    }
+
+    /// The aggregators keep a day for 366 × 24 hours, so on 23 December 2026 a log in daily
+    /// use begins on 22 December 2025. A dollar a day: each whole month costs its length.
+    func testAYearOfTheLogIsElevenWholeMonthsAndOneFromTheFirstDayItStillHolds() {
+        let first = date(2025, 12, 22)
+        let rows = (0 ... 366).map { row(utc.date(byAdding: .day, value: $0, to: first)!, 1) }
+        XCTAssertEqual(rows.last?.day, date(2026, 12, 23))
+
+        let year = CostMonthRules.pastMonths(count: 12, daily: rows, now: now, calendar: utc)
+        XCTAssertEqual(year.map(\.cost), [30, 31, 30, 31, 31, 30, 31, 30, 31, 28, 31, 10])
+        XCTAssertTrue(year.prefix(11).allSatisfy { !$0.isPartial })
+        XCTAssertEqual(year.last, CostMonth(start: date(2025, 12, 1), cost: 10, recordedFrom: first))
+
+        XCTAssertEqual(CostMonthRules.pastMonths(count: 13, daily: rows, now: now, calendar: utc), year,
+                       "the thirteenth month back is not in the log")
+        XCTAssertEqual(CostMonthRules.pastMonths(daily: rows, now: now, calendar: utc), Array(year.prefix(3)))
+    }
+
+    func testACountOfNoMonthsListsNone() {
+        let rows = [row(date(2026, 11, 1), 1)]
+        XCTAssertEqual(CostMonthRules.pastMonths(count: 0, daily: rows, now: now, calendar: utc), [])
+        XCTAssertEqual(CostMonthRules.pastMonths(count: -1, daily: rows, now: now, calendar: utc), [])
+    }
+
+    /// A model without a price leaves days and no dollars. "$0.00" would read as a free month.
+    func testAPastMonthThatCostNothingIsLeftOut() {
+        let rows = [row(date(2026, 10, 1), 2), row(date(2026, 11, 10), 0), row(date(2026, 11, 20), 0)]
+        XCTAssertEqual(CostMonthRules.pastMonths(daily: rows, now: now, calendar: utc),
+                       [CostMonth(start: date(2026, 10, 1), cost: 2, recordedFrom: nil)])
+    }
+
+    /// November is a past month once New York's midnight has gone by, not UTC's.
+    func testThePastMonthsTurnAtTheCalendarsOwnMidnight() {
+        let rows = [row(date(2026, 7, 31, in: newYork), 1), row(date(2026, 8, 15, in: newYork), 2),
+                    row(date(2026, 9, 15, in: newYork), 4), row(date(2026, 10, 15, in: newYork), 8),
+                    row(date(2026, 11, 15, in: newYork), 16)]
+        func dollars(at now: Date) -> [Double] {
+            CostMonthRules.pastMonths(daily: rows, now: now, calendar: newYork).map(\.cost)
+        }
+        let midnight = date(2026, 12, 1, in: newYork)
+        XCTAssertEqual(dollars(at: midnight - 1), [8, 4, 2])
+        XCTAssertEqual(dollars(at: midnight + 1), [16, 8, 4])
+    }
+
     // MARK: - A month the log covers in part
 
     /// The log's first day is its earliest row, in whatever order the rows come and whatever

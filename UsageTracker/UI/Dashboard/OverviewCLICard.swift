@@ -110,7 +110,11 @@ struct OverviewCLICard: View {
                     month: month,
                     change: OverviewCopy.monthChange(comparison)
                 )
-                monthRows(OverviewCopy.monthLines(sameDays: sameDays, now: now))
+                monthRows(OverviewCopy.monthLines(
+                    sameDays: sameDays,
+                    past: CostMonthRules.pastMonths(daily: cli.daily, now: now, calendar: .current),
+                    now: now
+                ))
                 byModel(OverviewCLIRules.modelRows(cli.byModelToday))
                 if let caption {
                     Text(caption)
