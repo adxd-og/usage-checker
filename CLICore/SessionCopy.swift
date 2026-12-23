@@ -96,7 +96,7 @@ enum SessionCopy {
     /// provider prices a turn as a whole and left no per-category split.
     static func cost(_ dollars: Double?) -> String {
         guard let dollars else { return "—" }
-        return String(format: "$%.2f", dollars)
+        return MoneyCopy.cents(dollars)
     }
 
     /// The chip on a chat that is on the short list for what it cost rather than for

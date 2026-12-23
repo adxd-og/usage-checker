@@ -167,6 +167,18 @@ final class StatusTextTests: XCTestCase {
         XCTAssertEqual(StatusText.costParts(service()), [])
     }
 
+    /// Spec 2026-12-23 UX pass § U5, S33: a comma after the thousands, no cents from $10,000,
+    /// in the table, the status line and the MCP server's paragraph alike.
+    func testTheTerminalGroupsItsDollarsAsTheAppDoes() {
+        let heavy = service(todayCost: 1_234.5, weekCost: 12_884.93)
+        XCTAssertEqual(StatusText.costParts(heavy), ["$1,234.50 today", "$12,885 this week"])
+        XCTAssertEqual(StatusLineText.todayCostText(heavy), "$1,234.50 today")
+        XCTAssertTrue(
+            MCPSummary.usage(snapshot: snapshot([heavy]), now: now).contains("$1,234.50 today, $12,885 this week"),
+            MCPSummary.usage(snapshot: snapshot([heavy]), now: now)
+        )
+    }
+
     /// A subscription's dollars are what the same tokens would cost through the API,
     /// not the bill; a pay-as-you-go account's are close to the bill. The same figures
     /// print differently for the two, and the qualifier is said once per line.

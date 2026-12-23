@@ -375,7 +375,7 @@ final class SessionCopySummaryTests: XCTestCase {
         XCTAssertEqual(detail.agentRows.count, 9, "Main thread plus eight")
         XCTAssertEqual(detail.agentRows.first?.name, "Main thread")
         XCTAssertEqual(detail.agentRows.dropFirst().first?.name, "executor")
-        XCTAssertEqual(detail.agentRows.dropFirst().first?.cost, "$1235.00", "most expensive first")
+        XCTAssertEqual(detail.agentRows.dropFirst().first?.cost, "$1,235.00", "most expensive first")
         XCTAssertEqual(detail.hiddenAgents, 1_227)
     }
 

@@ -182,7 +182,7 @@ enum StatusLineText {
     /// touching it.
     static func todayCostText(_ service: StatusSnapshot.Service) -> String? {
         guard let today = service.todayCost, today > 0 else { return nil }
-        let amount = String(format: "$%.2f today", today)
+        let amount = "\(MoneyCopy.cents(today)) today"
         return service.apiEquivalent == true ? apiEquivalentMarker + amount : amount
     }
 }
