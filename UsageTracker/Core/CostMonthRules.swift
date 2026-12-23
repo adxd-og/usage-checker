@@ -27,7 +27,8 @@ struct CostMonthComparison: Equatable, Sendable {
 ///
 /// A row counts on the date it was keyed as (`DayRekey.midpoint`): a day older than a month
 /// keeps the midnight of the zone it was read in until a relaunch, and after a flight west
-/// that midnight falls on the evening before. A row dated after today (a clock set back, a
+/// that midnight falls on the evening before; the midpoint holds for zones less than twelve
+/// hours apart. A row dated after today (a clock set back, a
 /// future-stamped log) counts nowhere. Nothing marks where a log begins, so its earliest row
 /// stands for that.
 enum CostMonthRules {
