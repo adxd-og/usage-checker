@@ -202,10 +202,11 @@ struct NoDataView: View {
             ProviderIconView(serviceID: provider.rawValue, sfFallback: provider.fallbackIcon, size: 24)
                 .foregroundStyle(.secondary)
             Text(provider.fallbackName)
-                .font(.system(size: 12, weight: .semibold))
+                .font(.system(size: WidgetText.messageName.size, weight: .semibold))
+                .widgetInk(.messageName)
             Text(message)
-                .font(.system(size: 10))
-                .foregroundStyle(.secondary)
+                .font(.system(size: WidgetText.messageBody.size))
+                .widgetInk(.messageBody)
         }
     }
 }
@@ -219,28 +220,30 @@ struct SmallProviderView: View {
     var body: some View {
         ZStack {
             OMRing(used: service.headlineBucket?.percent, mode: mode, size: .widget, showsLabel: false)
-            VStack(spacing: 0) {
+            VStack(spacing: WidgetLook.smallStackSpacing) {
                 Text(service.name)
-                    .font(.system(size: 10, weight: .medium))
-                    .foregroundStyle(.secondary)
+                    .font(.system(size: WidgetText.smallName.size, weight: .medium))
+                    .widgetInk(.smallName)
                     .lineLimit(1)
                 Text(headlineText)
-                    .font(.system(size: service.headlineBucket == nil ? 20 : 34,
-                                  weight: .bold, design: .rounded))
-                    .foregroundStyle(.primary)
+                    .font(.system(size: headline.size, weight: .bold, design: .rounded))
+                    .widgetInk(headline)
                     .monospacedDigit()
-                    .minimumScaleFactor(0.6)
+                    .minimumScaleFactor(WidgetText.headlineScale)
                     .lineLimit(1)
                 if let label = service.headlineBucket?.label {
                     Text(label)
-                        .font(.system(size: 8, weight: .medium))
-                        .foregroundStyle(.secondary)
+                        .font(.system(size: WidgetText.smallWindow.size, weight: .medium))
+                        .widgetInk(.smallWindow)
                         .lineLimit(1)
+                        .frame(maxWidth: WidgetLook.smallWindowWidth)
                 }
             }
             .padding(.horizontal, 22)
         }
     }
+
+    private var headline: WidgetText { service.headlineBucket == nil ? .smallSpend : .smallPercent }
 
     /// Percent when there's a window; the dollar figure when there isn't.
     private var headlineText: String {
@@ -302,8 +305,8 @@ struct LargeProviderView: View {
             }
             Spacer()
             Text("Updated \(WidgetTime.ago(updatedAt))")
-                .font(.system(size: 9))
-                .foregroundStyle(.tertiary)
+                .font(.system(size: WidgetText.note.size))
+                .widgetInk(.note)
         }
         .padding(16)
     }
@@ -324,8 +327,8 @@ struct AllProvidersWidgetView: View {
                     .font(.system(size: 22))
                     .foregroundStyle(.secondary)
                 Text(message)
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(.secondary)
+                    .font(.system(size: WidgetText.messageAlone.size, weight: .semibold))
+                    .widgetInk(.messageAlone)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
@@ -352,8 +355,8 @@ struct AllProvidersWidgetView: View {
             }
             Spacer()
             Text("Updated \(WidgetTime.ago(snapshot.updatedAt))")
-                .font(.system(size: 9))
-                .foregroundStyle(.tertiary)
+                .font(.system(size: WidgetText.note.size))
+                .widgetInk(.note)
         }
         .padding(16)
     }
@@ -368,8 +371,8 @@ struct SpendRow: View {
 
     var body: some View {
         Text(label)
-            .font(.system(size: compact ? 10 : 12, weight: .medium, design: .rounded))
-            .foregroundStyle(.secondary)
+            .font(.system(size: (compact ? WidgetText.compactSpend : WidgetText.spend).size, weight: .medium, design: .rounded))
+            .widgetInk(compact ? .compactSpend : .spend)
             .monospacedDigit()
             .lineLimit(1)
     }
@@ -384,19 +387,19 @@ struct ServiceHeader: View {
             ProviderIconView(serviceID: service.id, sfFallback: service.icon, size: 13)
                 .foregroundStyle(.tint)
             Text(service.name)
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(.primary)
+                .font(.system(size: WidgetText.headerName.size, weight: .semibold))
+                .widgetInk(.headerName)
             if let plan = service.plan {
                 Text(plan)
-                    .font(.system(size: 11))
-                    .foregroundStyle(.secondary)
+                    .font(.system(size: WidgetText.headerPlan.size))
+                    .widgetInk(.headerPlan)
                     .lineLimit(1)
             }
             Spacer()
             if let updatedAt {
                 Text("Updated \(WidgetTime.ago(updatedAt))")
-                    .font(.system(size: 9))
-                    .foregroundStyle(.tertiary)
+                    .font(.system(size: WidgetText.note.size))
+                    .widgetInk(.note)
             }
         }
     }
@@ -411,18 +414,18 @@ struct WidgetBucketRow: View {
         VStack(alignment: .leading, spacing: compact ? 2 : 4) {
             HStack {
                 Text(bucket.label)
-                    .font(.system(size: compact ? 10 : 11, weight: .medium))
-                    .foregroundStyle(.secondary)
+                    .font(.system(size: (compact ? WidgetText.compactWindowLabel : WidgetText.windowLabel).size, weight: .medium))
+                    .widgetInk(compact ? .compactWindowLabel : .windowLabel)
                     .lineLimit(1)
                 Spacer()
                 Text(PercentDisplay.percentText(bucket.percent, mode: mode))
-                    .font(.system(size: compact ? 11 : 12, weight: .semibold, design: .rounded))
+                    .font(.system(size: (compact ? WidgetText.compactWindowFigure : WidgetText.windowFigure).size, weight: .semibold, design: .rounded))
                     .monospacedDigit()
-                    .foregroundStyle(.primary)
+                    .widgetInk(compact ? .compactWindowFigure : .windowFigure)
                 if let resets = bucket.resetsAt {
                     Text(WidgetTime.until(resets))
-                        .font(.system(size: 9))
-                        .foregroundStyle(.tertiary)
+                        .font(.system(size: WidgetText.note.size))
+                        .widgetInk(.note)
                 }
             }
             BarSegment(used: bucket.percent, mode: mode, height: compact ? 5 : 6)
