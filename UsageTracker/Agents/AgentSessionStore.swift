@@ -253,8 +253,9 @@ final class AgentSessionStore: ObservableObject {
             // in `needsYou` — going idle would withdraw the banner and hide the row
             // while the terminal still has the prompt up. A reason is not over either: the row goes
             // on to say why it is idle, or waits for an Enter nobody has pressed. A wait for
-            // background agents is: Claude Code's documentation says it sends the notice only while
-            // none of them runs, which nobody has seen live yet.
+            // background agents is: Claude Code's documentation says that since 2.1.288 it sends the
+            // notice only while none of them runs, which nobody has seen live yet. An older one may
+            // send it while they still run, and the row then stops saying that it waits for them.
             if session.turnEnd?.reason == .background { Self.setTurnEnd(nil, on: &session, now: now) }
             if session.attention == nil, session.turnEnd == nil {
                 transition(&session, to: .idle, now: now)
