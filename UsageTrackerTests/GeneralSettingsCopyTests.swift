@@ -43,18 +43,25 @@ final class GeneralSettingsCopyTests: XCTestCase {
         XCTAssertEqual(GeneralSettingsCopy.keepAwakeFooter, "Keep awake with the lid closed ends on time even when Brioche is not running, and never resumes after a restart.")
     }
 
-    /// Notch-island spec 2026-10-29 § 3.7: the switch that brings the status item back.
-    func testTheMenuBarIconSectionNamesItsSwitch() {
-        XCTAssertEqual(GeneralSettingsCopy.menuBarIconHeader, "Menu bar icon")
-        XCTAssertEqual(GeneralSettingsCopy.showInMenuBarTitle, "Show in menu bar")
-    }
-
-    /// Spec 2026-11-03 § P4: the switch above Show in menu bar that turns the virtual notch off.
+    /// Spec 2026-11-03 § P4: the switch that turns the virtual notch off; Show in menu bar has its
+    /// own tab since spec 2026-12-23 UX pass § U3, O9.
     func testTheVirtualNotchSwitchSaysWhatItDoesAndWhatOffBringsBack() {
+        XCTAssertEqual(GeneralSettingsCopy.islandHeader, "Island")
         XCTAssertEqual(GeneralSettingsCopy.virtualNotchTitle, "Island on displays without a notch")
         XCTAssertEqual(
             GeneralSettingsCopy.virtualNotchCaption,
-            "A black pill in the middle of the menu bar opens Brioche. Off: the menu bar icon opens it there, as before 4.1; with a notched display attached, turn on Show in menu bar."
+            "A black pill in the middle of the menu bar opens Brioche. Off: the menu bar icon opens it there, as before 4.1; with a notched display attached, turn on Show in menu bar in Settings › Menu bar."
+        )
+    }
+
+    /// Spec 2026-12-23 UX pass § U3, O9: the switch turns every surface around, not the menu bar's
+    /// alone, so it left the Menu bar tab. Its words did not change.
+    func testCountDownRemainingIsAGeneralSetting() {
+        XCTAssertEqual(GeneralSettingsCopy.percentagesHeader, "Percentages")
+        XCTAssertEqual(GeneralSettingsCopy.countDownTitle, "Count down remaining instead of used")
+        XCTAssertEqual(
+            GeneralSettingsCopy.countDownCaption,
+            "Everywhere: menu bar, island, dashboard, widgets, CLI. Colours and alerts still follow what you used."
         )
     }
 }

@@ -106,6 +106,14 @@ enum InsightsCopy {
         }
     }
 
+    /// A figure whose pass is still running: its title, no number, and why.
+    static func loadingText(for figure: InsightsFigure) -> InsightsFigureText {
+        InsightsFigureText(
+            title: text(for: figure, summary: .empty, quotaBuckets: []).title,
+            value: noValue, delta: nil, caption: LimitsCopy.loading
+        )
+    }
+
     // MARK: - This week vs last
 
     static let weekOverWeekTitle = "This week vs last"

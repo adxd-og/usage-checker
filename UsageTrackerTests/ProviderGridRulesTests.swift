@@ -130,4 +130,22 @@ final class ProviderGridRulesTests: XCTestCase {
         XCTAssertEqual(ProviderGridRules.lowerRow(columns: narrow, hasAgentsCard: false).keepAwakeInterior, 504)
         XCTAssertEqual(ProviderGridRules.lowerRow(columns: narrow, hasAgentsCard: true).keepAwakeInterior, 233)
     }
+
+    /// Spec 2026-12-23 UX pass § U3, O22: with neither the cost tile nor keep awake beside it, the
+    /// agents card takes the row.
+    func testWithNothingBesideThemTheAgentsSpanTheRow() {
+        let columns = ProviderGridRules.columns(bodyWidth: 640, showsHabitat: true)
+        XCTAssertEqual(
+            ProviderGridRules.lowerRow(columns: columns, hasAgentsCard: true, hasOtherCard: false),
+            .init(agentsWidth: 450, otherWidth: 0)
+        )
+        XCTAssertEqual(
+            ProviderGridRules.lowerRow(columns: columns, hasAgentsCard: false, hasOtherCard: false),
+            .init(agentsWidth: nil, otherWidth: 0)
+        )
+        XCTAssertEqual(
+            ProviderGridRules.lowerRow(columns: columns, hasAgentsCard: true, hasOtherCard: true),
+            .init(agentsWidth: 220, otherWidth: 220)
+        )
+    }
 }

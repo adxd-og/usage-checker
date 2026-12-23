@@ -138,7 +138,12 @@ struct KeepAwakeSection: View {
     private func statusRow(_ status: KeepAwakeCopy.Status, now: Date) -> some View {
         switch status {
         case .idle:
-            EmptyView()
+            if let setup = KeepAwakeCopy.setupLine(status, registration: model.registration) {
+                Text(setup)
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(.om(.secondary))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         case .armed(let deadline):
             VStack(alignment: .leading, spacing: OMSpacing.xs) {
                 Text(KeepAwakeCopy.armedLine(deadline: deadline, now: now))
@@ -215,11 +220,14 @@ struct KeepAwakeSection: View {
         }
     }
 
+    private var canApply: Bool {
+        KeepAwakeCopy.canApply(days: parts.days, hours: parts.hours, minutes: parts.minutes, isWorking: model.isWorking)
+    }
+
     private var buttons: some View {
         HStack(spacing: KeepAwakeCardLayout.spacing) {
             // The capsule style does not dim by itself (SettingsRowRules.disabledOpacity):
             // a disabled Apply must look disabled, or 7 d 24 h reads as applicable.
-            let canApply = KeepAwakeCopy.canApply(days: parts.days, hours: parts.hours, minutes: parts.minutes, isWorking: model.isWorking)
             Button(KeepAwakeCopy.applyButton, action: apply)
                 .buttonStyle(.omCapsule(.small))
                 .disabled(!canApply)
@@ -245,6 +253,8 @@ struct KeepAwakeSection: View {
                 .monospacedDigit()
                 .multilineTextAlignment(.trailing)
                 .frame(width: KeepAwakeCardLayout.fieldWidth)
+                // Return is Apply, where Apply is there to press.
+                .onSubmit { if canApply { apply() } }
                 .accessibilityLabel(unit.name)
                 .accessibilityValue(KeepAwakeCopy.unitValue(KeepAwakeCopy.fieldNumber(text.wrappedValue), unit: unit))
             Text(unit.symbol)

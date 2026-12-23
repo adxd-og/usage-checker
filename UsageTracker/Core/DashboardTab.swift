@@ -32,6 +32,11 @@ enum DashboardTab: String, CaseIterable, Identifiable, Sendable {
         }
     }
 
+    /// The digit that opens it with ⌘: its place in the sidebar.
+    var shortcutDigit: Int {
+        (Self.allCases.firstIndex(of: self) ?? 0) + 1
+    }
+
     /// The tab a stored value opens on: its own tab; History for 2.x's Activity, where
     /// the heatmap went; Overview for anything else.
     static func route(storedValue: String) -> DashboardTab {

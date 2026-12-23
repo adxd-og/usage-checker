@@ -31,6 +31,15 @@ struct SessionHistoryView: View {
     /// The range on screen — see `HistoryRules.offeredRange`.
     private var range: TimeRange { HistoryRules.offeredRange(dashboard.range) }
 
+    /// The range picker's binding: it reads the range on screen and writes only a pick, so Agents'
+    /// 5h is still there after a visit to History (spec 2026-12-23 UX pass § U3, O36).
+    static func rangeBinding(_ shared: Binding<TimeRange>) -> Binding<TimeRange> {
+        Binding(
+            get: { HistoryRules.offeredRange(shared.wrappedValue) },
+            set: { shared.wrappedValue = $0 }
+        )
+    }
+
     // Built off the main actor: a 90-day range is six figures' worth of history
     // records and every one of them is touched per bucket (same pattern as
     // ActivityGridView's GridCache).
@@ -149,12 +158,6 @@ struct SessionHistoryView: View {
         .task(id: cacheKey) {
             await rebuildQuota()
         }
-        // 5h is a range Agents offers and History does not: the page shows a day and
-        // writes it back, so the two tabs agree on the range.
-        .task(id: dashboard.range) {
-            let offered = HistoryRules.offeredRange(dashboard.range)
-            if offered != dashboard.range { dashboard.range = offered }
-        }
     }
 
     /// The header's sentence — see `HistoryCopy.subtitle`. Whether the dollars are a
@@ -196,7 +199,7 @@ struct SessionHistoryView: View {
     private var pickers: some View {
         viewPicker
         if HistoryRules.showsModePicker(view: viewMode, showsQuota: showsQuota) { modePicker }
-        RangePicker(range: $dashboard.range, ranges: HistoryRules.ranges)
+        RangePicker(range: Self.rangeBinding($dashboard.range), ranges: HistoryRules.ranges)
     }
 
     /// Chart or Calendar. A quota-only provider has it too: its calendar colours days

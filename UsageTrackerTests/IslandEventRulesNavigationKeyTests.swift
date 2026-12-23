@@ -106,4 +106,25 @@ final class IslandEventRulesNavigationKeyTests: XCTestCase {
         XCTAssertEqual(IslandEventRules.keyRoute(nil, isOpen: true, closingSwallows: false), .pass, "⌘C in a field")
         XCTAssertEqual(IslandEventRules.keyRoute(nil, isOpen: false, closingSwallows: false), .pass, "⌘Q while it closes")
     }
+
+    /// Spec 2026-12-23 UX pass § U3, O29: Esc in a keep-awake field threw the typed time away with
+    /// the island. The first one leaves the field, the next is the navigation's.
+    func testEscLeavesAFieldBeforeItGoesBackOrCloses() {
+        XCTAssertEqual(IslandEventRules.keyRoute(.escape, isOpen: true, closingSwallows: false, isEditing: true), .endEditing)
+        XCTAssertEqual(IslandEventRules.keyRoute(.escape, isOpen: true, closingSwallows: false, isEditing: false), .navigate(.escape))
+        XCTAssertEqual(
+            IslandEventRules.keyRoute(.digit(1), isOpen: true, closingSwallows: false, isEditing: true),
+            .navigate(.shortcut(1)), "⌘1 is not typing"
+        )
+        XCTAssertEqual(IslandEventRules.keyRoute(.escape, isOpen: false, closingSwallows: true, isEditing: true), .swallow)
+        XCTAssertEqual(IslandEventRules.keyRoute(nil, isOpen: true, closingSwallows: false, isEditing: true), .pass)
+    }
+
+    /// Selected text has a field editor as well, and nothing typed to lose.
+    func testASelectionInTextThatCannotBeEditedIsNotTyping() {
+        XCTAssertTrue(IslandEventRules.isTyping(isFieldEditor: true, isEditable: true))
+        XCTAssertFalse(IslandEventRules.isTyping(isFieldEditor: true, isEditable: false))
+        XCTAssertFalse(IslandEventRules.isTyping(isFieldEditor: false, isEditable: true), "a text view of its own")
+        XCTAssertFalse(IslandEventRules.isTyping(isFieldEditor: false, isEditable: false))
+    }
 }

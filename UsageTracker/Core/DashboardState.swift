@@ -65,6 +65,9 @@ final class DashboardState: ObservableObject {
 
     @Published var range: TimeRange = .sevenDays
     @Published private(set) var history: [HistoryRecord] = []
+    /// `history` is the selected provider's as it stands on disk, an empty one included; false from
+    /// a provider change until its records land.
+    @Published private(set) var historyLoaded = false
     @Published private(set) var cliBreakdown: CLIBreakdown?
     /// The selected provider's chats over the selected range, for History's Sessions
     /// mode. Empty for a provider whose log names no chat (Grok, and everything with no
@@ -87,6 +90,9 @@ final class DashboardState: ObservableObject {
     @Published private(set) var tokenUse: TokenUse?
     /// What ran during the session window that's open right now.
     @Published private(set) var sessionWindow: WindowUsage?
+    /// `sessionWindow` is the selected provider's answer, nil included; false from a provider change
+    /// until it lands.
+    @Published private(set) var sessionWindowLoaded = false
     /// The selected provider's limit share for the Limits tab (spec 2026-10-16): the
     /// current window of one kind on a subscription, the current spend period otherwise.
     /// Loaded by `refreshLimitShare(kind:)`. nil before the first load, for a provider
@@ -148,12 +154,14 @@ final class DashboardState: ObservableObject {
         tokenUse = nil
         sessions = []
         sessionWindow = nil
+        sessionWindowLoaded = false
         limitShare = nil
         limitShareAnswer = nil
         limitPastWindows = nil
         sessionBurn = nil
         burnBucket = nil
         history = []
+        historyLoaded = false
         quotaBuckets = []
     }
 
@@ -331,6 +339,7 @@ final class DashboardState: ObservableObject {
             service: AppState.shared.snapshot.services.first(where: { $0.id == pass.service }),
             records: loaded
         )
+        historyLoaded = true
     }
 
     /// The windows a quota chart may summarise for the selected provider — the core
@@ -368,7 +377,8 @@ final class DashboardState: ObservableObject {
         tokenUse = use
     }
 
-    /// The selected provider's chats over the selected range.
+    /// The selected provider's chats over the range History shows
+    /// (`HistoryRules.offeredRange`: a day for Agents' 5h).
     ///
     /// Cached per `(provider, range, ingest stamp)`, because the range picker is a
     /// control the user clicks: switching from 7d to 30d and back must not re-enter the
@@ -386,18 +396,18 @@ final class DashboardState: ObservableObject {
             if canPublish(pass) { sessions = [] }
             return
         }
-        let range = self.range
+        let range = HistoryRules.offeredRange(self.range)
         let stamp = cliBreakdown?.updatedAt ?? .distantPast
         let key = SessionCacheKey(service: pass.service, range: range, updatedAt: stamp)
         if let cached = sessionCache[key] {
-            if canPublish(pass), self.range == range { sessions = cached }
+            if canPublish(pass), HistoryRules.offeredRange(self.range) == range { sessions = cached }
             return
         }
         // The days History's chart draws, so the list holds no chat from a day the chart
         // leaves out (`sessionsWindow`).
         let window = Self.sessionsWindow(range: range, now: Date(), calendar: .current)
         let loaded = await aggregator.sessions(from: window.lowerBound, to: window.upperBound)
-        guard canPublish(pass), self.range == range else { return }
+        guard canPublish(pass), HistoryRules.offeredRange(self.range) == range else { return }
         // One provider and one ingest stamp at a time: a refresh has moved every
         // range's numbers, and a provider switch already threw its published list away.
         sessionCache = sessionCache.filter { $0.key.service == pass.service && $0.key.updatedAt == stamp }
@@ -576,24 +586,36 @@ final class DashboardState: ObservableObject {
     func refreshSessionWindow() async {
         let pass = begin()
         guard let aggregator = Self.costAggregator(for: pass.service),
-              let session = AppState.shared.snapshot.services
-            .first(where: { $0.id == pass.service })?
-            .buckets.first(where: { $0.kind == .session }),
-            session.resetsAt < .distantFuture,
-            let duration = session.windowDuration
+              let session = Self.sessionBucket(
+                  of: AppState.shared.snapshot.services.first(where: { $0.id == pass.service })
+              ),
+              let duration = session.windowDuration
         else {
-            if canPublish(pass) { sessionWindow = nil }
+            if canPublish(pass) { publishSessionWindow(nil) }
             return
         }
         let end = Date()
         let start = session.resetsAt.addingTimeInterval(-duration)
         guard start < end else {
-            if canPublish(pass) { sessionWindow = nil }
+            if canPublish(pass) { publishSessionWindow(nil) }
             return
         }
         let usage = await aggregator.usage(from: start, to: end)
         guard canPublish(pass) else { return }
+        publishSessionWindow(usage)
+    }
+
+    private func publishSessionWindow(_ usage: WindowUsage?) {
         sessionWindow = usage
+        sessionWindowLoaded = true
+    }
+
+    /// The provider's session window, where it has one that says when it ends.
+    nonisolated static func sessionBucket(of service: ServiceSnapshot?) -> UsageBucket? {
+        guard let session = service?.buckets.first(where: { $0.kind == .session }),
+              session.resetsAt < .distantFuture, session.windowDuration != nil
+        else { return nil }
+        return session
     }
 
     /// One limit share on screen, and what it was asked for.

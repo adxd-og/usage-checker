@@ -12,13 +12,13 @@ enum IntegrationsSettingsCopy {
     static let mcpTitle = "MCP server"
     static let codexNotifyTitle = "Notify for finished turns"
 
-    static let claudeHooksCaption = "Session id, tool name and folder only, never prompts or files."
+    static let claudeHooksCaption = "Each event is read on this Mac and Brioche sends it to no server. The session's name and a short activity line go into its status file, and an agent that asks Brioche's MCP server receives them."
     static let statusLineCaption = "Session window, reset time, today's cost in Claude Code's status bar."
     static let claudeMCPCaption = "Read-only: get_usage, get_agents, get_sessions."
     static let codexHooksCaption = "Trust once with /hooks inside Codex."
 
-    static let claudeHooksHelp = "Eight hooks in ~/.claude/settings.json call Brioche's helper with the session id, the tool name and the folder — never your prompts or file contents. All but the permission hook are async, so Claude Code never waits for us. Brioche rewrites the file with sorted keys and two-space indentation and keeps the original as settings.json.omelette-backup."
-    static let codexHooksHelp = "Seven hooks in ~/.codex/hooks.json — the same helper, the same fields and the same Allow / Deny as Claude Code's. Codex runs a hook only after you trust it once: type /hooks inside Codex."
+    static let claudeHooksHelp = "Eight hooks in ~/.claude/settings.json hand each event, prompts and tool input included, to Brioche, which reads it on this Mac and sends it to no server. Each session's name and a short activity line go into Brioche's status file, and an agent that asks Brioche's MCP server receives them. All but the permission hook are async, so Claude Code does not wait for them. Brioche rewrites the file with sorted keys and two-space indentation and keeps the original as settings.json.omelette-backup."
+    static let codexHooksHelp = "Seven hooks in ~/.codex/hooks.json hand each event, prompts and tool input included, to Brioche, which reads it on this Mac and sends it to no server. Each session's name and a short activity line go into Brioche's status file, and an agent that asks Brioche's MCP server receives them. Allow / Deny work as Claude Code's do. Codex runs a hook only after you trust it once: type /hooks inside Codex."
     static let codexNotifyHelp = "notify reports a finished turn, which the hooks do not cover. The line goes above the first [table] in ~/.codex/config.toml so it stays a top-level key."
     static var statusLineHelp: String { CommandLineSettingsText.statusLineCaption }
     static var claudeMCPHelp: String { CommandLineSettingsText.mcpCaption + "\n\n" + CommandLineSettingsText.mcpClaudeCaption }
@@ -66,9 +66,19 @@ enum IntegrationsSettingsCopy {
         "Copy " + CommandLineSettingsText.statusLinePreviewTitle.lowercased()
     }
 
-    /// An installer's state as a dot and 2.x's words.
-    static func installStatus(_ status: HookInstallStatus) -> SettingsStatus {
-        SettingsStatus(text: AgentsSettingsText.hookStatusLabel(status), dot: AgentsSettingsText.hookStatusDot(status))
+    static let checking = "Checking…"
+
+    /// An installer's state as a dot and 2.x's words; "Checking…" before the first read lands and
+    /// while the read after the row's own action is on its way (`isBusy`).
+    static func installStatus(_ status: HookInstallStatus?, isBusy: Bool = false) -> SettingsStatus {
+        guard let status, !isBusy else { return SettingsStatus(text: checking, dot: .muted) }
+        return SettingsStatus(text: AgentsSettingsText.hookStatusLabel(status), dot: AgentsSettingsText.hookStatusDot(status))
+    }
+
+    /// What Enable will write; nothing is claimed before the first read has said which command
+    /// name is ours.
+    static func preview(isRead: Bool, _ text: () -> String) -> String {
+        isRead ? text() : checking
     }
 
     /// The amber line under Codex › Hooks while Codex still ignores some of them. Codex
@@ -140,18 +150,21 @@ struct IntegrationsSettingsView: View {
 
     @ObservedObject private var settings = SettingsStore.shared
 
-    @State private var claudeHooks: HookInstallStatus = .notInstalled
-    @State private var statusLine: HookInstallStatus = .notInstalled
-    @State private var claudeMCP: HookInstallStatus = .notInstalled
-    @State private var codexHooks: HookInstallStatus = .notInstalled
-    @State private var codexNotify: HookInstallStatus = .notInstalled
-    @State private var codexMCP: HookInstallStatus = .notInstalled
-    @State private var codexTrust: AgentHooksInstaller.CodexTrustStatus = .awaitingTrust(untrusted: [])
+    private static let paths = IntegrationsPaths.live
+
+    /// nil until the first read lands.
+    @State private var status: IntegrationsStatus?
+    /// One more full read per step: the page's appearance is the first, each action asks for one.
+    @State private var refreshes = 0
+    /// Rows whose action ran and whose files have not been read back yet.
+    @State private var busy: Set<Installer> = []
     @State private var failure: InstallerFailure?
     @State private var copied = false
 
-    private var helperPath: String { AgentPaths.helperSymlinkURL.path }
-    private var cliPath: String { AgentPaths.usableCLILink().path }
+    private var helperPath: String { Self.paths.helperLink.path }
+    /// The link the installers write. Empty before the first read: every button that uses it is
+    /// off until then, and the previews say "Checking…".
+    private var cliPath: String { status?.cliPath ?? "" }
 
     var body: some View {
         SettingsPage(tab: .integrations) {
@@ -160,17 +173,7 @@ struct IntegrationsSettingsView: View {
             permissionsSection
             commandLineSection
         }
-        .onAppear(perform: refreshAllStatus)
-        // The hook files are re-read every 2 s while the page is up, as 2.x's Agents tab
-        // did, so an edit in another window shows here. The MCP entries live in
-        // ~/.claude.json, which can run to megabytes: read on appear and after an action
-        // only, as 2.x's General did.
-        .task {
-            while !Task.isCancelled {
-                refreshHookStatus()
-                try? await Task.sleep(nanoseconds: 2_000_000_000)
-            }
-        }
+        .task(id: refreshes) { await readStatus() }
     }
 
     // MARK: - Sections
@@ -182,7 +185,7 @@ struct IntegrationsSettingsView: View {
                 title: IntegrationsSettingsCopy.hooksTitle,
                 caption: IntegrationsSettingsCopy.claudeHooksCaption,
                 help: IntegrationsSettingsCopy.claudeHooksHelp,
-                status: claudeHooks,
+                status: status?.hooks.claudeHooks,
                 fileURL: AgentPaths.claudeSettingsURL,
                 preview: { AgentHooksInstaller.claudePreviewJSON(helperPath: helperPath) },
                 install: { try AgentHooksInstaller.installClaude(settingsURL: AgentPaths.claudeSettingsURL, helperPath: helperPath) },
@@ -193,10 +196,10 @@ struct IntegrationsSettingsView: View {
                 title: IntegrationsSettingsCopy.statusLineTitle,
                 caption: IntegrationsSettingsCopy.statusLineCaption,
                 help: IntegrationsSettingsCopy.statusLineHelp,
-                status: statusLine,
+                status: status?.statusLine,
                 fileURL: AgentPaths.claudeSettingsURL,
-                note: IntegrationsSettingsCopy.statusLineConflictNote(statusLine),
-                noteAction: IntegrationsSettingsCopy.isConflict(statusLine)
+                note: status.flatMap { IntegrationsSettingsCopy.statusLineConflictNote($0.statusLine) },
+                noteAction: status.map { IntegrationsSettingsCopy.isConflict($0.statusLine) } == true
                     ? SettingsLinkAction(title: IntegrationsSettingsCopy.copyStatusLineCommand) {
                         copyToPasteboard(StatusLineInstaller.command(cliPath: cliPath))
                     }
@@ -210,7 +213,7 @@ struct IntegrationsSettingsView: View {
                 title: IntegrationsSettingsCopy.mcpTitle,
                 caption: IntegrationsSettingsCopy.claudeMCPCaption,
                 help: IntegrationsSettingsCopy.claudeMCPHelp,
-                status: claudeMCP,
+                status: status?.claudeMCP,
                 fileURL: AgentPaths.claudeConfigURL,
                 preview: { MCPInstaller.claudePreviewJSON(cliPath: cliPath) },
                 install: { try MCPInstaller.installClaude(configURL: AgentPaths.claudeConfigURL, cliPath: cliPath) },
@@ -226,9 +229,11 @@ struct IntegrationsSettingsView: View {
                 title: IntegrationsSettingsCopy.hooksTitle,
                 caption: IntegrationsSettingsCopy.codexHooksCaption,
                 help: IntegrationsSettingsCopy.codexHooksHelp,
-                status: codexHooks,
+                status: status?.hooks.codexHooks,
                 fileURL: AgentPaths.codexHooksURL,
-                note: IntegrationsSettingsCopy.codexTrustNote(hooks: codexHooks, trust: codexTrust),
+                note: status.flatMap {
+                    IntegrationsSettingsCopy.codexTrustNote(hooks: $0.hooks.codexHooks, trust: $0.hooks.codexTrust)
+                },
                 preview: { AgentHooksInstaller.codexHooksPreviewJSON(helperPath: helperPath) },
                 install: { try AgentHooksInstaller.installCodexHooks(hooksURL: AgentPaths.codexHooksURL, helperPath: helperPath) },
                 remove: { try AgentHooksInstaller.removeCodexHooks(hooksURL: AgentPaths.codexHooksURL, helperPath: helperPath) }
@@ -238,10 +243,10 @@ struct IntegrationsSettingsView: View {
                 title: IntegrationsSettingsCopy.codexNotifyTitle,
                 caption: nil,
                 help: IntegrationsSettingsCopy.codexNotifyHelp,
-                status: codexNotify,
+                status: status?.hooks.codexNotify,
                 fileURL: AgentPaths.codexConfigURL,
-                note: IntegrationsSettingsCopy.codexNotifyConflictNote(codexNotify),
-                noteAction: IntegrationsSettingsCopy.isConflict(codexNotify)
+                note: status.flatMap { IntegrationsSettingsCopy.codexNotifyConflictNote($0.hooks.codexNotify) },
+                noteAction: status.map { IntegrationsSettingsCopy.isConflict($0.hooks.codexNotify) } == true
                     ? SettingsLinkAction(title: IntegrationsSettingsCopy.copyCodexNotifyLine) {
                         copyToPasteboard(AgentHooksInstaller.codexNotifyLine(helperPath: helperPath))
                     }
@@ -255,7 +260,7 @@ struct IntegrationsSettingsView: View {
                 title: IntegrationsSettingsCopy.mcpTitle,
                 caption: nil,
                 help: IntegrationsSettingsCopy.codexMCPHelp,
-                status: codexMCP,
+                status: status?.codexMCP,
                 fileURL: AgentPaths.codexConfigURL,
                 preview: { MCPInstaller.codexPreview(cliPath: cliPath) },
                 install: { try MCPInstaller.installCodex(configURL: AgentPaths.codexConfigURL, cliPath: cliPath) },
@@ -272,9 +277,11 @@ struct IntegrationsSettingsView: View {
                 // `PermissionBroker.featureIsUsable` holds nothing unless one agent's hooks
                 // match this build's template; a 2.1 install needs one Update, and a Codex
                 // hook its one-time trust.
-                note: IntegrationsSettingsCopy.permissionsNote(
-                    claude: claudeHooks, codexHooks: codexHooks, codexTrust: codexTrust
-                ),
+                note: status.flatMap {
+                    IntegrationsSettingsCopy.permissionsNote(
+                        claude: $0.hooks.claudeHooks, codexHooks: $0.hooks.codexHooks, codexTrust: $0.hooks.codexTrust
+                    )
+                },
                 help: IntegrationsSettingsCopy.permissionsHelp
             ) {
                 SettingsSwitch(label: IntegrationsSettingsCopy.permissionsTitle, isOn: $settings.agentsAnswerPermissions)
@@ -292,10 +299,11 @@ struct IntegrationsSettingsView: View {
                 caption: SettingsCopy.tildePath(
                     AgentPaths.binURL.path, home: FileManager.default.homeDirectoryForCurrentUser.path
                 ),
-                note: IntegrationsSettingsCopy.commandNote(
-                    briocheIsForeign: AgentPaths.cliLinkIsForeign(AgentPaths.cliSymlinkURL),
-                    omeletteIsForeign: AgentPaths.cliLinkIsForeign(AgentPaths.legacyCLISymlinkURL)
-                ),
+                note: status.flatMap {
+                    IntegrationsSettingsCopy.commandNote(
+                        briocheIsForeign: $0.briocheIsForeign, omeletteIsForeign: $0.omeletteIsForeign
+                    )
+                },
                 help: IntegrationsSettingsCopy.commandHelp
             ) {
                 Button(copied ? IntegrationsSettingsCopy.copiedButton : IntegrationsSettingsCopy.copyPathButton) {
@@ -304,10 +312,10 @@ struct IntegrationsSettingsView: View {
                 .buttonStyle(.settings)
                 .help(CommandLineSettingsText.pathExportLine)
                 Button(IntegrationsSettingsCopy.revealButton) {
-                    NSWorkspace.shared.activateFileViewerSelecting([AgentPaths.usableCLILink()])
+                    NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: cliPath)])
                 }
                 .buttonStyle(.settings)
-                .disabled(!FileManager.default.fileExists(atPath: cliPath))
+                .disabled(status?.cliExists != true)
             }
         }
     }
@@ -324,7 +332,7 @@ struct IntegrationsSettingsView: View {
         title: String,
         caption: String?,
         help: String,
-        status: HookInstallStatus,
+        status installed: HookInstallStatus?,
         fileURL: URL,
         note: SettingsCaption? = nil,
         noteAction: SettingsLinkAction? = nil,
@@ -332,39 +340,48 @@ struct IntegrationsSettingsView: View {
         install: @escaping () throws -> Void,
         remove: @escaping () throws -> Void
     ) -> some View {
-        SettingsRow(
+        let isBusy = busy.contains(id)
+        return SettingsRow(
             title: title,
             caption: caption,
             note: note,
             noteAction: noteAction,
             error: failure?.installer == id ? failure?.message : nil,
-            help: help
+            help: help,
+            preview: SettingsPreview(
+                title: CommandLineSettingsText.statusLinePreviewTitle,
+                text: { IntegrationsSettingsCopy.preview(isRead: status != nil, preview) }
+            )
         ) {
-            SettingsStatusLabel(status: IntegrationsSettingsCopy.installStatus(status))
-            if let installTitle = CommandLineSettingsText.installButtonTitle(status) {
-                Button(installTitle) { run(install, on: id) }
-                    .buttonStyle(.settings)
-                    .disabled(
-                        !CommandLineSettingsText.installButtonIsEnabled(status)
-                            || IntegrationsSettingsCopy.installIsBlocked(
-                                usesCLILink: [.statusLine, .claudeMCP, .codexMCP].contains(id),
-                                bothCLINamesForeign: AgentPaths.bothCLINamesForeign()
-                            )
-                    )
-            }
-            if CommandLineSettingsText.showsDisableButton(status) {
-                Button(CommandLineSettingsText.disableButtonTitle) { run(remove, on: id) }
-                    .buttonStyle(.settings)
+            SettingsStatusLabel(status: IntegrationsSettingsCopy.installStatus(installed, isBusy: isBusy))
+            if let installed {
+                if let installTitle = CommandLineSettingsText.installButtonTitle(installed) {
+                    Button(installTitle) { run(install, on: id) }
+                        .buttonStyle(.settings)
+                        .disabled(
+                            isBusy || !CommandLineSettingsText.installButtonIsEnabled(installed)
+                                || IntegrationsSettingsCopy.installIsBlocked(
+                                    usesCLILink: [.statusLine, .claudeMCP, .codexMCP].contains(id),
+                                    bothCLINamesForeign: status?.bothCLINamesForeign == true
+                                )
+                        )
+                }
+                if CommandLineSettingsText.showsDisableButton(installed) {
+                    Button(CommandLineSettingsText.disableButtonTitle) { run(remove, on: id) }
+                        .buttonStyle(.settings)
+                        .disabled(isBusy)
+                }
             }
         }
         .contextMenu {
             Button(IntegrationsSettingsCopy.openFileTitle(fileURL)) {
                 NSWorkspace.shared.open(fileURL)
             }
-            .disabled(!FileManager.default.fileExists(atPath: fileURL.path))
+            .disabled(status?.existingFiles.contains(fileURL) != true)
             Button(IntegrationsSettingsCopy.copyPreviewTitle) {
                 copyToPasteboard(preview())
             }
+            .disabled(status == nil)
         }
     }
 
@@ -379,7 +396,8 @@ struct IntegrationsSettingsView: View {
         } catch {
             failure = InstallerFailure(installer: installer, message: IntegrationsSettingsCopy.failure(error))
         }
-        refreshAllStatus()
+        busy.insert(installer)
+        refreshes += 1
     }
 
     private func copyPathLine() {
@@ -398,20 +416,22 @@ struct IntegrationsSettingsView: View {
         pasteboard.setString(text, forType: .string)
     }
 
-    /// The small files the hooks live in: Claude's settings.json, Codex's config.toml and
-    /// hooks.json.
-    private func refreshHookStatus() {
-        claudeHooks = AgentHooksInstaller.claudeStatus(settingsURL: AgentPaths.claudeSettingsURL, helperPath: helperPath)
-        codexNotify = AgentHooksInstaller.codexStatus(configURL: AgentPaths.codexConfigURL, helperPath: helperPath)
-        codexHooks = AgentHooksInstaller.codexHooksStatus(hooksURL: AgentPaths.codexHooksURL, helperPath: helperPath)
-        codexTrust = AgentHooksInstaller.codexTrust(configURL: AgentPaths.codexConfigURL, hooksURL: AgentPaths.codexHooksURL)
-    }
-
-    private func refreshAllStatus() {
-        refreshHookStatus()
-        statusLine = StatusLineInstaller.status(settingsURL: AgentPaths.claudeSettingsURL, cliPath: cliPath)
-        claudeMCP = MCPInstaller.claudeStatus(configURL: AgentPaths.claudeConfigURL, cliPath: cliPath)
-        codexMCP = MCPInstaller.codexStatus(configURL: AgentPaths.codexConfigURL, cliPath: cliPath)
+    /// One read of everything, then the small hook files every 2 s while the page is up, as 2.x's
+    /// Agents tab did, so an edit in another window shows here. All off the main thread. A newer
+    /// refresh cancels this task, so an older answer is dropped.
+    private func readStatus() async {
+        let paths = Self.paths
+        let read = await Task.detached(priority: .userInitiated) { IntegrationsStatus.read(paths: paths) }.value
+        guard !Task.isCancelled else { return }
+        status = read
+        busy = []
+        while !Task.isCancelled {
+            try? await Task.sleep(nanoseconds: 2_000_000_000)
+            guard !Task.isCancelled else { return }
+            let hooks = await Task.detached(priority: .utility) { IntegrationsHookStatus.read(paths: paths) }.value
+            guard !Task.isCancelled else { return }
+            status?.hooks = hooks
+        }
     }
 }
 

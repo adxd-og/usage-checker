@@ -141,10 +141,17 @@ enum IslandEventRules {
     enum KeyRoute: Equatable, Sendable {
         /// Applied by the navigation, and swallowed.
         case navigate(IslandNavigation.Input)
+        /// The field being typed in is left, and the key swallowed: the island stays.
+        case endEditing
         /// Swallowed with nothing done.
         case swallow
         /// Not the island's: it goes on.
         case pass
+    }
+
+    /// Whether the first responder is a field being typed in, by what an `NSText` says of itself.
+    static func isTyping(isFieldEditor: Bool, isEditable: Bool) -> Bool {
+        isFieldEditor && isEditable
     }
 
     /// A navigation key (`navigationKey`, only ever non-nil while the island is the key window)
@@ -153,8 +160,15 @@ enum IslandEventRules {
     /// reach AppKit, which beeps (owner 2026-10-30; Codex review finding 2). Any other key
     /// follows the closing rule: swallowed when `closingSwallows` (a plain key aimed at a closing
     /// island), else it goes on (⌘Q, ⌘C / ⌘V in a field).
-    static func keyRoute(_ key: NavigationKey?, isOpen: Bool, closingSwallows: Bool) -> KeyRoute {
-        if let key { return isOpen ? .navigate(key.input) : .swallow }
+    /// While a field is being edited (`isEditing`), Esc leaves it first (spec 2026-12-23 UX pass
+    /// § U3, O29).
+    static func keyRoute(
+        _ key: NavigationKey?, isOpen: Bool, closingSwallows: Bool, isEditing: Bool = false
+    ) -> KeyRoute {
+        if let key {
+            guard isOpen else { return .swallow }
+            return key == .escape && isEditing ? .endEditing : .navigate(key.input)
+        }
         return closingSwallows ? .swallow : .pass
     }
 

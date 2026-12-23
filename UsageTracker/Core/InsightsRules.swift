@@ -81,6 +81,12 @@ struct InsightsSummary: Equatable, Sendable {
     )
 }
 
+/// A finished pass and the provider it is about.
+struct InsightsBuild: Equatable, Sendable {
+    let service: String
+    let summary: InsightsSummary
+}
+
 /// What the Insights pass is computed from, as `.task(id:)` sees it: a new value is a
 /// new pass. The local day is part of it (review F1), so "Days at limit" and every
 /// "today" figure move on at midnight even when nothing else changed. The view reads it
@@ -93,6 +99,7 @@ struct InsightsCacheKey: Hashable, Sendable {
     let historyCount: Int
     let lastHistoryAt: Date
     let quotaBucketIDs: [String]
+    let inputsLoaded: Bool
     let day: Date
 }
 
@@ -131,6 +138,7 @@ enum InsightsRules {
         historyCount: Int,
         lastHistoryAt: Date,
         quotaBucketIDs: [String],
+        inputsLoaded: Bool = true,
         now: Date,
         calendar: Calendar = .current
     ) -> InsightsCacheKey {
@@ -140,8 +148,27 @@ enum InsightsRules {
             historyCount: historyCount,
             lastHistoryAt: lastHistoryAt,
             quotaBucketIDs: quotaBucketIDs,
+            inputsLoaded: inputsLoaded,
             day: calendar.startOfDay(for: now)
         )
+    }
+
+    /// Whether everything a pass reduces over has landed for the selected provider (spec 2026-12-23
+    /// UX pass § U3, O28): its history, and its cost log where it has one.
+    static func inputsLoaded(hasCostLog: Bool, hasCLI: Bool, historyLoaded: Bool) -> Bool {
+        historyLoaded && (hasCLI || !hasCostLog)
+    }
+
+    /// The figures to show for `service`; nil while its own pass has not finished.
+    static func shown(_ build: InsightsBuild?, for service: String) -> InsightsSummary? {
+        build?.service == service ? build?.summary : nil
+    }
+
+    /// The session card's place is held while the selected provider's window is being read, where
+    /// it has one to read (spec 2026-12-23 UX pass § U3, O28): a card that leaves and comes back
+    /// moves every figure on the page twice.
+    static func keepsSessionPlace(isLoaded: Bool, hasCostLog: Bool, hasSessionBucket: Bool) -> Bool {
+        !isLoaded && hasCostLog && hasSessionBucket
     }
 
     /// Every figure's inputs for one provider: its cost log's summary (nil without one),

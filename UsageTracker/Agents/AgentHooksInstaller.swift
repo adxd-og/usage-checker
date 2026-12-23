@@ -3,7 +3,7 @@ import Foundation
 /// Where our entries stand in a config file we do not own. `conflict` carries
 /// the text to put in front of the user: the foreign `notify` line for Codex,
 /// a one-line reason for a `settings.json` we refuse to touch.
-enum HookInstallStatus: Equatable {
+enum HookInstallStatus: Equatable, Sendable {
     case installed
     case outdated
     case notInstalled
@@ -273,7 +273,7 @@ enum AgentHooksInstaller {
     /// half the story: a hook Codex has not been told to trust is refused in
     /// silence, so the Agents tab has to say so, and `PermissionBroker` must not
     /// offer Allow / Deny for a request that will never arrive.
-    enum CodexTrustStatus: Equatable {
+    enum CodexTrustStatus: Equatable, Sendable {
         case trusted
         /// The events of ours Codex is still ignoring, in `codexHookEvents` order.
         case awaitingTrust(untrusted: [String])

@@ -61,7 +61,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var island: IslandController?
     private var statusBar: StatusBarController?
     private var activationPolicy: ActivationPolicyController?
-    private var onboardingWindow: NSWindow?
+    private lazy var onboarding = OnboardingWindowController()
     private var replayObserver: NSObjectProtocol?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -90,11 +90,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Delegate and category first: an authorization prompt can be answered, and
         // a notification acted on, before the next statement would have run.
         UsageNotifier.shared.startAgentNotifications()
-        // Once per install, for someone already running Claude Code without hooks:
-        // its Enable action needs the category above to exist first.
-        UsageNotifier.shared.promptForHooksIfNeeded()
-        UsageNotifier.shared.requestAuthorizationIfNeeded()
+        // The permission, once the tour is over, then the hooks offer for someone already
+        // running Claude Code without them: its Enable action needs the category above.
+        let hasSeenOnboarding = SettingsStore.shared.hasSeenOnboarding
+        Task { @MainActor in
+            await NotificationLaunch.run(
+                hasSeenOnboarding: hasSeenOnboarding, client: .live,
+                promptForHooks: { UsageNotifier.shared.promptForHooksIfNeeded() }
+            )
+        }
         scheduleOnboardingIfNeeded()
+        FloatingWindowController.shared.reopenIfItWasOpen()
         island.openIfTheUpdateTookTheItem()
         replayObserver = NotificationCenter.default.addObserver(
             forName: .replayOnboarding, object: nil, queue: .main
@@ -168,30 +174,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @MainActor
     func openOnboarding() {
-        NSApp.activate(ignoringOtherApps: true)
-
-        if let win = onboardingWindow {
-            win.makeKeyAndOrderFront(nil)
-            return
-        }
-
-        let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 520, height: 480),
-            styleMask: [.titled, .closable],
-            backing: .buffered,
-            defer: false
-        )
-        window.title = "Welcome to Brioche"
-        window.identifier = NSUserInterfaceItemIdentifier("onboarding")
-        window.isReleasedWhenClosed = false
-        window.center()
-
-        let view = OnboardingView { [weak self, weak window] in
-            window?.close()
-            self?.onboardingWindow = nil
-        }
-        window.contentViewController = NSHostingController(rootView: view)
-        onboardingWindow = window
-        window.makeKeyAndOrderFront(nil)
+        onboarding.show()
     }
 }

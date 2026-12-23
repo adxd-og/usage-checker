@@ -3,17 +3,12 @@ import SwiftUI
 /// Settings › Advanced's words and rules (`Settings-Advanced(-Light).dc.html`). The 2.x
 /// captions the mockup cut to one line are kept as hover help.
 enum AdvancedSettingsCopy {
-    /// What the keychain button last reported: a one-word success, or the system's message.
-    enum KeychainRequest: Equatable, Sendable {
-        case granted
-        case failed(String)
-    }
-
     static let keychainHeader = "Claude keychain"
     static let keychainTitle = "Request keychain access now"
     static let keychainCaption = "Use it if Claude shows errors right after an install. Click Always Allow."
     static let keychainHelp = "Shows the macOS dialog for the Claude Code-credentials item immediately, skipping the hourly retry limit — use it if Claude shows errors right after an install. Click Always Allow in the dialog."
     static let keychainButton = "Request"
+    static let keychainAsking = "Waiting for macOS"
 
     static let adminHeader = "Admin API, Enterprise only"
     static let preferAdminTitle = "Prefer Admin API when available"
@@ -23,6 +18,9 @@ enum AdvancedSettingsCopy {
     static let adminHelp = "Only needed for Anthropic Team/Enterprise organisations. Personal Pro/Max accounts use the Claude Code OAuth token automatically."
     static let saveButton = "Save"
     static let deleteButton = "Delete"
+    static let deleteConfirmTitle = "Delete the Admin API key?"
+    static let deleteConfirmButton = "Delete key"
+    static let deleteConfirmMessage = "Brioche removes it from your keychain and stops showing the organisation's figures. The key itself keeps working; to use it here again, paste it again."
     static let maskedPrefixLength = 14
 
     static let budgetHeader = "Budget and API"
@@ -50,12 +48,16 @@ enum AdvancedSettingsCopy {
     static let replayTitle = "Replay welcome tour"
     static let replayButton = "Replay"
     static let resetTitle = "Reset all settings"
-    static let resetCaption = "Providers, thresholds, quiet hours, menu bar. Your Admin API key stays."
+    static let resetCaption = "Providers, alerts, menu bar, island and more. Launch at login and your Admin API key stay."
     static let resetButton = "Reset"
     static let resetConfirmTitle = "Reset all settings?"
     static let resetConfirmButton = "Reset everything"
-    static let resetConfirmMessage = "Every preference goes back to its default — providers, thresholds, quiet hours, the menu bar and the welcome tour. Your saved Admin API key is not touched."
     static let cancelButton = "Cancel"
+
+    static var resetConfirmMessage: String {
+        let categories = SettingsResetCategory.allCases.map(\.rawValue).joined(separator: ", ")
+        return "These go back to their defaults: \(categories). Launch at login, update checks, the integrations, where the windows are and the Dashboard's other view choices stay as they are. Your saved Admin API key is not touched."
+    }
 
     static let keepAwakeResetTitle = "Reset keep awake"
     static let keepAwakeResetButton = "Reset"
@@ -89,10 +91,10 @@ enum AdvancedSettingsCopy {
         }
     }
 
-    /// The line under the keychain row after a request: green on success, amber with the
-    /// system's words on failure.
-    static func keychainNote(_ request: KeychainRequest) -> SettingsCaption {
-        switch request {
+    /// The line a request leaves: green on success, amber with the system's words on failure.
+    static func keychainNote(_ phase: ClaudeKeychainAccessModel.Phase) -> SettingsCaption? {
+        switch phase {
+        case .idle, .asking: return nil
         case .granted: return SettingsCaption(text: "Access granted", token: .okText)
         case .failed(let message): return SettingsCaption(text: "Failed: \(message)", token: .warning)
         }
@@ -107,6 +109,44 @@ enum AdvancedSettingsCopy {
     /// Delete is offered only when there is a key to delete.
     static func hasSavedKey(_ key: String?) -> Bool {
         !(key ?? "").isEmpty
+    }
+
+    /// What a press of Save leaves in the field and under the row.
+    struct AdminKeySave: Equatable, Sendable {
+        let draft: String
+        let error: String?
+    }
+
+    /// Save writes on the main thread under the lock the keychain dialog holds while it is up.
+    static func canSave(draft: String, isAsking: Bool) -> Bool {
+        !draft.isEmpty && !isAsking
+    }
+
+    static func saveAdminKey(draft: String, save: (String) throws -> Void) -> AdminKeySave {
+        do {
+            try save(draft)
+            return AdminKeySave(draft: "", error: nil)
+        } catch {
+            return AdminKeySave(draft: draft, error: "The key was not saved: \(error.localizedDescription)")
+        }
+    }
+
+    /// Delete waits for the same lock.
+    static func canDelete(isAsking: Bool) -> Bool {
+        !isAsking
+    }
+
+    /// The line a press of Delete key leaves under the row; nil once the key is gone. `deleted`
+    /// runs only then: after a failure the key is still there, and looking it up in a locked
+    /// keychain would turn its mask into "Not set" and take Delete away.
+    static func deleteAdminKey(delete: () throws -> Void, deleted: () -> Void) -> String? {
+        do {
+            try delete()
+        } catch {
+            return "The key was not deleted: \(error.localizedDescription)"
+        }
+        deleted()
+        return nil
     }
 
     /// "12 received · 0 dropped".
@@ -149,11 +189,14 @@ struct AdvancedSettingsView: View {
     @ObservedObject private var sessions = AgentSessionStore.shared
     /// Reset keep awake's caption reads the flag from here (keep-awake spec 2026-10-26, § UI).
     @ObservedObject private var keepAwake = KeepAwakeModel.shared
+    @ObservedObject private var keychainAccess = ClaudeKeychainAccessModel.shared
 
-    @State private var keychainRequest: AdvancedSettingsCopy.KeychainRequest?
     @State private var adminKeyDraft = ""
+    /// Why the last Save or Delete did not, until the field is typed in again.
+    @State private var adminKeyError: String?
     @State private var savedAdminKeyMasked = AdvancedSettingsCopy.maskedKey(nil)
     @State private var hasSavedAdminKey = false
+    @State private var showsDeleteKeyConfirmation = false
     @State private var showsResetConfirmation = false
     @State private var showsKeepAwakeResetConfirmation = false
     @State private var received = 0
@@ -171,7 +214,8 @@ struct AdvancedSettingsView: View {
             diagnostics
             reset
         }
-        .onAppear(perform: updateMaskedKey)
+        .onAppear { keychainAccess.forgetFailure() }
+        .task { await updateMaskedKey() }
         .task { await pollDiagnostics() }
         .task { await KeepAwakeModel.shared.readFlag() }
     }
@@ -183,11 +227,17 @@ struct AdvancedSettingsView: View {
             SettingsRow(
                 title: AdvancedSettingsCopy.keychainTitle,
                 caption: AdvancedSettingsCopy.keychainCaption,
-                note: keychainRequest.map(AdvancedSettingsCopy.keychainNote),
+                note: AdvancedSettingsCopy.keychainNote(keychainAccess.phase),
                 help: AdvancedSettingsCopy.keychainHelp
             ) {
-                Button(AdvancedSettingsCopy.keychainButton, action: requestKeychainAccess)
+                if keychainAccess.isAsking {
+                    ProgressView()
+                        .controlSize(.small)
+                        .accessibilityLabel(AdvancedSettingsCopy.keychainAsking)
+                }
+                Button(AdvancedSettingsCopy.keychainButton) { Task { await keychainAccess.requestAccess() } }
                     .buttonStyle(.settings)
+                    .disabled(keychainAccess.isAsking)
             }
         }
     }
@@ -198,20 +248,36 @@ struct AdvancedSettingsView: View {
             SettingsRow(
                 title: AdvancedSettingsCopy.adminKeyTitle,
                 caption: savedAdminKeyMasked,
+                error: adminKeyError,
                 help: AdvancedSettingsCopy.adminHelp
             ) {
                 SecureField(AdvancedSettingsCopy.adminKeyPlaceholder, text: $adminKeyDraft)
                     .modifier(SettingsFieldStyle(width: AdvancedSettingsCopy.adminKeyWidth, monospaced: true))
                     .accessibilityLabel(AdvancedSettingsCopy.adminKeyLabel)
+                    // Typing starts a new attempt; a success empties the field and lands here too.
+                    .onChange(of: adminKeyDraft) { _, _ in adminKeyError = nil }
                 Button(AdvancedSettingsCopy.saveButton, action: saveAdminKey)
                     .buttonStyle(.settings)
-                    .disabled(adminKeyDraft.isEmpty)
+                    .disabled(!AdvancedSettingsCopy.canSave(draft: adminKeyDraft, isAsking: keychainAccess.isAsking))
                 if hasSavedAdminKey {
-                    Button(action: deleteAdminKey) {
+                    Button {
+                        showsDeleteKeyConfirmation = true
+                    } label: {
                         Text(AdvancedSettingsCopy.deleteButton)
                             .foregroundStyle(.om(SettingsRowRules.destructiveLabel))
                     }
                     .buttonStyle(.settings)
+                    .disabled(!AdvancedSettingsCopy.canDelete(isAsking: keychainAccess.isAsking))
+                    .confirmationDialog(
+                        AdvancedSettingsCopy.deleteConfirmTitle,
+                        isPresented: $showsDeleteKeyConfirmation,
+                        titleVisibility: .visible
+                    ) {
+                        Button(AdvancedSettingsCopy.deleteConfirmButton, role: .destructive, action: deleteAdminKey)
+                        Button(AdvancedSettingsCopy.cancelButton, role: .cancel) {}
+                    } message: {
+                        Text(AdvancedSettingsCopy.deleteConfirmMessage)
+                    }
                 }
             }
         }
@@ -275,7 +341,7 @@ struct AdvancedSettingsView: View {
         SettingsSection(header: AdvancedSettingsCopy.resetHeader) {
             SettingsRow(title: AdvancedSettingsCopy.replayTitle) {
                 Button(AdvancedSettingsCopy.replayButton) {
-                    settings.hasSeenOnboarding = false
+                    settings.forgetTourSeen()
                     NotificationCenter.default.post(name: .replayOnboarding, object: nil)
                 }
                 .buttonStyle(.settings)
@@ -333,38 +399,27 @@ struct AdvancedSettingsView: View {
 
     // MARK: - Actions
 
-    private func requestKeychainAccess() {
-        do {
-            try ClaudeOAuthProvider.forceKeychainRead()
-            keychainRequest = .granted
-            AppState.shared.refreshNow()
-            // Confirmation, not a progress claim: clear it after a beat.
-            Task {
-                try? await Task.sleep(nanoseconds: 5_000_000_000)
-                keychainRequest = nil
-            }
-        } catch {
-            keychainRequest = .failed(error.localizedDescription)
-        }
-    }
-
     private func saveAdminKey() {
-        guard !adminKeyDraft.isEmpty else { return }
-        try? KeychainStore.saveAdminKey(adminKeyDraft)
-        adminKeyDraft = ""
-        updateMaskedKey()
+        guard AdvancedSettingsCopy.canSave(draft: adminKeyDraft, isAsking: keychainAccess.isAsking) else { return }
+        let result = AdvancedSettingsCopy.saveAdminKey(draft: adminKeyDraft, save: { try KeychainStore.saveAdminKey($0) })
+        adminKeyDraft = result.draft
+        adminKeyError = result.error
+        Task { await updateMaskedKey() }
         AppState.shared.refreshNow()
     }
 
     private func deleteAdminKey() {
-        KeychainStore.deleteAdminKey()
-        updateMaskedKey()
-        AppState.shared.refreshNow()
+        guard AdvancedSettingsCopy.canDelete(isAsking: keychainAccess.isAsking) else { return }
+        adminKeyError = AdvancedSettingsCopy.deleteAdminKey(delete: { try KeychainStore.deleteAdminKey() }, deleted: {
+            Task { await updateMaskedKey() }
+            AppState.shared.refreshNow()
+        })
     }
 
-    /// The key itself is never kept in the view: only its mask and whether there is one.
-    private func updateMaskedKey() {
-        let key = KeychainStore.loadAdminKey()
+    /// The key itself is never kept in the view: only its mask and whether there is one. Off the
+    /// main thread: the read waits while the keychain dialog of the row above is up.
+    private func updateMaskedKey() async {
+        let key = await Task.detached(priority: .userInitiated) { KeychainStore.loadAdminKey() }.value
         savedAdminKeyMasked = AdvancedSettingsCopy.maskedKey(key)
         hasSavedAdminKey = AdvancedSettingsCopy.hasSavedKey(key)
     }
@@ -374,9 +429,6 @@ struct AdvancedSettingsView: View {
         // The floor and heat switches just went back to their defaults; an armed helper hears
         // both at once.
         Task { await KeepAwakeModel.shared.allSettingsWereReset() }
-        // Launch at login is OS state, not a stored preference, so `resetToDefaults()`
-        // deliberately can't reach it. General reads it again when it next opens.
-        LaunchAtLogin.isEnabled = false
         AppState.shared.restartTimer()
         AppState.shared.refreshNow()
     }

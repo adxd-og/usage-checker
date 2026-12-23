@@ -4,11 +4,13 @@ import SwiftUI
 enum GeneralSettingsCopy {
     static let startupHeader = "Startup"
     static let launchAtLoginTitle = "Launch at login"
-    static let menuBarIconHeader = "Menu bar icon"
+    static let islandHeader = "Island"
     /// Spec 2026-11-03 § P4.
     static let virtualNotchTitle = "Island on displays without a notch"
-    static let virtualNotchCaption = "A black pill in the middle of the menu bar opens Brioche. Off: the menu bar icon opens it there, as before 4.1; with a notched display attached, turn on Show in menu bar."
-    static let showInMenuBarTitle = "Show in menu bar"
+    static let virtualNotchCaption = "A black pill in the middle of the menu bar opens Brioche. Off: the menu bar icon opens it there, as before 4.1; with a notched display attached, turn on Show in menu bar in \(SettingsPath.path(.menuBar))."
+    static let percentagesHeader = "Percentages"
+    static let countDownTitle = "Count down remaining instead of used"
+    static let countDownCaption = "Everywhere: menu bar, island, dashboard, widgets, CLI. Colours and alerts still follow what you used."
     static let refreshHeader = "Refresh"
     static let refreshTitle = "Update every"
     static let refreshFooter = "Faster is closer to real time but can hit rate limits."
@@ -42,17 +44,12 @@ enum GeneralSettingsCopy {
 /// as the mockup does. 2.x's popover shortcut is gone (owner's decision, 2026-09-26).
 struct GeneralSettingsView: View {
     @ObservedObject private var settings = SettingsStore.shared
+    @ObservedObject private var keepAwakeModel = KeepAwakeModel.shared
     /// "Last check" and the check button follow Sparkle through `Updater`'s published copies.
     @ObservedObject private var updater = Updater.shared
-    /// OS state (`SMAppService`), not a preference: read when the page is built, so a
-    /// reset on Advanced shows here the next time General opens.
-    @State private var launchAtLogin = LaunchAtLogin.isEnabled
-    /// Whether a display shows the island, a notch or a virtual one: Show in menu bar's value,
-    /// whether it moves, and its caption follow it (notch-island spec 2026-10-29 § 3.7; spec
-    /// 2026-11-03 § Status item). The island keeps the answer current at each of its re-place points
-    /// (a display change, wake, a flip of Island on displays without a notch, § P4); the view lists
-    /// no windows itself (spec 2026-11-10 § A).
-    @ObservedObject private var presence = IslandDisplayPresence.shared
+    /// OS state (`SMAppService`), not a preference: read back after every toggle, when the page
+    /// shows and when Brioche comes to the front (System Settings has the same switch).
+    @ObservedObject private var loginItem = LoginItemModel.shared
 
     /// The bundle's version and build, read once.
     private static let versionTitle: String = {
@@ -66,54 +63,61 @@ struct GeneralSettingsView: View {
     var body: some View {
         SettingsPage(tab: .general) {
             startup
-            menuBarIcon
+            island
+            percentages
             refresh
-            keepAwake
+            if keepAwakeModel.isShown { keepAwake }
             updates
         }
     }
 
-    private var islandDisplayAttached: Bool { presence.islandDisplayAttached }
-
     private var startup: some View {
         SettingsSection(header: GeneralSettingsCopy.startupHeader) {
-            SettingsSwitchRow(
+            SettingsRow(
                 title: GeneralSettingsCopy.launchAtLoginTitle,
-                isOn: Binding(
-                    get: { launchAtLogin },
-                    set: { newValue in
-                        launchAtLogin = newValue
-                        LaunchAtLogin.isEnabled = newValue
-                    }
+                note: LoginItemRules.note(loginItem.status).map { SettingsCaption(text: $0, token: .warning) },
+                error: loginItem.error
+            ) {
+                if LoginItemRules.note(loginItem.status) != nil {
+                    Button(LoginItemCopy.openButton, action: loginItem.openSystemSettings)
+                        .buttonStyle(.settings)
+                }
+                SettingsSwitch(
+                    label: GeneralSettingsCopy.launchAtLoginTitle,
+                    isOn: Binding(get: { loginItem.isOn }, set: { loginItem.set($0) })
                 )
-            )
+            }
+        }
+        .onAppear { loginItem.refresh() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            loginItem.refresh()
         }
     }
 
-    /// Island on displays without a notch (spec 2026-11-03 § P4), then Show in menu bar (§ 3.7, D4; spec
-    /// 2026-11-03): off by default while a display shows the island, on and held while none is (ruling
-    /// R15). `IslandController` re-places the pills and `StatusBarController` adds or removes the item at once.
-    private var menuBarIcon: some View {
-        SettingsSection(header: GeneralSettingsCopy.menuBarIconHeader) {
+    /// Island on displays without a notch (spec 2026-11-03 § P4). `IslandController` re-places the
+    /// pills at once. Show in menu bar heads the Menu bar tab.
+    private var island: some View {
+        SettingsSection(header: GeneralSettingsCopy.islandHeader) {
             SettingsSwitchRow(
                 title: GeneralSettingsCopy.virtualNotchTitle,
                 caption: GeneralSettingsCopy.virtualNotchCaption,
                 isOn: $settings.virtualNotchEnabled
             )
+        }
+    }
+
+    private var percentages: some View {
+        SettingsSection(header: GeneralSettingsCopy.percentagesHeader) {
             SettingsSwitchRow(
-                title: GeneralSettingsCopy.showInMenuBarTitle,
-                caption: StatusItemVisibilityRules.caption(islandDisplayAttached: islandDisplayAttached),
-                isOn: Binding(
-                    get: {
-                        StatusItemVisibilityRules.isShown(
-                            setting: settings.showInMenuBar,
-                            islandDisplayAttached: islandDisplayAttached
-                        )
-                    },
-                    set: { settings.showInMenuBar = $0 }
-                )
+                title: GeneralSettingsCopy.countDownTitle,
+                caption: GeneralSettingsCopy.countDownCaption,
+                isOn: $settings.showsRemaining
             )
-            .disabled(!StatusItemVisibilityRules.switchEnabled(islandDisplayAttached: islandDisplayAttached))
+            // The app's views repaint on their own; the widget and the omelette CLI read
+            // files, which are rewritten now rather than at the next poll.
+            .onChange(of: settings.showsRemaining) { _, _ in
+                AppState.shared.republishDisplayMode()
+            }
         }
     }
 

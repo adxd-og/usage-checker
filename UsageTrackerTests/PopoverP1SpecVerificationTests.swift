@@ -30,7 +30,7 @@ final class PopoverTileSubtitleVerificationTests: XCTestCase {
     /// A signed-out provider shows its state, in the warning token — never a chip.
     func testASignedOutProviderShowsSignInInWarning() {
         let service = Fixture.snapshot(id: "codex", displayName: "Codex", plan: nil, state: .notSignedIn)
-        XCTAssertEqual(OMProviderTile.subtitle(for: service), OMColoredText(text: "Sign in", token: .warning))
+        XCTAssertEqual(OMProviderTile.subtitle(for: service), OMColoredText(text: "Sign in needed", token: .warning))
     }
 
     /// A provider in error shows its state in the critical token.

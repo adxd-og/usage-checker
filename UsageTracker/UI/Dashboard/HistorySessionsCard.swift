@@ -65,13 +65,13 @@ struct HistorySessionsCard: View {
         .dashboardCard(padding: 0)
         // Provider or range changed: the link's "Show all 34" and any open row are about
         // a list that no longer exists.
-        .task(id: SessionScope(service: dashboard.selectedService, range: dashboard.range)) {
+        .task(id: SessionScope(service: dashboard.selectedService, range: HistoryRules.offeredRange(dashboard.range))) {
             showsAllSessions = false
             expandedSessionIDs = []
         }
         .task(id: SessionsKey(
             service: dashboard.selectedService,
-            range: dashboard.range,
+            range: HistoryRules.offeredRange(dashboard.range),
             updatedAt: dashboard.cliBreakdown?.updatedAt ?? .distantPast
         )) {
             await dashboard.refreshSessions()

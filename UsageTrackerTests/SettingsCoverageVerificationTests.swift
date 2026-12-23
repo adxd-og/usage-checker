@@ -47,7 +47,7 @@ final class SettingsCoverageVerificationTests: XCTestCase {
     private static let expectedHome: [String: String] = [
         "refreshIntervalSeconds": "GeneralSettingsView.swift",
         "menuBarNumberMode": "MenuBarSettingsView.swift",
-        "showsRemaining": "MenuBarSettingsView.swift",
+        "showsRemaining": "GeneralSettingsView.swift",
         "codexProviderEnabled": "ProvidersSettingsView.swift",
         "antigravityProviderEnabled": "ProvidersSettingsView.swift",
         "grokProviderEnabled": "ProvidersSettingsView.swift",

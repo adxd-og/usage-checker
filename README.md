@@ -142,11 +142,11 @@ bar, below), which opens it as a panel under the icon.
 - **Open and close**: a click on the notch, or on the pill, opens it. A click on the notch strip
   of the open island, a click outside it, or Esc at All closes it. Hovering the
   notch or a pill nudges it down a little and never opens it
-- **Menu bar icon**: Settings → General → **Show in menu bar**. Off by default
+- **Menu bar icon**: Settings → Menu bar → **Show in menu bar**. Off by default
   while a display shows the island, so the icon is not there until you turn it
-  on; click the island at the top of the screen instead. With no display
-  showing it (every menu bar hidden, or only displays under 1280 pt) the icon
-  is always shown
+  on; click the island at the top of the screen instead, or open Brioche again.
+  With no display showing it (every menu bar hidden, or only displays under
+  1280 pt) the icon is always shown
 - **No pill**: Settings → General → **Island on displays without a notch**, on
   by default. Off, a display without a notch has no pill: the menu bar icon
   opens the panel there, as before 4.1. With a MacBook's notch on screen, turn
@@ -172,9 +172,12 @@ bar, below), which opens it as a panel under the icon.
 - **The agents list gives way to the screen**: two rows on a small display,
   five on a large one, the rest scrolls inside the list, so the limits, keep
   awake and the footer fit whenever the display has room for two agent rows
-- **Footer**: Dashboard, floating window, Settings and Quit. ⌘R refreshes;
-  the version and the update check live in Settings → General
-- **Keep awake with the lid closed**: a block above the footer, see
+- **Footer**: Dashboard, floating window, Settings and Quit. On a provider's
+  page, Dashboard opens on that provider when the Dashboard has a page for
+  it. ⌘R refreshes; the version and the
+  update check live in Settings → General
+- **Keep awake with the lid closed**: a block above the footer, on a Mac with a
+  built-in display or a battery, see
   [Keep awake with the lid closed](#keep-awake-with-the-lid-closed)
 
 Next: [Pet](#pet).
@@ -326,7 +329,7 @@ Next: [Dashboard](#dashboard).
 ## Dashboard
 
 A separate window, per provider, built from the same local logs. Opens from
-the island footer or ⌘D.
+the island footer or ⌘D; ⌘1–⌘5 switch its tabs, in the sidebar's order.
 
 - **Overview**: every window of the provider as concentric rings; hovering
   or focusing a legend row magnifies its ring and puts its figure in the
@@ -386,6 +389,8 @@ Next: [Notifications](#notifications).
 - **Agent banners**: "needs you" (ignores quiet hours by default, opt-out)
   and "finished a turn" (opt-in), each naming its source ("Claude Code" or
   "Codex")
+- **When macOS blocks them**, delivers them without a banner or was never
+  asked, Settings → Notifications says so and has the button for it
 
 Next: [Widgets and floating window](#widgets-and-floating-window).
 
@@ -399,8 +404,10 @@ Next: [Widgets and floating window](#widgets-and-floating-window).
   was read says "reset 13:00". When Brioche has written nothing for an hour
   (it quit, the Mac slept or its screen stayed locked), every number is
   dimmed and the widget is dated
-- **Floating mini window**: always-on-top, dockable to a corner, shows
-  the leading window as a ring plus how many agent sessions are running
+- **Floating mini window**: always on top, shows the leading window as a ring
+  plus how many agent sessions are running. Drag it anywhere: it opens there
+  again, and by itself after a relaunch if it was open. Right-click picks the
+  provider, for it and the Dashboard
 
 Next: [Keep awake with the lid closed](#keep-awake-with-the-lid-closed).
 
@@ -410,7 +417,9 @@ Keeps a MacBook working with its lid closed for a set time, so agents carry on
 in a bag or under a cat. Set it from the block above the island's footer; a ☾
 in the menu bar says it is on. While the icon is hidden it moves to the notch's
 right ear, unless the ears are off or that ear is showing a limit at 90 %; the
-island's block always says.
+island's block always says. The block and its switches in Settings show on a Mac
+with a built-in display or a battery, and on any Mac while a mode is on or a
+failure is showing.
 
 - **Timed only**: days, hours and minutes (the fields stop at 7, 24 and 60), 1 minute to 7 d 23 h 59 min, then **Apply**;
   more than that is brought down to it on Apply, and the block says so.
@@ -450,27 +459,32 @@ Next: [Settings](#settings).
 
 A sidebar window with seven tabs.
 
-- **General**: launch at login, Island on displays without a notch, Show in menu bar, refresh interval, the keep-awake battery
-  and heat switches, automatic updates and Check now, the version and the GitHub link
-- **Menu bar**: the percentage mode, a "Count down remaining instead of
-  used" switch that turns every ring, bar and percent around, which
-  providers show in the menu bar, agents in the menu bar
+- **General**: launch at login (and whether macOS still wants your approval),
+  Island on displays without a notch, a "Count down remaining instead of used"
+  switch that turns every ring, bar and percent around, refresh interval, the
+  keep-awake battery and heat switches, automatic updates and Check now, the
+  version and the GitHub link
+- **Menu bar**: Show in menu bar, then what the icon shows: the percentage
+  mode, which providers, agents
 - **Pet**: the pet on or off, the ears, the animal and its colourway
 - **Providers**: one row per provider with its source, status and switch
   (Claude's too: off means not polled at all), and Forget last known
   inline. With every provider off, the menu bar, island and widgets say so.
   A signed-out Claude's row offers the way out that fits: **Sign in** when
-  Claude Code is installed, the install link when it is not, and Settings ›
-  Advanced when Brioche needs keychain access
-- **Notifications**: the two limit warnings, session timing, agent alerts,
-  quiet hours and the daily summary
+  Claude Code is installed, the install link when it is not, and **Grant
+  keychain access** when macOS keeps the sign-in from Brioche
+- **Notifications**: whether macOS lets them through, the two limit warnings,
+  session timing, agent alerts, quiet hours and the daily summary
 - **Integrations**: Claude Code (hooks, status line, MCP server), Codex
   (hooks, `notify`, MCP server, the trust line), the Allow/Deny switch,
   Command line (PATH)
 - **Advanced**: keychain access, optional Admin API key, pay-as-you-go
   weekly budget, the `anthropic-beta` flag, agent diagnostics (socket, last
   event, the pending/answered/expired counts), replay the welcome tour,
-  Reset keep awake, reset all settings
+  Reset keep awake, reset all settings (Launch at login, the Admin API key and
+  the integrations stay)
+
+A row with more to say has an ⓘ; an integration's shows what Enable will write.
 
 Old deep links still open the right tab (Agents → Integrations, Account →
 Providers).
@@ -692,7 +706,7 @@ Next: [Install](#install).
    now** brings it back on demand
 4. Click the notch, or the black pill at the top of a display without one, to
    open Brioche. A display narrower than 1280 pt has no pill: use the notch or
-   pill on another display, or turn on Settings → General → **Show in menu
+   pill on another display, or turn on Settings → Menu bar → **Show in menu
    bar** and click the icon. With no display showing the island the icon is
    always there
 5. That's the last manual install. Updates arrive automatically via Sparkle

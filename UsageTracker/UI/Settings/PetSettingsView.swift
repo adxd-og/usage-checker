@@ -7,7 +7,7 @@ enum PetSettingsCopy {
     static let earsTitle = "Ears beside the notch"
     static let pickerHeader = "Your pet"
     static let onboardingTitle = "Pick your pet"
-    static let onboardingCaption = "It lives beside your limits. Change it any time in Settings › \(SettingsTab.pet.rawValue)."
+    static let onboardingCaption = "It lives beside your limits. Change it any time in \(SettingsPath.path(.pet))."
 
     static func earsCaption(islandDisplayAttached: Bool) -> String {
         islandDisplayAttached

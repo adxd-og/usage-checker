@@ -29,6 +29,8 @@ struct ProviderStateHelp: Equatable, Sendable {
     /// The help's buttons: copy the command, open the installed app.
     static let copyButton = "Copy"
     static let openAntigravityButton = "Open Antigravity"
+    /// The state label's tooltip and VoiceOver hint: it opens this help, it does not sign in.
+    static let stateHint = "Shows how to fix it"
 
     /// nil when the state has no way out to offer.
     static func help(

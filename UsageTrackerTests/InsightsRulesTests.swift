@@ -444,4 +444,52 @@ final class InsightsRulesTests: XCTestCase {
         XCTAssertNotNil(antigravity.reason)
         XCTAssertEqual(InsightsRules.footnote(costSource: antigravity, service: nil), antigravity.reason)
     }
+
+    // MARK: - Loading (spec 2026-12-23 UX pass § U3, O28)
+
+    /// A provider just picked has no history and no costs yet, and that is not "0 of 7 days".
+    func testTheFiguresWaitForEverythingTheyAreBuiltFrom() {
+        XCTAssertFalse(InsightsRules.inputsLoaded(hasCostLog: true, hasCLI: false, historyLoaded: false))
+        XCTAssertFalse(InsightsRules.inputsLoaded(hasCostLog: true, hasCLI: false, historyLoaded: true))
+        XCTAssertFalse(InsightsRules.inputsLoaded(hasCostLog: true, hasCLI: true, historyLoaded: false))
+        XCTAssertTrue(InsightsRules.inputsLoaded(hasCostLog: true, hasCLI: true, historyLoaded: true))
+        XCTAssertTrue(InsightsRules.inputsLoaded(hasCostLog: false, hasCLI: false, historyLoaded: true), "Antigravity has no cost log to wait for")
+    }
+
+    func testFiguresAreShownOnlyForTheProviderTheyWereBuiltFor() {
+        let build = InsightsBuild(service: "claude", summary: .empty)
+        XCTAssertEqual(InsightsRules.shown(build, for: "claude"), .empty)
+        XCTAssertNil(InsightsRules.shown(build, for: "codex"))
+        XCTAssertNil(InsightsRules.shown(nil, for: "claude"))
+    }
+
+    /// An account with no history at all loads to the same count and stamp it started with.
+    func testLoadedInputsAreANewPassEvenWhenThereIsNothingInThem() {
+        func key(_ loaded: Bool) -> InsightsCacheKey {
+            InsightsRules.cacheKey(
+                service: "antigravity", cliUpdatedAt: .distantPast, historyCount: 0, lastHistoryAt: .distantPast,
+                quotaBucketIDs: [], inputsLoaded: loaded, now: now, calendar: utc
+            )
+        }
+        XCTAssertNotEqual(key(false), key(true))
+    }
+
+    /// Switching between two providers with a session window must not take the card out and back.
+    func testTheSessionCardKeepsItsPlaceWhileItsWindowIsRead() {
+        XCTAssertTrue(InsightsRules.keepsSessionPlace(isLoaded: false, hasCostLog: true, hasSessionBucket: true))
+        XCTAssertFalse(InsightsRules.keepsSessionPlace(isLoaded: true, hasCostLog: true, hasSessionBucket: true), "the window itself decides")
+        XCTAssertFalse(InsightsRules.keepsSessionPlace(isLoaded: false, hasCostLog: false, hasSessionBucket: true), "Antigravity")
+        XCTAssertFalse(InsightsRules.keepsSessionPlace(isLoaded: false, hasCostLog: true, hasSessionBucket: false), "Grok")
+    }
+
+    /// The same bucket decides whether a place is kept and what the window is read for.
+    func testOnlyASessionWindowWithAnEndHasACard() {
+        let week = Fixture.bucket(id: "seven_day", resetsAt: now + 86_400, kind: .weekly)
+        let idle = Fixture.bucket(id: "five_hour", kind: .session)
+        let open = Fixture.bucket(id: "five_hour", resetsAt: now + 3_600, kind: .session)
+        XCTAssertNil(DashboardState.sessionBucket(of: nil), "before the first poll")
+        XCTAssertNil(DashboardState.sessionBucket(of: Fixture.snapshot(buckets: [week])))
+        XCTAssertNil(DashboardState.sessionBucket(of: Fixture.snapshot(buckets: [idle, week])), "no reset time")
+        XCTAssertEqual(DashboardState.sessionBucket(of: Fixture.snapshot(buckets: [week, open]))?.id, "five_hour")
+    }
 }

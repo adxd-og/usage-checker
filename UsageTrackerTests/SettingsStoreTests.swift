@@ -67,6 +67,7 @@ final class SettingsStoreTests: XCTestCase {
         s.petEnabled = !SettingsStore.Defaults.petEnabled
         s.earsEnabled = !SettingsStore.Defaults.earsEnabled
         s.petChoice = PetChoice(animal: "raccoon", palette: "brown")
+        s.agentsCPUScale = .wholeMac
 
         // Preferences that live outside this object but are still preferences. Written
         // by key rather than through the state objects, so the scramble doesn't kick off
@@ -75,6 +76,7 @@ final class SettingsStoreTests: XCTestCase {
         UserDefaults.standard.set("grok", forKey: "selectedProviderTab")
         UserDefaults.standard.set(BucketKind.session.rawValue, forKey: LimitsRules.windowKey)
         UserDefaults.standard.set("claude=projects", forKey: LimitsRules.groupingKey)
+        UserDefaults.standard.set("all=812/161", forKey: PopoverHeightRules.fixedHeightsKey)
         UserDefaults.standard.set(["claude:five_hour": 95], forKey: UsageNotifier.firedLevelsKey)
         UserDefaults.standard.set(
             ["reset:claude:five_hour": Date().timeIntervalSince1970],
@@ -379,5 +381,132 @@ final class SettingsStoreTests: XCTestCase {
             )
             s[keyPath: one.path] = false
         }
+    }
+
+    /// Spec 2026-12-23 UX pass § U3, O14: a reset brings the tour back and leaves Launch at login
+    /// alone, so the tour it brings back must not turn the login item on by default.
+    @MainActor
+    func testResetBringsTheTourBackButNotItsLaunchAtLoginOffer() {
+        let s = SettingsStore.shared
+        s.markTourSeen()
+        XCTAssertTrue(s.hasSeenOnboarding)
+        XCTAssertTrue(s.launchAtLoginOffered)
+
+        s.resetToDefaults()
+
+        XCTAssertFalse(s.hasSeenOnboarding)
+        XCTAssertTrue(s.launchAtLoginOffered)
+        XCTAssertTrue(UserDefaults.standard.bool(forKey: SettingsStore.launchAtLoginOfferedKey))
+    }
+
+    /// The two ways back to the tour (Settings › Advanced): Replay, and Reset all settings.
+    @MainActor
+    private var waysBackToTheTour: [(name: String, take: (SettingsStore) -> Void)] {
+        [("Replay", { $0.forgetTourSeen() }), ("Reset all settings", { $0.resetToDefaults() })]
+    }
+
+    /// Neither key stored, and neither value left in the store by an earlier test: an
+    /// `@AppStorage` there does not see its key go.
+    @MainActor
+    private func forgetTheTourAndItsOffer(_ s: SettingsStore) {
+        s.hasSeenOnboarding = false
+        s.launchAtLoginOffered = false
+        UserDefaults.standard.removeObject(forKey: SettingsStore.hasSeenOnboardingKey)
+        UserDefaults.standard.removeObject(forKey: SettingsStore.launchAtLoginOfferedKey)
+    }
+
+    /// The tour's last page on a Mac without the login item, as the settings stand.
+    @MainActor
+    private func tourOffersLaunchAtLogin(_ s: SettingsStore) -> Bool {
+        OnboardingRules.launchAtLoginDefault(status: .notRegistered, offeredBefore: s.launchAtLoginOffered)
+    }
+
+    /// A Mac updated from 4.4.0 finished its tour before the offer had a mark. The tour it goes
+    /// back to must not switch on a login item the user does not have.
+    @MainActor
+    func testATourSeenBeforeTheOfferWasMarkedCountsAsOffered() {
+        let s = SettingsStore.shared
+        for way in waysBackToTheTour {
+            forgetTheTourAndItsOffer(s)
+            s.hasSeenOnboarding = true
+
+            way.take(s)
+
+            XCTAssertFalse(s.hasSeenOnboarding, way.name)
+            XCTAssertTrue(UserDefaults.standard.bool(forKey: SettingsStore.launchAtLoginOfferedKey), way.name)
+            XCTAssertFalse(tourOffersLaunchAtLogin(s), way.name)
+        }
+    }
+
+    /// Nothing was offered there yet, so the first tour still offers it on.
+    @MainActor
+    func testAMacThatNeverFinishedATourKeepsItsFirstOffer() {
+        let s = SettingsStore.shared
+        for way in waysBackToTheTour {
+            forgetTheTourAndItsOffer(s)
+
+            way.take(s)
+
+            XCTAssertFalse(s.hasSeenOnboarding, way.name)
+            XCTAssertNil(UserDefaults.standard.object(forKey: SettingsStore.launchAtLoginOfferedKey), way.name)
+            XCTAssertTrue(tourOffersLaunchAtLogin(s), way.name)
+        }
+    }
+
+    /// Gone back to twice, the second time before the tour was finished again.
+    @MainActor
+    func testAMarkedOfferStaysMarked() {
+        let s = SettingsStore.shared
+        for way in waysBackToTheTour {
+            s.markTourSeen()
+
+            way.take(s)
+            way.take(s)
+
+            XCTAssertFalse(s.hasSeenOnboarding, way.name)
+            XCTAssertTrue(s.launchAtLoginOffered, way.name)
+            XCTAssertFalse(tourOffersLaunchAtLogin(s), way.name)
+        }
+    }
+
+    /// Spec 2026-12-23 UX pass § U3, O15: the dialog lists `SettingsResetCategory`, and each
+    /// category owns the stored keys it stands for. A setting that is scrambled above and missing
+    /// from the table, or in the table and not put back, fails here.
+    @MainActor
+    func testTheResetChangesTheKeysItsDialogNamesAndNoOther() {
+        let s = SettingsStore.shared
+        // From the defaults, so every scrambled value is a change the object writes.
+        s.resetToDefaults()
+        scrambleEverything(s)
+        // The tour was seen and its offer never marked, as on a Mac updated from 4.4.0.
+        UserDefaults.standard.removeObject(forKey: SettingsStore.launchAtLoginOfferedKey)
+        // What the dialog says stays.
+        let stays: [String: Any] = [
+            DashboardTab.storageKey: "limits",
+            OverviewLink.historyChartModeKey: "tokens",
+            HistoryRules.viewModeKey: "calendar",
+            "historySessionSort": "cost",
+            AgentsHistoryView.sourceKey: "codex",
+            KeepAwakeSection.dismissedEndKey: 1_793_022_480.0,
+            FloatingWindowRules.openKey: true,
+        ]
+        for (key, value) in stays { UserDefaults.standard.set(value, forKey: key) }
+
+        let before = UserDefaults.standard.persistentDomain(forName: domainName) ?? [:]
+        s.resetToDefaults()
+        let after = UserDefaults.standard.persistentDomain(forName: domainName) ?? [:]
+
+        let changed = Set(before.keys).union(after.keys).filter {
+            (before[$0] as? NSObject) != (after[$0] as? NSObject)
+        }
+        let named = SettingsResetCategory.allCases.flatMap { $0.items.map(\.key) }
+        // Not put back but set: forgetting a tour that was seen marks its offer.
+        XCTAssertEqual(
+            changed.subtracting(named).sorted(), [SettingsStore.launchAtLoginOfferedKey], "changed and in no category"
+        )
+        XCTAssertEqual(after[SettingsStore.launchAtLoginOfferedKey] as? Bool, true)
+        XCTAssertEqual(Set(named).subtracting(changed).sorted(), [], "in a category and not put back")
+        XCTAssertEqual(named.count, Set(named).count, "a key belongs to one category")
+        XCTAssertEqual(Set(named).intersection(stays.keys).sorted(), [])
     }
 }

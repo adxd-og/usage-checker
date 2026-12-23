@@ -58,6 +58,6 @@ final class MenuBarLabelVerificationTests: XCTestCase {
             at: moment(day: 5, hour: 14, minute: 5)
         )
         let text = MenuBarLabel.text(for: service, now: moment(day: 5, hour: 17, minute: 40), calendar: calendar, locale: locale)
-        XCTAssertTrue(text.hasSuffix("— Sign in"), "the tooltip must use the state's own chip word: \(text)")
+        XCTAssertTrue(text.hasSuffix("— Sign in needed"), "the tooltip must use the state's own chip word: \(text)")
     }
 }

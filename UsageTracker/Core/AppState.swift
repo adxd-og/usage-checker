@@ -22,8 +22,8 @@ final class AppState: ObservableObject {
     /// a poll or between polls: for five minutes after it, Claude's endpoint is asked at
     /// most every five minutes.
     private var statusLineAppliedAt: Date?
-    /// A user request that arrived while a poll was in flight — run one more
-    /// poll right after instead of silently dropping it (multiple requests
+    /// A user request that arrived while a poll was in flight, or while macOS's keychain dialog
+    /// was up: one more poll runs right after instead of silently dropping it (multiple requests
     /// coalesce into a single rerun).
     private var pendingUserRefresh = false
     /// Polling while the Mac sleeps or the screen is locked is pure waste — the
@@ -399,9 +399,17 @@ final class AppState: ObservableObject {
     /// status line feeds it (spec 2026-11-02 § Cadence). Left out, a user request asks and
     /// the timer or a wake may hold.
     func refreshNow(userInitiated: Bool = true, trigger: ClaudePollCadenceRules.Trigger? = nil) {
-        if inflight != nil {
+        switch Self.refreshCall(
+            isPolling: inflight != nil, isAsking: ClaudeKeychainAccessModel.shared.isAsking,
+            userInitiated: userInitiated
+        ) {
+        case .start:
+            break
+        case .keep:
             // Only a user request pends: `ClaudePollCadenceRules.pendingRerunTrigger` rests on it.
-            if userInitiated { pendingUserRefresh = true }
+            pendingUserRefresh = true
+            return
+        case .drop:
             return
         }
         let now = Date()
@@ -413,7 +421,37 @@ final class AppState: ObservableObject {
         startRefresh(at: now, trigger: ClaudePollCadenceRules.trigger(explicit: trigger, userInitiated: userInitiated))
     }
 
+    enum RefreshCall: Equatable, Sendable {
+        case start
+        /// Remembered (`pendingUserRefresh`), and run by `runPendingRefresh`.
+        case keep
+        case drop
+    }
+
+    /// One poll at a time, and none while macOS's keychain dialog is up: a poll's first read waits,
+    /// on the main thread, for the lock the dialog holds (spec 2026-12-23 UX pass § U3, O17).
+    nonisolated static func refreshCall(isPolling: Bool, isAsking: Bool, userInitiated: Bool) -> RefreshCall {
+        guard isPolling || isAsking else { return .start }
+        return userInitiated ? .keep : .drop
+    }
+
+    nonisolated static func runsPending(pending: Bool, isPolling: Bool, isAsking: Bool) -> Bool {
+        pending && !isPolling && !isAsking
+    }
+
+    /// Called where what a kept request waited for has ended: a poll, or a keychain dialog that was
+    /// denied. A granted one polls by itself.
+    func runPendingRefresh() {
+        guard Self.runsPending(
+            pending: pendingUserRefresh, isPolling: inflight != nil,
+            isAsking: ClaudeKeychainAccessModel.shared.isAsking
+        ) else { return }
+        startRefresh(at: Date(), trigger: ClaudePollCadenceRules.pendingRerunTrigger)
+    }
+
     private func startRefresh(at now: Date, trigger: ClaudePollCadenceRules.Trigger) {
+        // This poll is the one a kept request waited for.
+        pendingUserRefresh = false
         // Decided before the stamp (spec 2026-11-02 § Cadence; session ruling 2026-11-02): a
         // poll that shows Claude's last answer instead of asking does not move the popover's
         // floor, so an island opened right after it still asks.
@@ -433,35 +471,57 @@ final class AppState: ObservableObject {
             await MainActor.run {
                 guard let self else { return }
                 self.inflight = nil
-                if self.pendingUserRefresh {
-                    self.pendingUserRefresh = false
-                    self.startRefresh(at: Date(), trigger: ClaudePollCadenceRules.pendingRerunTrigger)
-                }
+                self.runPendingRefresh()
             }
         }
+    }
+
+    /// What a poll knows before it asks any provider.
+    struct PollStart: Equatable, Sendable {
+        let polled: Set<String>
+        let adminKey: String?
+    }
+
+    /// A poll's first steps, in the order that matters (spec 2026-12-23 UX pass § U3, O17): the
+    /// Admin key is read once, first. After the wait for the price table macOS's keychain dialog
+    /// may be up, and a read then would hold the main thread until it is answered.
+    static func pollStart(
+        switches: ProviderSwitches,
+        readAdminKey: @MainActor () -> String?,
+        publish: @MainActor (Set<String>) -> Void,
+        refreshPrices: @MainActor () async -> Void
+    ) async -> PollStart {
+        let adminKey = readAdminKey()
+        // The same rule the launch seed uses (`enabledServiceIDs`).
+        let polled = polledServiceIDs(switches, hasAdminKey: adminKey?.isEmpty == false)
+        // Published before anything is awaited, so every reader sees it while the poll runs.
+        publish(polled)
+        await refreshPrices()
+        return PollStart(polled: polled, adminKey: adminKey)
     }
 
     private func performRefresh(claudeHeld: ServiceSnapshot?, startedAt: Date) async {
         isLoading = true
         defer { isLoading = false }
 
-        // What this poll asks for, published before anything is awaited, so every reader
-        // sees it while the poll runs. The same rule the launch seed uses.
-        let polled = enabledServiceIDs
-        // Only when it moved: every assignment redraws whatever observes the app.
-        let polledMoved = polledIDs != polled
-        if polledMoved { polledIDs = polled }
+        let polledBefore = polledIDs
+        let start = await Self.pollStart(
+            switches: SettingsStore.shared.providerSwitches,
+            readAdminKey: { KeychainStore.loadAdminKey() },
+            // Only when it moved: every assignment redraws whatever observes the app.
+            publish: { if polledIDs != $0 { polledIDs = $0 } },
+            // Cheap daily no-op: keeps CLI cost rates current from models.dev.
+            refreshPrices: { await ModelsDevPricing.refreshIfStale() }
+        )
+        let polled = start.polled
+        let polledMoved = polledBefore != polled
         let held = ClaudePollCadenceRules.honouredHeld(claudeHeld, polled: polled)
 
-        // Cheap daily no-op: keeps CLI cost rates current from models.dev.
-        await ModelsDevPricing.refreshIfStale()
-
-        let admin = KeychainStore.loadAdminKey()
         let beta = SettingsStore.shared.anthropicBetaHeader
         let preferAdmin = SettingsStore.shared.preferAdminWhenAvailable
         var next = await coordinator.snapshot(
             polled: polled,
-            adminKey: admin,
+            adminKey: start.adminKey,
             betaHeader: beta,
             preferAdmin: preferAdmin,
             // While Claude Code's status line feeds Claude's two windows, a held poll shows

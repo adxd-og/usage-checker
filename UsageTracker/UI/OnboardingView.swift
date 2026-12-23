@@ -13,28 +13,92 @@ enum OnboardingCopy {
     static let welcome = "Brioche watches your AI usage limits in real time, from the notch or the menu bar — Claude, Codex, Grok, Antigravity, Mistral — so you never get surprised by hitting a limit mid-task."
 
     /// After "Click" on the last page: the island wherever a display shows it — a notch or a pill —
-    /// else the menu bar icon, which is always shown then.
+    /// else the menu bar icon, which is always shown then. Opening the app again opens the island
+    /// too (`ReopenRules`).
     static func openTip(islandDisplayAttached: Bool) -> String {
         islandDisplayAttached
-            ? "the island at the top of the screen to open Brioche"
+            ? "the island at the top of the screen, or open Brioche again"
             : "the menu bar icon to open Brioche"
+    }
+
+    /// The agents page's card.
+    static let agentsDescription = "Brioche can also show which Claude Code sessions are running, which one is **waiting for your approval**, and take you back to it in one click. Turning this on adds eight hooks to `~/.claude/settings.json` that call a small helper inside Brioche. \(IntegrationsSettingsCopy.claudeHooksCaption) Claude Code never waits on seven of the hooks; with the switch below on, the permission hook holds a request for up to two minutes while the terminal is not in front, so you can answer it here. \(SettingsPath.path(.integrations)) shows the exact JSON, adds Codex, and removes all of it again."
+
+    /// The agents page's button.
+    static func hooksButton(_ status: HookInstallStatus) -> String {
+        switch status {
+        case .installed: return "Installed"
+        case .outdated: return "Update"
+        case .notInstalled, .conflict: return AgentListCopy.installHooks
+        }
+    }
+
+    /// Under the last page's Launch at login switch.
+    static func temporaryCopyNote(isTemporaryCopy: Bool, isOn: Bool) -> String? {
+        guard isTemporaryCopy, !isOn else { return nil }
+        return "Off here: this copy runs from a disk image or a temporary folder. Move Brioche to Applications, then switch it on in \(SettingsPath.path(.general))."
+    }
+
+    /// The keychain card's chip; nil while the first silent look has not answered.
+    static func keychainState(isReadable: Bool?) -> String {
+        switch isReadable {
+        case nil: return "Checking…"
+        case true?: return "Access granted"
+        case false?: return "Not granted yet"
+        }
+    }
+
+    static func keychainButton(isReadable: Bool?) -> String {
+        isReadable == true ? "Re-check" : "Grant access"
     }
 }
 
 struct OnboardingView: View {
-    @StateObject private var settings = SettingsStore.shared
     /// Whether a display shows the island, for the last page's Click tip (spec 2026-11-10 § A).
     @ObservedObject private var presence = IslandDisplayPresence.shared
     @State private var page: Int
+    /// The broker reads the same key at each request (`PermissionBroker`).
+    @AppStorage(SettingsStore.agentsAnswerPermissionsKey) private var answersPermissions = SettingsStore.Defaults.agentsAnswerPermissions
+    @ObservedObject private var loginItem = LoginItemModel.shared
+    /// What the user set on the last page; nil until they touch it. Applied by Start tracking
+    /// (`OnboardingRules.finish`), not when it is flipped.
+    @State private var launchAtLoginChoice: Bool?
+
+    private static let isTemporaryCopy = LoginItemRules.isTemporaryCopy(bundlePath: Bundle.main.bundlePath)
+
+    private var launchAtLogin: Bool {
+        launchAtLoginChoice ?? OnboardingRules.launchAtLoginDefault(
+            status: loginItem.status, offeredBefore: SettingsStore.shared.launchAtLoginOffered,
+            isTemporaryCopy: Self.isTemporaryCopy
+        )
+    }
+
+    /// Start tracking has acted and the page stayed (`OnboardingRules.finish`).
+    @State private var hasStarted = false
+
+    private func pressLastButton() {
+        guard !hasStarted else { return onFinish() }
+        hasStarted = !OnboardingRules.finish(launchAtLogin: launchAtLogin, loginItem: loginItem, close: onFinish)
+    }
+
+    /// Before Start tracking the switch is a choice; after it, the login item itself.
+    private var launchAtLoginSwitch: Binding<Bool> {
+        Binding(
+            get: { hasStarted ? loginItem.isOn : launchAtLogin },
+            set: { wanted in
+                if hasStarted { loginItem.set(wanted) } else { launchAtLoginChoice = wanted }
+            }
+        )
+    }
     @State private var notificationStatus: UNAuthorizationStatus = .notDetermined
-    /// Background polling never prompts, so the keychain dialog has to be asked for
-    /// explicitly — here on first run, or from Settings later.
-    /// Whether Brioche can read Claude Code's item now, without a dialog. Not the token copy:
-    /// since spec 2026-10-25 § Package 2 that lives in memory and is empty at every launch.
-    @State private var keychainGranted = Self.keychainGranted(ClaudeKeychainReader.readItemSilently())
-    @State private var keychainError: String?
+    /// Background polling never prompts, so the keychain dialog has to be asked for explicitly:
+    /// here on first run, or from Settings later. Whether the item reads without a dialog is looked
+    /// up after the window is up, never while the view is made. Not the token copy: since spec
+    /// 2026-10-25 § Package 2 that lives in memory and is empty at every launch.
+    @ObservedObject private var keychain = ClaudeKeychainAccessModel.shared
     @State private var agentHooks: HookInstallStatus = .notInstalled
     @State private var agentHooksError: String?
+    /// Closes the tour's window; the close marks the tour seen (`OnboardingWindowController`).
     let onFinish: () -> Void
 
     /// `page` is a parameter only so each page can be previewed on its own; the
@@ -45,6 +109,7 @@ struct OnboardingView: View {
     }
 
     private let totalPages = OnboardingPage.allCases.count
+    private var currentPage: OnboardingPage { OnboardingPage(rawValue: page) ?? .ready }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -68,18 +133,17 @@ struct OnboardingView: View {
             Divider()
 
             HStack {
-                if page > 0 {
+                if OnboardingRules.showsBack(page: currentPage) {
                     Button("Back") {
                         withAnimation { page -= 1 }
                     }
                     .glassButtonStyle()
-                } else {
-                    Button("Skip") {
-                        settings.hasSeenOnboarding = true
-                        onFinish()
-                    }
-                    .glassButtonStyle()
-                    .foregroundStyle(.secondary)
+                }
+                if OnboardingRules.showsSkip(page: currentPage) {
+                    Button("Skip", action: onFinish)
+                        .keyboardShortcut(OnboardingRules.skipShortcut)
+                        .glassButtonStyle()
+                        .foregroundStyle(.secondary)
                 }
 
                 Spacer()
@@ -88,21 +152,19 @@ struct OnboardingView: View {
                     Button("Continue") {
                         withAnimation { page += 1 }
                     }
-                    .keyboardShortcut(.return)
+                    .keyboardShortcut(OnboardingRules.forwardShortcut)
                     .glassProminentButtonStyle()
                 } else {
-                    Button("Start tracking") {
-                        settings.hasSeenOnboarding = true
-                        onFinish()
-                    }
-                    .keyboardShortcut(.return)
-                    .glassProminentButtonStyle()
+                    Button(OnboardingRules.lastButton(afterStart: hasStarted), action: pressLastButton)
+                        .keyboardShortcut(OnboardingRules.forwardShortcut)
+                        .glassProminentButtonStyle()
                 }
             }
             .padding(.horizontal, 24)
             .padding(.vertical, 14)
         }
         .frame(width: 520, height: 480)
+        .task { await keychain.check() }
     }
 
     @ViewBuilder
@@ -153,19 +215,22 @@ struct OnboardingView: View {
                 )
 
                 HStack(spacing: OMSpacing.s) {
-                    OMChip(
-                        text: keychainGranted ? "Access granted" : "Not granted yet",
-                        tint: keychainGranted ? .green : .orange
-                    )
+                    OMChip(text: OnboardingCopy.keychainState(isReadable: keychain.isReadable), tint: keychainTint)
                     Spacer()
-                    Button(keychainGranted ? "Re-check" : "Grant access") {
-                        requestKeychainAccess()
+                    if keychain.isAsking {
+                        ProgressView()
+                            .controlSize(.small)
+                            .accessibilityLabel(AdvancedSettingsCopy.keychainAsking)
+                    }
+                    Button(OnboardingCopy.keychainButton(isReadable: keychain.isReadable)) {
+                        Task { await keychain.requestAccess() }
                     }
                     .glassButtonStyle()
+                    .disabled(keychain.isAsking)
                 }
 
-                if let keychainError {
-                    Text(keychainError)
+                if case .failed(let message) = keychain.phase {
+                    Text(message)
                         .font(OMFont.caption)
                         .foregroundStyle(.orange)
                         .textSelection(.enabled)
@@ -196,7 +261,7 @@ struct OnboardingView: View {
 
     /// The one card that is an offer rather than a requirement: agent status is
     /// opt-in, works on Claude Code only from here, and is fully reversible in
-    /// Settings → Agents (which also handles Codex).
+    /// Settings › Integrations (which also handles Codex).
     private var agentsPage: some View {
         VStack(alignment: .leading, spacing: OMSpacing.l) {
             Text("Your agents, at a glance")
@@ -206,7 +271,7 @@ struct OnboardingView: View {
                 permissionRow(
                     icon: "bolt.horizontal.circle",
                     title: "Agent status (optional)",
-                    description: "Brioche can also show which Claude Code sessions are running, which one is **waiting for your approval**, and take you back to it in one click. Turning this on adds eight hooks to `~/.claude/settings.json` that call a small helper inside Brioche. They send the session id, the tool name and the folder — never your prompts or your files — and Claude Code never waits on them. Settings → Agents shows the exact JSON, adds Codex, and removes all of it again."
+                    description: OnboardingCopy.agentsDescription
                 )
 
                 HStack(spacing: OMSpacing.s) {
@@ -217,7 +282,7 @@ struct OnboardingView: View {
                         .lineLimit(1)
                         .help(agentHooksLabel)
                     Spacer()
-                    Button(agentHooksButtonLabel) {
+                    Button(OnboardingCopy.hooksButton(agentHooks)) {
                         enableAgentHooks()
                     }
                     .glassButtonStyle()
@@ -230,6 +295,12 @@ struct OnboardingView: View {
                         .foregroundStyle(.orange)
                         .textSelection(.enabled)
                 }
+
+                Divider()
+                Toggle(IntegrationsSettingsCopy.permissionsTitle, isOn: $answersPermissions)
+                    .toggleStyle(.switch)
+                    .controlSize(.small)
+                    .font(OMFont.caption)
             }
 
             Spacer()
@@ -270,14 +341,6 @@ struct OnboardingView: View {
         case .outdated: return .orange
         case .notInstalled: return .secondary
         case .conflict: return .red
-        }
-    }
-
-    private var agentHooksButtonLabel: String {
-        switch agentHooks {
-        case .installed: return "Enabled"
-        case .outdated: return "Update"
-        case .notInstalled, .conflict: return "Enable"
         }
     }
 
@@ -337,7 +400,7 @@ struct OnboardingView: View {
                 Task { @MainActor in await refreshNotificationStatus() }
             }
         default:
-            openSystemNotificationSettings()
+            SystemNotificationSettings.open()
         }
     }
 
@@ -346,38 +409,14 @@ struct OnboardingView: View {
         await MainActor.run { notificationStatus = settings.authorizationStatus }
     }
 
-    private func openSystemNotificationSettings() {
-        let bundleID = Bundle.main.bundleIdentifier ?? "com.usagetracker.app"
-        let urls = [
-            "x-apple.systempreferences:com.apple.Notifications-Settings.extension?id=\(bundleID)",
-            "x-apple.systempreferences:com.apple.preference.notifications?id=\(bundleID)",
-            "x-apple.systempreferences:com.apple.preference.notifications",
-        ]
-        for raw in urls {
-            if let url = URL(string: raw), NSWorkspace.shared.open(url) {
-                return
-            }
-        }
-    }
-
-    /// The chip's answer for a silent read of Claude Code's item: granted only when it was read.
-    nonisolated static func keychainGranted(_ read: ClaudeSourceRead) -> Bool {
-        if case .found = read { return true }
-        return false
-    }
-
     /// The keychain card's words: what is read, what to click, and where the button lives later.
-    nonisolated static let keychainDescription = "We read the sign-in Claude Code stored in your macOS Keychain. Click **Grant access** and macOS will ask you to allow it — choose **Always Allow**. Brioche then reads it without that dialog and keeps it in memory only; Settings → \(SettingsTab.advanced.rawValue) → **\(AdvancedSettingsCopy.keychainTitle)** brings the dialog back if it's ever needed again."
+    nonisolated static let keychainDescription = "We read the sign-in Claude Code stored in your macOS Keychain. Click **Grant access** and macOS will ask you to allow it — choose **Always Allow**. Brioche then reads it without that dialog and keeps it in memory only; \(SettingsPath.path(.advanced, "**\(AdvancedSettingsCopy.keychainTitle)**")) brings the dialog back if it's ever needed again."
 
-    private func requestKeychainAccess() {
-        do {
-            try ClaudeOAuthProvider.forceKeychainRead()
-            keychainGranted = true
-            keychainError = nil
-            AppState.shared.refreshNow()
-        } catch {
-            keychainGranted = false
-            keychainError = error.localizedDescription
+    private var keychainTint: Color {
+        switch keychain.isReadable {
+        case nil: return .secondary
+        case true?: return .green
+        case false?: return .orange
         }
     }
 
@@ -419,8 +458,44 @@ struct OnboardingView: View {
                 tip("Click", OnboardingCopy.openTip(islandDisplayAttached: presence.islandDisplayAttached))
                 tip("From the island", "open Dashboard or Settings; ⌘R refreshes")
                 tip("Updates", "install themselves — signed and notarized")
+                Divider()
+                launchAtLoginRow
             }
             Spacer()
+        }
+        .onAppear { loginItem.refresh() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            loginItem.refresh()
+        }
+    }
+
+    private var launchAtLoginRow: some View {
+        VStack(alignment: .leading, spacing: OMSpacing.s) {
+            Toggle(GeneralSettingsCopy.launchAtLoginTitle, isOn: launchAtLoginSwitch)
+                .toggleStyle(.switch)
+                .controlSize(.small)
+            if !hasStarted,
+               let note = OnboardingCopy.temporaryCopyNote(isTemporaryCopy: Self.isTemporaryCopy, isOn: launchAtLogin) {
+                Text(note)
+                    .font(OMFont.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            // What Settings › General would say of it, by the same rules.
+            if hasStarted, let line = LoginItemRules.note(loginItem.status) ?? loginItem.error {
+                HStack(spacing: OMSpacing.s) {
+                    Text(line)
+                        .font(OMFont.caption)
+                        .foregroundStyle(.orange)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer()
+                    if LoginItemRules.note(loginItem.status) != nil {
+                        Button(LoginItemCopy.openButton, action: loginItem.openSystemSettings)
+                            .glassButtonStyle()
+                            .controlSize(.small)
+                    }
+                }
+            }
         }
     }
 

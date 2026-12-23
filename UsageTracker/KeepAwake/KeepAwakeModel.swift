@@ -14,7 +14,7 @@ import ServiceManagement
 /// command overtook is dropped (`commandGeneration`).
 @MainActor
 final class KeepAwakeModel: ObservableObject {
-    static let shared = live(client: KeepAwakeClient(dependencies: .live), settings: .shared)
+    static let shared = live(client: KeepAwakeClient(dependencies: .live), settings: .shared, hardware: .live)
 
     /// The model as the app runs it, and the only way `shared` is built: both switches are read
     /// from `settings` each time they are used, Apply and Reset keep awake write to it, and the
@@ -23,7 +23,8 @@ final class KeepAwakeModel: ObservableObject {
     static func live(
         client: KeepAwakeClient,
         settings: SettingsStore,
-        processInfo: ProcessInfo = .processInfo
+        processInfo: ProcessInfo = .processInfo,
+        hardware: KeepAwakeHardware = .portable
     ) -> KeepAwakeModel {
         KeepAwakeModel(
             client: client,
@@ -31,7 +32,8 @@ final class KeepAwakeModel: ObservableObject {
             rememberDuration: { settings.keepAwakeDurationMinutes = $0 },
             resetSettings: { settings.resetKeepAwake() },
             thermalGuardEnabled: { settings.keepAwakeThermalGuardEnabled },
-            thermalLevel: { KeepAwakeReadings.liveThermal(processInfo) }
+            thermalLevel: { KeepAwakeReadings.liveThermal(processInfo) },
+            hardware: hardware
         )
     }
 
@@ -47,12 +49,22 @@ final class KeepAwakeModel: ObservableObject {
     /// that stopped with the flag still set (P1b).
     @Published private(set) var resetIncomplete = false
     @Published private(set) var isWorking = false
+
+    /// The card and its Settings section are offered (spec 2026-12-23 UX pass § U3, O22). Owed: a
+    /// lost reply may hide a mode that is on, and a reset may have left the sleep flag set. The
+    /// card prints every failure, so it stays while there is one.
+    var isShown: Bool {
+        KeepAwakeHardware.isShown(
+            hardware, isArmed: state.isArmed, isOwed: needsReconcile || resetIncomplete, hasFailure: failure != nil
+        )
+    }
+
     /// This Mac's thermal level as the app reads it (spec 2026-11-19, § What the user sees): the
     /// card's "running hot" line. The helper decides the guard on its own reading; this one is
     /// read when the card appears and when macOS says the level changed (`readThermal`).
     @Published private(set) var thermal: KeepAwakeThermalLevel = .nominal
     /// A reply was lost: the helper's state is unknown until it answers (review C7).
-    private(set) var needsReconcile = false
+    @Published private(set) var needsReconcile = false
     /// The thermal guard as the helper last said it holds it (spec 2026-11-19, § Daemon): taken
     /// from every reply that lands, so nil until one does, and nil again after a reply from a
     /// helper that predates the guard, which is never asked about it. A call that brought no
@@ -76,6 +88,8 @@ final class KeepAwakeModel: ObservableObject {
     private let resetSettings: @MainActor () -> Void
     private let thermalGuardEnabled: @MainActor () -> Bool
     private let thermalLevel: @MainActor () -> KeepAwakeThermalLevel
+    /// Whether this Mac has a lid or a battery, for `isShown`.
+    private let hardware: KeepAwakeHardware
     private var countdown: Task<Void, Never>?
 
     init(
@@ -84,7 +98,8 @@ final class KeepAwakeModel: ObservableObject {
         rememberDuration: @escaping @MainActor (Int) -> Void,
         resetSettings: @escaping @MainActor () -> Void,
         thermalGuardEnabled: @escaping @MainActor () -> Bool = { SettingsStore.Defaults.keepAwakeThermalGuardEnabled },
-        thermalLevel: @escaping @MainActor () -> KeepAwakeThermalLevel = { .nominal }
+        thermalLevel: @escaping @MainActor () -> KeepAwakeThermalLevel = { .nominal },
+        hardware: KeepAwakeHardware = .portable
     ) {
         self.client = client
         self.floorEnabled = floorEnabled
@@ -92,6 +107,7 @@ final class KeepAwakeModel: ObservableObject {
         self.resetSettings = resetSettings
         self.thermalGuardEnabled = thermalGuardEnabled
         self.thermalLevel = thermalLevel
+        self.hardware = hardware
     }
 
     /// Failures after which the request may or may not have reached the helper.

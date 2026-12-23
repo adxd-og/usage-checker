@@ -220,6 +220,6 @@ final class ProvidersSettingsCopyTests: XCTestCase {
     }
 
     func testTheSwitchIsNamedForVoiceOver() {
-        XCTAssertEqual(ProvidersSettingsCopy.switchLabel("Grok"), "Show Grok")
+        XCTAssertEqual(ProvidersSettingsCopy.switchLabel("Grok"), "Track Grok")
     }
 }

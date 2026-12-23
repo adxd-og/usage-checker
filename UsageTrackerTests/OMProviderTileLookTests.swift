@@ -39,7 +39,7 @@ final class OMProviderTileLookTests: XCTestCase {
         let failed = Fixture.snapshot(id: "grok", displayName: "Grok", buckets: [], state: .error)
         let empty = Fixture.snapshot(id: "claude", displayName: "Claude", buckets: [])
         XCTAssertEqual(OMProviderTile.subtitle(for: closed), OMColoredText(text: "Not running", token: .secondary))
-        XCTAssertEqual(OMProviderTile.subtitle(for: signedOut), OMColoredText(text: "Sign in", token: .warning))
+        XCTAssertEqual(OMProviderTile.subtitle(for: signedOut), OMColoredText(text: "Sign in needed", token: .warning))
         XCTAssertEqual(OMProviderTile.subtitle(for: failed), OMColoredText(text: "Error", token: .critical))
         XCTAssertEqual(OMProviderTile.subtitle(for: empty), OMColoredText(text: "No data", token: .secondary))
     }

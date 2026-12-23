@@ -140,7 +140,7 @@ final class IntegrationsSettingsCopyTests: XCTestCase {
         XCTAssertEqual(IntegrationsSettingsCopy.statusLineTitle, "Status line")
         XCTAssertEqual(IntegrationsSettingsCopy.mcpTitle, "MCP server")
         XCTAssertEqual(IntegrationsSettingsCopy.codexNotifyTitle, "Notify for finished turns")
-        XCTAssertEqual(IntegrationsSettingsCopy.claudeHooksCaption, "Session id, tool name and folder only, never prompts or files.")
+        XCTAssertEqual(IntegrationsSettingsCopy.claudeHooksCaption, "Each event is read on this Mac and Brioche sends it to no server. The session's name and a short activity line go into its status file, and an agent that asks Brioche's MCP server receives them.")
         XCTAssertEqual(IntegrationsSettingsCopy.statusLineCaption, "Session window, reset time, today's cost in Claude Code's status bar.")
         XCTAssertEqual(IntegrationsSettingsCopy.claudeMCPCaption, "Read-only: get_usage, get_agents, get_sessions.")
         XCTAssertEqual(IntegrationsSettingsCopy.codexHooksCaption, "Trust once with /hooks inside Codex.")
@@ -161,5 +161,48 @@ final class IntegrationsSettingsCopyTests: XCTestCase {
         )
         XCTAssertEqual(IntegrationsSettingsCopy.copyStatusLineCommand, "Copy Brioche's command")
         XCTAssertEqual(IntegrationsSettingsCopy.copyCodexNotifyLine, "Copy Brioche's line")
+    }
+
+    /// The helper hands Brioche the whole event, prompts included (`HookHelper/main.swift`). Brioche
+    /// sends it to no server, but one line of it is in `status.json`, and `get_agents` answers with
+    /// that line: whoever installs the hooks reads both.
+    func testTheHooksWordsSayWhatTheyHandOverAndWhoReceivesTheActivityLine() {
+        for words in [IntegrationsSettingsCopy.claudeHooksHelp, IntegrationsSettingsCopy.codexHooksHelp] {
+            XCTAssertTrue(words.contains("hand each event, prompts and tool input included, to Brioche"), words)
+        }
+        for words in [
+            IntegrationsSettingsCopy.claudeHooksCaption, IntegrationsSettingsCopy.claudeHooksHelp,
+            IntegrationsSettingsCopy.codexHooksHelp,
+        ] {
+            XCTAssertTrue(words.contains("sends it to no server"), words)
+            XCTAssertTrue(words.contains("status file"), words)
+            XCTAssertTrue(words.contains("session's name and a short activity line go into"), words)
+            XCTAssertTrue(words.contains("an agent that asks Brioche's MCP server receives them"), words)
+            XCTAssertFalse(words.contains("sent anywhere"), words)
+        }
+        XCTAssertTrue(IntegrationsSettingsCopy.claudeHooksHelp.contains("All but the permission hook are async, so Claude Code does not wait for them."))
+    }
+
+    /// Spec 2026-12-23 UX pass § U3, O26: until the first read lands a row claims nothing.
+    func testARowNotReadYetIsChecking() {
+        XCTAssertEqual(IntegrationsSettingsCopy.installStatus(nil), SettingsStatus(text: "Checking…", dot: .muted))
+    }
+
+    /// The state on screen is from before the press until the read after it lands.
+    func testARowWhoseActionIsBeingReadBackIsChecking() {
+        XCTAssertEqual(
+            IntegrationsSettingsCopy.installStatus(.notInstalled, isBusy: true),
+            SettingsStatus(text: "Checking…", dot: .muted)
+        )
+        XCTAssertEqual(
+            IntegrationsSettingsCopy.installStatus(.installed, isBusy: false),
+            IntegrationsSettingsCopy.installStatus(.installed)
+        )
+    }
+
+    /// Which of the two command names an installer writes is known only after the read.
+    func testThePreviewNamesNothingUntilTheFirstRead() {
+        XCTAssertEqual(IntegrationsSettingsCopy.preview(isRead: false) { "brioche mcp" }, "Checking…")
+        XCTAssertEqual(IntegrationsSettingsCopy.preview(isRead: true) { "brioche mcp" }, "brioche mcp")
     }
 }

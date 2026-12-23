@@ -29,7 +29,7 @@ final class StatusItemVisibilityRulesTests: XCTestCase {
     func testTheCaptionSaysHowToOpenBriocheOrWhyTheItemStays() {
         XCTAssertEqual(
             StatusItemVisibilityRules.caption(islandDisplayAttached: true),
-            "Click the island at the top of the screen to open Brioche."
+            "Click the island at the top of the screen, or open Brioche again."
         )
         XCTAssertEqual(
             StatusItemVisibilityRules.caption(islandDisplayAttached: false),

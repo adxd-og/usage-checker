@@ -8,7 +8,7 @@ extension RetainedCopy {
     /// nothing to report, which is not a state worth a green badge.
     static func chipText(for state: ServiceState) -> String {
         switch state {
-        case .notSignedIn: "Sign in"
+        case .notSignedIn: "Sign in needed"
         case .notRunning: "Not running"
         case .unavailable: "Needs agy"
         case .error: "Error"

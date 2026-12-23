@@ -479,9 +479,18 @@ final class IslandController: NSObject {
         let closingSwallows = transition.swallowsKey(
             inIsland: event.window === window, command: flags.contains(.command)
         )
-        switch IslandEventRules.keyRoute(key, isOpen: isOpen, closingSwallows: closingSwallows) {
+        // The island opens with its content as first responder (`makeKey`), so an editable field
+        // editor is there only after a click or Tab into a field.
+        let editor = window.firstResponder as? NSText
+        let isEditing = IslandEventRules.isTyping(
+            isFieldEditor: editor?.isFieldEditor == true, isEditable: editor?.isEditable == true
+        )
+        switch IslandEventRules.keyRoute(key, isOpen: isOpen, closingSwallows: closingSwallows, isEditing: isEditing) {
         case .navigate(let input):
             navigate(input)
+            return nil
+        case .endEditing:
+            window.makeFirstResponder(host)
             return nil
         case .swallow:
             return nil

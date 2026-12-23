@@ -56,11 +56,6 @@ final class MenuBarSettingsCopyTests: XCTestCase {
     func testTheRowsReadAsTheMockup() {
         XCTAssertEqual(MenuBarSettingsCopy.numbersHeader, "Numbers")
         XCTAssertEqual(MenuBarSettingsCopy.percentageTitle, "Show the percentage")
-        XCTAssertEqual(MenuBarSettingsCopy.countDownTitle, "Count down remaining instead of used")
-        XCTAssertEqual(
-            MenuBarSettingsCopy.countDownCaption,
-            "Everywhere: menu bar, island, dashboard, widgets, CLI. Colours and alerts still follow what you used."
-        )
         XCTAssertEqual(MenuBarSettingsCopy.providersHeader, "Providers in the menu bar")
         XCTAssertEqual(
             MenuBarSettingsCopy.providersFooter,
@@ -80,5 +75,19 @@ final class MenuBarSettingsCopyTests: XCTestCase {
             "In the island and the Agents tab. Per core: one busy core is 100%, as in Activity Monitor. Whole Mac: all cores together are 100%."
         )
         XCTAssertEqual(AgentCPUScale.allCases.map(\.displayName), ["Per core", "Whole Mac"])
+    }
+
+    /// Spec 2026-12-23 UX pass § U3, O9: the switch the rest of the tab hangs on is its first row.
+    func testShowInMenuBarHeadsTheTab() {
+        XCTAssertEqual(MenuBarSettingsCopy.iconHeader, "Menu bar icon")
+        XCTAssertEqual(MenuBarSettingsCopy.showInMenuBarTitle, "Show in menu bar")
+    }
+
+    func testWhileTheIconIsHiddenOneLineSaysWhyTheRestIsDimmed() {
+        XCTAssertEqual(MenuBarSettingsCopy.offNote(itemShown: false), "Turn it on to use the dimmed settings below.")
+        XCTAssertNil(MenuBarSettingsCopy.offNote(itemShown: true))
+        // With no display showing the island the icon is there whatever is stored, so nothing dims.
+        let forced = StatusItemVisibilityRules.isShown(setting: false, islandDisplayAttached: false)
+        XCTAssertNil(MenuBarSettingsCopy.offNote(itemShown: forced))
     }
 }

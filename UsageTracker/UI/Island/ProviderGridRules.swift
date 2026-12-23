@@ -70,9 +70,13 @@ enum ProviderGridRules {
     }
 
     /// Where there is no agents card (`agentsCard`), keep awake spans the row instead of keeping
-    /// its half (owner 2026-10-30).
-    static func lowerRow(columns: Columns, hasAgentsCard: Bool) -> LowerRow {
-        hasAgentsCard
+    /// its half (owner 2026-10-30); with neither the cost tile nor keep awake (`hasOtherCard`), the
+    /// agents card does.
+    static func lowerRow(columns: Columns, hasAgentsCard: Bool, hasOtherCard: Bool = true) -> LowerRow {
+        guard hasOtherCard else {
+            return LowerRow(agentsWidth: hasAgentsCard ? columns.right : nil, otherWidth: 0)
+        }
+        return hasAgentsCard
             ? LowerRow(agentsWidth: columns.half, otherWidth: columns.half)
             : LowerRow(agentsWidth: nil, otherWidth: columns.right)
     }

@@ -24,6 +24,8 @@ final class AdvancedSettingsCopyTests: XCTestCase {
             AdvancedSettingsCopy.keychainNote(.failed("User canceled")),
             SettingsCaption(text: "Failed: User canceled", token: .warning)
         )
+        XCTAssertNil(AdvancedSettingsCopy.keychainNote(.idle))
+        XCTAssertNil(AdvancedSettingsCopy.keychainNote(.asking), "the spinner says it")
     }
 
     func testAgentMessagesCountBothWays() {
@@ -82,7 +84,7 @@ final class AdvancedSettingsCopyTests: XCTestCase {
         XCTAssertEqual(AdvancedSettingsCopy.replayTitle, "Replay welcome tour")
         XCTAssertEqual(AdvancedSettingsCopy.replayButton, "Replay")
         XCTAssertEqual(AdvancedSettingsCopy.resetTitle, "Reset all settings")
-        XCTAssertEqual(AdvancedSettingsCopy.resetCaption, "Providers, thresholds, quiet hours, menu bar. Your Admin API key stays.")
+        XCTAssertEqual(AdvancedSettingsCopy.resetCaption, "Providers, alerts, menu bar, island and more. Launch at login and your Admin API key stay.")
         XCTAssertEqual(AdvancedSettingsCopy.resetButton, "Reset")
     }
 
@@ -91,6 +93,18 @@ final class AdvancedSettingsCopyTests: XCTestCase {
         XCTAssertEqual(AdvancedSettingsCopy.resetConfirmButton, "Reset everything")
         XCTAssertEqual(AdvancedSettingsCopy.cancelButton, "Cancel")
         XCTAssertTrue(AdvancedSettingsCopy.resetConfirmMessage.hasSuffix("Your saved Admin API key is not touched."))
+    }
+
+    /// Spec 2026-12-23 UX pass § U3, O15: the dialog named four of a dozen things it reset, and
+    /// turned Launch at login off without a word. What it leaves is said too.
+    func testTheResetDialogNamesEverythingItResetsAndWhatItLeaves() {
+        for category in SettingsResetCategory.allCases {
+            XCTAssertTrue(AdvancedSettingsCopy.resetConfirmMessage.contains(category.rawValue), category.rawValue)
+        }
+        XCTAssertEqual(
+            AdvancedSettingsCopy.resetConfirmMessage,
+            "These go back to their defaults: which providers are tracked, the refresh interval, the menu bar, how percentages and CPU are shown, the island on displays without a notch, the pet and the ears, every alert with its thresholds and quiet hours, answering permission requests, keep awake's switches and last duration, the weekly budget with the Admin API preference and the beta flag, the Dashboard's provider with the Limits tab's window and grouping, the welcome tour and the offer to install the hooks. Launch at login, update checks, the integrations, where the windows are and the Dashboard's other view choices stay as they are. Your saved Admin API key is not touched."
+        )
     }
 
     /// The 2.x captions the mockup cut to one line survive as hover help.
@@ -155,5 +169,15 @@ final class AdvancedSettingsCopyTests: XCTestCase {
             "Keep awake ends now, the sleep flag is cleared and the helper is removed from Login Items, so the next Apply needs its approval again. The battery floor, the heat guard and the last duration go back to their defaults. An administrator password is asked for only if the helper cannot clear the flag."
         )
         XCTAssertEqual(AdvancedSettingsCopy.cancelButton, "Cancel")
+    }
+
+    /// Spec 2026-12-23 UX pass § U3, O33: "Delete asks first", as both resets below it do.
+    func testDeletingTheAdminKeyAsksFirst() {
+        XCTAssertEqual(AdvancedSettingsCopy.deleteConfirmTitle, "Delete the Admin API key?")
+        XCTAssertEqual(AdvancedSettingsCopy.deleteConfirmButton, "Delete key")
+        XCTAssertEqual(
+            AdvancedSettingsCopy.deleteConfirmMessage,
+            "Brioche removes it from your keychain and stops showing the organisation's figures. The key itself keeps working; to use it here again, paste it again."
+        )
     }
 }

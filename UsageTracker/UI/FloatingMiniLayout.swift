@@ -86,6 +86,23 @@ enum FloatingMiniLayout {
         content.retainedAt == nil ? bucket.elapsedFraction(now: now) : nil
     }
 
+    /// One provider in the right-click menu.
+    struct MenuItem: Equatable, Identifiable {
+        let id: String
+        let title: String
+        let isShown: Bool
+    }
+
+    /// The providers the window can turn to, in the poll's order, the one on screen checked (spec
+    /// 2026-12-23 UX pass § U3, O10). `selectable` is the Dashboard picker's list: the window shows
+    /// the Dashboard's selection, which a provider outside that list would not keep. Nothing to
+    /// pick, no menu.
+    static func menuItems(services: [ServiceSnapshot], selectable: [String], shownID: String?) -> [MenuItem] {
+        let offered = services.filter { selectable.contains($0.id) }
+        guard offered.count > 1 else { return [] }
+        return offered.map { MenuItem(id: $0.id, title: $0.displayName, isShown: $0.id == shownID) }
+    }
+
     // MARK: - Private
 
     /// Other session windows first — mid-week a weekly often reads higher than the

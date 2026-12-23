@@ -17,6 +17,11 @@ enum AgentHooksPrompt {
         claudePresent && status == .notInstalled && !dismissed
     }
 
+    /// The one-time launch banner's words (`UsageNotifier.promptForHooksIfNeeded`).
+    static let bannerTitle = "See what your agents are doing"
+    static let bannerBody = "Brioche can show which Claude Code session is working or waiting for you. "
+        + "\(AgentListCopy.hooksBannerNote); reversible in \(SettingsPath.path(.integrations))."
+
     /// What both Enable buttons — the popover row and the notification action —
     /// run, so the two can never install against different paths. The installer
     /// itself stays pure over its URLs; this is the one place that names the

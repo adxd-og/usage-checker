@@ -85,12 +85,26 @@ struct DashboardWindow: View {
         // The traffic lights inside the sidebar panel, as the mockups draw them; the
         // hidden title bar alone leaves them straddling its top edge.
         .background(WindowButtonsPlacement())
+        .background { tabShortcuts }
         // The poll path no longer pushes the full history into DashboardState —
         // while the window is on screen, each snapshot triggers the reload here.
         .onReceive(NotificationCenter.default.publisher(for: .snapshotUpdated)) { _ in
             guard rebuildRule.snapshotArrived() else { return }
             dashboard.refreshAll()
         }
+    }
+
+    /// ⌘1–⌘5 (spec 2026-12-23 UX pass § U3, O35): invisible and hidden from VoiceOver, as the
+    /// island's ⌘R is, but in the view tree, so the keys reach them from any tab.
+    private var tabShortcuts: some View {
+        ForEach(Tab.allCases) { tab in
+            Button(tab.rawValue) { tabSelection.wrappedValue = tab }
+                .keyboardShortcut(KeyEquivalent(Character(String(tab.shortcutDigit))), modifiers: .command)
+        }
+        .opacity(0)
+        .frame(width: 0, height: 0)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 
     @ViewBuilder

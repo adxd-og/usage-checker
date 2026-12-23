@@ -35,6 +35,6 @@ final class OMProviderTileTextTests: XCTestCase {
 
     func testATileWithNothingToShowIsJustItsState() {
         let service = Fixture.snapshot(id: "codex", displayName: "Codex", buckets: [], state: .notSignedIn)
-        XCTAssertEqual(OMProviderTile.accessibilityText(for: service, hero: nil), "Codex, Sign in")
+        XCTAssertEqual(OMProviderTile.accessibilityText(for: service, hero: nil), "Codex, Sign in needed")
     }
 }

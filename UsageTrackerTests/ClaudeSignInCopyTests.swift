@@ -96,7 +96,7 @@ final class ClaudeSignInCopyTests: XCTestCase {
         XCTAssertEqual(ClaudeSignInCopy.deniedMessage, "Brioche needs your permission to read Claude Code's sign-in.")
         XCTAssertEqual(ClaudeSignInCopy.signInButton, "Sign in")
         XCTAssertEqual(ClaudeSignInCopy.installLinkTitle, "Install Claude Code")
-        XCTAssertEqual(ClaudeSignInCopy.advancedButton, "Open Settings › Advanced")
+        XCTAssertEqual(ClaudeSignInCopy.grantButton, "Grant keychain access")
         XCTAssertEqual(ClaudeSignInCopy.pendingLine, "Finish signing in in Terminal. Brioche checks again when you come back.")
         XCTAssertEqual(
             ClaudeSignInCopy.launchFailure(ClaudeSignInCopy.terminalMissing),
@@ -119,9 +119,21 @@ final class ClaudeSignInCopyTests: XCTestCase {
         }
     }
 
-    func testKeychainAccessPointsAtTheAdvancedTab() {
-        XCTAssertTrue(ClaudeSignInCopy.deniedHelp.contains("Settings › \(SettingsTab.advanced.rawValue)"))
-        XCTAssertTrue(ClaudeSignInCopy.advancedButton.hasSuffix(SettingsTab.advanced.rawValue))
+    /// The button is right here (spec 2026-12-23 UX pass § U3, O11); the words also say where it
+    /// stays, for the day macOS asks again.
+    func testKeychainAccessNamesTheDialogsButtonAndTheAdvancedTab() {
+        XCTAssertTrue(ClaudeSignInCopy.deniedHelp.contains("Always Allow"))
+        XCTAssertTrue(ClaudeSignInCopy.deniedHelp.contains(SettingsPath.path(.advanced)))
+    }
+
+    /// By the row's own title: its button reads "Request", and no button there is "the same" one.
+    func testTheHelpNamesTheRowThatAsksAgain() {
+        XCTAssertTrue(
+            ClaudeSignInCopy.deniedHelp.hasSuffix(
+                "To be asked again, use \(AdvancedSettingsCopy.keychainTitle) in \(SettingsPath.path(.advanced))."
+            ),
+            ClaudeSignInCopy.deniedHelp
+        )
     }
 
     func testTheKeychainErrorsSayTheSameWords() {
