@@ -91,6 +91,7 @@ final class NotificationsSettingsCopyTests: XCTestCase {
         XCTAssertTrue(NotificationsSettingsCopy.paceHelp.contains("a pace that resets in time isn't a problem"))
         XCTAssertTrue(NotificationsSettingsCopy.resetHelp.contains("last 15 minutes"))
         XCTAssertTrue(NotificationsSettingsCopy.needsYouHelp.contains("ignores quiet hours by default"))
+        XCTAssertTrue(NotificationsSettingsCopy.needsYouHelp.contains("fires when an agent stops"))
         XCTAssertTrue(NotificationsSettingsCopy.doneHelp.contains("fire on every reply"))
         XCTAssertTrue(NotificationsSettingsCopy.quietHelp.contains("suppressed during quiet hours"))
     }

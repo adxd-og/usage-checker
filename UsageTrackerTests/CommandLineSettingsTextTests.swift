@@ -85,9 +85,10 @@ final class CommandLineSettingsTextTests: XCTestCase {
             caption
         )
         XCTAssertTrue(
-            caption.contains("so the countdown keeps ticking while the session is idle"),
+            caption.contains("so the countdown keeps ticking while the chat is idle"),
             caption
         )
+        XCTAssertTrue(caption.contains("Restart Claude Code, or start a new chat, to see it."), caption)
     }
 
     func testTheCaptionsSayWhatTheThingDoes() {
