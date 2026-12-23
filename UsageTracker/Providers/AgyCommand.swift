@@ -1,6 +1,7 @@
 import Foundation
 
-/// Antigravity's own CLI, asked for the account's quota while the app is closed. Found and
+/// Antigravity's own CLI, asked for the account's quota when the app gives no reading: closed,
+/// or open and keeping its token (the app from 2.34 on). Found and
 /// started without a shell: a menu-bar app started by launchd does not inherit the login
 /// shell's PATH.
 enum AgyCommand {

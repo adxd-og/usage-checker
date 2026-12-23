@@ -68,8 +68,10 @@ actor AntigravityProvider: UsageProvider {
     /// The web API is a round trip to Google with a refreshable token behind it, so
     /// it runs an order of magnitude less often than the local probe.
     static let remoteMinInterval: TimeInterval = 300
-    /// agy is a child process that signs in and asks Google: a run starts at most once per
-    /// this interval, and only while the local probe finds nothing. The web API's five
+    /// agy is a child process that signs in and asks Google: a run starts only after a probe
+    /// that gave no reading (the app closed, or open and keeping its token), at most once per
+    /// this interval; an agy found for the first time is asked at the next poll
+    /// (`currentAgyEvidence`). The web API's five
     /// minutes less 20 s: with the five-minute poll setting (`RefreshInterval.m5`) a timer
     /// that fires a few seconds early would otherwise skip a run and double the gap.
     static let agyMinInterval: TimeInterval = remoteMinInterval - 20
