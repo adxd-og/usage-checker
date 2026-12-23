@@ -460,14 +460,10 @@ final class AppState: ObservableObject {
         let beta = SettingsStore.shared.anthropicBetaHeader
         let preferAdmin = SettingsStore.shared.preferAdminWhenAvailable
         var next = await coordinator.snapshot(
+            polled: polled,
             adminKey: admin,
             betaHeader: beta,
             preferAdmin: preferAdmin,
-            claudeEnabled: polled.contains("claude"),
-            codexEnabled: polled.contains("codex"),
-            antigravityEnabled: polled.contains("antigravity"),
-            grokEnabled: polled.contains("grok"),
-            mistralEnabled: polled.contains(MistralProvider.serviceID),
             // While Claude Code's status line feeds Claude's two windows, a held poll shows
             // Claude's last answer instead of asking (spec 2026-11-02 Claude limits from the
             // status line, § Cadence). The other providers poll as before.
