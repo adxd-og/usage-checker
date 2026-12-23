@@ -181,7 +181,7 @@ enum AgentRowText {
     /// agent's.
     static func answerLabel(_ verb: String, held: PendingPermission?, project: String) -> String {
         let marks = held?.runMarks.words.map { ", \($0)" } ?? ""
-        let label = "\(verb) \(heldCall(held))\(marks), in \(project)"
+        let label = "\(verb) \(heldCall(held))\(marks), in \(AgentToolSummary.legibleName(project))"
         guard let held, held.summaryIsDescription else { return label }
         let words = AgentToolSummary.legible(held.toolSummary?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "")
         return words.isEmpty ? label : "\(label); in its own words, \(words)"

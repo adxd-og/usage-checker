@@ -315,6 +315,15 @@ enum AgentToolSummary {
         return String(out)
     }
 
+    /// A tool's, a server's or a project's name in a sentence beside Allow: `legible`, on one line.
+    static func legibleName(_ name: String) -> String {
+        let line = name
+            .replacingOccurrences(of: "\r\n", with: " ")
+            .replacingOccurrences(of: "\n", with: " ")
+            .replacingOccurrences(of: "\t", with: " ")
+        return legible(line)
+    }
+
     private static func isHidden(_ scalar: Unicode.Scalar) -> Bool {
         if scalar == "\n" || scalar == "\t" { return false }
         return TerminalString.isInvisible(scalar) || (drawsNothing(scalar) && !shapesItsNeighbours(scalar))

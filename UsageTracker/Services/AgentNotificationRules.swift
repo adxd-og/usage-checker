@@ -61,7 +61,7 @@ enum AgentNotificationRules {
     /// is a whole sentence pushes the project name out of the banner, and the project
     /// is the part that says *which* agent this is.
     static func permissionTitle(projectName: String, source: AgentSource) -> String {
-        "\(projectName) · \(AgentRowText.sourceName(source))"
+        "\(AgentToolSummary.legibleName(projectName)) · \(AgentRowText.sourceName(source))"
     }
 
     /// The agent's name as a banner says it. `AgentRowText.sourceName` says the same
@@ -76,7 +76,8 @@ enum AgentNotificationRules {
     /// "Wants to run Bash", "Wants to use Notion". An MCP tool's name is a wire
     /// identifier — the server is the part a person recognises. A request that *is* a
     /// question or a plan says so instead: Allow there means "go ahead and ask me in
-    /// the terminal", which naming the tool would not convey.
+    /// the terminal", which naming the tool would not convey. The names are made legible, so
+    /// none can hide or reorder the marks after it.
     static func permissionSubtitle(toolName: String?, attention: AgentAttention? = nil) -> String {
         switch attention {
         case .question:
@@ -89,9 +90,9 @@ enum AgentNotificationRules {
         let tool = toolName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         guard !tool.isEmpty else { return "Wants to run a tool" }
         if let parts = AgentToolSummary.mcpParts(tool) {
-            return "Wants to use \(AgentToolSummary.mcpServerName(parts.server))"
+            return "Wants to use \(AgentToolSummary.legibleName(AgentToolSummary.mcpServerName(parts.server)))"
         }
-        return "Wants to run \(tool)"
+        return "Wants to run \(AgentToolSummary.legibleName(tool))"
     }
 
     /// The banner's second line: the sentence, and what changes how the call runs.
