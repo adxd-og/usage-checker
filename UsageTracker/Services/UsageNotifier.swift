@@ -225,7 +225,7 @@ final class UsageNotifier: NSObject {
     /// Only session windows qualify. A week has rules of its own (`LimitAlertRules`): the last half
     /// hour says nothing about it, and its reset is news a day ahead, not a quarter of an hour.
     private func evaluatePacing(snapshot: UsageSnapshot, now: Date, inQuiet: Bool, canDeliver: Bool) async {
-        guard !inQuiet, SettingsStore.shared.notificationsEnabled else { return }
+        guard !inQuiet, LimitAlertSettings(SettingsStore.shared).offersTiming else { return }
         let wantsPace = SettingsStore.shared.paceAlertsEnabled
         let wantsReset = SettingsStore.shared.resetAlertsEnabled
         guard wantsPace || wantsReset else { return }

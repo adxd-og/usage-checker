@@ -141,7 +141,7 @@ struct NotificationsSettingsView: View {
             }
             limits
             providerProblems
-            timing
+            if LimitAlertSettings(settings).offersTiming { timing }
             agents
             quietHours
         }
