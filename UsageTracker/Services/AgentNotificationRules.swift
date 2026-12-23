@@ -115,11 +115,11 @@ enum AgentNotificationRules {
     /// line with "⏎" where it breaks and nowhere else. Whatever does not fit is marked "…", because
     /// a banner carries Allow and Allow runs all of it. A description is in quotation marks: those
     /// are the agent's words, the line under them is what runs, and the marks take nothing from its
-    /// room.
+    /// room. A headline is one line, so nothing in it can stand where that line does.
     static func permissionBody(headline: String?, detail: String?, isDescription: Bool = false) -> String {
         let head = AgentToolSummary.trimmed(headline)
         guard !head.isEmpty else { return "Waiting for your approval." }
-        let words = AgentToolSummary.writingOutMarks(AgentToolSummary.legible(head))
+        let words = AgentToolSummary.writingOutMarks(AgentToolSummary.legibleName(head))
         if !isDescription, AgentToolSummary.headline(head, opens: detail) {
             return truncate(AgentToolSummary.oneLine(detail) ?? words, limit: maxPermissionBodyLength)
         }

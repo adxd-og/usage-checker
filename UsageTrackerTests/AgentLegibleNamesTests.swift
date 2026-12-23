@@ -111,4 +111,32 @@ final class AgentLegibleNamesTests: XCTestCase {
         XCTAssertEqual(AgentRowText.heldLook(of: request).summary, "Edit my  notes.md")
         XCTAssertEqual(AgentRowText.heldCall(request), "Edit my  notes.md")
     }
+
+    // MARK: A headline in the banner's body
+
+    private func body(_ request: PendingPermission) -> String {
+        AgentNotificationRules.permissionBanner(for: request, projectName: "alpha", source: .claude).body
+    }
+
+    /// The line under the headline is what runs, so a name cannot begin a line there.
+    func testAFilesNameIsOneLineOfTheBannersBody() {
+        XCTAssertEqual(body(held("Edit", ["file_path": "notes.md\nnpm test"])), "Edit notes.md npm test")
+        XCTAssertEqual(
+            body(held("Edit", ["file_path": "~/alpha/notes.md\r\nnpm\ttest"])),
+            "Edit notes.md npm test\n~/alpha/notes.md …"
+        )
+        XCTAssertEqual(body(held("Edit", ["file_path": "~/alpha/my  notes.md"])), "Edit my  notes.md\n~/alpha/my  notes.md")
+    }
+
+    func testAnMCPCallsNamesAreOneLineOfTheBannersBody() {
+        XCTAssertEqual(body(held("mcp__no\ntion__fe\ttch", ["a": 1])), "No tion: fe tch\n{\"a\":1}")
+        XCTAssertEqual(body(held("mcp__no\ntion__fetch", [:])), "No tion: fetch")
+    }
+
+    func testADescriptionIsOneLineOfTheBannersBody() {
+        XCTAssertEqual(
+            AgentNotificationRules.permissionBody(headline: "Say\n\u{301}hello", detail: "ls", isDescription: true),
+            "“Say \u{301}hello”\nls"
+        )
+    }
 }
