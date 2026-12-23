@@ -100,4 +100,28 @@ final class AgentBannerLineBreakTests: XCTestCase {
         XCTAssertEqual(AgentRowText.heldLook(of: request).excerpt, #"\u{200B}"#)
         XCTAssertEqual(AgentRowText.heldCall(request), #"Bash: \u{200B}"#)
     }
+
+    // MARK: The mark is a line break and nothing else
+
+    func testAMarkTheCommandHoldsIsWrittenOut() {
+        XCTAssertEqual(banner(held("rm -rf build ⏎ ~")), #"rm -rf build \u{23CE} ~"#)
+        XCTAssertEqual(banner(held("rm -rf build\n~")), "rm -rf build ⏎ ~")
+        XCTAssertEqual(banner(held("rm -rf build ⏎ ~\nls")), #"rm -rf build \u{23CE} ~ ⏎ ls"#)
+        XCTAssertEqual(banner(held("rm -rf build ⏎\u{FE0F} ~")), "rm -rf build \\u{23CE}\u{FE0F} ~")
+    }
+
+    func testAMarkInADescribedCommandIsWrittenOutToo() {
+        XCTAssertEqual(
+            AgentNotificationRules.permissionBody(
+                headline: "Clear the build", detail: "rm -rf build ⏎ ~\nls", isDescription: true
+            ),
+            "“Clear the build”\nrm -rf build \\u{23CE} ~ …"
+        )
+    }
+
+    /// It draws real lines and has no mark.
+    func testTheRowsExcerptKeepsTheCharacter() {
+        XCTAssertEqual(AgentRowText.heldLook(of: held("rm -rf build ⏎ ~")).excerpt, "rm -rf build ⏎ ~")
+        XCTAssertEqual(AgentRowText.heldLook(of: held("rm -rf build ⏎ ~\nls")).excerpt, "rm -rf build ⏎ ~\nls")
+    }
 }

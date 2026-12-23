@@ -424,18 +424,26 @@ enum AgentToolSummary {
 
     /// The first of the leading lines, and "…" when more follow it.
     static func openingLine(_ detail: String?) -> String? {
-        let lines = leadingLines(detail, limit: 2)
+        let lines = leadingLines(detail, limit: 2).map(writingOutMarks)
         guard let first = lines.first else { return nil }
         return lines.count > 1 ? first + " …" : first
     }
 
-    /// What stands on one line where the text broke into the next.
+    /// What stands on one line where the text broke into the next, and nothing else on a banner:
+    /// the character a text holds itself goes through `writingOutMarks`.
     static let lineBreakMark = " ⏎ "
+
+    /// `text` with its own U+23CE written out. Drawn, "rm -rf build ⏎ ~" on one line would be the
+    /// banner of two. By scalar, as a variation selector can follow it.
+    static func writingOutMarks(_ text: String) -> String {
+        text.unicodeScalars.split(separator: "⏎", omittingEmptySubsequences: false)
+            .map { String($0) }.joined(separator: #"\u{23CE}"#)
+    }
 
     /// Every leading line, on one line. The breaks are drawn: a command after a comment runs, and
     /// joined with a space it would read as part of the comment.
     static func oneLine(_ detail: String?) -> String? {
-        let lines = leadingLines(detail, limit: .max).compactMap(collapse)
+        let lines = leadingLines(detail, limit: .max).compactMap(collapse).map(writingOutMarks)
         return lines.isEmpty ? nil : lines.joined(separator: lineBreakMark)
     }
 
