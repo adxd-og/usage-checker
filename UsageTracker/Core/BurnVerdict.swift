@@ -14,14 +14,6 @@ struct BurnVerdict: Equatable {
         if bucket.resetsAt < .distantFuture, secs >= bucket.resetsAt.timeIntervalSince(now) {
             return BurnVerdict(willHit: false, text: "At this pace you won't hit the limit before reset")
         }
-        return BurnVerdict(willHit: true, text: "At this pace, limit in ~\(formatBurn(secs))")
-    }
-
-    static func formatBurn(_ secs: TimeInterval) -> String {
-        let h = Int(secs / 3600)
-        let m = Int((secs.truncatingRemainder(dividingBy: 3600)) / 60)
-        if h > 24 { return "\(h / 24)d" }
-        if h > 0 { return "\(h)h \(m)m" }
-        return "\(m)m"
+        return BurnVerdict(willHit: true, text: "At this pace, limit in ~\(DurationCopy.compact(secs))")
     }
 }

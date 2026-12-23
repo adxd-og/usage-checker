@@ -156,19 +156,6 @@ struct OverviewView: View {
         guard let secs = burn.secondsToLimit else {
             return burn.percentPerMinute > 0 ? "Stable" : "Idle"
         }
-        return "Hit limit in \(formatDuration(secs))"
-    }
-
-    nonisolated static func formatDuration(_ secs: TimeInterval) -> String {
-        let s = max(0, secs)
-        let h = Int(s / 3600)
-        let m = Int((s.truncatingRemainder(dividingBy: 3600)) / 60)
-        if h > 24 {
-            let d = h / 24
-            let rh = h % 24
-            return "\(d)d \(rh)h"
-        }
-        if h > 0 { return "\(h)h \(m)m" }
-        return "\(m)m"
+        return "Hit limit in \(DurationCopy.compact(secs))"
     }
 }
