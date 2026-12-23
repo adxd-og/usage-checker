@@ -11,6 +11,8 @@ enum IslandEntry: Equatable, Sendable {
     case ear(displayID: UInt32)
     /// The `.showPopover` route, with the pointer where it was.
     case notification(pointer: CGPoint)
+    /// ⌃⌥⌘Space (features 4.5 § F7), with the pointer where it was.
+    case hotkey(pointer: CGPoint)
 
     /// Opened by a click, the island becomes key; opened from an ear it does not until the
     /// user clicks inside it (§ 3.1, Focus).
@@ -57,8 +59,8 @@ enum IslandDisplayResolver {
 
     /// The status item's click → that item's display; the notch or an ear → the display it was
     /// clicked on, which opens the island, or the panel if it lost its island since the pill was
-    /// drawn (review F4); the notification route → the display under the pointer. The first and
-    /// the last fall back to the main display, then to the first one.
+    /// drawn (review F4); the notification route and the island's key → the display under the
+    /// pointer. All but the notch and the ear fall back to the main display, then to the first one.
     static func display(for entry: IslandEntry, screens: [IslandScreen], mainScreenID: UInt32?) -> IslandScreen? {
         switch entry {
         case .statusItem(let button):
@@ -66,7 +68,7 @@ enum IslandDisplayResolver {
             return screens.first { Self.holds($0, centre) } ?? Self.mainScreen(screens, mainScreenID)
         case .notch(let id), .ear(let id):
             return screens.first { $0.id == id }
-        case .notification(let pointer):
+        case .notification(let pointer), .hotkey(let pointer):
             return screens.first { Self.holds($0, pointer) } ?? Self.mainScreen(screens, mainScreenID)
         }
     }
@@ -85,7 +87,7 @@ enum IslandDisplayResolver {
         switch entry {
         case .notch(let id), .ear(let id):
             return screens.first { $0.id == id }?.islandNotch == nil
-        case .statusItem, .notification:
+        case .statusItem, .notification, .hotkey:
             return false
         }
     }

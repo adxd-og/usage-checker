@@ -101,6 +101,9 @@ final class SettingsStore: ObservableObject {
         /// The agents' CPU scale (spec 2026-11-19 agent resources, Decision 2): per core, as
         /// Activity Monitor counts.
         static let agentsCPUScale = AgentCPUScale.perCore
+        /// The keys of features 4.5 § F7: what works from any app is off until asked for.
+        static let answerHotkeysEnabled = false
+        static let islandHotkeyEnabled = false
 
         // Provider toggles are auto-detection, not fixed values: a reset should
         // re-detect what's installed now rather than pin what was found at first
@@ -341,6 +344,27 @@ final class SettingsStore: ObservableObject {
         raw.flatMap(AgentCPUScale.init(rawValue:)) ?? .perCore
     }
 
+    /// Defaults keys for the two keyboard switches. Spelled out because the tests read them by name.
+    static let answerHotkeysEnabledKey = "answerHotkeysEnabled"
+    static let islandHotkeyEnabledKey = "islandHotkeyEnabled"
+
+    /// ⌃⌥⌘↩ and ⌃⌥⌘⌫ answer the one request that waits (features 4.5 § F7). A plain `@Published` over
+    /// an explicit key for the reason `showsRemaining` gives: `HotkeyController` follows at once.
+    @Published var answerHotkeysEnabled: Bool = Defaults.answerHotkeysEnabled {
+        didSet {
+            guard oldValue != answerHotkeysEnabled else { return }
+            UserDefaults.standard.set(answerHotkeysEnabled, forKey: Self.answerHotkeysEnabledKey)
+        }
+    }
+
+    /// ⌃⌥⌘Space opens and closes the island (features 4.5 § F7).
+    @Published var islandHotkeyEnabled: Bool = Defaults.islandHotkeyEnabled {
+        didSet {
+            guard oldValue != islandHotkeyEnabled else { return }
+            UserDefaults.standard.set(islandHotkeyEnabled, forKey: Self.islandHotkeyEnabledKey)
+        }
+    }
+
     /// Puts back every setting in the table its dialog reads (`SettingsResetCategory.items`). A
     /// setting added above belongs there; `SettingsStoreTests` fails until it is.
     ///
@@ -392,6 +416,8 @@ final class SettingsStore: ObservableObject {
             palette: UserDefaults.standard.string(forKey: Self.petPaletteKey)
         )
         agentsCPUScale = Self.storedCPUScale(UserDefaults.standard.string(forKey: Self.agentsCPUScaleKey))
+        answerHotkeysEnabled = UserDefaults.standard.bool(forKey: Self.answerHotkeysEnabledKey)
+        islandHotkeyEnabled = UserDefaults.standard.bool(forKey: Self.islandHotkeyEnabledKey)
     }
 
     var interval: TimeInterval {

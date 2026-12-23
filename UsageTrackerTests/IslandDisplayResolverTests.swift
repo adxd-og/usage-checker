@@ -130,6 +130,16 @@ final class IslandDisplayResolverTests: XCTestCase {
         )
     }
 
+    /// Features 4.5 § F7: ⌃⌥⌘Space opens where a notification's click does, and takes the keyboard.
+    func testTheIslandsKeyOpensOnTheDisplayWithThePointerAndTakesTheKeyboard() {
+        let pointer = CGPoint(x: 2000, y: 700)
+        XCTAssertEqual(place(.hotkey(pointer: pointer))?.screenID, 2)
+        XCTAssertEqual(place(.hotkey(pointer: pointer)), place(.notification(pointer: pointer)))
+        XCTAssertEqual(place(.hotkey(pointer: CGPoint(x: -9000, y: 0)))?.screenID, 1, "off every display")
+        XCTAssertTrue(IslandEntry.hotkey(pointer: pointer).becomesKey)
+        XCTAssertFalse(IslandDisplayResolver.clickedPillIsStale(.hotkey(pointer: pointer), screens: screens))
+    }
+
     func testThePointerOnTheTopEdgeStillCountsForThatDisplay() {
         let island = place(.notification(pointer: CGPoint(x: 756, y: 982)), main: 2)
         XCTAssertEqual(island?.screenID, 1)

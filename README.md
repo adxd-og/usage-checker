@@ -142,6 +142,9 @@ bar, below), which opens it as a panel under the icon.
 - **Open and close**: a click on the notch, or on the pill, opens it. A click on the notch strip
   of the open island, a click outside it, or Esc at All closes it. Hovering the
   notch or a pill nudges it down a little and never opens it
+- **From the keyboard**: Settings → General → **Open Brioche from the
+  keyboard**, off by default. **⌃⌥⌘Space** then opens the island from any app,
+  on the display with the pointer, and closes it
 - **Menu bar icon**: Settings → Menu bar → **Show in menu bar**. Off by default
   while a display shows the island, so the icon is not there until you turn it
   on; click the island at the top of the screen instead, or open Brioche again.
@@ -228,6 +231,16 @@ sessions you already have running.
   goes or changes height, the row's two buttons wait half a second, so a click
   meant for what stood there a moment ago answers nothing (scrolling the list
   and the banner's own buttons are not covered)
+- **Allow / Deny from the keyboard**: Settings → Integrations → **Answer
+  requests from the keyboard**, off by default. **⌃⌥⌘↩** allows and **⌃⌥⌘⌫**
+  denies the one request that waits, from any app; a line under the notch says
+  what was answered. With several waiting, either key opens the island and
+  answers nothing. In the half second after a request comes or goes nothing is
+  answered and Brioche says so; while the screen is locked the keys do nothing.
+  macOS asks for no permission. The keys are Brioche's only while a request
+  waits: another app that uses one of the combinations does not get it
+  meanwhile. One that has reserved it for itself keeps it, and Settings says so
+  beside the switch
 - **Hooks for both CLIs**: eight Claude Code hooks in
   `~/.claude/settings.json`, seven Codex hooks in `~/.codex/hooks.json`,
   installed with one click (to see the exact text first, right-click the row in
@@ -462,8 +475,9 @@ Next: [Settings](#settings).
 A sidebar window with seven tabs.
 
 - **General**: launch at login (and whether macOS still wants your approval),
-  Island on displays without a notch, a "Count down remaining instead of used"
-  switch that turns every ring, bar and percent around, refresh interval, the
+  Island on displays without a notch, the key that opens the island, a "Count
+  down remaining instead of used" switch that turns every ring, bar and percent
+  around, refresh interval, the
   keep-awake battery and heat switches, automatic updates and Check now, the
   version and the GitHub link
 - **Menu bar**: Show in menu bar, then what the icon shows: the percentage
@@ -478,8 +492,8 @@ A sidebar window with seven tabs.
 - **Notifications**: whether macOS lets them through, the two limit warnings,
   session timing, agent alerts, quiet hours and the daily summary
 - **Integrations**: Claude Code (hooks, status line, MCP server), Codex
-  (hooks, `notify`, MCP server, the trust line), the Allow/Deny switch,
-  Command line (PATH)
+  (hooks, `notify`, MCP server, the trust line), the Allow/Deny switch and the
+  one for its keys, Command line (PATH)
 - **Advanced**: keychain access, optional Admin API key, pay-as-you-go
   weekly budget, the `anthropic-beta` flag, agent diagnostics (socket, last
   event, the pending/answered/expired counts), replay the welcome tour,

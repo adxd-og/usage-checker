@@ -77,6 +77,13 @@ final class IslandEventRulesTests: XCTestCase {
         XCTAssertEqual(entry(.statusItem(buttonFrame: .zero), at: 2, to: 1), .close)
     }
 
+    /// Features 4.5 § F7: ⌃⌥⌘Space is a toggle, as the status item is.
+    func testTheIslandsKeyOpensAClosedIslandAndClosesAnOpenOneWhereverItIs() {
+        XCTAssertEqual(entry(.hotkey(pointer: .zero), open: false, at: nil), .open)
+        XCTAssertEqual(entry(.hotkey(pointer: .zero)), .close)
+        XCTAssertEqual(entry(.hotkey(pointer: .zero), at: 2, to: 1), .close)
+    }
+
     func testTheNotchClosesTheIslandOnItsDisplayAndMovesOneOpenElsewhere() {
         XCTAssertEqual(entry(.notch(displayID: 1), at: 1, to: 1), .close)
         XCTAssertEqual(entry(.notch(displayID: 1), at: 2, to: 1), .open)

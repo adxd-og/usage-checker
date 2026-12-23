@@ -226,6 +226,16 @@ final class IslandController: NSObject {
         }
     }
 
+    /// Allow's or Deny's key with several requests waiting (features 4.5 § F7): the island on the
+    /// display with the pointer, at home, its agents shown, with the keyboard. Open already, it stays
+    /// open and goes there.
+    func openForRequests() {
+        enter(
+            .notification(pointer: NSEvent.mouseLocation),
+            about: EarOpen(subject: nil, reveal: .agents, morphs: false)
+        )
+    }
+
     /// At launch: the first one after an update that took the status item away opens the island
     /// once (`StatusItemVisibilityRules.firstLaunchAfterUpdate`). As an ear opens it, so the app
     /// in front keeps the keyboard, a beat in as the tour does, once the stored numbers have landed.
@@ -837,11 +847,16 @@ final class IslandController: NSObject {
     /// The island at the ear's subject on the ear's display, not key until the user clicks inside
     /// (§ 3.1, Focus). The card is asked for once the content has joined the window.
     private func openFromEar(on displayID: UInt32, subject: String?, reveal: PetCard?, morphs: Bool) {
-        earOpen = EarOpen(subject: subject, reveal: reveal, morphs: morphs)
-        handle(.ear(displayID: displayID))
+        enter(.ear(displayID: displayID), about: EarOpen(subject: subject, reveal: reveal, morphs: morphs))
+    }
+
+    /// An entry about a card: an ear's, or a key's with several requests waiting.
+    private func enter(_ entry: IslandEntry, about target: EarOpen) {
+        earOpen = target
+        handle(entry)
         earOpen = nil
         // With its display gone nothing opened, and a request left waiting would surface at the next open.
-        if isOpen { navigation.ask(toShow: reveal) }
+        if isOpen { navigation.ask(toShow: target.reveal) }
     }
 
     /// The head sets off from the left ear toward the pet's place, where the presentation has a

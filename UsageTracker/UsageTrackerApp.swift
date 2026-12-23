@@ -60,6 +60,7 @@ struct UsageTrackerApp: App {
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var island: IslandController?
     private var statusBar: StatusBarController?
+    private var hotkeys: HotkeyController?
     private var activationPolicy: ActivationPolicyController?
     private lazy var onboarding = OnboardingWindowController()
     private var replayObserver: NSObjectProtocol?
@@ -87,6 +88,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Presence for held permission requests: which app is in front, lock/sleep,
         // and the activation that releases a hold when the user returns to the terminal.
         PresenceMonitor.shared.start()
+        // The keys, each taken only while its switch is on (Settings › Integrations and General). After
+        // the island they open and the monitor that knows the lock.
+        let hotkeys = HotkeyController.live(island: island)
+        hotkeys.watch(
+            pending: PermissionBroker.shared.$pending,
+            answers: SettingsStore.shared.$answerHotkeysEnabled,
+            island: SettingsStore.shared.$islandHotkeyEnabled
+        )
+        self.hotkeys = hotkeys
         // Delegate and category first: an authorization prompt can be answered, and
         // a notification acted on, before the next statement would have run.
         UsageNotifier.shared.startAgentNotifications()

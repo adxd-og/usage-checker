@@ -11,6 +11,7 @@ enum SettingsResetCategory: String, CaseIterable, Sendable {
     case pet = "the pet and the ears"
     case alerts = "every alert with its thresholds and quiet hours"
     case permissions = "answering permission requests"
+    case keyboard = "the keyboard shortcuts"
     case keepAwake = "keep awake's switches and last duration"
     case api = "the weekly budget with the Admin API preference and the beta flag"
     case dashboard = "the Dashboard's provider with the Limits tab's window and grouping"
@@ -120,6 +121,11 @@ extension SettingsResetCategory {
         case .permissions:
             return [
                 SettingsResetItem("agentsAnswerPermissions") { $0.agentsAnswerPermissions = Defaults.agentsAnswerPermissions },
+            ]
+        case .keyboard:
+            return [
+                .published(SettingsStore.answerHotkeysEnabledKey) { $0.answerHotkeysEnabled = Defaults.answerHotkeysEnabled },
+                .published(SettingsStore.islandHotkeyEnabledKey) { $0.islandHotkeyEnabled = Defaults.islandHotkeyEnabled },
             ]
         case .keepAwake:
             return [
