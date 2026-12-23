@@ -129,12 +129,14 @@ final class HookInputHardeningVerificationTests: XCTestCase {
 
     func testAMalformedPaneDoesNotTakeTheCmuxRouteDownWithIt() {
         var h = host(pane: "%3;kill-server")
-        h.cmuxWorkspace = "ws-1"
-        h.cmuxSurface = "sf-1"
+        let workspace = UUID()
+        let surface = UUID()
+        h.cmuxWorkspace = workspace.uuidString
+        h.cmuxSurface = surface.uuidString
         h.cmuxSocket = "/tmp/cmux.sock"
         XCTAssertEqual(
             SessionActivator.route(for: h, tmuxBinaryExists: exists(["/opt/homebrew/bin/tmux"])),
-            .cmux(SessionActivator.CmuxTarget(workspace: "ws-1", surface: "sf-1", socketPath: "/tmp/cmux.sock"))
+            .cmux(SessionActivator.CmuxTarget(workspace: workspace, surface: surface, socketPath: "/tmp/cmux.sock"))
         )
     }
 

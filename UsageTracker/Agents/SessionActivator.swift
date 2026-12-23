@@ -21,20 +21,48 @@ enum SessionActivator {
     /// A cmux tab's whole address. cmux exposes no tty and no per-tab pid, so this is
     /// the only way to name the tab a session is running in.
     struct CmuxTarget: Equatable {
-        let workspace: String
-        let surface: String
-        let socketPath: String
+        let workspace: UUID
+        let surface: UUID
+        /// What the shell exported; nil when it exported none. `CmuxSocket.paths` says
+        /// where else to look.
+        let socketPath: String?
     }
 
     /// A cmux session: the helper found both ids in the shell's environment. The
     /// bundle id alone is not enough — a cmux window whose environment carries no ids
     /// has nothing to address, and the app activation below is the whole jump there.
+    /// cmux exports both ids as UUIDs. One that is not names no tab and is not sent; the
+    /// session is cmux's all the same (`isCmuxSession`).
     static func cmuxTarget(for host: AgentHostInfo) -> CmuxTarget? {
-        guard let workspace = host.cmuxWorkspace, !workspace.isEmpty,
-              let surface = host.cmuxSurface, !surface.isEmpty
+        guard let workspace = host.cmuxWorkspace.flatMap({ UUID(uuidString: $0) }),
+              let surface = host.cmuxSurface.flatMap({ UUID(uuidString: $0) })
         else { return nil }
-        let socket = host.cmuxSocket.flatMap { $0.isEmpty ? nil : $0 } ?? CmuxSocket.defaultPath
+        let socket = host.cmuxSocket.flatMap { $0.isEmpty ? nil : $0 }
         return CmuxTarget(workspace: workspace, surface: surface, socketPath: socket)
+    }
+
+    /// What a click asks cmux, and where it looks for cmux, in order.
+    struct CmuxRequest: Equatable, Sendable {
+        let lines: [String]
+        let paths: [String]
+    }
+
+    /// nil without an address: there is nothing to ask for.
+    static func cmuxRequest(
+        for target: CmuxTarget?,
+        home: URL = FileManager.default.homeDirectoryForCurrentUser
+    ) -> CmuxRequest? {
+        guard let target else { return nil }
+        return CmuxRequest(
+            lines: CmuxRPC.requests(workspace: target.workspace, surface: target.surface),
+            paths: CmuxSocket.paths(reported: target.socketPath, home: home)
+        )
+    }
+
+    /// The helper found both ids in the shell's environment, whatever they look like. cmux
+    /// comes forward for such a session also when they name no tab.
+    static func isCmuxSession(_ host: AgentHostInfo) -> Bool {
+        [host.cmuxWorkspace, host.cmuxSurface].allSatisfy { $0?.isEmpty == false }
     }
 
     /// A tmux pane's whole address, as the app uses it: the server's socket, the pane,
@@ -90,7 +118,8 @@ enum SessionActivator {
     /// under tmux the pid is precisely the terminal the parent walk could not find.
     /// A pid wins over the project folder, which identifies nothing but the project.
     enum Route: Equatable {
-        case cmux(CmuxTarget)
+        /// nil: the ids name no tab. cmux comes forward and is asked for nothing.
+        case cmux(CmuxTarget?)
         case tmux(TmuxTarget)
         case process(pid: Int32)
         case finder
@@ -100,7 +129,7 @@ enum SessionActivator {
         for host: AgentHostInfo,
         tmuxBinaryExists: (String) -> Bool = { FileManager.default.isExecutableFile(atPath: $0) }
     ) -> Route {
-        if let target = cmuxTarget(for: host) { return .cmux(target) }
+        if isCmuxSession(host) { return .cmux(cmuxTarget(for: host)) }
         if let target = tmuxTarget(for: host, binaryExists: tmuxBinaryExists) { return .tmux(target) }
         if let pid = host.pid { return .process(pid: pid) }
         return .finder
@@ -136,14 +165,12 @@ enum SessionActivator {
     private static func bringBack(_ session: AgentSession) async -> AgentHostInfo? {
         switch route(for: session.host) {
         case .cmux(let target):
-            // cmux's socket is the only thing that can select the tab, and the
-            // selection has to happen before the window comes forward or the user
-            // watches the wrong tab appear and then swap.
-            CmuxSocket.send(
-                lines: CmuxRPC.requests(workspace: target.workspace, surface: target.surface),
-                to: target.socketPath
-            )
-            return await activate(pid: session.host.pid, bundleID: session.host.bundleID)
+            return await bringCmuxForward(
+                cmuxRequest(for: target),
+                ask: { await CmuxSocket.ask($0.lines, at: $0.paths) }
+            ) {
+                return await activate(pid: session.host.pid, bundleID: session.host.bundleID)
+            }
         case .tmux(let target):
             // Two short tmux calls and a walk up the client's parents, all off the
             // main actor; only the activation and the Apple Event come back here.
@@ -195,6 +222,22 @@ enum SessionActivator {
     static func tmuxScript(bundleID: String?, client: TmuxJump.Client) -> String? {
         guard let bundleID else { return nil }
         return script(for: bundleID, tty: client.tty)
+    }
+
+    /// The jump to a cmux session: its tab, then its app. cmux's socket is the only thing that
+    /// can select the tab, and the selection has to happen before the window comes forward or
+    /// the user watches the wrong tab appear and then swap: so its answer is waited for. An
+    /// error, no answer in time and no cmux to ask end alike: the app comes forward and the tab
+    /// is wherever it is. Without a request the app comes forward at once. Returns what
+    /// `activate` did.
+    @MainActor
+    static func bringCmuxForward<Answer>(
+        _ request: CmuxRequest?,
+        ask: @MainActor (CmuxRequest) async -> Bool,
+        activate: @MainActor () async -> Answer
+    ) async -> Answer {
+        if let request { _ = await ask(request) }
+        return await activate()
     }
 
     /// Bring the host app to the front: its own process when the pid is still valid,

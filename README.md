@@ -224,9 +224,10 @@ sessions you already have running.
 - **Jump to the tab**: clicking a row brings its terminal back. Terminal and
   iTerm2 select the exact tab; tmux brings the attached client's window
   forward and selects the session, window and pane; cmux selects the exact
-  workspace and surface over its own socket; Ghostty, Warp, kitty, Alacritty,
-  WezTerm, VS Code, VS Code Insiders, Cursor and Windsurf all come to the
-  front
+  workspace and surface over its own socket once you let it
+  ([Requirements](#requirements)), and only comes to the front until then;
+  Ghostty, Warp, kitty, Alacritty, WezTerm, VS Code, VS Code Insiders, Cursor
+  and Windsurf all come to the front
 
 Finished chats live in the dashboard's [History tab](#dashboard); the
 Agents tab shows the same live rows full width.
@@ -509,7 +510,10 @@ keep their tokens.
   provider is on), `api.mistral.ai` (Mistral's plan and allowances, with the
   API key the vibe CLI saved, whenever the Mistral provider is on), `github.com` and
   `adxd-og.github.io` (Sparkle update feed and DMG download), and local RPC
-  to the Codex CLI or Antigravity's language server. The `agy` CLI, when
+  to the Codex CLI, to Antigravity's language server and, when you click a
+  session running in cmux, to cmux's local socket (the one its shell named,
+  else cmux's usual places; only a listener running as you is told
+  anything). The `agy` CLI, when
   Brioche runs it, talks to Google itself under its own sign-in
 - While Antigravity is closed or not answering, runs its CLI as
   `agy -p /usage` in the background about every five minutes and stops it
@@ -588,8 +592,13 @@ Next: [Requirements](#requirements).
 - Optional: Codex CLI (ChatGPT sign-in), Antigravity (Google sign-in), Grok
   CLI (xAI sign-in) and/or Mistral's vibe CLI (signed in with an API key) for
   their providers
-- No extra setup for the terminal: Terminal, iTerm2, tmux, cmux and every
-  other supported host work out of the box
+- No extra setup for the terminal: Terminal, iTerm2, tmux and every other
+  supported host but cmux work out of the box
+- cmux needs one setting for the jump to land on the exact tab: in cmux,
+  Settings → Automation → **Socket Control Mode** → **Automation mode**. Its
+  default, **cmux processes only**, turns Brioche away, and a click then only
+  brings cmux forward. Automation mode lets every app running as you control
+  cmux, not Brioche alone
 
 Next: [Install](#install).
 
