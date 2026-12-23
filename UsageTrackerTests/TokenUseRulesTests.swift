@@ -154,4 +154,105 @@ final class TokenUseRulesTests: XCTestCase {
             ]), [61], "a sum past Int.max stays at Int.max"
         )
     }
+
+    // MARK: - The three shares
+
+    private let utc: Calendar = {
+        var c = Calendar(identifier: .gregorian)
+        c.timeZone = TimeZone(identifier: "UTC")!
+        c.locale = Locale(identifier: "en_US_POSIX")
+        return c
+    }()
+
+    /// Where `turns` went, asked at `t0` plus ten hours.
+    private func figures(_ turns: [TurnCost]) -> TokenUse? {
+        TokenUseRules.use(of: TurnCostLog(turns: turns), now: minute(600), calendar: utc)
+    }
+
+    func testTheSubAgentShareIsWhatTurnsThatAreNotTheChatsOwnCost() throws {
+        let use = try XCTUnwrap(figures([
+            turn(0, input: 100_000),
+            turn(1, agent: "agent-1", input: 200_000),
+            turn(2, chat: "chat-b", agent: "agent-2", input: 100_000),
+        ]))
+        XCTAssertEqual(use.total, 1.2, accuracy: 1e-9)
+        XCTAssertEqual(use.subAgents, 0.9, accuracy: 1e-9)
+        XCTAssertEqual(use.subAgentShare, 75, accuracy: 1e-9)
+    }
+
+    func testRebuildsAreCountedInChatsAndInSubAgentsAtWhatWritingCost() throws {
+        let use = try XCTUnwrap(figures([
+            turn(0, write1h: 100_000),
+            turn(1, agent: "agent-1", write5m: 40_000),
+            turn(11, agent: "agent-1", write5m: 40_000),
+            turn(90, read: 10_000, write1h: 100_000),
+        ]))
+        XCTAssertEqual(use.rebuilds?.count, 2)
+        XCTAssertEqual(use.rebuilds?.cost ?? -1, 0.75, accuracy: 1e-9, "$0.60 in the chat, $0.15 in its sub-agent")
+        XCTAssertEqual(use.total, 1.503, accuracy: 1e-9)
+        XCTAssertEqual(use.rebuildShare ?? -1, 0.75 / 1.503 * 100, accuracy: 1e-9)
+    }
+
+    /// Thirty calendar days, today included: from 8 August, asked on 6 September.
+    func testOnlyTheLastThirtyDaysCountThoughABreakMayBeginBeforeThem() throws {
+        let firstMinute = -29.0 * 24 * 60 - 600
+        XCTAssertEqual(figures([turn(firstMinute, input: 1_000_000)])?.total ?? -1, 3, accuracy: 1e-9)
+        XCTAssertNil(figures([turn(firstMinute - 1, input: 1_000_000)]), "a minute into 7 August")
+        XCTAssertNil(figures([turn(601, input: 1_000_000)]), "after now")
+
+        let use = try XCTUnwrap(figures([
+            turn(firstMinute - 60, write1h: 100_000), turn(firstMinute + 60, write1h: 100_000),
+        ]))
+        XCTAssertEqual(use.total, 0.6, accuracy: 1e-9)
+        XCTAssertEqual(use.rebuilds, CacheRebuilds(cost: use.total, count: 1), "the break ran over midnight")
+    }
+
+    /// In every turn, the chat's own and its sub-agent's.
+    func testOnlyThePartOfAReadAboveTheLineCounts() throws {
+        XCTAssertEqual(TokenUseRules.largeContext, 200_000)
+        let turns = [
+            turn(0, read: 300_000),
+            turn(1, read: 200_000),
+            turn(2, read: 150_000, write1h: 100_000),
+            turn(3, agent: "agent-1", read: 300_000),
+        ]
+        XCTAssertEqual(
+            TokenUseRules.readsAbove(tokens: 200_000, turns: turns), 0.06, accuracy: 1e-9,
+            "100,000 tokens past the line in the chat, as many in its sub-agent"
+        )
+        XCTAssertEqual(
+            TokenUseRules.readsAbove(tokens: 100_000, turns: turns), 0.165, accuracy: 1e-9,
+            "350,000 in the chat, 200,000 in its sub-agent"
+        )
+        let use = try XCTUnwrap(figures(turns))
+        XCTAssertEqual(use.largeContext, 0.06, accuracy: 1e-9)
+        XCTAssertEqual(use.largeContextShare, 0.06 / use.total * 100, accuracy: 1e-9)
+    }
+
+    func testRebuildsAreLeftOutOnlyWhenTheLogCarriesNoCacheWrite() throws {
+        let codex = try XCTUnwrap(figures([turn(0, input: 60_000), turn(300, input: 60_000)]))
+        XCTAssertNil(codex.rebuilds)
+        XCTAssertNil(codex.rebuildShare)
+        let claude = try XCTUnwrap(figures([turn(0, write1h: 60_000), turn(5, read: 60_000)]))
+        XCTAssertEqual(claude.rebuilds, CacheRebuilds(cost: 0, count: 0), "it writes, and no break cost anything")
+        XCTAssertEqual(claude.rebuildShare, 0)
+    }
+
+    func testNothingSpentIsNoFigure() {
+        XCTAssertNil(figures([]))
+        XCTAssertNil(figures([Fixture.turnCost(at: t0, chat: "chat-a", cost: 0)]), "a model without a price")
+        XCTAssertNil(figures([Fixture.turnCost(at: t0, chat: "chat-a", cost: .infinity)]))
+        XCTAssertNil(figures([Fixture.turnCost(at: t0, chat: "chat-a", cost: .nan)]))
+    }
+
+    func testAModelWithoutAPriceAddsNoDollars() throws {
+        func unpriced(_ m: Double) -> TurnCost {
+            TurnCost(
+                timestamp: minute(m), chatID: "chat-b", projectSlug: "alpha", model: "no-price",
+                tokens: TokenBreakdown(cacheRead: 300_000, cacheWrite1h: 300_000), cost: 0, isMainThread: true
+            )
+        }
+        let use = try XCTUnwrap(figures([turn(0, input: 1_000_000), unpriced(1), unpriced(90)]))
+        XCTAssertEqual(use, TokenUse(total: 3, subAgents: 0, rebuilds: CacheRebuilds(cost: 0, count: 1), largeContext: 0))
+    }
 }

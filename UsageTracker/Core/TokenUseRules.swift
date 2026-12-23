@@ -89,3 +89,74 @@ enum TokenUseRules {
         times?.contains { $0 > start && $0 <= end } ?? false
     }
 }
+
+/// Where a provider's last 30 days of API-list dollars went. The three parts overlap: a
+/// sub-agent's rebuild is in two of them. They are no split of the total.
+struct TokenUse: Equatable, Sendable {
+    /// More than zero: `TokenUseRules.use(of:now:calendar:)` answers nil for less.
+    let total: Double
+    /// Dollars of the turns that are not a chat's own.
+    let subAgents: Double
+    /// nil when no turn of the log wrote to the cache, as in Codex's today: the log cannot say.
+    let rebuilds: CacheRebuilds?
+    /// Dollars spent reading context past `TokenUseRules.largeContext` from the cache, by the
+    /// chats' own turns and by their sub-agents'.
+    let largeContext: Double
+
+    /// Percent of `total`.
+    var subAgentShare: Double { share(subAgents) }
+    var rebuildShare: Double? { rebuilds.map { share($0.cost) } }
+    var largeContextShare: Double { share(largeContext) }
+
+    private func share(_ part: Double) -> Double { part / total * 100 }
+}
+
+/// Turns that rebuilt the cache after a break, and what writing it again cost.
+struct CacheRebuilds: Equatable, Sendable {
+    let cost: Double
+    let count: Int
+}
+
+extension TokenUseRules {
+    /// Context past this many tokens is large: the owner's line (spec § F3).
+    static let largeContext = 200_000
+
+    /// Dollars spent reading the part of a context past `limit` tokens from the cache, in every
+    /// turn: a sub-agent's large context costs what a chat's does. The first `limit` tokens are
+    /// read again in a small chat too.
+    static func readsAbove(tokens limit: Int, turns: [TurnCost]) -> Double {
+        turns.reduce(0) { sum, turn in
+            let read = turn.tokens.cacheRead
+            guard read > limit, let dollars = turn.tokens.cost?.cacheRead else { return sum }
+            return sum + dollars * Double(read - limit) / Double(read)
+        }
+    }
+
+    /// Where the last 30 days went: thirty calendar days up to `now`, today included, as
+    /// "Daily average, 30 days" beside it counts them. nil when they cost nothing, or no number.
+    /// `log` should reach back further: a break that began before the 30 days is told by the
+    /// turn before it.
+    static func use(of log: TurnCostLog, now: Date, calendar: Calendar = .current) -> TokenUse? {
+        let start = ActivityCardRule.cutoffs(now: now, calendar: calendar).thirty
+        func isInside(_ turn: TurnCost) -> Bool { turn.timestamp >= start && turn.timestamp <= now }
+        let turns = log.turns.filter(isInside)
+        let total = turns.reduce(0) { $0 + $1.cost }
+        guard total > 0, total.isFinite else { return nil }
+
+        var rebuilds: CacheRebuilds?
+        if log.turns.contains(where: { $0.tokens.cacheWrite > 0 }) {
+            let rebuilt = idleRebuilds(turns: log.turns, compactions: log.compactions)
+                .map { log.turns[$0] }
+                .filter(isInside)
+            rebuilds = CacheRebuilds(
+                cost: rebuilt.reduce(0) { $0 + LimitShareRules.rebuildCost($1) }, count: rebuilt.count
+            )
+        }
+        return TokenUse(
+            total: total,
+            subAgents: turns.reduce(0) { $1.isMainThread ? $0 : $0 + $1.cost },
+            rebuilds: rebuilds,
+            largeContext: readsAbove(tokens: largeContext, turns: turns)
+        )
+    }
+}
