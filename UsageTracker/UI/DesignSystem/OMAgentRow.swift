@@ -1,5 +1,10 @@
 import SwiftUI
 
+/// The state dot's shape, so a state reads without its colour (UX pass 2026-12-23 § U1, S7).
+enum AgentDotShape: Equatable, Sendable {
+    case filled, check, ring
+}
+
 /// Pure text rules for an agent row. They live outside the view so the wording
 /// and the clock arithmetic are unit-tested instead of eyeballed in a preview.
 enum AgentRowText {
@@ -221,6 +226,18 @@ enum AgentRowText {
         case .done, .idle: nil
         }
     }
+
+    /// Filled while something runs or waits, a check when the turn is done, a ring when idle.
+    static func dotShape(_ state: AgentState) -> AgentDotShape {
+        switch state {
+        case .needsYou, .working: .filled
+        case .done: .check
+        case .idle: .ring
+        }
+    }
+
+    /// The idle ring's line, inside the dot's diameter.
+    static let dotRingWidth: CGFloat = 2
 
     private static func isFinished(_ state: AgentState) -> Bool {
         state == .done || state == .idle
@@ -537,7 +554,7 @@ struct OMAgentRow: View {
     }
 }
 
-/// The state as a colour (`AgentRowText.dotToken`). Standing alone it wears the 3 pt
+/// The state as a colour (`AgentRowText.dotToken`) and a shape (`dotShape`). Standing alone it wears the 3 pt
 /// halo a live state has (`haloToken`); as a badge on a logo it wears a ring in the
 /// window colour instead. No pulse: the mockups' halo is still, and a halo is not motion.
 private struct AgentStateDot: View {
@@ -546,8 +563,7 @@ private struct AgentStateDot: View {
     var isBadge: Bool = false
 
     var body: some View {
-        Circle()
-            .fill(.om(AgentRowText.dotToken(state)))
+        mark
             .frame(width: diameter, height: diameter)
             .background {
                 if isBadge {
@@ -560,6 +576,23 @@ private struct AgentStateDot: View {
                         .padding(-OMAgentRow.haloWidth)
                 }
             }
+    }
+
+    @ViewBuilder
+    private var mark: some View {
+        let colour = AgentRowText.dotToken(state)
+        switch AgentRowText.dotShape(state) {
+        case .filled:
+            Circle().fill(.om(colour))
+        case .ring:
+            Circle().strokeBorder(.om(colour), lineWidth: AgentRowText.dotRingWidth)
+        case .check:
+            Image(systemName: "checkmark")
+                .resizable()
+                .scaledToFit()
+                .fontWeight(.heavy)
+                .foregroundStyle(.om(colour))
+        }
     }
 }
 
