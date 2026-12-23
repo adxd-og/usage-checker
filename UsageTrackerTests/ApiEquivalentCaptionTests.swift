@@ -27,8 +27,8 @@ final class ApiEquivalentCaptionTests: XCTestCase {
             "Yesterday: $0.30 across 1 turn."
         )
         XCTAssertEqual(
-            UsageNotifier.dailySummaryBody(cost: 104, turns: 1_200, isPayAsYouGo: true),
-            "Yesterday: $104.00 across 1,200 turns."
+            UsageNotifier.dailySummaryBody(cost: 1_204, turns: 1_200, isPayAsYouGo: true),
+            "Yesterday: $1,204.00 across 1,200 turns."
         )
     }
 

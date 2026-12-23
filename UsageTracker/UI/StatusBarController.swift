@@ -222,7 +222,7 @@ final class StatusBarController: NSObject {
                 lines.append("  \(b.label): \(PercentDisplay.percentPhrase(b.clampedPercent, mode: mode))")
             }
             if let cost = service.weekCost {
-                lines.append(String(format: "  Last 7 days: $%.2f", cost))
+                lines.append("  Last 7 days: \(MoneyCopy.cents(cost))")
             }
         }
         let updated = snapshot.fetchedAt

@@ -148,7 +148,7 @@ enum WidgetBridge {
     /// (`CostCopy.alwaysAPIEquivalent`). The status line's mark: the widget has no room for the
     /// sentence, and its headline drops " last 7 days" and keeps the mark.
     nonisolated static func spendLine(cost: Double, serviceID: String) -> String {
-        let amount = String(format: "$%.2f last 7 days", cost)
+        let amount = "\(MoneyCopy.cents(cost)) last 7 days"
         return CostCopy.alwaysAPIEquivalent.contains(serviceID) ? StatusLineText.apiEquivalentMarker + amount : amount
     }
 }

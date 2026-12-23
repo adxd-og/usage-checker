@@ -71,7 +71,7 @@ struct MenuBarLabel: View {
         let hasWindow = !service.buckets.isEmpty || service.extraUsage?.isEnabled == true
         let reading = hasWindow
             ? "last known \(phrase)"
-            : String(format: "last known spend $%.2f", service.weekCost ?? 0)
+            : "last known spend \(MoneyCopy.cents(service.weekCost ?? 0))"
         return "\(service.displayName): \(reading) (as of \(stamp)) — \(RetainedCopy.chipText(for: service.state))"
     }
 
@@ -85,7 +85,7 @@ struct MenuBarLabel: View {
         locale: Locale = .current
     ) -> String {
         guard service.isRetained else {
-            return "\(service.displayName) spend \(wholeDollars(weekCost) ?? "–") dollars this week"
+            return "\(service.displayName) spend \(MoneyCopy.spoken(weekCost)) this week"
         }
         return text(for: service, now: now, calendar: calendar, locale: locale)
     }
@@ -93,14 +93,7 @@ struct MenuBarLabel: View {
     /// The week's dollars on a pay-as-you-go pill: "$15.6", whole from a hundred up. "$–" for a
     /// figure no integer holds.
     nonisolated static func costPillFigure(_ weekCost: Double) -> String {
-        guard let whole = wholeDollars(weekCost) else { return "$–" }
-        return weekCost < 100 ? String(format: "$%.1f", weekCost) : "$\(whole)"
-    }
-
-    /// `Int(_:)` traps on what no integer holds. `ServerReadingRules` keeps such a cost out of
-    /// a provider's reading; this is for the local logs, which it does not see.
-    nonisolated private static func wholeDollars(_ dollars: Double) -> String? {
-        Int(exactly: dollars.rounded()).map(String.init)
+        MoneyCopy.pill(weekCost)
     }
 
     /// The agents pill. A separate view, not an `@ObservedObject` on `MenuBarLabel`

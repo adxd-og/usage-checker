@@ -399,7 +399,7 @@ final class UsageNotifier: NSObject {
     /// Claude Code's own log at list prices, which on a subscription is not the bill.
     nonisolated static func dailySummaryBody(cost: Double, turns: Int, isPayAsYouGo: Bool) -> String {
         guard cost > 0 else { return "No Claude Code activity yesterday." }
-        let line = String(format: "Yesterday: $%.2f across %@.", cost, HistoryCopy.turns(turns))
+        let line = "Yesterday: \(MoneyCopy.cents(cost)) across \(HistoryCopy.turns(turns))."
         guard !isPayAsYouGo else { return line }
         return "\(line) \(CostCopy.apiEquivalentSuffix)"
     }

@@ -66,6 +66,7 @@ final class WidgetPublishTests: XCTestCase {
         )
         let services = WidgetBridge.widgetServices(from: [payAsYouGo])
         XCTAssertEqual(services.first?.spendLabel, "$31.70 last 7 days")
+        XCTAssertEqual(WidgetBridge.spendLine(cost: 1_234.5, serviceID: "claude"), "$1,234.50 last 7 days")
         XCTAssertTrue(WidgetBridge.shouldPublish(publication(services), lastPublished: publication(services)))
     }
 }

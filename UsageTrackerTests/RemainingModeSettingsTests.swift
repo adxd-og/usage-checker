@@ -117,6 +117,13 @@ final class RemainingModeSettingsTests: XCTestCase {
         XCTAssertEqual(SettingsView.usageSummary(service, mode: .remaining), "$41.37 this week")
     }
 
+    /// Spec 2026-12-23 UX pass § U5, S33. No view calls the function; the ranking tests here do.
+    func testTheSummaryNoViewCallsSaysASpendLimitThroughSpendLimitCopy() {
+        let extra = ExtraUsage(isEnabled: true, monthlyLimit: 1_500, usedCredits: 431.26, utilization: 28.75)
+        let service = Fixture.snapshot(id: "claude", buckets: [], extraUsage: extra)
+        XCTAssertEqual(SettingsView.usageSummary(service, mode: .used), "$431.26 of $1,500")
+    }
+
     func testAProviderWithNothingAtAllIsADash() {
         let service = Fixture.snapshot(id: "codex", buckets: [], state: .notSignedIn)
         XCTAssertEqual(SettingsView.usageSummary(service, mode: .remaining), "—")
