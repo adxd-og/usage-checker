@@ -2,10 +2,26 @@ import XCTest
 @testable import Omelette
 
 /// Jumping to a cmux tab: the two JSON-RPC lines, the address they are built from,
-/// and the socket write itself against a real listener.
+/// and the socket itself against a stand-in for cmux.
 final class CmuxJumpTests: XCTestCase {
     private let workspace = UUID()
     private let surface = UUID()
+    private var directory: URL!
+
+    override func setUpWithError() throws {
+        // A short name: a socket path holds 103 bytes, and the temp directory takes half.
+        directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("cmux-\(UUID().uuidString.prefix(8))", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    }
+
+    override func tearDownWithError() throws {
+        try FileManager.default.removeItem(at: directory)
+    }
+
+    private func socketPath(_ name: String) -> String {
+        directory.appendingPathComponent(name + ".sock", isDirectory: false).path
+    }
 
     // MARK: - CmuxRPC
 
@@ -111,7 +127,7 @@ final class CmuxJumpTests: XCTestCase {
     // MARK: - CmuxSocket, against a real listener
 
     func testBothLinesReachAListeningSocket() throws {
-        let listener = try TestUnixListener()
+        let listener = try FakeCmux(path: socketPath("cmux"))
         defer { listener.close() }
 
         XCTAssertTrue(CmuxSocket.send(lines: CmuxRPC.requests(workspace: workspace, surface: surface),
@@ -128,34 +144,48 @@ final class CmuxJumpTests: XCTestCase {
 
     func testNothingListeningIsNotAnError() {
         // cmux not running is the normal case for everyone who does not use it.
-        XCTAssertFalse(CmuxSocket.send(lines: ["{}"], to: "/tmp/omelette-no-such-cmux-\(UUID().uuidString).sock"))
+        XCTAssertFalse(CmuxSocket.send(lines: ["{}"], to: socketPath("nobody")))
     }
 
     func testNoLinesIsANoOp() {
-        XCTAssertFalse(CmuxSocket.send(lines: [], to: CmuxSocket.defaultPath))
+        XCTAssertFalse(CmuxSocket.send(lines: [], to: socketPath("nobody")))
     }
 
     func testAnImpossiblySocketPathIsRefusedRatherThanTruncated() {
         // sun_path holds 103 bytes; a longer path would be silently cut and could
         // name someone else's socket.
-        XCTAssertFalse(CmuxSocket.send(lines: ["{}"], to: "/tmp/" + String(repeating: "x", count: 200) + ".sock"))
+        XCTAssertFalse(CmuxSocket.send(lines: ["{}"], to: socketPath(String(repeating: "x", count: 200))))
     }
 }
 
-/// A one-shot AF_UNIX listener: accepts a single connection, reads until EOF and
-/// hands the bytes back. The same POSIX shape `AgentEventServer` uses, small enough
-/// to keep in the test that needs it.
-private final class TestUnixListener: @unchecked Sendable {
+/// Stands in for cmux on a socket in the test's own directory. It takes one connection,
+/// reads it by line and writes `answers[n]` after the n-th line, raw: the newline that ends
+/// an answer is the test's to give. With `hangsUp` it closes after its last answer, as cmux
+/// does to a client it refuses; otherwise it reads until the client closes.
+private final class FakeCmux: @unchecked Sendable {
+    /// What cmux answers when a request went through. Its encoder sorts nothing, so the
+    /// keys come in any order.
+    static let selected = #"{"result":{"workspace_ref":"workspace:1"},"ok":true,"id":1}"# + "\n"
+    static let focused = #"{"ok":true,"id":2,"result":{"surface_ref":"surface:1"}}"# + "\n"
+
     let path: String
     private let fd: Int32
-    private let semaphore = DispatchSemaphore(value: 0)
+    private let finished = DispatchSemaphore(value: 0)
     private var received = ""
 
-    init() throws {
-        path = FileManager.default.temporaryDirectory
-            .appendingPathComponent("cmux-\(UUID().uuidString.prefix(8)).sock").path
+    init(
+        path: String,
+        answers: [String] = [FakeCmux.selected, FakeCmux.focused],
+        hangsUp: Bool = false,
+        beforeAnswering: @escaping @Sendable () -> Void = {}
+    ) throws {
+        self.path = path
         fd = socket(AF_UNIX, SOCK_STREAM, 0)
-        guard fd >= 0 else { throw NSError(domain: "TestUnixListener", code: Int(errno)) }
+        guard fd >= 0 else { throw NSError(domain: "FakeCmux", code: Int(errno)) }
+        // On the listener, for the accepted socket to inherit: set on that one it fails once
+        // the client has gone, and the next answer is a SIGPIPE that ends the test host.
+        var one: Int32 = 1
+        setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &one, socklen_t(MemoryLayout<Int32>.size))
 
         var address = sockaddr_un()
         address.sun_family = sa_family_t(AF_UNIX)
@@ -172,28 +202,47 @@ private final class TestUnixListener: @unchecked Sendable {
             }
         }
         guard bound == 0, listen(fd, 4) == 0 else {
+            let code = Int(errno)
             Darwin.close(fd)
-            throw NSError(domain: "TestUnixListener", code: Int(errno))
+            throw NSError(domain: "FakeCmux", code: code)
         }
 
         DispatchQueue.global().async { [self] in
             let client = accept(fd, nil, nil)
-            guard client >= 0 else { semaphore.signal(); return }
-            var buffer = [UInt8](repeating: 0, count: 4096)
-            var text = ""
-            while true {
-                let count = read(client, &buffer, buffer.count)
-                guard count > 0 else { break }
-                text += String(decoding: buffer[0..<count], as: UTF8.self)
+            if client >= 0 {
+                received = Self.serve(client, answers: answers, hangsUp: hangsUp, beforeAnswering: beforeAnswering)
+                Darwin.close(client)
             }
-            Darwin.close(client)
-            received = text
-            semaphore.signal()
+            finished.signal()
         }
     }
 
+    /// Everything the client sent.
+    private static func serve(
+        _ client: Int32, answers: [String], hangsUp: Bool, beforeAnswering: () -> Void
+    ) -> String {
+        var buffer = [UInt8](repeating: 0, count: 4096)
+        var text = ""
+        var answered = 0
+        while true {
+            let count = read(client, &buffer, buffer.count)
+            guard count > 0 else { return text }
+            text += String(decoding: buffer[0..<count], as: UTF8.self)
+            let lines = text.components(separatedBy: "\n").count - 1
+            while answered < min(lines, answers.count) {
+                beforeAnswering()
+                let bytes = Array(answers[answered].utf8)
+                _ = write(client, bytes, bytes.count)
+                answered += 1
+            }
+            if hangsUp, answered == answers.count { return text }
+        }
+    }
+
+    /// What the client sent, once it has closed or been hung up on; nil when neither
+    /// happened in time.
     func wait(timeout: TimeInterval) -> String? {
-        guard semaphore.wait(timeout: .now() + timeout) == .success else { return nil }
+        guard finished.wait(timeout: .now() + timeout) == .success else { return nil }
         return received
     }
 

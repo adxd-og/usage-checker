@@ -81,8 +81,8 @@ final class CmuxVerificationTests: XCTestCase {
 }
 
 /// Accepts one connection and holds it open without ever reading from it — the
-/// counterpart to `CmuxJumpTests`' `TestUnixListener`, which actively drains the
-/// socket. Same POSIX shape, deliberately smaller (no need to collect bytes).
+/// counterpart to `CmuxJumpTests`' `FakeCmux`, which reads and answers. Same POSIX
+/// shape, deliberately smaller (no need to collect bytes).
 private final class NonReadingUnixListener: @unchecked Sendable {
     let path: String
     private let fd: Int32
