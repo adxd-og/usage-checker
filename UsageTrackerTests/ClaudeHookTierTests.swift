@@ -120,4 +120,90 @@ final class ClaudeHookTierTests: XCTestCase {
         XCTAssertEqual(install().status, .notInstalled)
         XCTAssertEqual(try interruptCommands(), ["say stopped"])
     }
+
+    // MARK: Which set a version may get
+
+    func testAVersionIsThreeNumbersAtTheStartOfWhatClaudePrints() {
+        XCTAssertEqual(ClaudeVersion("2.1.357 (Claude Code)\n"), ClaudeVersion(major: 2, minor: 1, patch: 357))
+        XCTAssertEqual(ClaudeVersion("2.1.78"), ClaudeVersion(major: 2, minor: 1, patch: 78))
+        for text in ["", "Claude Code 2.1.357", "2.1", "2.1.357.4", "2.1.x", "v2.1.357", "2.2.0-beta.1", "2.1.-3", "2.1.٣", "2.1.99999999999999999999"] {
+            XCTAssertNil(ClaudeVersion(text), text)
+        }
+    }
+
+    func testVersionsCompareByNumber() {
+        XCTAssertLessThan(ClaudeVersion(major: 2, minor: 1, patch: 78), ClaudeVersion(major: 2, minor: 1, patch: 335))
+        XCTAssertLessThan(ClaudeVersion(major: 2, minor: 1, patch: 999), ClaudeVersion(major: 2, minor: 2, patch: 0))
+        XCTAssertLessThan(ClaudeVersion(major: 2, minor: 9, patch: 9), ClaudeVersion(major: 3, minor: 0, patch: 0))
+    }
+
+    func testEachSetIsForItsVersionsAndAnUnknownOneGetsTheBaseSet() {
+        let sets: [(String, ClaudeHookTier)] = [
+            ("1.0.90", .base), ("2.1.77", .base), ("2.1.78", .errors), ("2.1.334", .errors),
+            ("2.1.335", .full), ("2.2.0", .full), ("3.0.0", .full), ("no version", .base),
+        ]
+        for (text, tier) in sets {
+            XCTAssertEqual(ClaudeHookTier.allowed(by: ClaudeVersion(text)), tier, text)
+        }
+        XCTAssertEqual(ClaudeHookTier.allowed(by: nil), .base)
+    }
+
+    /// The copies this Mac has, by where they are and what they are.
+    private func allowed(_ copies: (place: String, version: String)...) -> ClaudeHookAllowance {
+        ClaudeHookAllowance(copies: copies.map {
+            ClaudeHookAllowance.Copy(place: $0.place, version: ClaudeVersion($0.version))
+        })
+    }
+
+    func testTheLineUnderTheHooksForEachPairOfInstalledAndAllowed() {
+        let tooMany = "does not know all of these hooks. Update writes the ones it knows."
+        let lines: [(ClaudeHookTier, String, String?)] = [
+            (.base, "2.1.77", nil),
+            (.base, "2.1.90", "Update to show errors"),
+            (.base, "2.1.357", "Update to show errors and interrupts"),
+            (.errors, "2.1.77", "Claude Code 2.1.77 \(tooMany)"),
+            (.errors, "2.1.90", nil),
+            (.errors, "2.1.357", "Update to show interrupts"),
+            (.full, "2.1.77", "Claude Code 2.1.77 \(tooMany)"),
+            (.full, "2.1.90", "Claude Code 2.1.90 \(tooMany)"),
+            (.full, "2.1.357", nil),
+        ]
+        for (installed, version, line) in lines {
+            let known = allowed(("at ~/.local/bin/claude", version))
+            XCTAssertEqual(ClaudeHookOffer.text(installed: installed, allowed: known), line, "\(installed) \(version)")
+            XCTAssertEqual(ClaudeHookOffer.hasUpdate(installed: installed, allowed: known), line != nil, "\(installed) \(version)")
+        }
+    }
+
+    func testNothingIsSaidWhereTheVersionOrTheInstallIsUnknown() {
+        for installed in ClaudeHookTier.allCases {
+            for unknown in [ClaudeHookAllowance.unknown, allowed(("at /usr/local/bin/claude", "no version"))] {
+                XCTAssertEqual(unknown.tier, .base)
+                XCTAssertNil(ClaudeHookOffer.text(installed: installed, allowed: unknown))
+                XCTAssertFalse(ClaudeHookOffer.hasUpdate(installed: installed, allowed: unknown))
+            }
+        }
+        let newest = allowed(("at ~/.local/bin/claude", "2.1.357"))
+        XCTAssertNil(ClaudeHookOffer.text(installed: nil, allowed: newest), "the status says what is wrong there")
+        XCTAssertFalse(ClaudeHookOffer.hasUpdate(installed: nil, allowed: newest))
+    }
+
+    /// Both copies read one `settings.json`, so the older one decides, and the line names it.
+    func testAnOlderSecondCopyThatKeepsASetOffIsNamed() {
+        let cli = (place: "at ~/.local/bin/claude", version: "2.1.357")
+        for both in [allowed(cli, ("in the Claude app", "2.1.90")), allowed(("in the Claude app", "2.1.90"), cli)] {
+            XCTAssertEqual(both.tier, .errors)
+            XCTAssertEqual(
+                ClaudeHookOffer.text(installed: .errors, allowed: both),
+                "Claude Code 2.1.90 in the Claude app is older and keeps interrupts off."
+            )
+            XCTAssertFalse(ClaudeHookOffer.hasUpdate(installed: .errors, allowed: both), "there is nothing to write")
+            XCTAssertEqual(ClaudeHookOffer.text(installed: .base, allowed: both), "Update to show errors")
+        }
+        XCTAssertEqual(
+            ClaudeHookOffer.text(installed: .base, allowed: allowed(cli, ("in the Claude app", "2.1.40"))),
+            "Claude Code 2.1.40 in the Claude app is older and keeps errors and interrupts off."
+        )
+        XCTAssertNil(ClaudeHookOffer.text(installed: .full, allowed: allowed(cli, ("in the Claude app", "2.1.340"))))
+    }
 }
