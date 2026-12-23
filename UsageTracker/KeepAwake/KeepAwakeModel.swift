@@ -83,7 +83,7 @@ final class KeepAwakeModel: ObservableObject {
         floorEnabled: @escaping @MainActor () -> Bool,
         rememberDuration: @escaping @MainActor (Int) -> Void,
         resetSettings: @escaping @MainActor () -> Void,
-        thermalGuardEnabled: @escaping @MainActor () -> Bool = { true },
+        thermalGuardEnabled: @escaping @MainActor () -> Bool = { SettingsStore.Defaults.keepAwakeThermalGuardEnabled },
         thermalLevel: @escaping @MainActor () -> KeepAwakeThermalLevel = { .nominal }
     ) {
         self.client = client

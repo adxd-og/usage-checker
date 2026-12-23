@@ -161,6 +161,22 @@ final class KeepAwakeThermalGuardModelTests: XCTestCase {
         XCTAssertFalse(model.isWorking)
     }
 
+    /// Spec 2026-12-23 backlog closure, P2 K7: a model built without a word on the guard holds the
+    /// helper to what the app's settings start with.
+    @MainActor func testAModelGivenNoSettingTakesTheAppsDefault() async {
+        let guardState = FakeGuard()
+        let helper = helper(guardState)
+        let model = KeepAwakeModel(
+            client: KeepAwakeClient(dependencies: helper.dependencies()),
+            floorEnabled: { true },
+            rememberDuration: { _ in },
+            resetSettings: {}
+        )
+        await model.arm(days: 0, hours: 2, minutes: 0, now: t0)
+        XCTAssertEqual(guardState.value, SettingsStore.Defaults.keepAwakeThermalGuardEnabled)
+        XCTAssertEqual(model.helperThermalGuard, SettingsStore.Defaults.keepAwakeThermalGuardEnabled)
+    }
+
     /// An update during an armed mode keeps the 4.3.0 helper running: a reply without the field
     /// is never answered with `setThermalGuard`, after Apply, on a flip or on a poll.
     @MainActor func testAHelperBeforeTheGuardIsAskedNothingNew() async {
