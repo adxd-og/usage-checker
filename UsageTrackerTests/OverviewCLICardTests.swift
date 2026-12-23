@@ -31,6 +31,13 @@ final class OverviewCLICardTests: XCTestCase {
         XCTAssertEqual(OverviewCopy.todayLine(turns: 0, tokens: 0, locale: us), "0 turns · 0 tokens")
     }
 
+    /// One function for the headline, the figures and the rows, in the island tile's format.
+    func testTheCardsDollarsAreInTheCostTilesFormat() {
+        XCTAssertEqual(OverviewCopy.money(2_727.56, locale: us), "$2,727.56")
+        XCTAssertEqual(OverviewCopy.money(0, locale: us), "$0.00")
+        XCTAssertEqual(OverviewCopy.money(2_727.56, locale: us), OMCostTile.money(2_727.56, locale: us))
+    }
+
     func testTheFiguresAreLabelledAsTheMockupLabelsThem() {
         XCTAssertEqual(OverviewCopy.lastSevenDays, "Last 7 days")
         XCTAssertEqual(OverviewCopy.lastThirtyDays, "Last 30 days")

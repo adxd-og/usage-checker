@@ -77,7 +77,7 @@ struct OverviewCLICard: View {
                         .buttonStyle(.omLink)
                 }
                 if let cli {
-                    Text(OMCostTile.money(cli.todayCost))
+                    Text(OverviewCopy.money(cli.todayCost))
                         .font(OMFont.numerals(size: OverviewCLIRules.headlineSize, weight: .bold))
                         .tracking(OverviewCLIRules.headlineTracking)
                         .foregroundStyle(.om(.text))
@@ -149,7 +149,7 @@ struct OverviewCLICard: View {
             Text(label)
                 .font(.system(size: OverviewCLIRules.figureLabelSize))
                 .foregroundStyle(.om(.secondary))
-            Text(OMCostTile.money(dollars))
+            Text(OverviewCopy.money(dollars))
                 .font(OMFont.numerals(size: OverviewCLIRules.figureSize, weight: .semibold))
                 .foregroundStyle(.om(.text))
         }

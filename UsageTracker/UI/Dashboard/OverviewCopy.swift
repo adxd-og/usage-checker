@@ -54,6 +54,12 @@ extension OverviewCopy {
         "\(shortName ?? "CLI") · today"
     }
 
+    /// The card's dollars, "$2,727.56": the headline, the figures and the rows all come
+    /// through here, in the island tile's format.
+    static func money(_ dollars: Double, locale: Locale = .current) -> String {
+        OMCostTile.money(dollars, locale: locale)
+    }
+
     /// "4,221 turns · 824.3M tokens": today's work under the headline.
     static func todayLine(turns: Int, tokens: Int, locale: Locale = .current) -> String {
         let count = turns == 1 ? "1 turn" : "\(turns.formatted(.number.locale(locale))) turns"
@@ -78,6 +84,6 @@ extension OverviewCopy {
     /// "Opus 4.5 · 1.2M tokens · $41.20": the model, its tokens today and its dollars in
     /// the card's money format.
     static func modelLine(_ row: OverviewCLIRules.ModelRow, locale: Locale = .current) -> String {
-        "\(row.model) · \(TokenFormat.formatTokens(row.tokens)) tokens · \(OMCostTile.money(row.cost, locale: locale))"
+        "\(row.model) · \(TokenFormat.formatTokens(row.tokens)) tokens · \(money(row.cost, locale: locale))"
     }
 }
