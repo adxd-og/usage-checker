@@ -282,7 +282,7 @@ enum WidgetEntryRules {
     }
 
     /// The dates at which a placed widget's picture changes with nobody to reload it: now, every
-    /// five minutes of the file's age ("Updated 25 min ago", "in 2h"), the hour at which it turns
+    /// five minutes of the file's age ("Updated 25m ago", "in 2h"), the hour at which it turns
     /// old, and the next midnight, when "Last known 14:05" gains its day. Carried by the timeline
     /// because WidgetKit reloads on a budget, every 15 to 60 minutes. The marks are the file's,
     /// not the reload's, so the ages printed are round whenever the reload came. No file, nothing

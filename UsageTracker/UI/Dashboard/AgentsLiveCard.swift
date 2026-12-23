@@ -6,7 +6,7 @@ import SwiftUI
 /// dashboard's size, with the provider logo and a state dot at its bottom-right, Needs
 /// you in the accent, Allow filled and Deny on glass. Hairlines split the rows. The card
 /// is full width, and the page scrolls, so the list never does. Finished sessions are
-/// listed in History, which the header's "All sessions in History ›" opens. Every session
+/// listed in History, which the header's "All chats in History ›" opens. Every session
 /// that runs in a terminal shows its CPU and memory beside the elapsed time (spec 2026-11-19
 /// agent resources).
 struct AgentsLiveCard: View {

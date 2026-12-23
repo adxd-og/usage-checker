@@ -41,11 +41,9 @@ enum AgentResourceCopy {
         }
     }
 
-    /// "212%": a whole percent, spelled as `PercentDisplay` spells every other percent in the
-    /// island, with no space.
+    /// "212%": a whole percent, written by `PercentDisplay` like every other.
     static func cpuText(perCore: Double, scale: AgentCPUScale, cores: Int) -> String {
-        let value = cpuValue(perCore: perCore, scale: scale, cores: cores)
-        return "\(Int(min(value, 1_000_000).rounded()))%"
+        PercentDisplay.wholePercent(cpuValue(perCore: perCore, scale: scale, cores: cores))
     }
 
     /// "634 MB" below a gigabyte, "3.4 GB" from it; a count that rounds to 1024 MB is "1.0 GB".

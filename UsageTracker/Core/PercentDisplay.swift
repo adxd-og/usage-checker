@@ -61,10 +61,20 @@ enum PercentDisplay {
 
     /// "42%", "104%": a used percent as text, whatever number it is. Above
     /// `highestWholePercent` it is "9999%+", below 0 "0%", and no number at all is "–". The
-    /// Limits tab writes its `sign` after a space: "104 %", "9999 %+".
-    static func wholePercent(_ percent: Double, sign: String = "%") -> String {
+    /// sign follows the figure with no space, everywhere (spec 2026-12-23 UX pass § U5, S32).
+    static func wholePercent(_ percent: Double) -> String {
         guard let number = whole(percent) else { return "–" }
-        return "\(number)\(sign)" + (percent > highestWholePercent ? "+" : "")
+        return "\(number)%" + (percent > highestWholePercent ? "+" : "")
+    }
+
+    /// "4.2%", "5.0%": a percent to one decimal, for a share of a limit, a half away from zero as
+    /// everywhere; "–" when it is no number. `dropsZero` writes a whole one without the decimal: "1%";
+    /// `bare` leaves the sign out, for a figure under a percent that carries it: "0.7".
+    static func tenths(_ percent: Double, dropsZero: Bool = false, bare: Bool = false) -> String {
+        let tenths = (percent * 10).rounded() / 10
+        guard tenths.isFinite else { return "–" }
+        let text = String(format: "%.1f", tenths)
+        return (dropsZero && text.hasSuffix(".0") ? String(text.dropLast(2)) : text) + (bare ? "" : "%")
     }
 
     /// "42%" / "58% left" — for text with no gauge next to it: the menu bar tooltip,

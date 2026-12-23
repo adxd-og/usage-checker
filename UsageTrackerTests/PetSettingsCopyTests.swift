@@ -8,7 +8,7 @@ final class PetSettingsCopyTests: XCTestCase {
     func testTheEarsCaptionSaysWhatTheyShowOrWhyTheyDoNot() {
         XCTAssertEqual(
             PetSettingsCopy.earsCaption(islandDisplayAttached: true),
-            "With the island closed: a waiting agent, a signed-out Claude, a limit at 90 %, keep awake."
+            "With the island closed: a waiting agent, a signed-out Claude, a limit at 90%, keep awake."
         )
         XCTAssertEqual(
             PetSettingsCopy.earsCaption(islandDisplayAttached: false),

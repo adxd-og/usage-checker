@@ -12,5 +12,5 @@ enum AgentListCopy {
     /// The prompt row's other answer: the offer never comes back on its own.
     static let notNow = "Not now"
     /// The list's only row when nothing runs, in the island and on the dashboard.
-    static let empty = "No agent sessions"
+    static let empty = "No agents running"
 }

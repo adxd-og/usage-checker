@@ -99,7 +99,7 @@ enum StatusLineText {
         let filled = Int((clamped / 100 * Double(barWidth)).rounded())
         let bar = "[" + String(repeating: barFilled, count: filled)
             + String(repeating: barEmpty, count: barWidth - filled) + "]"
-        let percent = "\(Int(clamped.rounded()))%"
+        let percent = PercentDisplay.wholePercent(clamped)
         guard colour else { return "\(name) \(bar) \(percent)" }
         let barColour = clamped >= 80 ? ANSI.tight : (clamped >= 50 ? ANSI.filling : ANSI.roomy)
         return ANSI.model + name + ANSI.reset
@@ -182,7 +182,7 @@ enum StatusLineText {
     /// touching it.
     static func todayCostText(_ service: StatusSnapshot.Service) -> String? {
         guard let today = service.todayCost, today > 0 else { return nil }
-        let amount = String(format: "$%.2f today", today)
+        let amount = "\(MoneyCopy.cents(today)) today"
         return service.apiEquivalent == true ? apiEquivalentMarker + amount : amount
     }
 }

@@ -95,6 +95,8 @@ final class PetMoodPresentationTests: XCTestCase {
                 "\(mood)"
             )
             XCTAssertFalse(presentation.accessibilityLabel.isEmpty, "\(mood)")
+            XCTAssertEqual(presentation.accessibilityHint, PetMoodCopy.accessibilityHint(for: mood), "\(mood)")
+            XCTAssertEqual(presentation.accessibilityHint.isEmpty, presentation.action == .nothing, "\(mood)")
         }
     }
 }

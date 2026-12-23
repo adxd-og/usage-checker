@@ -113,7 +113,7 @@ final class AdvancedSettingsCopyTests: XCTestCase {
         XCTAssertTrue(AdvancedSettingsCopy.adminHelp.contains("Team/Enterprise"))
         XCTAssertTrue(AdvancedSettingsCopy.budgetHelp.contains("measured against this budget"))
         XCTAssertTrue(AdvancedSettingsCopy.betaHelp.contains("Default: oauth-2025-04-20."))
-        XCTAssertTrue(AdvancedSettingsCopy.messagesHelp.contains("the next prompt re-registers it"))
+        XCTAssertTrue(AdvancedSettingsCopy.messagesHelp.contains("after the last agent started — the next prompt re-registers it"))
     }
 
     /// Keep-awake spec 2026-10-26 § UI: "Reset keep awake … ends the mode, clears the flag,

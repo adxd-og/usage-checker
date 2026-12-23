@@ -35,8 +35,8 @@ final class CacheLifeRulesTests: XCTestCase {
         XCTAssertEqual(segment(cache(expiresIn: 47 * 60)), expected("cache 47m", .warm))
         XCTAssertEqual(segment(cache(expiresIn: 47 * 60 + 59)), expected("cache 47m", .warm))
         XCTAssertEqual(
-            segment(cache(expiresIn: 60 * 60)), expected("cache 60m", .warm),
-            "minutes, never hours: the longest TTL is one"
+            segment(cache(expiresIn: 60 * 60)), expected("cache 1h", .warm),
+            "an hour is an hour everywhere (spec 2026-12-23 UX pass § U5, S31)"
         )
     }
 
@@ -142,6 +142,6 @@ final class CacheLifeRulesTests: XCTestCase {
         let result = segment(far)
         XCTAssertEqual(result?.state, .warm)
         XCTAssertEqual(result?.text.hasPrefix("cache "), true)
-        XCTAssertEqual(result?.text.hasSuffix("m"), true)
+        XCTAssertEqual(result?.text.hasSuffix("d"), true)
     }
 }

@@ -43,7 +43,6 @@ final class ProviderTabRulesTests: XCTestCase {
 
     // MARK: - Credit pools (cloud session credits spec § A row where the dollars live)
 
-    private let us = Locale(identifier: "en_US")
     private let gb = Locale(identifier: "en_GB")
     private var utcGB: Calendar {
         var c = Calendar(identifier: .gregorian)
@@ -56,7 +55,13 @@ final class ProviderTabRulesTests: XCTestCase {
 
     func testACloudSessionCreditRowReadsWholeDollarsUsedOverLimit() {
         // $230.92 of $250 spent; claude.ai shows the same pool as "$19 of $250 left".
-        XCTAssertEqual(PopoverView.creditRowValue(Fixture.cloudCredits, locale: us), "$231 / $250")
+        XCTAssertEqual(PopoverView.creditRowValue(Fixture.cloudCredits), "$231 / $250")
+    }
+
+    /// Spec 2026-12-23 UX pass § U5, S33: what was spent to the cent, the limit in whole dollars.
+    func testTheExtraUsageRowReadsSpentOverItsLimit() {
+        let extra = ExtraUsage(isEnabled: true, monthlyLimit: 1_500, usedCredits: 431.26, utilization: 28.75)
+        XCTAssertEqual(PopoverView.extraUsageValue(extra), "$431.26 / $1,500")
     }
 
     func testACreditRowsTooltipSaysWhenTheCreditsExpire() {
@@ -80,8 +85,8 @@ final class ProviderTabRulesTests: XCTestCase {
         )
         let service = Fixture.snapshot(id: "claude", buckets: [session, Fixture.cloudCredits, untouched])
         XCTAssertEqual(PopoverView.creditPools(service).map(\.id), ["iguana_necktie", "nimbus_quill"])
-        XCTAssertEqual(PopoverView.creditRowValue(untouched, locale: us), "$0 / $50")
-        XCTAssertNil(PopoverView.creditRowValue(session, locale: us), "a rate-limit window has no dollars")
+        XCTAssertEqual(PopoverView.creditRowValue(untouched), "$0 / $50")
+        XCTAssertNil(PopoverView.creditRowValue(session), "a rate-limit window has no dollars")
     }
 
     func testACreditPoolOpensTheSpendCardOnItsOwn() {

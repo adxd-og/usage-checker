@@ -16,6 +16,14 @@ final class OMHooksPromptRowTests: XCTestCase {
         XCTAssertEqual(OMHooksPromptRow.enableButtonSize, .small)
     }
 
+    /// Spec 2026-12-23 UX pass § U5, S37: what runs is an agent, here as in the list under it.
+    func testTheOfferCallsWhatRunsAnAgent() {
+        XCTAssertEqual(
+            OMHooksPromptRow.caption,
+            "Adds hooks to ~/.claude/settings.json so agents show live status and you get a ping when one needs you. Reversible in Settings › Integrations."
+        )
+    }
+
     func testItsWordsAreUnchanged() {
         XCTAssertEqual(OMHooksPromptRow.title, "See what your agents are doing")
         XCTAssertTrue(OMHooksPromptRow.caption.hasPrefix("Adds hooks to ~/.claude/settings.json"))

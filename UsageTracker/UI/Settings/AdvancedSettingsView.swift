@@ -39,7 +39,7 @@ enum AdvancedSettingsCopy {
 
     static let diagnosticsHeader = "Diagnostics"
     static let messagesTitle = "Agent messages"
-    static let messagesHelp = "Received counts messages the helper delivered; dropped counts messages the socket could not decode. Zero received with hooks installed usually means Brioche was restarted after the last session started — the next prompt re-registers it."
+    static let messagesHelp = "Received counts messages the helper delivered; dropped counts messages the socket could not decode. Zero received with hooks installed usually means Brioche was restarted after the last agent started — the next prompt re-registers it."
     static let lastEventTitle = "Last event"
     static let permissionRequestsTitle = "Permission requests"
     static let helperTitle = "Helper"
@@ -157,7 +157,7 @@ enum AdvancedSettingsCopy {
     /// "4m ago", or "—" before the first event.
     static func lastEvent(_ date: Date?, now: Date) -> String {
         guard let date else { return "—" }
-        return SettingsCopy.ago(from: date, now: now)
+        return DurationCopy.ago(date, now: now)
     }
 
     /// 2.x Agents › Permissions' four counters on one line.

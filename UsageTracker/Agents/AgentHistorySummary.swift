@@ -1,8 +1,8 @@
 import Foundation
 
 /// What the dashboard's Agents tab says about finished sessions: the summary figures
-/// for a range and a source, and the duration string they read in. The sessions
-/// themselves are listed in History (liquid-glass spec § Removals).
+/// for a range and a source. The sessions themselves are listed in History
+/// (liquid-glass spec § Removals).
 ///
 /// Pure and static on purpose — the screen is a renderer, and every rule here
 /// ("did this end inside the range", "does a tie go to alpha or beta") is a decision
@@ -73,21 +73,5 @@ struct AgentHistorySummary: Equatable {
             approvalsWaited: approvals,
             busiestProject: busiest
         )
-    }
-
-    /// "21d 8h" / "3h 12m" / "45m" / "<1m". Minutes are zero-padded inside an hours
-    /// string to match `AgentRowText.elapsed`, which draws the live rows on the same
-    /// screen. From a day up the minutes are dropped instead: the "Agent time" tile
-    /// over a 90-day range would otherwise read `512h 40m`, a number nobody can
-    /// picture, and at that scale the minutes are noise. Every unit truncates rather
-    /// than rounds, so a total never reads as more time than was actually spent.
-    static func duration(_ interval: TimeInterval) -> String {
-        let seconds = max(0, interval)
-        if seconds < 60 { return "<1m" }
-        let minutes = Int(seconds / 60)
-        if minutes < 60 { return "\(minutes)m" }
-        let hours = minutes / 60
-        if hours < 24 { return String(format: "%dh %02dm", hours, minutes % 60) }
-        return "\(hours / 24)d \(hours % 24)h"
     }
 }

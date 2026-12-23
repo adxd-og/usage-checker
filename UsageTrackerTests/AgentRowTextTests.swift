@@ -58,13 +58,25 @@ final class AgentRowTextTests: XCTestCase {
         XCTAssertEqual(AgentRowText.elapsed(since: at(0.5), now: now, state: .working), "now")
         XCTAssertEqual(AgentRowText.elapsed(since: at(1), now: now, state: .working), "1m")
         XCTAssertEqual(AgentRowText.elapsed(since: at(14), now: now, state: .needsYou), "14m")
-        XCTAssertEqual(AgentRowText.elapsed(since: at(125), now: now, state: .working), "2h 05m")
-        XCTAssertEqual(AgentRowText.elapsed(since: at(60 * 26), now: now, state: .working), "1d")
+        XCTAssertEqual(AgentRowText.elapsed(since: at(125), now: now, state: .working), "2h 5m")
+        XCTAssertEqual(AgentRowText.elapsed(since: at(60 * 26), now: now, state: .working), "1d 2h")
+    }
+
+    /// Spec 2026-12-23 UX pass § U5, S31: what is seen and what is heard are one length.
+    func testVoiceOverHearsTheSameLengthTheRowShows() {
+        func spoken(_ minutes: Double, _ state: AgentState) -> String {
+            AgentRowText.spokenElapsed(since: at(minutes), now: now, state: state)
+        }
+        XCTAssertEqual(spoken(0.5, .working), "for less than a minute")
+        XCTAssertEqual(spoken(125, .working), "for 2 hours 5 minutes")
+        XCTAssertEqual(spoken(60 * 26, .working), "for 1 day 2 hours")
+        XCTAssertEqual(spoken(0.5, .done), "just now")
+        XCTAssertEqual(spoken(90, .idle), "1 hour ago")
     }
 
     func testElapsedForFinishedStatesReadsAsThePast() {
         XCTAssertEqual(AgentRowText.elapsed(since: at(5), now: now, state: .done), "5m ago")
-        XCTAssertEqual(AgentRowText.elapsed(since: at(90), now: now, state: .idle), "1h 30m ago")
+        XCTAssertEqual(AgentRowText.elapsed(since: at(90), now: now, state: .idle), "1h ago")
         XCTAssertEqual(AgentRowText.elapsed(since: at(0.2), now: now, state: .done), "just now")
     }
 
@@ -148,7 +160,7 @@ final class AgentRowTextTests: XCTestCase {
         XCTAssertEqual(AgentRowText.allowTitle, "Allow")
         XCTAssertEqual(AgentRowText.denyTitle, "Deny")
         XCTAssertEqual(
-            AgentRowText.jumpHint(for: Fixture.agentSession(host: iTerm)), "Brings the window running this session to the front"
+            AgentRowText.jumpHint(for: Fixture.agentSession(host: iTerm)), "Brings the window running this agent to the front"
         )
         XCTAssertEqual(AgentRowText.disclosureLabel(expanded: false), "Show the full text")
         XCTAssertEqual(AgentRowText.disclosureLabel(expanded: true), "Hide the full text")
@@ -211,6 +223,6 @@ final class AgentRowTextTests: XCTestCase {
     func testAGuessedRowWithAKnownTerminalStillJumps() {
         let guessed = Fixture.agentSession(projectName: "alpha", state: .working, host: iTerm, isApproximate: true)
         XCTAssertEqual(AgentRowText.jumpHelp(for: guessed), "Jump to alpha")
-        XCTAssertEqual(AgentRowText.jumpHint(for: guessed), "Brings the window running this session to the front")
+        XCTAssertEqual(AgentRowText.jumpHint(for: guessed), "Brings the window running this agent to the front")
     }
 }

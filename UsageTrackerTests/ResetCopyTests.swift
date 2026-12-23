@@ -23,6 +23,14 @@ final class ResetCopyTests: XCTestCase {
         XCTAssertNil(ResetCopy.relative(resetsAt: .distantFuture, now: now))
     }
 
+    /// Spec 2026-12-23 UX pass § U5, S31: the countdown is `DurationCopy`'s.
+    func testTheCountdownLeavesAnEmptyUnitOutAndCountsDaysFromTwentyFourHours() {
+        XCTAssertEqual(ResetCopy.relative(resetsAt: now.addingTimeInterval(3_600), now: now), "in 1h")
+        XCTAssertEqual(ResetCopy.relative(resetsAt: now.addingTimeInterval(86_400), now: now), "in 1d")
+        XCTAssertEqual(ResetCopy.relative(resetsAt: now.addingTimeInterval(3 * 86_400), now: now), "in 3d")
+        XCTAssertEqual(ResetCopy.relative(resetsAt: now.addingTimeInterval(30), now: now), "in 1m")
+    }
+
     func testAbsoluteIsATimeTodayAWeekdayThisWeekAndADateBeyond() {
         XCTAssertEqual(ResetCopy.absolute(resetsAt: now.addingTimeInterval(100 * 60), now: now, calendar: calendar, locale: locale), "13:00")
         XCTAssertEqual(ResetCopy.absolute(resetsAt: now.addingTimeInterval(4 * 86_400 + 175 * 60), now: now, calendar: calendar, locale: locale), "Thu 14:15")

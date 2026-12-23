@@ -2,10 +2,17 @@ import XCTest
 @testable import Omelette
 
 final class BurnVerdictTests: XCTestCase {
-    func testFormatBurn() {
-        XCTAssertEqual(BurnVerdict.formatBurn(2 * 3600 + 15 * 60), "2h 15m")
-        XCTAssertEqual(BurnVerdict.formatBurn(45 * 60), "45m")
-        XCTAssertEqual(BurnVerdict.formatBurn(3 * 86400 + 3600), "3d")
+    /// Spec 2026-12-23 UX pass § U5, S31: the estimate is a `DurationCopy` length.
+    func testTheEstimateIsWrittenAsEveryOtherLengthOfTime() {
+        let now = Date(timeIntervalSince1970: 1_790_000_000)
+        let week = Fixture.bucket(id: "seven_day", percent: 40, resetsAt: now.addingTimeInterval(6 * 86_400), kind: .weekly)
+        func text(_ seconds: TimeInterval) -> String? {
+            BurnVerdict.make(burn: Fixture.prediction(secondsToLimit: seconds, bucketId: "seven_day"),
+                             sessionBuckets: [week], now: now)?.text
+        }
+        XCTAssertEqual(text(2 * 3_600 + 15 * 60), "At this pace, limit in ~2h 15m")
+        XCTAssertEqual(text(2 * 3_600), "At this pace, limit in ~2h")
+        XCTAssertEqual(text(3 * 86_400 + 3_600), "At this pace, limit in ~3d 1h")
     }
 
     func testNilWithoutPrediction() {
@@ -80,7 +87,7 @@ final class OverviewBurnCardTests: XCTestCase {
     func testALiveProviderStillPredicts() {
         XCTAssertEqual(
             OverviewView.burnValue(Fixture.prediction(secondsToLimit: 2 * 3600), retained: false),
-            "Hit limit in 2h 0m"
+            "Hit limit in 2h"
         )
     }
 }

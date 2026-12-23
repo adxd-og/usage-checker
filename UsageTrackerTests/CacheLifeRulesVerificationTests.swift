@@ -117,7 +117,7 @@ final class CacheLifeRulesVerificationTests: XCTestCase {
     func testMinutesAreWholeAndRoundedDown() {
         XCTAssertEqual(segment(cache(expiresIn: 47 * 60 + 59)), want("cache 47m", .warm))
         XCTAssertEqual(segment(cache(expiresIn: 47 * 60)), want("cache 47m", .warm))
-        XCTAssertEqual(segment(cache(expiresIn: 60 * 60)), want("cache 60m", .warm))
+        XCTAssertEqual(segment(cache(expiresIn: 60 * 60)), want("cache 1h", .warm))
         XCTAssertEqual(segment(cache(expiresIn: 119.9, ttl: "5m")), want("cache 1m", .warm))
         XCTAssertEqual(segment(cache(expiresIn: 3599)), want("cache 59m", .warm))
     }
@@ -131,7 +131,7 @@ final class CacheLifeRulesVerificationTests: XCTestCase {
             now: now
         ))
         XCTAssertEqual(result.state, .warm)
-        XCTAssertNotNil(result.text.range(of: #"^cache [0-9]+m$"#, options: .regularExpression), result.text)
+        XCTAssertNotNil(result.text.range(of: #"^cache [0-9]+d$"#, options: .regularExpression), result.text)
     }
 
     func testTheLargestFiniteExpiryDoesNotTrapAndIsWarm() throws {
@@ -142,7 +142,7 @@ final class CacheLifeRulesVerificationTests: XCTestCase {
         ))
         XCTAssertEqual(result.state, .warm)
         XCTAssertTrue(result.text.hasPrefix("cache "), result.text)
-        XCTAssertTrue(result.text.hasSuffix("m"), result.text)
+        XCTAssertTrue(result.text.hasSuffix("d"), result.text)
         XCTAssertFalse(result.text.contains("inf"), result.text)
         XCTAssertFalse(result.text.contains("nan"), result.text)
     }
@@ -207,9 +207,9 @@ final class CacheLifeRulesVerificationTests: XCTestCase {
 
     // MARK: - Oracle sweep
 
-    /// The spec's arithmetic written out independently: minutes rounded down from 60 s,
-    /// seconds below it (never 0 while warm), closing under 300 s on "1h" and under 60 s
-    /// otherwise, and cold at or below zero.
+    /// The spec's arithmetic written out independently: an hour from 3600 s (spec 2026-12-23
+    /// UX pass § U5, S31), minutes rounded down from 60 s, seconds below it (never 0 while
+    /// warm), closing under 300 s on "1h" and under 60 s otherwise, and cold at or below zero.
     func testEveryHalfSecondAgreesWithTheSpecArithmetic() {
         for ttl in ["1h", "5m", "weird"] as [String] {
             var remaining = -2.0
@@ -219,7 +219,9 @@ final class CacheLifeRulesVerificationTests: XCTestCase {
                     XCTAssertEqual(result, want("cache cold", .expired), "ttl \(ttl) remaining \(remaining)")
                 } else {
                     let text: String
-                    if remaining >= 60 {
+                    if remaining >= 3_600 {
+                        text = "cache 1h"
+                    } else if remaining >= 60 {
                         text = "cache \(Int(remaining / 60))m"
                     } else {
                         text = "cache \(max(1, Int(remaining)))s"

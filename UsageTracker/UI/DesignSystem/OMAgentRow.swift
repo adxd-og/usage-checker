@@ -74,41 +74,19 @@ enum AgentRowText {
     }
 
     /// How long the session has been in its current state. Live states read as a
-    /// running duration ("14m", "2h 05m"); finished ones read as a moment in the
+    /// running duration ("14m", "2h 5m"); finished ones read as a moment in the
     /// past ("5m ago") because nothing is ticking any more.
     static func elapsed(since: Date, now: Date = Date(), state: AgentState) -> String {
-        let seconds = max(0, now.timeIntervalSince(since))
-        let isPast = isFinished(state)
-        if seconds < 60 { return isPast ? "just now" : "now" }
-        let minutes = Int(seconds / 60)
-        let base: String
-        if minutes < 60 {
-            base = "\(minutes)m"
-        } else if minutes < 24 * 60 {
-            base = String(format: "%dh %02dm", minutes / 60, minutes % 60)
-        } else {
-            base = "\(minutes / (24 * 60))d"
-        }
-        return isPast ? "\(base) ago" : base
+        let seconds = now.timeIntervalSince(since)
+        guard isFinished(state) else { return seconds < 60 ? "now" : DurationCopy.compact(seconds) }
+        return seconds < 60 ? DurationCopy.justNow : DurationCopy.ago(since, now: now)
     }
 
     /// VoiceOver reads "14m" as "fourteen m", so the spoken form spells the units.
     static func spokenElapsed(since: Date, now: Date = Date(), state: AgentState) -> String {
-        let seconds = max(0, now.timeIntervalSince(since))
-        let isPast = isFinished(state)
-        if seconds < 60 { return isPast ? "just now" : "for less than a minute" }
-        let minutes = Int(seconds / 60)
-        let phrase: String
-        if minutes < 60 {
-            phrase = plural(minutes, "minute")
-        } else if minutes < 24 * 60 {
-            let hours = minutes / 60
-            let rest = minutes % 60
-            phrase = rest == 0 ? plural(hours, "hour") : "\(plural(hours, "hour")) \(plural(rest, "minute"))"
-        } else {
-            phrase = plural(minutes / (24 * 60), "day")
-        }
-        return isPast ? "\(phrase) ago" : "for \(phrase)"
+        let seconds = now.timeIntervalSince(since)
+        guard isFinished(state) else { return "for \(DurationCopy.spoken(seconds))" }
+        return seconds < 60 ? DurationCopy.justNow : "\(DurationCopy.spoken(seconds, units: 1)) ago"
     }
 
     /// "1:45": how long a held request can still be answered here. Rounded up, so "0:00" is the
@@ -168,7 +146,7 @@ enum AgentRowText {
     }
 
     static func denyHelp(_ source: AgentSource) -> String {
-        "Answers \(sourceName(source)) with deny for this one tool call; the session carries on"
+        "Answers \(sourceName(source)) with deny for this one tool call; the agent carries on"
     }
 
     /// As much of a command's first line as a button reads out.
@@ -212,7 +190,7 @@ enum AgentRowText {
     static func jumpHint(for session: AgentSession) -> String {
         opensTheFolder(session)
             ? "Opens the project folder in Finder"
-            : "Brings the window running this session to the front"
+            : "Brings the window running this agent to the front"
     }
 
     /// The same two, with what this session's last jump left undone.

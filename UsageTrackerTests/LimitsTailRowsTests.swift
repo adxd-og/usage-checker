@@ -26,7 +26,7 @@ final class LimitsTailRowsTests: XCTestCase {
             LimitsRow(
                 id: "outside", title: "Outside this Mac",
                 subtitle: "claude.ai, the desktop app or another machine",
-                share: "≈ 2 %", dollars: ""
+                share: "≈ 2%", dollars: ""
             ),
         ])
     }
@@ -35,7 +35,7 @@ final class LimitsTailRowsTests: XCTestCase {
         let outside = LimitsRules.tailRows(
             of: Fixture.limitShare(window: week, outside: 1.4), mode: .subscription, serviceID: "codex"
         )
-        XCTAssertEqual(outside.map(\.share), ["≈ 1.4 %"])
+        XCTAssertEqual(outside.map(\.share), ["≈ 1.4%"])
         XCTAssertEqual(outside.map(\.subtitle), ["another Codex client or another machine"])
     }
 
@@ -63,12 +63,12 @@ final class LimitsTailRowsTests: XCTestCase {
             [
                 LimitsRow(
                     id: "earlier", title: "Earlier this month", subtitle: "This Mac, not split by chat",
-                    share: "≈ 5.0 %", dollars: "$100"
+                    share: "≈ 5.0%", dollars: "$100"
                 ),
                 LimitsRow(
                     id: "outside", title: "Outside this Mac",
                     subtitle: "claude.ai, the desktop app or another machine",
-                    share: "≈ 7.0 %", dollars: ""
+                    share: "≈ 7.0%", dollars: ""
                 ),
             ],
             "a spend limit's Outside is dollars over the limit, not whole half hours"

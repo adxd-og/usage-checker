@@ -5,8 +5,6 @@ import XCTest
 /// gathering's figure when it has one, else the snapshot's own `weekCost`, and the same
 /// figure decides the split, the caption, the VoiceOver text and whether the tile shows.
 final class OMCostTileWeekVerificationTests: XCTestCase {
-    private let us = Locale(identifier: "en_US")
-
     private func subscription(_ id: String, name: String, weekCost: Double? = nil, state: ServiceState = .ok) -> ServiceSnapshot {
         Fixture.snapshot(
             id: id, displayName: name,
@@ -25,7 +23,7 @@ final class OMCostTileWeekVerificationTests: XCTestCase {
     func testAGatheredZeroReplacesTheSnapshotsWeek() {
         let codex = subscription("codex", name: "Codex", weekCost: 5)
         XCTAssertEqual(OMCostTile.total([codex], week: ["codex": 0]), 0, accuracy: 0.0001)
-        XCTAssertEqual(OMCostTile.breakdown([codex], week: ["codex": 0], locale: us), "")
+        XCTAssertEqual(OMCostTile.breakdown([codex], week: ["codex": 0]), "")
         XCTAssertFalse(ProviderGridRules.showsCostTile([codex], week: ["codex": 0]))
     }
 
@@ -53,9 +51,9 @@ final class OMCostTileWeekVerificationTests: XCTestCase {
         let claude = subscription("claude", name: "Claude")
         let week = ["claude": 10.0, "grok": 99.0, "codex": 50.0]
         XCTAssertEqual(OMCostTile.total([claude], week: week), 10, accuracy: 0.0001)
-        XCTAssertEqual(OMCostTile.breakdown([claude], week: week, locale: us), "Claude $10.00")
+        XCTAssertEqual(OMCostTile.breakdown([claude], week: week), "Claude $10.00")
         XCTAssertEqual(
-            OMCostTile.secondary(services: [claude], today: ["claude": 1], week: week, locale: us),
+            OMCostTile.secondary(services: [claude], today: ["claude": 1], week: week),
             "Last 7 days $10.00 · Claude $10.00"
         )
     }
@@ -77,7 +75,7 @@ final class OMCostTileWeekVerificationTests: XCTestCase {
             weekCost: 40, state: .notRunning
         )
         XCTAssertEqual(OMCostTile.total([retained], week: ["codex": 12]), 12, accuracy: 0.0001)
-        XCTAssertEqual(OMCostTile.breakdown([retained], week: ["codex": 12], locale: us), "Codex $12.00")
+        XCTAssertEqual(OMCostTile.breakdown([retained], week: ["codex": 12]), "Codex $12.00")
     }
 
     /// Antigravity has no cost log: absent from the gathering, it keeps whatever the
@@ -105,7 +103,7 @@ final class OMCostTileWeekVerificationTests: XCTestCase {
             subscription("codex", name: "Codex", weekCost: 4),
         ]
         let week = ["grok": 0.0, "claude": 2.5, "codex": 0.0]
-        XCTAssertEqual(OMCostTile.breakdown(services, week: week, locale: us), "Claude $2.50")
+        XCTAssertEqual(OMCostTile.breakdown(services, week: week), "Claude $2.50")
     }
 
     func testThePayAsYouGoClaudeWeekFromTheGatheringMatchesItsSnapshot() {
@@ -139,7 +137,7 @@ final class OMCostTileWeekVerificationTests: XCTestCase {
     func testVoiceOverHeadlineIsTheGatheredWeekWhenTodayIsUnknown() {
         let claude = subscription("claude", name: "Claude")
         XCTAssertEqual(
-            OMCostTile.accessibilityText(services: [claude], today: [:], week: ["claude": 1601.14], locale: us),
+            OMCostTile.accessibilityText(services: [claude], today: [:], week: ["claude": 1601.14]),
             "Last 7 days $1,601.14. \(CostCopy.apiEquivalent)"
         )
     }
@@ -147,7 +145,7 @@ final class OMCostTileWeekVerificationTests: XCTestCase {
     func testVoiceOverLeadsWithTodayAndCaptionsAWeekOnlyContributor() {
         let claude = subscription("claude", name: "Claude")
         XCTAssertEqual(
-            OMCostTile.accessibilityText(services: [claude], today: ["claude": 0], week: ["claude": 40], locale: us),
+            OMCostTile.accessibilityText(services: [claude], today: ["claude": 0], week: ["claude": 40]),
             "Today $0.00. \(CostCopy.apiEquivalent)"
         )
     }
@@ -155,7 +153,7 @@ final class OMCostTileWeekVerificationTests: XCTestCase {
     func testVoiceOverWithoutAWeekMapIsAsBefore() {
         let claude = subscription("claude", name: "Claude", weekCost: 8)
         XCTAssertEqual(
-            OMCostTile.accessibilityText(services: [claude], today: [:], locale: us),
+            OMCostTile.accessibilityText(services: [claude], today: [:]),
             "Last 7 days $8.00. \(CostCopy.apiEquivalent)"
         )
     }
@@ -167,7 +165,7 @@ final class OMCostTileWeekVerificationTests: XCTestCase {
         let todayTotal = OMCostTile.todayTotal([claude], today: ["claude": 5])
         XCTAssertEqual(todayTotal ?? -1, 5, accuracy: 0.0001)
         XCTAssertEqual(
-            OMCostTile.secondary(services: [claude], today: ["claude": 5], week: ["claude": 35], locale: us),
+            OMCostTile.secondary(services: [claude], today: ["claude": 5], week: ["claude": 35]),
             "Last 7 days $35.00 · Claude $35.00"
         )
     }
@@ -177,7 +175,7 @@ final class OMCostTileWeekVerificationTests: XCTestCase {
     func testWithoutTodayTheSecondaryLineIsTheSplitWithClaude() {
         let claude = subscription("claude", name: "Claude")
         XCTAssertEqual(
-            OMCostTile.secondary(services: [claude], today: [:], week: ["claude": 35], locale: us),
+            OMCostTile.secondary(services: [claude], today: [:], week: ["claude": 35]),
             "Claude $35.00"
         )
     }

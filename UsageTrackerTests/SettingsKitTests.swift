@@ -153,20 +153,6 @@ final class SettingsKitTests: XCTestCase {
 
     // MARK: Shared copy
 
-    func testAnAgeReadsInTheAppsShortUnits() {
-        let now = Date(timeIntervalSince1970: 1_790_000_000)
-        XCTAssertEqual(SettingsCopy.ago(from: now.addingTimeInterval(-3), now: now), "just now")
-        XCTAssertEqual(SettingsCopy.ago(from: now.addingTimeInterval(-12), now: now), "12s ago")
-        XCTAssertEqual(SettingsCopy.ago(from: now.addingTimeInterval(-250), now: now), "4m ago")
-        XCTAssertEqual(SettingsCopy.ago(from: now.addingTimeInterval(-7_300), now: now), "2h ago")
-        XCTAssertEqual(SettingsCopy.ago(from: now.addingTimeInterval(-259_205), now: now), "3d ago")
-    }
-
-    func testAClockBehindTheDateCountsAsJustNow() {
-        let now = Date(timeIntervalSince1970: 1_790_000_000)
-        XCTAssertEqual(SettingsCopy.ago(from: now.addingTimeInterval(30), now: now), "just now")
-    }
-
     func testTheHomeDirectoryIsWrittenAsATilde() {
         XCTAssertEqual(
             SettingsCopy.tildePath("/Users/tester/Library/Application Support/UsageTracker/bin", home: "/Users/tester"),

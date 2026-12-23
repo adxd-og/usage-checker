@@ -112,41 +112,4 @@ final class AgentHistorySummaryTests: XCTestCase {
         let summary = AgentHistorySummary.make(records: [old], source: nil, range: .oneDay, now: now)
         XCTAssertEqual(summary, AgentHistorySummary(sessions: 0, agentTime: 0, approvalsWaited: 0, busiestProject: nil))
     }
-
-    // MARK: - Duration strings
-
-    func testDurationReadsAsHoursAndMinutes() {
-        XCTAssertEqual(AgentHistorySummary.duration(11_520), "3h 12m")
-    }
-
-    func testDurationPadsMinutesUnderTenLikeTheLiveRows() {
-        XCTAssertEqual(AgentHistorySummary.duration(11_100), "3h 05m")
-    }
-
-    func testDurationUnderAnHourIsMinutesOnly() {
-        XCTAssertEqual(AgentHistorySummary.duration(2_700), "45m")
-        XCTAssertEqual(AgentHistorySummary.duration(3_599), "59m")
-    }
-
-    func testAnythingUnderAMinuteIsTheFloorMarker() {
-        XCTAssertEqual(AgentHistorySummary.duration(59), "<1m")
-        XCTAssertEqual(AgentHistorySummary.duration(0), "<1m")
-        XCTAssertEqual(AgentHistorySummary.duration(-30), "<1m", "a clock that stepped back is not negative time")
-    }
-
-    func testAnExactHourKeepsItsZeroMinutes() {
-        XCTAssertEqual(AgentHistorySummary.duration(3_600), "1h 00m")
-    }
-
-    /// A 90-day "Agent time" tile reads in hundreds of hours otherwise, which is a
-    /// number nobody can picture. Minutes are dropped: at this scale they are noise.
-    func testADayOrMoreRollsHoursIntoDays() {
-        XCTAssertEqual(AgentHistorySummary.duration(21 * 86_400 + 8 * 3_600), "21d 8h")
-        XCTAssertEqual(AgentHistorySummary.duration(86_400), "1d 0h", "exactly a day is the first day form")
-        XCTAssertEqual(AgentHistorySummary.duration(86_399), "23h 59m", "one second short is still hours")
-        XCTAssertEqual(
-            AgentHistorySummary.duration(86_400 + 3_600 + 3_540), "1d 1h",
-            "the leftover 59 minutes are dropped, never rounded up into another hour"
-        )
-    }
 }

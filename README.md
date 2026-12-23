@@ -159,7 +159,7 @@ bar, below), which opens it as a panel under the icon.
   page is home
 - **Ears**: with the island closed, the notch and every display's pill grow an
   ear when something needs you: a waiting agent, a signed-out Claude, a limit
-  at 90 %, and ☾ for keep awake while the menu bar icon is hidden. A click on
+  at 90%, and ☾ for keep awake while the menu bar icon is hidden. A click on
   an ear does what it shows, on that display: the one waiting agent comes
   forward; otherwise the island opens there on the agents list, that provider
   or keep awake. A display in a full-screen space, or whose menu bar is set to
@@ -190,10 +190,10 @@ A pixel pet stands in the island's left column, beside your limits. Cat, duck,
 dog or raccoon, three colourways each. Pick one in Settings → Pet or in the
 welcome tour.
 
-- **It reacts**: a waiting agent, a signed-out Claude, a limit at 90 % or more,
+- **It reacts**: a waiting agent, a signed-out Claude, a limit at 90% or more,
   keep awake at night, agents working. A line under it says which
 - **A click** does what the line says: jump to the waiting agent, sign in, open
-  the provider at 90 %, show keep awake. Otherwise it pats the pet
+  the provider at 90%, show keep awake. Otherwise it pats the pet
 - **It moves only while the island is open** and Reduce Motion is off
 - **Off or smaller**: Settings → Pet → **Show the pet**. The column is also
   dropped on a display narrower than 1420 pt
@@ -206,7 +206,7 @@ The island doubles as a control panel for the Claude Code and Codex
 sessions you already have running.
 
 - **Live sessions**: every session, grouped *Needs you / Working / Done /
-  Idle*, with the project, the session's own name when it has one (yours, or
+  Idle*, with the project, the chat's own name when it has one (yours, or
   the one the CLI made up) and what it's doing. The longest wait is on top, and
   no row moves up or shrinks while the pointer is over the list
 - **CPU and memory per session**: what each session running in a terminal
@@ -276,7 +276,7 @@ use `omelette` for this one.
 `brioche statusline` installs with one click from Settings → Integrations →
 Claude Code:
 `Fable 5.1 [######----] 55% · cache 47m · ◐ 42% · resets in 1h 10m · ≈$4.20 today · ⚑ 1`,
-where `cache 47m` is how long the session's prompt cache stays warm and
+where `cache 47m` is how long the chat's prompt cache stays warm and
 `cache cold` (red) means the next turn writes it again (after updating, switch
 the status line off and on again in Settings → Integrations → Claude Code if
 the timer does not show up), and where `≈` marks
@@ -295,18 +295,18 @@ through a shell, so `$HOME` expands):
 ```
 
 `refreshInterval` re-runs the command on a timer as well as on Claude Code's
-own events, so the countdown keeps ticking while the session is idle. The
+own events, so the countdown keeps ticking while the chat is idle. The
 one-click install writes it too.
 
 `brioche mcp` answers three tools from `status.json`. It writes nothing and
 itself sends nothing off your Mac; the agent that asks receives what the file
-holds, each session's project, own name and activity line included, and passes
+holds, each agent's project, chat name and activity line included, and passes
 it on to its own model like anything else it reads.
 
 | Tool | Arguments | Returns |
 |---|---|---|
 | `get_usage` | none | every provider's windows, resets and costs |
-| `get_agents` | none | which sessions are working or waiting on you, a session's own name when it has one (`title`), and each terminal session's CPU (`cpuPercent`, per core) and memory (`memoryBytes`) |
+| `get_agents` | none | which agents are working or waiting on you, the chat's own name when it has one (`title`), and each terminal session's CPU (`cpuPercent`, per core) and memory (`memoryBytes`) |
 | `get_sessions` | `provider` (`claude`, `codex` or `mistral`, optional), `limit` (1-15, default 10) | the recent chats: title, project, last active, turns, tokens, cost, sub-agent count, and each chat's share of the current limit windows (`sessionShare`, `weekShare`) or of the budget or spend limit (`budgetShare`) |
 
 - One-click install for Claude Code (adds `brioche` to `~/.claude.json`)
@@ -372,7 +372,7 @@ the island footer or ⌘D; ⌘1–⌘5 switch its tabs, in the sidebar's order.
   in recent weeks. A pay-as-you-go account sees its last 7 days of spend
   (on Claude, against the weekly budget when one is set), a spend-limit
   account its month against the limit
-- **Agents tab**: the Sessions figure and the Live card (the same rows as
+- **Agents tab**: how many agents finished and the Live card (the same rows as
   the island, full width), with a link to History's chats
 - The sidebar footer says when the numbers were last updated, with a status
   dot
@@ -418,17 +418,17 @@ Next: [Keep awake with the lid closed](#keep-awake-with-the-lid-closed).
 Keeps a MacBook working with its lid closed for a set time, so agents carry on
 in a bag or under a cat. Set it from the block above the island's footer; a ☾
 in the menu bar says it is on. While the icon is hidden it moves to the notch's
-right ear, unless the ears are off or that ear is showing a limit at 90 %; the
+right ear, unless the ears are off or that ear is showing a limit at 90%; the
 island's block always says. The block and its switches in Settings show on a Mac
 with a built-in display or a battery, and on any Mac while a mode is on or a
 failure is showing.
 
-- **Timed only**: days, hours and minutes (the fields stop at 7, 24 and 60), 1 minute to 7 d 23 h 59 min, then **Apply**;
+- **Timed only**: days, hours and minutes (the fields stop at 7, 24 and 60), 1 minute to 7d 23h 59m, then **Apply**;
   more than that is brought down to it on Apply, and the block says so.
-  The block shows "Awake until 18:40 · 4 h 52 min left" and **Cancel**; Apply
+  The block shows "Awake until 18:40 · 4h 52m left" and **Cancel**; Apply
   again replaces the deadline. The menu bar tooltip's first line says until when
 - **Ends by itself**: at the deadline, even when Brioche is not running; on
-  battery below 25 % (Settings → General → Keep awake → **End below 25 % on
+  battery below 25% (Settings → General → Keep awake → **End below 25% on
   battery**, on by default); when the Mac overheats with the lid closed,
   within a minute of the lid closing when macOS rates its thermal state
   critical and within two at serious (**End when the Mac overheats with the
@@ -590,7 +590,7 @@ keep their tokens.
   terminal to jump to. In `~/Library/Application Support/UsageTracker/` it
   writes:
   - `status.json` (below), for the sessions listed there: the session's id, the
-    project's name, the session's own name when it has one, the state and one
+    project's name, the chat's own name when it has one, the state and one
     activity line about the latest tool call, at most 80 characters (a command,
     a file's name, a search pattern, a question or a plan's title, for example)
   - `worktrees.json`: the full path of a git worktree a session ran in, with
@@ -600,7 +600,7 @@ keep their tokens.
     start of Brioche drops what is older than 90 days
 
   A banner, filed with macOS under the session's or the request's id, shows the
-  project's name and the activity line, never the session's own name. One that
+  project's name and the activity line, never the chat's own name. One that
   asks for permission also names
   the tool and adds what is behind it: a command's lines, or the first of them
   under the agent's description, a file's full path, an MCP call's arguments.
@@ -638,7 +638,7 @@ keep their tokens.
   them). The chat titles in it come from each CLI's own logs: in Claude Code the
   name you gave the chat, else the title the CLI gave it or, in Claude Code and
   Codex when there is none, at most the first 80 characters of the first prompt.
-  A running session's own name is the one you gave the chat, else the one Claude
+  The name of a running agent's chat is the one you gave it, else the one Claude
   Code's hook sends, else the title the CLI gave it, and never the prompt: a
   Codex title is left out until Brioche has read the chat's first prompt and
   seen that the title is not its opening. An

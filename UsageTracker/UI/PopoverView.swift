@@ -287,11 +287,16 @@ struct PopoverView: View {
         service.creditPools
     }
 
-    /// A credit row's value: `"$231 / $250"`, used over limit in whole dollars, the
-    /// extra-usage row's currency style. nil for a bucket that is not a credit pool.
-    nonisolated static func creditRowValue(_ bucket: UsageBucket, locale: Locale = .current) -> String? {
+    /// The extra-usage row's value: `"$431.26 / $1,500"`, used to the cent over the limit.
+    nonisolated static func extraUsageValue(_ extra: ExtraUsage) -> String {
+        "\(MoneyCopy.cents(extra.usedCredits)) / \(MoneyCopy.whole(extra.monthlyLimit))"
+    }
+
+    /// A credit row's value: `"$231 / $250"`, used over limit in whole dollars. nil for a
+    /// bucket that is not a credit pool.
+    nonisolated static func creditRowValue(_ bucket: UsageBucket) -> String? {
         guard let credit = bucket.credit else { return nil }
-        return CreditCopy.value(usedDollars: credit.usedDollars, limitDollars: credit.limitDollars, locale: locale)
+        return CreditCopy.value(usedDollars: credit.usedDollars, limitDollars: credit.limitDollars)
     }
 
     /// A credit row's tooltip: `"Expires 5 Nov, 7:59"`. A pool's reset is when its
@@ -1220,12 +1225,12 @@ private struct ProviderDetail: View {
             if hero == nil, let cost = service.spendHeadline {
                 // Pay-as-you-go without windows: the 7-day spend is the headline — live,
                 // or last known and dimmed with the rest of this block.
-                OMKeyValueRow(label: "Last 7 days", value: OMCostTile.money(cost), valueStyle: .figure)
+                OMKeyValueRow(label: "Last 7 days", value: MoneyCopy.cents(cost), valueStyle: .figure)
             }
             if let extra = service.extraUsage, extra.isEnabled {
                 OMKeyValueRow(
                     label: extraUsageTitle(plan: service.plan),
-                    value: "\(OMCostTile.money(extra.usedCredits)) / \(extra.monthlyLimit.formatted(.currency(code: "USD").precision(.fractionLength(0))))",
+                    value: PopoverView.extraUsageValue(extra),
                     barUsedPercent: extra.utilization,
                     barMode: mode
                 )
@@ -1242,7 +1247,7 @@ private struct ProviderDetail: View {
                 )
             }
             if hero != nil, let week = service.weekCost, week > 0 {
-                OMKeyValueRow(label: "Last 7 days", value: OMCostTile.money(week), valueStyle: .figure)
+                OMKeyValueRow(label: "Last 7 days", value: MoneyCopy.cents(week), valueStyle: .figure)
             }
             if let caption = ProviderGridRules.spendCaption(for: service) {
                 Text(caption)

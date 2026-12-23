@@ -11,7 +11,7 @@ enum PetSettingsCopy {
 
     static func earsCaption(islandDisplayAttached: Bool) -> String {
         islandDisplayAttached
-            ? "With the island closed: a waiting agent, a signed-out Claude, a limit at 90 %, keep awake."
+            ? "With the island closed: a waiting agent, a signed-out Claude, a limit at \(PercentDisplay.wholePercent(PetAlertSelector.threshold)), keep awake."
             : "Only while a display shows the island."
     }
 }

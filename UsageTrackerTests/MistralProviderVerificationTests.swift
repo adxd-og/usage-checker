@@ -11,7 +11,6 @@ import XCTest
 final class MistralProviderVerificationTests: XCTestCase {
     private typealias Answer = MistralFixture.Answer
     private let now = MistralFixture.now
-    private let locale = Locale(identifier: "en_US")
     private var directory: URL!
 
     override func setUpWithError() throws {
@@ -267,7 +266,7 @@ final class MistralProviderVerificationTests: XCTestCase {
             XCTAssertEqual(bucket?.utilization, 40, rest)
             XCTAssertEqual(bucket?.resetsAt, MistralFixture.resetAt, rest)
             XCTAssertNil(bucket?.allowance, rest)
-            XCTAssertNil(AllowanceCopy.caption(for: snapshot, locale: locale), "no `$` for a figure that is not dollars: \(rest)")
+            XCTAssertNil(AllowanceCopy.caption(for: snapshot), "no `$` for a figure that is not dollars: \(rest)")
         }
     }
 
@@ -489,7 +488,7 @@ final class MistralProviderVerificationTests: XCTestCase {
         XCTAssertTrue(service.isRetained)
         XCTAssertEqual(service.state, .notSignedIn)
         XCTAssertEqual(
-            AllowanceCopy.caption(for: service, locale: locale),
+            AllowanceCopy.caption(for: service),
             "Vibe: $17.88 of the $300 monthly allowance\nAPI: $0.00 of the $30 monthly allowance"
         )
         let text = String(decoding: try Data(contentsOf: file), as: UTF8.self)

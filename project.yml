@@ -148,7 +148,7 @@ targets:
         SUEnableAutomaticChecks: true
         # Required before macOS will even show the automation prompt: without it a
         # send is refused with errAEEventNotPermitted (-1743) and no prompt appears.
-        NSAppleEventsUsageDescription: "Brioche brings the terminal tab of an agent session back to the front when you click it."
+        NSAppleEventsUsageDescription: "Brioche brings an agent's terminal tab back to the front when you click it."
     settings:
       base:
         PRODUCT_NAME: Brioche
@@ -224,6 +224,9 @@ targets:
       # "Last known" and the date after it, by path for the same reason: a retained provider's
       # row says them in the tile's words (spec 2026-12-23 UX pass § U4).
       - path: CLICore/RetainedStamp.swift
+      # One way to write a length of time, by path again: the widget's "Updated 5m ago" and
+      # "in 2h" are the app's (§ U5).
+      - path: CLICore/DurationCopy.swift
     settings:
       base:
         PRODUCT_NAME: UsageTrackerWidget

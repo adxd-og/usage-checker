@@ -318,7 +318,7 @@ extension LimitsRules {
     /// - Outside this Mac, when above 0, with no local dollars. On a Claude subscription
     ///   it is whole points: whole half hours of whole-number percents. So there it is
     ///   drawn only from one whole point; a smaller figure is residue and would read
-    ///   "≈ 0 %". A spend limit's Outside is dollars over the limit and keeps its decimal.
+    ///   "≈ 0%". A spend limit's Outside is dollars over the limit and keeps its decimal.
     nonisolated static func tailRows(of share: LimitShare, mode: LimitMode, serviceID: String) -> [LimitsRow] {
         var rows: [LimitsRow] = []
         if let earlier = share.earlier {
@@ -683,7 +683,7 @@ extension LimitsRules {
     }
 
     /// The y axis: whole points from 0 up to the tallest bar rounded up, at least 1, in at
-    /// most four steps (the mockup's 0 % to 3 %).
+    /// most four steps (the mockup's 0% to 3%).
     nonisolated static func timelineAxis(top: Double) -> [Double] {
         guard top.isFinite else { return [0, 1] }
         let ceiling = max(1, (top - LimitShareRules.pointSlack).rounded(.up))

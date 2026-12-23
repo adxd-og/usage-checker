@@ -52,20 +52,20 @@ struct AgentsStatsCard: View {
                 .foregroundStyle(.om(.text))
                 .lineLimit(1)
         }
-        // One stop per tile: "Sessions, 31".
+        // One stop per tile: "Finished agents, 31".
         .accessibilityElement(children: .combine)
     }
 }
 
 #if DEBUG
 #Preview("Agents stats — light") {
-    AgentsStatsCard(tiles: [AgentsStatTile(label: "Sessions", value: "31")])
+    AgentsStatsCard(tiles: [AgentsStatTile(label: AgentsCopy.sessionsTile, value: "31")])
         .padding()
         .frame(width: 900)
 }
 
 #Preview("Agents stats — dark") {
-    AgentsStatsCard(tiles: [AgentsStatTile(label: "Sessions", value: "31")])
+    AgentsStatsCard(tiles: [AgentsStatTile(label: AgentsCopy.sessionsTile, value: "31")])
         .padding()
         .frame(width: 900)
         .preferredColorScheme(.dark)

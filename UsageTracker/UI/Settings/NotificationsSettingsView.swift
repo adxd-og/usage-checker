@@ -34,7 +34,7 @@ enum NotificationsSettingsCopy {
 
     static let agentsHeader = "Agents"
     static let needsYouTitle = "When an agent needs you"
-    static let needsYouHelp = "\"Needs you\" fires when a session stops for a permission decision — that one ignores quiet hours by default, because an agent that waits all night has wasted the night."
+    static let needsYouHelp = "\"Needs you\" fires when an agent stops for a permission decision — that one ignores quiet hours by default, because an agent that waits all night has wasted the night."
     static let bypassQuietTitle = "Even during quiet hours"
     static let doneTitle = "When an agent finishes a turn"
     static let doneHelp = "Finished-turn alerts fire on every reply, so they start off."
@@ -49,13 +49,15 @@ enum NotificationsSettingsCopy {
 
     static let hours = Array(0..<24)
 
-    /// "09:00".
-    static func hour(_ hour: Int) -> String {
-        String(format: "%02d:00", hour)
+    /// "09:00", or "9:00 AM" on a 12-hour clock: Insights' own spelling of an hour.
+    static func hour(_ hour: Int, calendar: Calendar = .current, locale: Locale = .current) -> String {
+        InsightsCopy.hour(hour, calendar: calendar, locale: locale)
     }
 
-    static func dailySummaryTitle(hour: Int) -> String {
-        "Daily summary at \(self.hour(hour))"
+    static func dailySummaryTitle(
+        hour: Int, calendar: Calendar = .current, locale: Locale = .current
+    ) -> String {
+        "Daily summary at \(self.hour(hour, calendar: calendar, locale: locale))"
     }
 
     /// What the button in that row does.

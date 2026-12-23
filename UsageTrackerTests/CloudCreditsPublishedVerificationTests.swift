@@ -186,7 +186,7 @@ final class CloudCreditsPublishedVerificationTests: XCTestCase {
             window("seven_day", "All models", 69, resetsIn: 3 * 86_400, kind: "weekly"),
             now: now, calendar: calendar, locale: locale
         )
-        XCTAssertEqual(line, "All models 69%, resets in 3d 0h (Wed 12:00)")
+        XCTAssertEqual(line, "All models 69%, resets in 3d (Wed 12:00)")
     }
 
     // MARK: - status line

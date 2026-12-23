@@ -18,7 +18,7 @@ final class WidgetUpdatedLineTests: XCTestCase {
     }
 
     func testALiveProviderIsDatedByTheFile() {
-        XCTAssertEqual(WidgetEntryRules.updatedLine([service("claude", retained: false)], at: moment), "Updated 2 min ago")
+        XCTAssertEqual(WidgetEntryRules.updatedLine([service("claude", retained: false)], at: moment), "Updated 2m ago")
     }
 
     func testAWidgetOfOnlyRetainedProvidersHasNoUpdatedLine() {
@@ -32,7 +32,7 @@ final class WidgetUpdatedLineTests: XCTestCase {
         // It speaks for the live one; the retained one's rows carry their own date.
         XCTAssertEqual(
             WidgetEntryRules.updatedLine([service("antigravity", retained: true), service("claude", retained: false)], at: moment),
-            "Updated 2 min ago"
+            "Updated 2m ago"
         )
     }
 
@@ -49,7 +49,7 @@ final class WidgetUpdatedLineTests: XCTestCase {
             )
         }
         XCTAssertEqual(
-            WidgetEntryRules.updatedLine([claude(readAt: at.addingTimeInterval(-60))], at: moment), "Updated 3 min ago"
+            WidgetEntryRules.updatedLine([claude(readAt: at.addingTimeInterval(-60))], at: moment), "Updated 3m ago"
         )
         XCTAssertNil(WidgetEntryRules.updatedLine([claude(readAt: at.addingTimeInterval(-3_600))], at: moment))
     }

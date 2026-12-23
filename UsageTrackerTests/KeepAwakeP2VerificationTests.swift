@@ -23,29 +23,29 @@ final class KeepAwakeP2CopyVerificationTests: XCTestCase {
     /// "Minutes round up": every fraction of a minute reads as the next whole minute. The
     /// executor's cases (30 s, x:30) also pass under round-half-away-from-zero; these do not.
     func testAnyFractionOfAMinuteRoundsUpNeverToTheNearest() {
-        XCTAssertEqual(KeepAwakeCopy.remaining(0.001), "1 min")
-        XCTAssertEqual(KeepAwakeCopy.remaining(1), "1 min")
-        XCTAssertEqual(KeepAwakeCopy.remaining(20), "1 min")
-        XCTAssertEqual(KeepAwakeCopy.remaining(59.5), "1 min")
-        XCTAssertEqual(KeepAwakeCopy.remaining(60), "1 min")
-        XCTAssertEqual(KeepAwakeCopy.remaining(60.5), "2 min")
-        XCTAssertEqual(KeepAwakeCopy.remaining(4 * 3_600 + 51 * 60 + 10), "4 h 52 min")
-        XCTAssertEqual(KeepAwakeCopy.remaining(4 * 3_600 + 51 * 60 + 1), "4 h 52 min")
-        XCTAssertEqual(KeepAwakeCopy.remaining(4 * 3_600 + 52 * 60), "4 h 52 min")
+        XCTAssertEqual(KeepAwakeCopy.remaining(0.001), "1m")
+        XCTAssertEqual(KeepAwakeCopy.remaining(1), "1m")
+        XCTAssertEqual(KeepAwakeCopy.remaining(20), "1m")
+        XCTAssertEqual(KeepAwakeCopy.remaining(59.5), "1m")
+        XCTAssertEqual(KeepAwakeCopy.remaining(60), "1m")
+        XCTAssertEqual(KeepAwakeCopy.remaining(60.5), "2m")
+        XCTAssertEqual(KeepAwakeCopy.remaining(4 * 3_600 + 51 * 60 + 10), "4h 52m")
+        XCTAssertEqual(KeepAwakeCopy.remaining(4 * 3_600 + 51 * 60 + 1), "4h 52m")
+        XCTAssertEqual(KeepAwakeCopy.remaining(4 * 3_600 + 52 * 60), "4h 52m")
     }
 
-    /// The unit switches exactly where the minutes do: 59 min → 60 min is "1 h", an hour and a
-    /// second is "1 h 1 min", never "60 min".
+    /// The unit switches exactly where the minutes do: 59m → 60m is "1h", an hour and a
+    /// second is "1h 1m", never "60m".
     func testTheHourAndDayBoundariesRoundUpIntoTheNextUnit() {
-        XCTAssertEqual(KeepAwakeCopy.remaining(59 * 60), "59 min")
-        XCTAssertEqual(KeepAwakeCopy.remaining(59 * 60 + 1), "1 h")
-        XCTAssertEqual(KeepAwakeCopy.remaining(3_599), "1 h")
-        XCTAssertEqual(KeepAwakeCopy.remaining(3_600), "1 h")
-        XCTAssertEqual(KeepAwakeCopy.remaining(3_600.5), "1 h 1 min")
-        XCTAssertEqual(KeepAwakeCopy.remaining(86_400), "1 d")
-        XCTAssertEqual(KeepAwakeCopy.remaining(90_000), "1 d 1 h")
-        XCTAssertEqual(KeepAwakeCopy.remaining(604_799.5), "7 d")
-        XCTAssertEqual(KeepAwakeCopy.remaining(604_800), "7 d")
+        XCTAssertEqual(KeepAwakeCopy.remaining(59 * 60), "59m")
+        XCTAssertEqual(KeepAwakeCopy.remaining(59 * 60 + 1), "1h")
+        XCTAssertEqual(KeepAwakeCopy.remaining(3_599), "1h")
+        XCTAssertEqual(KeepAwakeCopy.remaining(3_600), "1h")
+        XCTAssertEqual(KeepAwakeCopy.remaining(3_600.5), "1h 1m")
+        XCTAssertEqual(KeepAwakeCopy.remaining(86_400), "1d")
+        XCTAssertEqual(KeepAwakeCopy.remaining(90_000), "1d 1h")
+        XCTAssertEqual(KeepAwakeCopy.remaining(604_799.5), "7d")
+        XCTAssertEqual(KeepAwakeCopy.remaining(604_800), "7d")
     }
 
     /// The block's minute timer must fire where the shown minute changes: at every offset into

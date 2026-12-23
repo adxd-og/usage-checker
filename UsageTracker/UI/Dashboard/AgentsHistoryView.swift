@@ -142,7 +142,7 @@ struct AgentsHistoryView: View {
         }
     }
 
-    /// "All sessions in History ›": History, on the provider the source filter names
+    /// "All chats in History ›": History, on the provider the source filter names
     /// (`AgentsLinkRules`); All leaves the provider as it is. The provider goes through
     /// `selectedService`, which stores it under `DashboardState.selectionKey` and also
     /// clears and reloads the provider's numbers. A bare write to that key would leave the

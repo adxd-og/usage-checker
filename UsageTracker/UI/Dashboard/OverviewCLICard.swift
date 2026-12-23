@@ -89,7 +89,7 @@ struct OverviewCLICard: View {
                         .buttonStyle(.omLink)
                 }
                 if let cli {
-                    Text(OverviewCopy.money(cli.todayCost))
+                    Text(MoneyCopy.cents(cli.todayCost))
                         .font(OMFont.numerals(size: OverviewCLIRules.headlineSize, weight: .bold))
                         .tracking(OverviewCLIRules.headlineTracking)
                         .foregroundStyle(.om(.text))
@@ -220,7 +220,7 @@ struct OverviewCLICard: View {
                 .foregroundStyle(.om(.secondary))
                 .lineLimit(1)
             HStack(alignment: .firstTextBaseline, spacing: OverviewCLIRules.figureNoteSpacing) {
-                Text(OverviewCopy.money(dollars))
+                Text(MoneyCopy.cents(dollars))
                     .font(OMFont.numerals(size: OverviewCLIRules.figureSize, weight: .semibold))
                     .foregroundStyle(.om(.text))
                     .lineLimit(1)

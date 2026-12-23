@@ -20,7 +20,7 @@ extension HistoryLayout {
 extension HistoryLayout {
     /// Between the controls row and the cards, and between cards (`gap: 20px`).
     static let sectionSpacing: CGFloat = 20
-    /// A card's title ("Cost per day", "Sessions": 15 px, weight 650) and the caption
+    /// A card's title ("Cost per day", "Chats": 15 px, weight 650) and the caption
     /// beside it (12.5 px).
     static let cardTitleSize: CGFloat = 15
     static let cardCaptionSize: CGFloat = 12.5

@@ -10,7 +10,6 @@ final class OverviewCLICardTests: XCTestCase {
     private var calendar: Calendar { SessionFixture.calendar }
     /// Sunday 2026-09-06 11:20 UTC.
     private var now: Date { SessionFixture.now }
-    private let us = Locale(identifier: "en_US")
 
     private func day(_ offset: Int) -> Date {
         calendar.date(byAdding: .day, value: offset, to: calendar.startOfDay(for: now))!
@@ -27,16 +26,21 @@ final class OverviewCLICardTests: XCTestCase {
     }
 
     func testTodaysLineCountsTurnsAndTokens() {
-        XCTAssertEqual(OverviewCopy.todayLine(turns: 4_221, tokens: 824_300_000, locale: us), "4,221 turns · 824.3M tokens")
-        XCTAssertEqual(OverviewCopy.todayLine(turns: 1, tokens: 950, locale: us), "1 turn · 950 tokens")
-        XCTAssertEqual(OverviewCopy.todayLine(turns: 0, tokens: 0, locale: us), "0 turns · 0 tokens")
+        XCTAssertEqual(OverviewCopy.todayLine(turns: 4_221, tokens: 824_300_000), "4,221 turns · 824.3M tokens")
+        XCTAssertEqual(OverviewCopy.todayLine(turns: 1, tokens: 950), "1 turn · 950 tokens")
+        XCTAssertEqual(OverviewCopy.todayLine(turns: 0, tokens: 0), "0 turns · 0 tokens")
     }
 
-    /// One function for the headline, the figures and the rows, in the island tile's format.
-    func testTheCardsDollarsAreInTheCostTilesFormat() {
-        XCTAssertEqual(OverviewCopy.money(2_727.56, locale: us), "$2,727.56")
-        XCTAssertEqual(OverviewCopy.money(0, locale: us), "$0.00")
-        XCTAssertEqual(OverviewCopy.money(2_727.56, locale: us), OMCostTile.money(2_727.56, locale: us))
+    /// Spec 2026-12-23 UX pass § U5, S33: the rows write their dollars with `MoneyCopy`.
+    func testTheCardsDollarsAreWrittenAsEveryOther() {
+        let big = month(2026, 8, cost: 12_345.67)
+        XCTAssertEqual(
+            OverviewCopy.monthLines(sameDays: nil, past: [big], now: now, calendar: calendar).map(\.value), ["$12,346"]
+        )
+        XCTAssertEqual(
+            OverviewCopy.modelLine(OverviewCLIRules.ModelRow(model: "Opus 4.5", tokens: 950, cost: 1_234.5)),
+            "Opus 4.5 · 950 tokens · $1,234.50"
+        )
     }
 
     func testTheFiguresAreLabelledAsTheMockupLabelsThem() {
@@ -125,7 +129,7 @@ final class OverviewCLICardTests: XCTestCase {
 
     func testTheSameDaysAreARowOfTheirNameAndDollars() {
         func lines(_ sameDays: CostMonth?) -> [OverviewMonthLine] {
-            OverviewCopy.monthLines(sameDays: sameDays, now: december(23), calendar: calendar, locale: us)
+            OverviewCopy.monthLines(sameDays: sameDays, now: december(23), calendar: calendar)
         }
         XCTAssertEqual(lines(month(2026, 11, cost: 2_199.10)),
                        [OverviewMonthLine(label: "Same days of November", note: nil, value: "$2,199.10")])
@@ -143,12 +147,12 @@ final class OverviewCLICardTests: XCTestCase {
         ]
         XCTAssertEqual(
             OverviewCopy.monthLines(
-                sameDays: month(2026, 11, cost: 2_199.10), past: past, now: december(23), calendar: calendar, locale: us
+                sameDays: month(2026, 11, cost: 2_199.10), past: past, now: december(23), calendar: calendar
             ),
             [OverviewMonthLine(label: "Same days of November", note: nil, value: "$2,199.10")] + rows
         )
         XCTAssertEqual(
-            OverviewCopy.monthLines(sameDays: nil, past: past, now: december(23), calendar: calendar, locale: us), rows
+            OverviewCopy.monthLines(sameDays: nil, past: past, now: december(23), calendar: calendar), rows
         )
     }
 

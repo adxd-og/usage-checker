@@ -19,7 +19,7 @@ enum AgentHooksPrompt {
 
     /// The one-time launch banner's words (`UsageNotifier.promptForHooksIfNeeded`).
     static let bannerTitle = "See what your agents are doing"
-    static let bannerBody = "Brioche can show which Claude Code session is working or waiting for you. "
+    static let bannerBody = "Brioche can show which Claude Code agent is working or waiting for you. "
         + "\(AgentListCopy.hooksBannerNote); reversible in \(SettingsPath.path(.integrations))."
 
     /// What both Enable buttons — the popover row and the notification action —

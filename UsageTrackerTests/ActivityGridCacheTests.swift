@@ -66,6 +66,20 @@ final class ActivityGridCacheTests: XCTestCase {
         XCTAssertNotEqual(s[2].value, s[1].value)
     }
 
+    /// Spec 2026-12-23 UX pass § U5, S33: the cards and a day's tooltip are `MoneyCopy`'s.
+    func testTheCardsAndADaysTooltipGroupTheirDollars() {
+        let grid = GridCache.build(
+            from: [daily(0, cost: 1_234.5), daily(-40, cost: 11_650)], weeks: 52, now: now, calendar: utc
+        )
+        XCTAssertEqual(grid.stats.map(\.value), ["$1,234.50", "$12,885", "$12,885"])
+        XCTAssertEqual(HistoryCopy.calendarTooltip(date: "Sep 6, 2026", cost: 1_234.5), "Sep 6, 2026: $1,234.50")
+    }
+
+    func testOneDayWithCostReadsOneActiveDay() {
+        let grid = GridCache.build(from: [daily(0, cost: 1)], weeks: 52, now: now, calendar: utc)
+        XCTAssertEqual(grid.stats[2].sub, "1 active day")
+    }
+
     func testActiveDaysCountsOnlyDaysWithCost() {
         XCTAssertEqual(stats()[2].sub, "6 active days", "the zero-cost day is not an active day")
     }

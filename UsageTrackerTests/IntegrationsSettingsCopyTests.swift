@@ -130,7 +130,7 @@ final class IntegrationsSettingsCopyTests: XCTestCase {
         XCTAssertTrue(IntegrationsSettingsCopy.codexHooksHelp.contains("~/.codex/hooks.json"))
         XCTAssertTrue(IntegrationsSettingsCopy.codexNotifyHelp.contains("top-level key"))
         XCTAssertTrue(IntegrationsSettingsCopy.permissionsHelp.contains("after two minutes"))
-        XCTAssertTrue(IntegrationsSettingsCopy.permissionsHelp.contains("in the island only while"))
+        XCTAssertTrue(IntegrationsSettingsCopy.permissionsHelp.contains("in the island only while the terminal running that agent"))
     }
 
     func testTheRowsReadAsTheMockup() {
@@ -140,7 +140,7 @@ final class IntegrationsSettingsCopyTests: XCTestCase {
         XCTAssertEqual(IntegrationsSettingsCopy.statusLineTitle, "Status line")
         XCTAssertEqual(IntegrationsSettingsCopy.mcpTitle, "MCP server")
         XCTAssertEqual(IntegrationsSettingsCopy.codexNotifyTitle, "Notify for finished turns")
-        XCTAssertEqual(IntegrationsSettingsCopy.claudeHooksCaption, "Each event is read on this Mac and Brioche sends it to no server. The session's name and a short activity line go into its status file, and an agent that asks Brioche's MCP server receives them.")
+        XCTAssertEqual(IntegrationsSettingsCopy.claudeHooksCaption, "Each event is read on this Mac and Brioche sends it to no server. The chat's name and a short activity line go into its status file, and an agent that asks Brioche's MCP server receives them.")
         XCTAssertEqual(IntegrationsSettingsCopy.statusLineCaption, "Session window, reset time, today's cost in Claude Code's status bar.")
         XCTAssertEqual(IntegrationsSettingsCopy.claudeMCPCaption, "Read-only: get_usage, get_agents, get_sessions.")
         XCTAssertEqual(IntegrationsSettingsCopy.codexHooksCaption, "Trust once with /hooks inside Codex.")
@@ -176,7 +176,7 @@ final class IntegrationsSettingsCopyTests: XCTestCase {
         ] {
             XCTAssertTrue(words.contains("sends it to no server"), words)
             XCTAssertTrue(words.contains("status file"), words)
-            XCTAssertTrue(words.contains("session's name and a short activity line go into"), words)
+            XCTAssertTrue(words.contains("chat's name and a short activity line go into"), words)
             XCTAssertTrue(words.contains("an agent that asks Brioche's MCP server receives them"), words)
             XCTAssertFalse(words.contains("sent anywhere"), words)
         }

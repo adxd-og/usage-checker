@@ -80,12 +80,12 @@ extension OMAgentsPill {
             )
         }
 
-        /// "5 agent sessions, 2 need you". The visible text is a bare number in two
+        /// "5 agents, 2 need you". The visible text is a bare number in two
         /// of the three states, so VoiceOver has to say what the number counts.
         static func accessibilityText(needsYou: Int, total: Int) -> String {
-            let sessions = total == 1 ? "1 agent session" : "\(total) agent sessions"
-            guard needsYou > 0 else { return sessions }
-            return "\(sessions), \(NeedsYouCopy.count(needsYou))"
+            let agents = AgentsSection.sessionsCaption(total)
+            guard needsYou > 0 else { return agents }
+            return "\(agents), \(NeedsYouCopy.count(needsYou))"
         }
     }
 }

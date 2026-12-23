@@ -33,7 +33,7 @@ final class ViewRulesVerificationTests: XCTestCase {
         // not accidentally suppress a live prediction.
         XCTAssertEqual(
             OverviewView.burnValue(Fixture.prediction(secondsToLimit: 3600)),
-            "Hit limit in 1h 0m"
+            "Hit limit in 1h"
         )
     }
 

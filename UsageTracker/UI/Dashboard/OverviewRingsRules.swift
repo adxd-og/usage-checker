@@ -143,7 +143,7 @@ enum OverviewRingsRules {
         locale: Locale = .current
     ) -> String? {
         if bucket.id == WindowRanking.extraUsageBucketID(for: service) {
-            return SpendLimitCopy.caption(service.extraUsage, compact: false, locale: locale)
+            return SpendLimitCopy.caption(service.extraUsage, compact: false)
         }
         guard let relative = ResetCopy.relative(resetsAt: bucket.resetsAt, now: now) else { return nil }
         if relative == "now" { return service.isRetained ? nil : "resets now" }
@@ -196,7 +196,7 @@ enum OverviewRingsRules {
             rows.append(OverviewDollarRow(
                 id: extraID,
                 label: extraUsageTitle(plan: service.plan),
-                figure: CreditCopy.value(usedDollars: extra.usedCredits, limitDollars: extra.monthlyLimit, locale: locale),
+                figure: CreditCopy.value(usedDollars: extra.usedCredits, limitDollars: extra.monthlyLimit),
                 subline: nil,
                 token: .seriesExtraUsage
             ))
@@ -206,7 +206,7 @@ enum OverviewRingsRules {
             rows.append(OverviewDollarRow(
                 id: pool.id,
                 label: pool.label,
-                figure: CreditCopy.value(usedDollars: credit.usedDollars, limitDollars: credit.limitDollars, locale: locale),
+                figure: CreditCopy.value(usedDollars: credit.usedDollars, limitDollars: credit.limitDollars),
                 subline: ResetCopy.absolute(resetsAt: pool.resetsAt, now: now, calendar: calendar, locale: locale)
                     .map { "expires \($0)" },
                 token: .seriesCredits
@@ -275,7 +275,7 @@ extension OverviewRingsRules {
             parts.append("resets \(absolute)")
         }
         if let elapsed = bucket.elapsedFraction(now: now), OMRing.paceMarkerVisible(elapsed) {
-            parts.append("dot: \(Int((elapsed * 100).rounded()))% of the window elapsed")
+            parts.append("dot: \(PercentDisplay.wholePercent(elapsed * 100)) of the window elapsed")
         }
         return parts.joined(separator: " · ")
     }

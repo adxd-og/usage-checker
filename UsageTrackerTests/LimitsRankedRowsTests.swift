@@ -2,7 +2,7 @@ import XCTest
 @testable import Omelette
 
 /// "What filled the window": spec `docs/superpowers/specs/2026-10-16-limit-analytics.md`
-/// § The tab, item 3 ("ranked rows, title, project, '≈ 4.2 %' and its dollars … top 8
+/// § The tab, item 3 ("ranked rows, title, project, '≈ 4.2%' and its dollars … top 8
 /// with 'Show all'"). Project names come from the provider's own decoder. Rows come from the share's ranking and only the rows on screen are formatted:
 /// a month can hold thousands of chats. The decoder reads the disk in the app, so every
 /// test here hands in a pure one.
@@ -36,7 +36,7 @@ final class LimitsRankedRowsTests: XCTestCase {
         XCTAssertEqual(
             rows([Fixture.chatShare(id: "chat-a", title: "Ledger review", points: 21.9, cost: 1_358, lastAt: now)]),
             LimitsRankedRows(
-                rows: [LimitsRow(id: "chat-a", title: "Ledger review", subtitle: "alpha", share: "≈ 21.9 %", dollars: "$1,358")],
+                rows: [LimitsRow(id: "chat-a", title: "Ledger review", subtitle: "alpha", share: "≈ 21.9%", dollars: "$1,358")],
                 total: 1
             )
         )
@@ -69,7 +69,7 @@ final class LimitsRankedRowsTests: XCTestCase {
             Fixture.chatShare(id: "chat-c", title: "C", points: 0.04, cost: 3, lastAt: now),
         ]
         XCTAssertEqual(rows(ranked).rows.map(\.id), ["chat-b", "chat-a", "chat-c"])
-        XCTAssertEqual(rows(ranked).rows.map(\.share), ["≈ 4.2 %", "≈ 1.0 %", "< 0.1 %"])
+        XCTAssertEqual(rows(ranked).rows.map(\.share), ["≈ 4.2%", "≈ 1.0%", "< 0.1%"])
     }
 
     func testTwoThousandChatsFormatOnlyTheEightOnScreen() {
@@ -117,12 +117,12 @@ final class LimitsRankedRowsTests: XCTestCase {
     }
 
     func testTheCaptionBesideTheTitleSaysWhatTheSharesAreOf() {
-        XCTAssertEqual(LimitsCopy.rankedTrailing(mode: .subscription, percent: 27), "27 % so far")
-        XCTAssertEqual(LimitsCopy.rankedTrailing(mode: .payAsYouGo(weeklyBudget: 500), percent: 82.4), "82 % of budget")
+        XCTAssertEqual(LimitsCopy.rankedTrailing(mode: .subscription, percent: 27), "27% so far")
+        XCTAssertEqual(LimitsCopy.rankedTrailing(mode: .payAsYouGo(weeklyBudget: 500), percent: 82.4), "82% of budget")
         XCTAssertEqual(LimitsCopy.rankedTrailing(mode: .payAsYouGo(weeklyBudget: nil), percent: 100), "% of spend in 7 days")
         XCTAssertEqual(
             LimitsCopy.rankedTrailing(mode: .spendLimit(monthlyLimit: 2_000, usedCredits: 1_240), percent: 62),
-            "62 % of limit"
+            "62% of limit"
         )
     }
 

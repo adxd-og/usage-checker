@@ -98,7 +98,7 @@ final class MistralStatusFileTests: XCTestCase {
         let service = try XCTUnwrap(file.service(id: "mistral"))
         XCTAssertEqual(StatusLineText.todayCostText(service), "≈$0.18 today")
         XCTAssertEqual(
-            AllowanceCopy.caption(for: snapshot, locale: locale),
+            AllowanceCopy.caption(for: snapshot),
             "Vibe: $17.88 of the $300 monthly allowance\nAPI: $0.00 of the $30 monthly allowance"
         )
     }

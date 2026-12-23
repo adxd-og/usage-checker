@@ -220,7 +220,7 @@ final class AgentRowTracesTests: XCTestCase {
             XCTAssertEqual(help(), "Jump to alpha. Last time cmux came to the front but did not select the tab")
             XCTAssertEqual(
                 hint(),
-                "Brings the window running this session to the front. "
+                "Brings the window running this agent to the front. "
                     + "Last time cmux came to the front but did not select the tab"
             )
         }
@@ -229,6 +229,6 @@ final class AgentRowTracesTests: XCTestCase {
         XCTAssertEqual(traces.missedTabs, [session.id])
         _ = traces.islandJumpEnded(.landed, for: session.id)
         XCTAssertEqual(help(), "Jump to alpha")
-        XCTAssertEqual(hint(), "Brings the window running this session to the front")
+        XCTAssertEqual(hint(), "Brings the window running this agent to the front")
     }
 }

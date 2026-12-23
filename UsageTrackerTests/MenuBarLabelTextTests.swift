@@ -76,7 +76,16 @@ final class MenuBarLabelTextTests: XCTestCase {
         XCTAssertEqual(MenuBarLabel.costPillFigure(15.64), "$15.6")
         XCTAssertEqual(MenuBarLabel.costPillFigure(100), "$100")
         XCTAssertEqual(MenuBarLabel.costPillFigure(250.6), "$251")
-        XCTAssertEqual(MenuBarLabel.costPillFigure(10_000_000), "$10000000")
+        XCTAssertEqual(MenuBarLabel.costPillFigure(10_000_000), "$10,000,000")
+    }
+
+    /// Spec 2026-12-23 UX pass § U5, S33.
+    func testVoiceOverHearsTheSpendGroupedAsThePillShowsIt() {
+        let service = Fixture.snapshot(id: "anthropic-admin", displayName: "Claude Org", weekCost: 1_234.4)
+        XCTAssertEqual(MenuBarLabel.costPillFigure(1_234.4), "$1,234")
+        XCTAssertEqual(
+            MenuBarLabel.costPillText(for: service, weekCost: 1_234.4), "Claude Org spend 1,234 dollars this week"
+        )
     }
 
     func testDollarsNoIntegerHoldsPrintADash() {

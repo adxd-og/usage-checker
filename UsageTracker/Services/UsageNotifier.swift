@@ -114,12 +114,9 @@ final class UsageNotifier: NSObject {
                     ) {
                     case .fire(let level):
                         let critical = level >= thresholdHigh
-                        let resetPhrase = bucket.resetsAt < .distantFuture
-                            ? " Resets \(formatReset(bucket.resetsAt))."
-                            : ""
                         fire(
-                            title: "\(service.displayName) — \(bucket.label) at \(level)%+",
-                            body: "Currently \(p)%.\(resetPhrase)",
+                            title: Self.thresholdTitle(service: service.displayName, window: bucket.label, level: level),
+                            body: Self.thresholdBody(percent: bucket.clampedPercent, resetsAt: bucket.resetsAt, now: now),
                             critical: critical
                         )
                         rememberFired(level, for: key)
@@ -237,16 +234,15 @@ final class UsageNotifier: NSObject {
                     fireOncePerWindow(
                         key: "reset:\(key)",
                         window: bucket.resetsAt,
-                        title: "\(service.displayName) — \(bucket.label) resets in \(duration(untilReset))",
-                        body: "Currently \(Int(percent.rounded()))%. It's about to start over."
+                        title: Self.aboutToResetTitle(service: service.displayName, window: bucket.label, untilReset: untilReset),
+                        body: Self.aboutToResetBody(percent: percent)
                     )
                 case .burningFast(let secondsToLimit):
                     fireOncePerWindow(
                         key: "pace:\(key)",
                         window: bucket.resetsAt,
                         title: "\(service.displayName) — \(bucket.label) burning fast",
-                        body: "At this pace you'll hit 100% in about \(duration(secondsToLimit)), "
-                            + "and it doesn't reset for another \(duration(untilReset)).",
+                        body: Self.burningFastBody(secondsToLimit: secondsToLimit, untilReset: untilReset),
                         critical: true
                     )
                 case nil:
@@ -274,13 +270,31 @@ final class UsageNotifier: NSObject {
         fire(title: title, body: body, critical: critical)
     }
 
-    /// "35 min", "1h 20m" — the same shape as formatReset, without the "in".
-    private func duration(_ seconds: TimeInterval) -> String {
-        let f = DateComponentsFormatter()
-        f.allowedUnits = seconds >= 3600 ? [.hour, .minute] : [.minute]
-        f.maximumUnitCount = 2
-        f.unitsStyle = .abbreviated
-        return f.string(from: max(60, seconds)) ?? "a moment"
+    // MARK: - The limit banners' words
+
+    /// "Claude — All models at 80%+".
+    nonisolated static func thresholdTitle(service: String, window: String, level: Int) -> String {
+        "\(service) — \(window) at \(PercentDisplay.wholePercent(Double(level)))+"
+    }
+
+    /// "Currently 82%. Resets in 1h 10m." A window with no reset says nothing about one.
+    nonisolated static func thresholdBody(percent: Double, resetsAt: Date, now: Date) -> String {
+        let reset = ResetCopy.relative(resetsAt: resetsAt, now: now).map { " Resets \($0)." } ?? ""
+        return "Currently \(PercentDisplay.wholePercent(percent)).\(reset)"
+    }
+
+    /// "Claude — Current session resets in 12m".
+    nonisolated static func aboutToResetTitle(service: String, window: String, untilReset: TimeInterval) -> String {
+        "\(service) — \(window) resets in \(DurationCopy.compact(untilReset))"
+    }
+
+    nonisolated static func aboutToResetBody(percent: Double) -> String {
+        "Currently \(PercentDisplay.wholePercent(percent)). It's about to start over."
+    }
+
+    nonisolated static func burningFastBody(secondsToLimit: TimeInterval, untilReset: TimeInterval) -> String {
+        "At this pace you'll hit 100% in about \(DurationCopy.compact(secondsToLimit)), "
+            + "and it doesn't reset for another \(DurationCopy.compact(untilReset))."
     }
 
     // MARK: - Quiet hours
@@ -385,7 +399,7 @@ final class UsageNotifier: NSObject {
     /// Claude Code's own log at list prices, which on a subscription is not the bill.
     nonisolated static func dailySummaryBody(cost: Double, turns: Int, isPayAsYouGo: Bool) -> String {
         guard cost > 0 else { return "No Claude Code activity yesterday." }
-        let line = String(format: "Yesterday: $%.2f across %@.", cost, HistoryCopy.turns(turns))
+        let line = "Yesterday: \(MoneyCopy.cents(cost)) across \(HistoryCopy.turns(turns))."
         guard !isPayAsYouGo else { return line }
         return "\(line) \(CostCopy.apiEquivalentSuffix)"
     }
@@ -760,16 +774,6 @@ final class UsageNotifier: NSObject {
             trigger: nil
         )
         UNUserNotificationCenter.current().add(request)
-    }
-
-    private func formatReset(_ date: Date) -> String {
-        let delta = date.timeIntervalSinceNow
-        if delta <= 0 { return "now" }
-        let f = DateComponentsFormatter()
-        f.allowedUnits = [.day, .hour, .minute]
-        f.maximumUnitCount = 2
-        f.unitsStyle = .abbreviated
-        return f.string(from: delta).map { "in \($0)" } ?? "soon"
     }
 }
 

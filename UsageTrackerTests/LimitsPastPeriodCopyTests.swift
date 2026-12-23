@@ -33,7 +33,7 @@ final class LimitsPastPeriodCopyTests: XCTestCase {
     func testAPastWeeksListSaysThatWeekAndHowFullItGot() {
         let period = past(lastWeek)
         XCTAssertEqual(LimitsCopy.rankedTitle(mode: .subscription, span: .week, period: period), "What filled that week")
-        XCTAssertEqual(LimitsCopy.rankedTrailing(mode: .subscription, percent: 64.4, period: period), "64 % used")
+        XCTAssertEqual(LimitsCopy.rankedTrailing(mode: .subscription, percent: 64.4, period: period), "64% used")
         XCTAssertEqual(LimitsCopy.noChats(mode: .subscription, span: .week, period: period), "No chats that week")
     }
 
@@ -56,7 +56,7 @@ final class LimitsPastPeriodCopyTests: XCTestCase {
         )
         XCTAssertEqual(
             LimitsCopy.rankedTrailing(mode: .payAsYouGo(weeklyBudget: 500), percent: 82.4, period: .weeksAgo(1)),
-            "82 % of budget"
+            "82% of budget"
         )
     }
 
@@ -69,7 +69,7 @@ final class LimitsPastPeriodCopyTests: XCTestCase {
         load.period = past(lastWeek)
         let text = LimitsCopy.topCard(for: load, now: now, span: .week, calendar: calendar, locale: locale)
         XCTAssertEqual(text.trailing, "Week of 25 Aug")
-        XCTAssertEqual(text.value, "1 % ≈ $60")
+        XCTAssertEqual(text.value, "1% ≈ $60")
     }
 
     func testThePriceCardOfAPastSessionNamesItsHours() {
@@ -97,7 +97,7 @@ final class LimitsPastPeriodCopyTests: XCTestCase {
 
     func testTheCurrentPeriodKeepsTheWordsItHad() {
         XCTAssertEqual(LimitsCopy.rankedTitle(mode: .subscription, span: .week, period: .current), "What filled this week")
-        XCTAssertEqual(LimitsCopy.rankedTrailing(mode: .subscription, percent: 27, period: .current), "27 % so far")
+        XCTAssertEqual(LimitsCopy.rankedTrailing(mode: .subscription, percent: 27, period: .current), "27% so far")
         XCTAssertEqual(LimitsCopy.noChats(mode: .subscription, span: .week, period: .current), "No chats this week yet")
         let week = LimitWindow(start: now.addingTimeInterval(-5 * day), end: now)
         let load = Fixture.limitLoad(share: Fixture.limitShare(window: week))

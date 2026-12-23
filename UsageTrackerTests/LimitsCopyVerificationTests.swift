@@ -2,7 +2,7 @@ import XCTest
 @testable import Omelette
 
 /// How the Limits tab spells its figures and cards, at the edges: limit-analytics spec
-/// (2026-10-16) § The tab, items 2 and 3 ("≈ 4.2 %", "< 0.1 %", "1 % ≈ $62 · 130 M tokens",
+/// (2026-10-16) § The tab, items 2 and 3 ("≈ 4.2%", "< 0.1%", "1% ≈ $62 · 130M tokens",
 /// the budget link on Claude only) and § Accounts without percent windows (the Top card and
 /// Cost caption columns). Dollars are whole from $10 and carry cents below.
 final class LimitsCopyVerificationTests: XCTestCase {
@@ -34,29 +34,32 @@ final class LimitsCopyVerificationTests: XCTestCase {
 
     func testEveryShareUnderATenthReadsLessThanATenthEvenWhereRoundingWouldPrintOne() {
         for points in [0.0, 0.01, 0.04999, 0.05, 0.0949, 0.099, 0.099999, 0.09999999, -1, .nan] {
-            XCTAssertEqual(LimitsCopy.share(points), "< 0.1 %", "\(points)")
+            XCTAssertEqual(LimitsCopy.share(points), "< 0.1%", "\(points)")
         }
     }
 
     func testATenthAndAboveReadsOneDecimal() {
-        XCTAssertEqual(LimitsCopy.share(0.1), "≈ 0.1 %")
-        XCTAssertEqual(LimitsCopy.share(0.1 - 5e-10), "≈ 0.1 %", "a sum of fractions a hair short of a tenth")
-        XCTAssertEqual(LimitsCopy.share(0.14), "≈ 0.1 %")
-        XCTAssertEqual(LimitsCopy.share(12.34), "≈ 12.3 %")
-        XCTAssertEqual(LimitsCopy.share(100), "≈ 100.0 %")
+        XCTAssertEqual(LimitsCopy.share(0.1), "≈ 0.1%")
+        XCTAssertEqual(LimitsCopy.share(0.1 - 5e-10), "≈ 0.1%", "a sum of fractions a hair short of a tenth")
+        XCTAssertEqual(LimitsCopy.share(0.14), "≈ 0.1%")
+        XCTAssertEqual(LimitsCopy.share(12.34), "≈ 12.3%")
+        XCTAssertEqual(LimitsCopy.share(100), "≈ 100.0%")
     }
 
     func testAWholeShareIsWholePointsWithHalvesRoundingUp() {
-        XCTAssertEqual(LimitsCopy.wholeShare(0.5), "≈ 1 %")
-        XCTAssertEqual(LimitsCopy.wholeShare(1.5), "≈ 2 %")
-        XCTAssertEqual(LimitsCopy.wholeShare(2.49), "≈ 2 %")
-        XCTAssertEqual(LimitsCopy.wholeShare(14), "≈ 14 %")
+        XCTAssertEqual(LimitsCopy.wholeShare(0.5), "≈ 1%")
+        XCTAssertEqual(LimitsCopy.wholeShare(1.5), "≈ 2%")
+        XCTAssertEqual(LimitsCopy.wholeShare(2.49), "≈ 2%")
+        XCTAssertEqual(LimitsCopy.wholeShare(14), "≈ 14%")
     }
 
     // MARK: - Dollars
 
-    func testDollarsBelowTenCarryExactlyTwoDecimalPlaces() {
-        for amount in [0, 0.004, 0.05, 0.42, 6.2, 9.99, 9.995, 9.9999] {
+    /// Spec 2026-12-23 UX pass § U5, S33: until then 9.995 read "$10.00". A figure that rounds to
+    /// ten dollars is one of the whole ones.
+    func testDollarsThatReadBelowTenCarryExactlyTwoDecimalPlaces() {
+        XCTAssertEqual([9.995, 9.9999].map { LimitsCopy.dollars($0) }, ["$10", "$10"])
+        for amount in [0, 0.004, 0.05, 0.42, 6.2, 9.99, 9.994] {
             let text = LimitsCopy.dollars(amount)
             XCTAssertTrue(text.range(of: #"^\$\d+\.\d\d$"#, options: .regularExpression) != nil, "\(amount) read \(text)")
         }
@@ -76,20 +79,20 @@ final class LimitsCopyVerificationTests: XCTestCase {
     func testTokensReadByUnitFromAThousand() {
         XCTAssertEqual(LimitsCopy.tokens(0), "0")
         XCTAssertEqual(LimitsCopy.tokens(999), "999")
-        XCTAssertEqual(LimitsCopy.tokens(1_000), "1.0 k")
-        XCTAssertEqual(LimitsCopy.tokens(10_000), "10 k")
-        XCTAssertEqual(LimitsCopy.tokens(1_500_000), "1.5 M")
-        XCTAssertEqual(LimitsCopy.tokens(12_345_678), "12 M")
+        XCTAssertEqual(LimitsCopy.tokens(1_000), "1.0k")
+        XCTAssertEqual(LimitsCopy.tokens(10_000), "10k")
+        XCTAssertEqual(LimitsCopy.tokens(1_500_000), "1.5M")
+        XCTAssertEqual(LimitsCopy.tokens(12_345_678), "12M")
     }
 
     func testATokenCountStepsUpAUnitInsteadOfPrintingAThousandOfTheLowerOne() {
-        XCTAssertEqual(LimitsCopy.tokens(999_999), "1.0 M")
-        XCTAssertEqual(LimitsCopy.tokens(9_999), "10 k")
-        XCTAssertEqual(LimitsCopy.tokens(999_999_999), "1.0 B")
+        XCTAssertEqual(LimitsCopy.tokens(999_999), "1.0M")
+        XCTAssertEqual(LimitsCopy.tokens(9_999), "10k")
+        XCTAssertEqual(LimitsCopy.tokens(999_999_999), "1.0B")
     }
 
     func testAShareHalfwayBetweenTwoTenthsRoundsAwayFromZeroLikeStatusJSON() {
-        XCTAssertEqual(LimitsCopy.share(4.25), "≈ 4.3 %")
+        XCTAssertEqual(LimitsCopy.share(4.25), "≈ 4.3%")
     }
 
     // MARK: - Since
@@ -124,13 +127,13 @@ final class LimitsCopyVerificationTests: XCTestCase {
 
     func testThePriceOfAPercentRoundsLikeEveryOtherDollarFigure() {
         XCTAssertEqual(
-            card(.subscription, price: PercentPrice(dollars: 0.05, tokens: 900)).value, "1 % ≈ $0.05"
+            card(.subscription, price: PercentPrice(dollars: 0.05, tokens: 900)).value, "1% ≈ $0.05"
         )
         XCTAssertEqual(
-            card(.subscription, price: PercentPrice(dollars: 62.4, tokens: 130_000_000)).value, "1 % ≈ $62"
+            card(.subscription, price: PercentPrice(dollars: 62.4, tokens: 130_000_000)).value, "1% ≈ $62"
         )
         XCTAssertEqual(
-            card(.subscription, price: PercentPrice(dollars: 62.4, tokens: 130_000_000)).detail, "≈ 130 M tokens"
+            card(.subscription, price: PercentPrice(dollars: 62.4, tokens: 130_000_000)).detail, "≈ 130M tokens"
         )
     }
 
@@ -188,12 +191,12 @@ final class LimitsCopyVerificationTests: XCTestCase {
     // MARK: - The ranked card's captions
 
     func testTheTrailingCaptionIsWholePointsWhatEverTheFraction() {
-        XCTAssertEqual(LimitsCopy.rankedTrailing(mode: .subscription, percent: 0.4), "0 % so far")
-        XCTAssertEqual(LimitsCopy.rankedTrailing(mode: .subscription, percent: 0.6), "1 % so far")
-        XCTAssertEqual(LimitsCopy.rankedTrailing(mode: .subscription, percent: 100), "100 % so far")
+        XCTAssertEqual(LimitsCopy.rankedTrailing(mode: .subscription, percent: 0.4), "0% so far")
+        XCTAssertEqual(LimitsCopy.rankedTrailing(mode: .subscription, percent: 0.6), "1% so far")
+        XCTAssertEqual(LimitsCopy.rankedTrailing(mode: .subscription, percent: 100), "100% so far")
         XCTAssertEqual(
             LimitsCopy.rankedTrailing(mode: .spendLimit(monthlyLimit: 2_000, usedCredits: 2_100), percent: 105),
-            "105 % of limit"
+            "105% of limit"
         )
     }
 

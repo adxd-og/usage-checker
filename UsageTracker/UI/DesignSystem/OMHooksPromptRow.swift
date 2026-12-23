@@ -12,7 +12,7 @@ struct OMHooksPromptRow: View {
 
     nonisolated static let title = "See what your agents are doing"
     nonisolated static let caption = """
-        Adds hooks to ~/.claude/settings.json so sessions show live status and you \
+        Adds hooks to ~/.claude/settings.json so agents show live status and you \
         get a ping when one needs you. Reversible in \(SettingsPath.path(.integrations)).
         """
     /// "Not now"'s tooltip.

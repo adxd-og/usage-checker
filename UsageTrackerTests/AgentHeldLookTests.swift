@@ -257,7 +257,7 @@ final class AgentHeldLookTests: XCTestCase {
         XCTAssertEqual(AgentRowText.allowHelp(.claude), "Answers Claude Code with allow, once, for this tool call")
         XCTAssertEqual(AgentRowText.allowHelp(.codex), "Answers Codex with allow, once, for this tool call")
         XCTAssertEqual(
-            AgentRowText.denyHelp(.codex), "Answers Codex with deny for this one tool call; the session carries on"
+            AgentRowText.denyHelp(.codex), "Answers Codex with deny for this one tool call; the agent carries on"
         )
     }
 

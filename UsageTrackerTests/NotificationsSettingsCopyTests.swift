@@ -5,10 +5,25 @@ import XCTest
 /// session timing, agent alerts (moved from Agents), quiet hours, daily summary"
 /// (`Settings-Notifications.dc.html`). The ranges and choices are 2.x's.
 final class NotificationsSettingsCopyTests: XCTestCase {
-    func testHoursAreTwoDigitsOnTheHour() {
-        XCTAssertEqual(NotificationsSettingsCopy.hour(0), "00:00")
-        XCTAssertEqual(NotificationsSettingsCopy.hour(9), "09:00")
-        XCTAssertEqual(NotificationsSettingsCopy.hour(23), "23:00")
+    private let gb = Locale(identifier: "en_GB")
+    private let us = Locale(identifier: "en_US")
+    private var utc: Calendar {
+        var c = Calendar(identifier: .gregorian)
+        c.timeZone = TimeZone(identifier: "UTC")!
+        return c
+    }
+
+    /// Spec 2026-12-23 UX pass § U5, S33: the hours are the Mac's own clock's, as Insights'. The
+    /// AM stands after a narrow no-break space (U+202F).
+    func testAnHourIsWrittenOnTheMacsClock() {
+        let hours = [0, 9, 23]
+        XCTAssertEqual(
+            hours.map { NotificationsSettingsCopy.hour($0, calendar: utc, locale: gb) }, ["00:00", "09:00", "23:00"]
+        )
+        XCTAssertEqual(
+            hours.map { NotificationsSettingsCopy.hour($0, calendar: utc, locale: us) },
+            ["12:00\u{202F}AM", "9:00\u{202F}AM", "11:00\u{202F}PM"]
+        )
     }
 
     func testThePickersOfferEveryHour() {
@@ -16,7 +31,13 @@ final class NotificationsSettingsCopyTests: XCTestCase {
     }
 
     func testTheDailySummaryRowNamesItsHour() {
-        XCTAssertEqual(NotificationsSettingsCopy.dailySummaryTitle(hour: 9), "Daily summary at 09:00")
+        XCTAssertEqual(
+            NotificationsSettingsCopy.dailySummaryTitle(hour: 9, calendar: utc, locale: gb), "Daily summary at 09:00"
+        )
+        XCTAssertEqual(
+            NotificationsSettingsCopy.dailySummaryTitle(hour: 9, calendar: utc, locale: us),
+            "Daily summary at 9:00\u{202F}AM"
+        )
     }
 
     func testTheLeadTimesAreThe2xChoices() {
@@ -70,6 +91,7 @@ final class NotificationsSettingsCopyTests: XCTestCase {
         XCTAssertTrue(NotificationsSettingsCopy.paceHelp.contains("a pace that resets in time isn't a problem"))
         XCTAssertTrue(NotificationsSettingsCopy.resetHelp.contains("last 15 minutes"))
         XCTAssertTrue(NotificationsSettingsCopy.needsYouHelp.contains("ignores quiet hours by default"))
+        XCTAssertTrue(NotificationsSettingsCopy.needsYouHelp.contains("fires when an agent stops"))
         XCTAssertTrue(NotificationsSettingsCopy.doneHelp.contains("fire on every reply"))
         XCTAssertTrue(NotificationsSettingsCopy.quietHelp.contains("suppressed during quiet hours"))
     }

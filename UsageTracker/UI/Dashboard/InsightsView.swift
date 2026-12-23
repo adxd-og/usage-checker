@@ -321,7 +321,7 @@ struct InsightsView: View {
     /// The window's dollars and turns.
     private func sessionTotal(_ window: WindowUsage) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: InsightsMetrics.sessionValueSpacing) {
-            Text(InsightsCopy.money(window.cost))
+            Text(MoneyCopy.cents(window.cost))
                 .font(OMFont.numerals(size: InsightsMetrics.sessionValueSize, weight: .bold))
                 .tracking(InsightsMetrics.sessionValueTracking)
                 .foregroundStyle(.om(.text))
@@ -378,7 +378,7 @@ struct InsightsView: View {
                     .font(.system(size: InsightsMetrics.legendTextSize))
                     .foregroundStyle(.om(.secondary))
                     .lineLimit(1)
-                Text(InsightsCopy.money(share.cost))
+                Text(MoneyCopy.cents(share.cost))
                     .font(OMFont.numerals(size: InsightsMetrics.legendTextSize, weight: .semibold))
                     .foregroundStyle(.om(.text))
                     .lineLimit(1)
@@ -433,7 +433,7 @@ struct InsightsView: View {
                     }
                 }
                 .frame(maxWidth: .infinity)
-            Text(InsightsCopy.money(row.cost))
+            Text(MoneyCopy.cents(row.cost))
                 .font(OMFont.numerals(size: InsightsMetrics.projectCostSize, weight: .semibold))
                 .foregroundStyle(.om(.text))
                 .lineLimit(1)

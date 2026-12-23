@@ -150,7 +150,7 @@ struct OMProviderTile: View {
         } else if let cost = service.spendHeadline {
             // Pay-as-you-go without windows: live, or last known and dimmed like any
             // retained number, dated by its title.
-            captionStack(OMTileCaption(title: Self.spendTitle(for: service), value: OMCostTile.money(cost)))
+            captionStack(OMTileCaption(title: Self.spendTitle(for: service), value: MoneyCopy.cents(cost)))
                 .opacity(contentOpacity)
         }
     }

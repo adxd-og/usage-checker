@@ -80,8 +80,8 @@ enum StatusText {
     /// file that says nothing either way, get no suffix.
     static func costParts(_ service: StatusSnapshot.Service) -> [String] {
         var out: [String] = []
-        if let today = service.todayCost, today > 0 { out.append(String(format: "$%.2f today", today)) }
-        if let week = service.weekCost, week > 0 { out.append(String(format: "$%.2f this week", week)) }
+        if let today = service.todayCost, today > 0 { out.append("\(MoneyCopy.cents(today)) today") }
+        if let week = service.weekCost, week > 0 { out.append("\(MoneyCopy.cents(week)) this week") }
         if service.apiEquivalent == true, let last = out.popLast() {
             out.append("\(last) \(CLIText.apiEquivalentSuffix)")
         }

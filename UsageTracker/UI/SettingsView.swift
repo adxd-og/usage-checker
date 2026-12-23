@@ -87,12 +87,8 @@ struct SettingsView: View {
                 .map { "\(shortWindowName($0)) \(PercentDisplay.percentText($0.clampedPercent, mode: mode))" }
                 .joined(separator: " · ")
         }
-        if let extra = svc.extraUsage, extra.isEnabled, extra.monthlyLimit > 0 {
-            return String(format: "$%.2f of $%.2f", extra.usedCredits, extra.monthlyLimit)
-        }
-        if let cost = svc.weekCost, cost > 0 {
-            return String(format: "$%.2f this week", cost)
-        }
+        if let spendLimit = SpendLimitCopy.caption(svc.extraUsage, compact: false) { return spendLimit }
+        if let cost = svc.weekCost, cost > 0 { return "\(MoneyCopy.cents(cost)) this week" }
         return "—"
     }
 

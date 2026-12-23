@@ -5,8 +5,6 @@ import XCTest
 /// no spend read as the app having quietly switched itself to a weekly figure. Today
 /// leads; the week keeps its number on the line below.
 final class OMCostTileTests: XCTestCase {
-    private let us = Locale(identifier: "en_US")
-
     private var services: [ServiceSnapshot] {
         [
             Fixture.snapshot(id: "claude", displayName: "Claude", weekCost: 408.03),
@@ -47,16 +45,23 @@ final class OMCostTileTests: XCTestCase {
 
     func testTheSecondaryLineLeadsWithTheWeekTotalThenTheBreakdown() {
         XCTAssertEqual(
-            OMCostTile.secondary(services: services, today: ["claude": 0.0], locale: us),
+            OMCostTile.secondary(services: services, today: ["claude": 0.0]),
             "Last 7 days $409.67 · Claude $408.03 · Codex $1.64"
         )
+    }
+
+    /// Spec 2026-12-23 UX pass § U5, S33: every dollar on the tile is `MoneyCopy`'s.
+    func testTheTileWritesDollarsAsEveryOtherSurface() {
+        let big = [Fixture.snapshot(id: "claude", displayName: "Claude", weekCost: 12_884.93)]
+        XCTAssertEqual(OMCostTile.secondary(services: big, today: ["claude": 1]), "Last 7 days $12,885 · Claude $12,885")
+        XCTAssertTrue(OMCostTile.accessibilityText(services: big, today: [:]).hasPrefix("Last 7 days $12,885"))
     }
 
     /// Without today's number the tile keeps the shape it has always had: the week is
     /// the headline, so repeating it underneath would say nothing.
     func testWithoutTodayTheSecondaryLineIsJustTheBreakdown() {
         XCTAssertEqual(
-            OMCostTile.secondary(services: services, today: [:], locale: us),
+            OMCostTile.secondary(services: services, today: [:]),
             "Claude $408.03 · Codex $1.64"
         )
     }
@@ -64,7 +69,7 @@ final class OMCostTileTests: XCTestCase {
     func testAProviderWithoutALocalCostLogStaysOutOfTheBreakdown() {
         let withAntigravity = services + [Fixture.snapshot(id: "antigravity", displayName: "Antigravity", weekCost: nil)]
         XCTAssertEqual(
-            OMCostTile.secondary(services: withAntigravity, today: ["claude": 4], locale: us),
+            OMCostTile.secondary(services: withAntigravity, today: ["claude": 4]),
             "Last 7 days $409.67 · Claude $408.03 · Codex $1.64"
         )
     }
@@ -117,11 +122,11 @@ final class OMCostTileTests: XCTestCase {
 
     func testVoiceOverHearsTheCaptionToo() {
         XCTAssertEqual(
-            OMCostTile.accessibilityText(services: [subscription], today: ["claude": 12.5], locale: us),
+            OMCostTile.accessibilityText(services: [subscription], today: ["claude": 12.5]),
             "Today $12.50. API-equivalent cost of your CLI usage — not what your subscription bills."
         )
         XCTAssertEqual(
-            OMCostTile.accessibilityText(services: services, today: ["claude": 12.5], locale: us),
+            OMCostTile.accessibilityText(services: services, today: ["claude": 12.5]),
             "Today $12.50"
         )
     }
@@ -139,7 +144,7 @@ final class OMCostTileTests: XCTestCase {
         let week = ["claude": 1601.14, "codex": 96.59, "grok": 2.09]
         XCTAssertEqual(OMCostTile.total(services, week: week), 1699.82, accuracy: 0.0001)
         XCTAssertEqual(
-            OMCostTile.secondary(services: services, today: ["claude": 32.40], week: week, locale: us),
+            OMCostTile.secondary(services: services, today: ["claude": 32.40], week: week),
             "Last 7 days $1,699.82 · Claude $1,601.14 · Codex $96.59 · Grok $2.09"
         )
     }

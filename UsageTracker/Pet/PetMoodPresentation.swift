@@ -31,6 +31,8 @@ struct PetMoodPresentation: Equatable, Sendable {
     let line: String?
     /// Never empty (§ 3.5).
     let accessibilityLabel: String
+    /// What `action` does, for VoiceOver; empty when it does nothing (UX pass 2026-12-23, S28).
+    let accessibilityHint: String
     let action: PetAction
 }
 
@@ -46,7 +48,7 @@ extension PetMoodRules {
         }
     }
 
-    /// The table's columns for `mood`: pose, mood line, accessibility label, click. The table's
+    /// The table's columns for `mood`: pose, mood line, accessibility label and hint, click. The table's
     /// Position column is the floor for every row (owner 2026-10-30, P5c plan): the mood shows
     /// through pose and line. `petName` is the manifest's name, `mode` the user's percent mode.
     static func presentation(
@@ -89,6 +91,7 @@ extension PetMoodRules {
             accessibilityLabel: PetMoodCopy.accessibilityLabel(
                 for: mood, petName: petName, mode: mode, now: now, calendar: calendar, locale: locale
             ),
+            accessibilityHint: PetMoodCopy.accessibilityHint(for: mood),
             action: action
         )
     }

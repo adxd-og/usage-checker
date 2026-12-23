@@ -67,7 +67,7 @@ final class HistoryChartModeTests: XCTestCase {
     func testTheSegmentsAreLabelledForPeopleNotForStorage() {
         XCTAssertEqual(HistoryChartMode.cost.displayName, "Cost")
         XCTAssertEqual(HistoryChartMode.tokens.displayName, "Tokens")
-        XCTAssertEqual(HistoryChartMode.sessions.displayName, "Sessions")
+        XCTAssertEqual(HistoryChartMode.sessions.displayName, "Chats")
     }
 
     func testAnUnknownStoredValueIsNotADecodableMode() {

@@ -47,8 +47,8 @@ enum MCPSummary {
         }
 
         var costs: [String] = []
-        if let today = service.todayCost, today > 0 { costs.append(String(format: "$%.2f today", today)) }
-        if let week = service.weekCost, week > 0 { costs.append(String(format: "$%.2f this week", week)) }
+        if let today = service.todayCost, today > 0 { costs.append("\(MoneyCopy.cents(today)) today") }
+        if let week = service.weekCost, week > 0 { costs.append("\(MoneyCopy.cents(week)) this week") }
         if !costs.isEmpty {
             var cost = costs.joined(separator: ", ")
             // The distinction a subscription user has to hear: these dollars are what

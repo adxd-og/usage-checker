@@ -75,7 +75,7 @@ struct TokensTodayCard: View {
     /// nil when there was no input at all to have a share of.
     nonisolated static func cacheShareCaption(_ breakdown: TokenBreakdown) -> String? {
         guard let share = breakdown.cacheHitShare else { return nil }
-        return "\(Int((share * 100).rounded()))% of context came from cache"
+        return "\(PercentDisplay.wholePercent(share * 100)) of context came from cache"
     }
 
     /// The Tokens bar: each kind's count, in `TokenCategory` order, empty kinds dropped.
@@ -130,14 +130,14 @@ struct TokensTodayCard: View {
 
     /// The legend: one column per kind with tokens, its count, its dollars when the
     /// provider prices per kind, and output's thinking.
-    nonisolated static func legend(_ breakdown: TokenBreakdown, locale: Locale = .current) -> [OverviewTokenLegendItem] {
+    nonisolated static func legend(_ breakdown: TokenBreakdown) -> [OverviewTokenLegendItem] {
         TokenCategory.allCases.compactMap { category -> OverviewTokenLegendItem? in
             let tokens = category.tokens(in: breakdown)
             guard tokens > 0 else { return nil }
             return OverviewTokenLegendItem(
                 category: category,
                 tokens: TokenFormat.formatTokens(tokens),
-                cost: category.cost(in: breakdown).map { OMCostTile.money($0, locale: locale) },
+                cost: category.cost(in: breakdown).map { MoneyCopy.cents($0) },
                 note: category == .output ? thinkingNote(breakdown) : nil
             )
         }

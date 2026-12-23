@@ -76,7 +76,7 @@ final class WidgetWordsVerificationTests: XCTestCase {
                         [fed("five_hour", minutesBefore: 2), fed("seven_day", minutesBefore: 50)]] {
             XCTAssertEqual(
                 WidgetEntryRules.updatedLine([claude(retained: true, buckets: buckets)], at: moment(after: 0)),
-                "Updated 2 min ago"
+                "Updated 2m ago"
             )
         }
     }

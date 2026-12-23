@@ -31,7 +31,7 @@ final class AgentsStatsRulesTests: XCTestCase {
             ],
             source: nil, range: .sevenDays, now: now
         )
-        XCTAssertEqual(AgentsStatsRules.tiles(summary), [AgentsStatTile(label: "Sessions", value: "2")])
+        XCTAssertEqual(AgentsStatsRules.tiles(summary), [AgentsStatTile(label: "Finished agents", value: "2")])
     }
 
     func testAgentTimeApprovalsAndTheBusiestProjectAreNotTiles() {
@@ -40,7 +40,7 @@ final class AgentsStatsRulesTests: XCTestCase {
             sessions: 31, agentTime: 285_120, approvalsWaited: 21,
             busiestProject: (name: "Usage tracker", sessions: 12)
         )
-        XCTAssertEqual(AgentsStatsRules.tiles(summary).map(\.label), ["Sessions"])
+        XCTAssertEqual(AgentsStatsRules.tiles(summary).map(\.label), ["Finished agents"])
         XCTAssertEqual(AgentsStatsRules.tiles(summary).map(\.value), ["31"])
     }
 
@@ -54,7 +54,7 @@ final class AgentsStatsRulesTests: XCTestCase {
     }
 
     func testOneTileTakesTheFirstColumnAndLeavesTwoEmptyWithoutHairlines() {
-        let sessions = AgentsStatTile(label: "Sessions", value: "31")
+        let sessions = AgentsStatTile(label: "Finished agents", value: "31")
         XCTAssertEqual(AgentsStatsRules.cells([sessions]), [
             AgentsStatCell(column: 0, tile: sessions, leadingDivider: false),
             AgentsStatCell(column: 1, tile: nil, leadingDivider: false),
@@ -65,7 +65,7 @@ final class AgentsStatsRulesTests: XCTestCase {
     func testThreeTilesFillTheRowWithAHairlineBeforeTheSecondAndThird() {
         // 3.1's row: the same three columns, the mockup's `border-left` on cells 2 and 3.
         let tiles = [
-            AgentsStatTile(label: "Sessions", value: "31"),
+            AgentsStatTile(label: "Finished agents", value: "31"),
             AgentsStatTile(label: "Agent time", value: "3d 7h"),
             AgentsStatTile(label: "Approval requests", value: "21"),
         ]

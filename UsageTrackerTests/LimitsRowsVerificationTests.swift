@@ -3,7 +3,7 @@ import XCTest
 
 /// The ranked list and the rows under it, at the edges: limit-analytics spec (2026-10-16)
 /// § The tab, items 2 and 3 (ranked rows, top 8 with "Show all", Outside this Mac last when
-/// above 0, "< 0.1 %", Outside whole points on Claude) and § Accounts without percent
+/// above 0, "< 0.1%", Outside whole points on Claude) and § Accounts without percent
 /// windows (no Outside on pay as you go; a spend limit's Outside is dollars over the limit).
 final class LimitsRowsVerificationTests: XCTestCase {
     /// 2026-09-06 12:00 UTC, a Sunday.
@@ -109,7 +109,7 @@ final class LimitsRowsVerificationTests: XCTestCase {
         ]
         let rows = chatRows(ranked)
         XCTAssertEqual(rows.rows.map(\.id), ["chat-z", "chat-a", "chat-m", "chat-0"])
-        XCTAssertEqual(rows.rows.map(\.share), ["≈ 4.0 %", "≈ 4.0 %", "< 0.1 %", "< 0.1 %"])
+        XCTAssertEqual(rows.rows.map(\.share), ["≈ 4.0%", "≈ 4.0%", "< 0.1%", "< 0.1%"])
         XCTAssertEqual(rows.rows.map(\.dollars), ["$10", "$900", "$3.00", "$0.00"])
     }
 
@@ -170,18 +170,18 @@ final class LimitsRowsVerificationTests: XCTestCase {
     }
 
     func testOutsideAtAHalfPointRoundsUpToOneWholePoint() {
-        XCTAssertEqual(outsideRow(0.5).map(\.share), ["≈ 1 %"])
-        XCTAssertEqual(outsideRow(1.5).map(\.share), ["≈ 2 %"])
-        XCTAssertEqual(outsideRow(2.49).map(\.share), ["≈ 2 %"])
-        XCTAssertEqual(outsideRow(2).map(\.share), ["≈ 2 %"])
+        XCTAssertEqual(outsideRow(0.5).map(\.share), ["≈ 1%"])
+        XCTAssertEqual(outsideRow(1.5).map(\.share), ["≈ 2%"])
+        XCTAssertEqual(outsideRow(2.49).map(\.share), ["≈ 2%"])
+        XCTAssertEqual(outsideRow(2).map(\.share), ["≈ 2%"])
     }
 
     func testAnOutsideRowOnClaudeNeverReadsZeroPercent() {
         // "Outside this Mac last when above 0" (§ The tab, item 3): a row that is drawn says
-        // there is something outside, so a share of 0.4 or of float residue is not "≈ 0 %".
+        // there is something outside, so a share of 0.4 or of float residue is not "≈ 0%".
         for points in [0.4, 0.04, 1e-12] {
             XCTAssertTrue(
-                outsideRow(points).allSatisfy { $0.share != "≈ 0 %" },
+                outsideRow(points).allSatisfy { $0.share != "≈ 0%" },
                 "outside \(points) on a Claude subscription: \(outsideRow(points).map(\.share))"
             )
         }
@@ -195,11 +195,11 @@ final class LimitsRowsVerificationTests: XCTestCase {
     }
 
     func testOutsideKeepsItsDecimalOnCodexAndOnASpendLimit() {
-        XCTAssertEqual(outsideRow(0.4, serviceID: "codex").map(\.share), ["≈ 0.4 %"])
-        XCTAssertEqual(outsideRow(0.5, serviceID: "codex").map(\.share), ["≈ 0.5 %"])
-        XCTAssertEqual(outsideRow(0.04, serviceID: "codex").map(\.share), ["< 0.1 %"])
+        XCTAssertEqual(outsideRow(0.4, serviceID: "codex").map(\.share), ["≈ 0.4%"])
+        XCTAssertEqual(outsideRow(0.5, serviceID: "codex").map(\.share), ["≈ 0.5%"])
+        XCTAssertEqual(outsideRow(0.04, serviceID: "codex").map(\.share), ["< 0.1%"])
         XCTAssertEqual(
-            outsideRow(0.4, mode: .spendLimit(monthlyLimit: 2_000, usedCredits: 100)).map(\.share), ["≈ 0.4 %"]
+            outsideRow(0.4, mode: .spendLimit(monthlyLimit: 2_000, usedCredits: 100)).map(\.share), ["≈ 0.4%"]
         )
         XCTAssertEqual(outsideRow(7.25, mode: .spendLimit(monthlyLimit: 2_000, usedCredits: 100)).map(\.share).count, 1)
     }
@@ -242,7 +242,7 @@ final class LimitsRowsVerificationTests: XCTestCase {
             bucketID: nil, livePercent: nil
         )
         let share = try XCTUnwrap(LimitShareRules.share(for: request, log: log, readings: []))
-        XCTAssertEqual(LimitsRules.tailRows(of: share, mode: mode, serviceID: "claude").map(\.share), ["≈ 12.0 %"])
+        XCTAssertEqual(LimitsRules.tailRows(of: share, mode: mode, serviceID: "claude").map(\.share), ["≈ 12.0%"])
     }
 
     func testEarlierThisMonthComesBeforeOutsideAndReadsAFloorBelowATenth() {
@@ -251,7 +251,7 @@ final class LimitsRowsVerificationTests: XCTestCase {
         )
         let rows = LimitsRules.tailRows(of: share, mode: .spendLimit(monthlyLimit: 2_000, usedCredits: 100), serviceID: "claude")
         XCTAssertEqual(rows.map(\.id), ["earlier", "outside"])
-        XCTAssertEqual(rows.first?.share, "< 0.1 %")
+        XCTAssertEqual(rows.first?.share, "< 0.1%")
         XCTAssertEqual(rows.first?.dollars, "$0.80")
     }
 }

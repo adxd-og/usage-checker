@@ -16,8 +16,6 @@ final class TokenUseRulesVerificationTests: XCTestCase {
         return c
     }()
 
-    private let us = Locale(identifier: "en_US")
-
     /// The first minute of the thirty days that end on 6 September: 8 August 00:00 UTC.
     private let periodStart = -29.0 * 24 * 60 - 600
 
@@ -75,7 +73,7 @@ final class TokenUseRulesVerificationTests: XCTestCase {
 
         XCTAssertEqual(use.rebuilds, CacheRebuilds(cost: 0, count: 0), "the log did write to the cache")
         XCTAssertEqual(
-            TokenUseCopy.rows(use, locale: us).first { $0.title == "Rebuilding the cache after a break" },
+            TokenUseCopy.rows(use).first { $0.title == "Rebuilding the cache after a break" },
             TokenUseRow(title: "Rebuilding the cache after a break", share: "0%", detail: "0 times")
         )
     }

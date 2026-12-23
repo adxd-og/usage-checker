@@ -28,19 +28,18 @@ extension HistoryCopy {
     static let modePickerLabel = "Unit"
 }
 
-// MARK: - Sessions card
+// MARK: - Chats card
 
 extension HistoryCopy {
-    /// Counts and dollars are grouped the US way ("1,729", "$1,352.28") whatever the
-    /// Mac's region, like every "$" figure in the app, so a count never reads
-    /// differently from the dollars beside it.
-    static let numberLocale = Locale(identifier: "en_US")
-
+    /// "1,729": grouped as `MoneyCopy` groups the dollars beside it, whatever the Mac's
+    /// region, so a count never reads differently from them.
     static func count(_ n: Int) -> String {
-        n.formatted(.number.locale(numberLocale))
+        n.formatted(.number.locale(MoneyCopy.locale))
     }
 
-    static let sessionsTitle = "Sessions"
+    /// A conversation is a chat on every page; "session" is the five-hour window and what runs is
+    /// an agent (spec 2026-12-23 UX pass § U5, S37).
+    static let sessionsTitle = "Chats"
 
     /// "4 of 103" while the list is cut, "103" when it is all of them.
     static func sessionCount(shown: Int, total: Int) -> String {
@@ -48,7 +47,7 @@ extension HistoryCopy {
     }
 
     /// The column titles, in the order the wide row draws them.
-    static let sessionColumns = ["Session", "Last active", "Turns", "Tokens", "Cost"]
+    static let sessionColumns = ["Chat", "Last active", "Turns", "Tokens", "Cost"]
 
     /// The line under a chat's name: its project, then what 2.x wore as chips — the
     /// chat is on the list for what it cost, or an agent drove it (`exec`).
@@ -120,30 +119,22 @@ extension HistoryCopy {
 
     /// "$1,352.28".
     static func dollars(_ value: Double) -> String {
-        "$" + value.formatted(.number.precision(.fractionLength(2)).locale(numberLocale))
+        MoneyCopy.cents(value)
     }
 
     /// The cost axis: "$1,500", or cents when a tick falls between dollars.
     static func costAxisLabel(_ value: Double) -> String {
-        guard value == value.rounded() else { return dollars(value) }
-        return "$" + value.formatted(.number.precision(.fractionLength(0)).locale(numberLocale))
+        MoneyCopy.chosen(value)
     }
 
     /// The tokens axis: "2.5B", "500M", "1.5M", "250k".
     static func tokenAxisLabel(_ value: Double) -> String {
-        func compact(_ v: Double) -> String {
-            v.formatted(.number.precision(.fractionLength(0...1)).locale(numberLocale))
-        }
-        if abs(value) >= 1_000_000_000 { return compact(value / 1_000_000_000) + "B" }
-        if abs(value) >= 1_000_000 { return compact(value / 1_000_000) + "M" }
-        if abs(value) >= 1_000 { return compact(value / 1_000) + "k" }
-        return compact(value)
+        TokenFormat.tick(value)
     }
 
     /// A cost bar's figure: whole dollars from $10 ("$1,352"), cents below.
     static func costBarLabel(_ value: Double) -> String {
-        guard value >= 10 else { return dollars(value) }
-        return "$" + value.rounded().formatted(.number.precision(.fractionLength(0)).locale(numberLocale))
+        MoneyCopy.short(value)
     }
 
     static func tokenBarLabel(_ tokens: Int) -> String {
@@ -158,7 +149,7 @@ extension HistoryCopy {
     static let emptyChartTitle = "No CLI usage in this range"
 
     static func emptyChartHint(command: String) -> String {
-        "Run a `\(command)` session to start collecting data"
+        "Run `\(command)` to start collecting data"
     }
 }
 
@@ -193,7 +184,7 @@ extension HistoryCopy {
 extension HistoryCopy {
     /// "29%".
     static func percent(_ value: Double) -> String {
-        "\(Int(value.rounded()))%"
+        PercentDisplay.wholePercent(value)
     }
 
     /// The quota chart's time axis: the hour for a day, the month for a year, the day
@@ -227,7 +218,7 @@ extension HistoryCopy {
     /// Why a provider's History has a quota chart and nothing else. `provider` is the
     /// service id: the reason differs per provider (`DashboardState.costSource`).
     static func quotaOnlyNote(provider: String) -> String {
-        let rest = "so there are no costs or sessions here. Quota over time is charted instead."
+        let rest = "so there are no costs or chats here. Quota over time is charted instead."
         switch provider {
         case "antigravity":
             return "Antigravity keeps no local token log, \(rest)"
@@ -254,6 +245,16 @@ extension HistoryCopy {
     /// "Cost per day, last year"; a quota-only provider's squares are daily peaks.
     static func calendarTitle(range: TimeRange, showsQuota: Bool) -> String {
         "\(showsQuota ? "Daily peak" : "Cost per day"), \(rangePhrase(range))"
+    }
+
+    /// A quota square's tooltip: "Sep 6, 2026: peak 73% (All models)".
+    static func quotaTooltip(date: String, peak: Double, window: String) -> String {
+        "\(date): peak \(percent(peak)) (\(window))"
+    }
+
+    /// A square's tooltip: "Sep 6, 2026: $1,234.50".
+    static func calendarTooltip(date: String, cost: Double) -> String {
+        "\(date): \(MoneyCopy.cents(cost))"
     }
 
     static func activeDays(_ n: Int) -> String {

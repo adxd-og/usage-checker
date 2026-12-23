@@ -48,57 +48,57 @@ final class KeepAwakeCopyTests: XCTestCase {
     // MARK: - The countdown
 
     func testTheCountdownReadsHoursAndMinutes() {
-        XCTAssertEqual(KeepAwakeCopy.remaining(4 * 3_600 + 52 * 60), "4 h 52 min")
-        XCTAssertEqual(KeepAwakeCopy.remaining(3 * 3_600), "3 h")
-        XCTAssertEqual(KeepAwakeCopy.remaining(45 * 60), "45 min")
+        XCTAssertEqual(KeepAwakeCopy.remaining(4 * 3_600 + 52 * 60), "4h 52m")
+        XCTAssertEqual(KeepAwakeCopy.remaining(3 * 3_600), "3h")
+        XCTAssertEqual(KeepAwakeCopy.remaining(45 * 60), "45m")
     }
 
-    /// Rounded up: a mode with 30 s left reads one minute, never "0 min" while armed.
+    /// Rounded up: a mode with 30 s left reads one minute, never "0m" while armed.
     func testUnderAMinuteLeftStillReadsOneMinute() {
-        XCTAssertEqual(KeepAwakeCopy.remaining(30), "1 min")
-        XCTAssertEqual(KeepAwakeCopy.remaining(4 * 3_600 + 51 * 60 + 30), "4 h 52 min")
-        XCTAssertEqual(KeepAwakeCopy.remaining(0), "0 min")
-        XCTAssertEqual(KeepAwakeCopy.remaining(-5), "0 min")
+        XCTAssertEqual(KeepAwakeCopy.remaining(30), "1m")
+        XCTAssertEqual(KeepAwakeCopy.remaining(4 * 3_600 + 51 * 60 + 30), "4h 52m")
+        XCTAssertEqual(KeepAwakeCopy.remaining(0), "0m")
+        XCTAssertEqual(KeepAwakeCopy.remaining(-5), "0m")
     }
 
     func testBeyondADayTheCountdownDropsTheMinutes() {
-        XCTAssertEqual(KeepAwakeCopy.remaining(3 * 86_400 + 2 * 3_600), "3 d 2 h")
-        XCTAssertEqual(KeepAwakeCopy.remaining(2 * 86_400 + 5 * 3_600 + 59 * 60), "2 d 5 h")
-        XCTAssertEqual(KeepAwakeCopy.remaining(604_800), "7 d")
+        XCTAssertEqual(KeepAwakeCopy.remaining(3 * 86_400 + 2 * 3_600), "3d 2h")
+        XCTAssertEqual(KeepAwakeCopy.remaining(2 * 86_400 + 5 * 3_600 + 59 * 60), "2d 5h")
+        XCTAssertEqual(KeepAwakeCopy.remaining(604_800), "7d")
     }
 
     /// Spec 2026-12-23 backlog closure, P2 K3: a deadline further off than any mode can be reads
     /// as the longest mode; the first of these used to read "8 d", the last to stop the app.
     func testTheCountdownNeverReadsMoreThanTheLongestMode() {
-        XCTAssertEqual(KeepAwakeCopy.remaining(691_140), "7 d 23 h")
-        XCTAssertEqual(KeepAwakeCopy.remaining(691_141), "7 d 23 h")
-        XCTAssertEqual(KeepAwakeCopy.remaining(1e12), "7 d 23 h")
-        XCTAssertEqual(KeepAwakeCopy.remaining(1e300), "7 d 23 h")
+        XCTAssertEqual(KeepAwakeCopy.remaining(691_140), "7d 23h")
+        XCTAssertEqual(KeepAwakeCopy.remaining(691_141), "7d 23h")
+        XCTAssertEqual(KeepAwakeCopy.remaining(1e12), "7d 23h")
+        XCTAssertEqual(KeepAwakeCopy.remaining(1e300), "7d 23h")
     }
 
-    /// § UI: "Awake until 18:40 · 4 h 52 min left".
+    /// § UI: "Awake until 18:40 · 4h 52m left".
     func testTheArmedLineSaysUntilWhenAndHowLong() {
         let deadline = now.addingTimeInterval(4 * 3_600 + 52 * 60)
         XCTAssertEqual(
             KeepAwakeCopy.armedLine(deadline: deadline, now: now, calendar: calendar, locale: locale),
-            "Awake until 18:40 · 4 h 52 min left"
+            "Awake until 18:40 · 4h 52m left"
         )
     }
 
     func testADeadlineOnAnotherDayNamesTheDay() {
         XCTAssertEqual(
             KeepAwakeCopy.armedLine(deadline: now.addingTimeInterval(3 * 86_400 + 3 * 3_600), now: now, calendar: calendar, locale: locale),
-            "Awake until Thu 16:48 · 3 d 3 h left"
+            "Awake until Thu 16:48 · 3d 3h left"
         )
         XCTAssertEqual(
             KeepAwakeCopy.armedLine(deadline: now.addingTimeInterval(604_800), now: now, calendar: calendar, locale: locale),
-            "Awake until 2 Nov, 13:48 · 7 d left"
+            "Awake until 2 Nov, 13:48 · 7d left"
         )
     }
 
     // MARK: - Why it ended
 
-    /// § UI: "Ended 14:02 · battery below 25 %"; one reason per way a mode ends.
+    /// § UI: "Ended 14:02 · battery below 25%"; one reason per way a mode ends.
     func testEveryEndSaysWhy() {
         let at = now.addingTimeInterval(14 * 60)       // 14:02
         let later = now.addingTimeInterval(42 * 60)    // 14:30
@@ -106,7 +106,7 @@ final class KeepAwakeCopyTests: XCTestCase {
             KeepAwakeCopy.endedLine(at: at, reason: reason, now: later, calendar: calendar, locale: locale)
         }
         XCTAssertEqual(line(.deadline), "Ended 14:02 · time is up")
-        XCTAssertEqual(line(.batteryFloor), "Ended 14:02 · battery below 25 %")
+        XCTAssertEqual(line(.batteryFloor), "Ended 14:02 · battery below 25%")
         XCTAssertEqual(line(.cancelled), "Ended 14:02 · cancelled")
         XCTAssertEqual(line(.restarted), "Ended 14:02 · the Mac or the helper restarted")
         XCTAssertEqual(line(.stopped), "Ended 14:02 · the helper was stopped")
@@ -206,7 +206,7 @@ final class KeepAwakeCopyTests: XCTestCase {
     }
 
     /// Fool-proofing: a field stops at 7 / 24 / 60, refuses anything but digits, keeps
-    /// what was there, and the total rule still has the last word at 7 d 24 h (the line, then the ceiling).
+    /// what was there, and the total rule still has the last word at 7d 24h (the line, then the ceiling).
     func testAFieldStopsAtItsOwnMaximumAndRefusesAnythingButDigits() {
         XCTAssertEqual(KeepAwakeCopy.DurationUnit.days.maximum, 7)
         XCTAssertEqual(KeepAwakeCopy.DurationUnit.hours.maximum, 24)
@@ -227,9 +227,17 @@ final class KeepAwakeCopyTests: XCTestCase {
         XCTAssertNil(KeepAwakeCopy.entryNotice(days: 6, hours: 24, minutes: 60))
     }
 
+    /// The ceiling is written once, from the rule's own figure (spec 2026-12-23 UX pass § U5, S31).
+    func testTheLongestModeIsWrittenFromTheRulesOwnFigure() {
+        XCTAssertEqual(KeepAwakeRules.maximumDuration, 691_140)
+        XCTAssertEqual(KeepAwakeCopy.longest, "7d 23h 59m")
+        XCTAssertTrue(KeepAwakeCopy.limitNotice.contains(KeepAwakeCopy.longest))
+        XCTAssertTrue(KeepAwakeFailureCopy.text(.invalidDuration).contains(KeepAwakeCopy.longest))
+    }
+
     /// § UI: a typed total over the ceiling gets one line saying Apply brings it down; nothing else gets a line.
     func testOverSevenDaysTheBlockSaysWhyAndNothingElseDoes() {
-        XCTAssertEqual(KeepAwakeCopy.entryNotice(days: 8, hours: 0, minutes: 0), "Up to 7 d 23 h 59 min, for your safety. Apply sets that.")
+        XCTAssertEqual(KeepAwakeCopy.entryNotice(days: 8, hours: 0, minutes: 0), "Up to 7d 23h 59m, for your safety. Apply sets that.")
         XCTAssertEqual(KeepAwakeCopy.entryNotice(days: 7, hours: 23, minutes: 60), KeepAwakeCopy.limitNotice)
         XCTAssertEqual(KeepAwakeCopy.entryNotice(days: 7, hours: 24, minutes: 0), KeepAwakeCopy.limitNotice)
         XCTAssertEqual(KeepAwakeCopy.entryNotice(days: 0, hours: 0, minutes: 11_520), KeepAwakeCopy.limitNotice)
@@ -248,7 +256,7 @@ final class KeepAwakeCopyTests: XCTestCase {
     func testOverTheCeilingApplyUsesTheCeilingAndTheFieldsComeBackCanonical() {
         XCTAssertEqual(KeepAwakeRules.duration(days: 7, hours: 24, minutes: 60), 691_140)
         XCTAssertTrue(KeepAwakeCopy.canApply(days: 7, hours: 24, minutes: 60, isWorking: false))
-        XCTAssertEqual(KeepAwakeCopy.entryNotice(days: 7, hours: 24, minutes: 60), "Up to 7 d 23 h 59 min, for your safety. Apply sets that.")
+        XCTAssertEqual(KeepAwakeCopy.entryNotice(days: 7, hours: 24, minutes: 60), "Up to 7d 23h 59m, for your safety. Apply sets that.")
         XCTAssertEqual(KeepAwakeRules.parts(totalMinutes: 11_519), KeepAwakeRules.Parts(days: 7, hours: 23, minutes: 59))
         XCTAssertEqual(KeepAwakeRules.parts(totalMinutes: Int(KeepAwakeRules.duration(days: 0, hours: 24, minutes: 60)! / 60)), KeepAwakeRules.Parts(days: 1, hours: 1, minutes: 0))
         XCTAssertNil(KeepAwakeRules.duration(days: 0, hours: 0, minutes: 0))

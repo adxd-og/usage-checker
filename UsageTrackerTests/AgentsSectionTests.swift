@@ -72,9 +72,9 @@ final class AgentsSectionTests: XCTestCase {
     // MARK: copy and styling rules
 
     func testSessionsCaption() {
-        XCTAssertEqual(AgentsSection.sessionsCaption(0), "0 sessions")
-        XCTAssertEqual(AgentsSection.sessionsCaption(1), "1 session")
-        XCTAssertEqual(AgentsSection.sessionsCaption(4), "4 sessions")
+        XCTAssertEqual(AgentsSection.sessionsCaption(0), "0 agents")
+        XCTAssertEqual(AgentsSection.sessionsCaption(1), "1 agent")
+        XCTAssertEqual(AgentsSection.sessionsCaption(4), "4 agents")
     }
 
     func testFinishedRowsDim() {

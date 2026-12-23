@@ -49,11 +49,11 @@ final class LimitsGroupingTests: XCTestCase {
                        LimitsRankedRows(rows: [
                            LimitsRow(
                                id: "-Users-tester-Projects-alpha", title: "alpha",
-                               subtitle: "2 chats", share: "≈ 4.2 %", dollars: "$260"
+                               subtitle: "2 chats", share: "≈ 4.2%", dollars: "$260"
                            ),
                            LimitsRow(
                                id: "-Users-tester-Projects-beta", title: "beta",
-                               subtitle: "1 chat", share: "≈ 0.5 %", dollars: "$31"
+                               subtitle: "1 chat", share: "≈ 0.5%", dollars: "$31"
                            ),
                        ], total: 2))
     }

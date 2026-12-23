@@ -45,22 +45,12 @@ struct OMCostTile: View {
         week[service.id] ?? service.weekCost
     }
 
-    /// `locale` is the viewer's by default (the popover formats money the same
-    /// way); tests pin it so the wording assertion doesn't depend on the machine.
-    nonisolated static func breakdown(
-        _ services: [ServiceSnapshot],
-        week: [String: Double] = [:],
-        locale: Locale = .current
-    ) -> String {
+    nonisolated static func breakdown(_ services: [ServiceSnapshot], week: [String: Double] = [:]) -> String {
         services.compactMap { s -> String? in
             guard let cost = weekCost(of: s, week: week), cost > 0 else { return nil }
-            return "\(s.displayName) \(money(cost, locale: locale))"
+            return "\(s.displayName) \(MoneyCopy.cents(cost))"
         }
         .joined(separator: " · ")
-    }
-
-    nonisolated static func money(_ value: Double, locale: Locale = .current) -> String {
-        value.formatted(.currency(code: "USD").precision(.fractionLength(2)).locale(locale))
     }
 
     /// Today's dollars across the services on screen; nil when not one of them has a
@@ -76,12 +66,11 @@ struct OMCostTile: View {
     nonisolated static func accessibilityText(
         services: [ServiceSnapshot],
         today: [String: Double],
-        week: [String: Double] = [:],
-        locale: Locale = .current
+        week: [String: Double] = [:]
     ) -> String {
         let todayTotal = todayTotal(services, today: today)
         let headline = todayTotal ?? total(services, week: week)
-        let label = "\(title(todayKnown: todayTotal != nil)) \(money(headline, locale: locale))"
+        let label = "\(title(todayKnown: todayTotal != nil)) \(MoneyCopy.cents(headline))"
         guard let note = caption(services: services, today: today, week: week) else { return label }
         return "\(label). \(note)"
     }
@@ -111,12 +100,11 @@ struct OMCostTile: View {
     nonisolated static func secondary(
         services: [ServiceSnapshot],
         today: [String: Double],
-        week: [String: Double] = [:],
-        locale: Locale = .current
+        week: [String: Double] = [:]
     ) -> String {
-        let split = breakdown(services, week: week, locale: locale)
+        let split = breakdown(services, week: week)
         guard todayTotal(services, today: today) != nil else { return split }
-        let weekLine = "Last 7 days \(money(total(services, week: week), locale: locale))"
+        let weekLine = CostCopy.lastSevenDays(total(services, week: week))
         return split.isEmpty ? weekLine : "\(weekLine) · \(split)"
     }
 
@@ -127,7 +115,7 @@ struct OMCostTile: View {
             Text(Self.title(todayKnown: todayTotal != nil))
                 .font(.system(size: Self.titleSize, weight: .semibold))
                 .foregroundStyle(.om(.text))
-            Text(Self.money(headline))
+            Text(MoneyCopy.cents(headline))
                 .font(OMFont.numerals(size: Self.headlineSize, weight: .bold))
                 .foregroundStyle(.om(.text))
                 .lineLimit(1)

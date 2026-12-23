@@ -63,9 +63,9 @@ final class WidgetTimelineRulesTests: XCTestCase {
             )
         }
         XCTAssertEqual(lines, [
-            "Updated just now", "Updated 5 min ago", "Updated 10 min ago", "Updated 15 min ago",
-            "Updated 20 min ago", "Updated 25 min ago", "Updated 30 min ago", "Updated 35 min ago",
-            "Updated 40 min ago", "Updated 45 min ago", "Updated 50 min ago", "Updated 55 min ago",
+            "Updated just now", "Updated 5m ago", "Updated 10m ago", "Updated 15m ago",
+            "Updated 20m ago", "Updated 25m ago", "Updated 30m ago", "Updated 35m ago",
+            "Updated 40m ago", "Updated 45m ago", "Updated 50m ago", "Updated 55m ago",
             "Last known 14:05", "Last known 23 Dec, 14:05",
         ])
     }

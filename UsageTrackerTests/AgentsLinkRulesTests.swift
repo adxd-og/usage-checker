@@ -1,7 +1,7 @@
 import XCTest
 @testable import Omelette
 
-/// Liquid-glass spec § Screens, "Agents" (link "All sessions in History ›") and
+/// Liquid-glass spec § Screens, "Agents" (link "All chats in History ›") and
 /// § Principles 4 (a summary links to the screen that owns the detail), with the
 /// session's ruling R4 (2026-09-25): the link opens History, on the provider the source
 /// filter names.

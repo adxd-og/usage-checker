@@ -3,7 +3,7 @@ import XCTest
 
 /// Independent verification of P4's ruling R4 (2026-09-25, plan
 /// `docs/superpowers/plans/2026-09-25-3.0-P4-agents.md`) and liquid-glass spec § Screens,
-/// "Agents": the link "All sessions in History ›" always opens History, and carries the
+/// "Agents": the link "All chats in History ›" always opens History, and carries the
 /// source filter's provider along (All leaves the dashboard's provider alone). Checked
 /// against the real provider ids (`ClaudeOAuthProvider.serviceID`,
 /// `CodexProvider.serviceID`), not the string literals the rule happens to use, so a

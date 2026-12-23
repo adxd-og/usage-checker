@@ -11,25 +11,15 @@ import Foundation
 ///
 /// These are the amounts Anthropic reports for the billing period, in dollars.
 enum SpendLimitCopy {
-    /// "$431.26 of $1,500" — the used amount to the cent, the limit rounded, both
-    /// in the viewer's own number formatting.
+    /// "$431.26 of $1,500" — the used amount to the cent, the limit rounded.
     ///
     /// `compact` drops the cents from the used amount too, for the 10 pt line on a
     /// tile: "$431 of $1,500". nil when the account has no extra usage, has it
     /// switched off, or has no limit to measure against — those services keep the
     /// screen they have today.
-    nonisolated static func caption(
-        _ extra: ExtraUsage?,
-        compact: Bool,
-        locale: Locale = .current
-    ) -> String? {
+    nonisolated static func caption(_ extra: ExtraUsage?, compact: Bool) -> String? {
         guard let extra, extra.isEnabled, extra.monthlyLimit > 0 else { return nil }
-        let used = extra.usedCredits.formatted(
-            .currency(code: "USD").precision(.fractionLength(compact ? 0 : 2)).locale(locale)
-        )
-        let limit = extra.monthlyLimit.formatted(
-            .currency(code: "USD").precision(.fractionLength(0)).locale(locale)
-        )
-        return "\(used) of \(limit)"
+        let used = compact ? MoneyCopy.whole(extra.usedCredits) : MoneyCopy.cents(extra.usedCredits)
+        return "\(used) of \(MoneyCopy.whole(extra.monthlyLimit))"
     }
 }

@@ -256,16 +256,14 @@ final class CloudCreditsRankingVerificationTests: XCTestCase {
 
     // MARK: - Row text
 
-    private let enUS = Locale(identifier: "en_US")
-
     func testTheRowValueRoundsToWholeDollars() {
-        XCTAssertEqual(PopoverView.creditRowValue(credit, locale: enUS), "$231 / $250")
+        XCTAssertEqual(PopoverView.creditRowValue(credit), "$231 / $250")
     }
 
     func testTheRowValueForOtherLimits() {
         func value(_ used: Double, _ limit: Double) -> String? {
             PopoverView.creditRowValue(
-                Fixture.bucket(id: "p", credit: CreditPool(usedDollars: used, limitDollars: limit)), locale: enUS
+                Fixture.bucket(id: "p", credit: CreditPool(usedDollars: used, limitDollars: limit))
             )
         }
         XCTAssertEqual(value(0, 1000), "$0 / $1,000")
@@ -278,18 +276,20 @@ final class CloudCreditsRankingVerificationTests: XCTestCase {
     }
 
     func testTheRowValueIsNilForAWindowThatIsNotAPool() {
-        XCTAssertNil(PopoverView.creditRowValue(weekly, locale: enUS))
+        XCTAssertNil(PopoverView.creditRowValue(weekly))
         XCTAssertNil(PopoverView.creditRowHelp(weekly))
     }
 
-    func testTheRowValueKeepsTheDollarSignForTheUSDollar() {
-        // In a non-US locale the currency code spells itself out; the amounts must still be whole.
-        let value = PopoverView.creditRowValue(credit, locale: Locale(identifier: "en_GB"))
-        XCTAssertEqual(value, "US$231 / US$250")
-        let german = PopoverView.creditRowValue(credit, locale: Locale(identifier: "de_DE"))
-        XCTAssertNotNil(german)
-        XCTAssertTrue(german?.contains("231") == true && german?.contains("250") == true, german ?? "")
-        XCTAssertFalse(german?.contains(",") == true, "no fraction digits: \(german ?? "")")
+    /// Spec 2026-12-23 UX pass § U5, S33: until then a British Mac read "US$231 / US$250". The
+    /// Overview's row still takes a region, for the date under it.
+    func testTheRowValueDoesNotFollowTheMacsRegion() {
+        for region in ["en_GB", "de_DE"] {
+            let rows = OverviewRingsRules.dollarRows(
+                for: service([session, credit]), now: Date(timeIntervalSince1970: 1_791_115_200),
+                calendar: utcCalendar, locale: Locale(identifier: region)
+            )
+            XCTAssertEqual(rows.map(\.figure), ["$231 / $250"], region)
+        }
     }
 
     private var utcCalendar: Calendar {

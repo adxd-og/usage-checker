@@ -177,15 +177,14 @@ final class OverviewRingsRulesTests: XCTestCase {
 
     func testExtraUsageGetsADollarRowBeforeTheCreditPools() {
         let service = claudeWithDollars(extraUsage: tenDollarExtra, pools: [Fixture.cloudCredits])
-        // No locale spells both "$231" and "5 Nov, 7:59": the dollars are pinned in en_US,
-        // the expiry in en_GB (ResetCopy.absolute writes its 07:59 as "7:59").
-        let inUS = OverviewRingsRules.dollarRows(for: service, now: october4, calendar: calendar, locale: us)
-        let inGB = OverviewRingsRules.dollarRows(for: service, now: october4, calendar: calendar, locale: gb)
-        XCTAssertEqual(inUS.map(\.id), ["claude_extra_usage", "iguana_necktie"])
-        XCTAssertEqual(inUS.map(\.label), ["Extra usage credits", "Cloud session credits"])
-        XCTAssertEqual(inUS.map(\.figure), ["$0 / $10", "$231 / $250"])
-        XCTAssertEqual(inUS.map(\.token), [.seriesExtraUsage, .seriesCredits])
-        XCTAssertEqual(inGB.map(\.subline), [nil, "expires 5 Nov, 7:59"])
+        // The expiry follows the region, the dollars do not (UX pass 2026-12-23 § U5, S33).
+        // ResetCopy.absolute writes en_GB's 07:59 as "7:59".
+        let rows = OverviewRingsRules.dollarRows(for: service, now: october4, calendar: calendar, locale: gb)
+        XCTAssertEqual(rows.map(\.id), ["claude_extra_usage", "iguana_necktie"])
+        XCTAssertEqual(rows.map(\.label), ["Extra usage credits", "Cloud session credits"])
+        XCTAssertEqual(rows.map(\.figure), ["$0 / $10", "$231 / $250"])
+        XCTAssertEqual(rows.map(\.token), [.seriesExtraUsage, .seriesCredits])
+        XCTAssertEqual(rows.map(\.subline), [nil, "expires 5 Nov, 7:59"])
     }
 
     func testDisabledExtraUsageGetsNoDollarRow() {
@@ -223,14 +222,11 @@ final class OverviewRingsRulesTests: XCTestCase {
 
     func testVoiceOverReadsADollarRowAsLabelFigureAndExpiry() {
         let service = claudeWithDollars(extraUsage: tenDollarExtra, pools: [Fixture.cloudCredits])
-        let inUS = OverviewRingsRules.dollarRows(for: service, now: october4, calendar: calendar, locale: us)
-        let inGB = OverviewRingsRules.dollarRows(for: service, now: october4, calendar: calendar, locale: gb)
-        XCTAssertEqual(inUS[0].accessibilityLabel, "Extra usage credits, $0 / $10")
-        // The spec's line: en_US dollars with en_GB's expiry, which no one locale gives.
-        let credits = OverviewDollarRow(
-            id: inUS[1].id, label: inUS[1].label, figure: inUS[1].figure, subline: inGB[1].subline, token: inUS[1].token
-        )
-        XCTAssertEqual(credits.accessibilityLabel, "Cloud session credits, $231 / $250, expires 5 Nov, 7:59")
+        let rows = OverviewRingsRules.dollarRows(for: service, now: october4, calendar: calendar, locale: gb)
+        XCTAssertEqual(rows.map(\.accessibilityLabel), [
+            "Extra usage credits, $0 / $10",
+            "Cloud session credits, $231 / $250, expires 5 Nov, 7:59",
+        ])
     }
 
     func testASpendLimitThatIsAlreadyARingGetsNoDollarRow() {

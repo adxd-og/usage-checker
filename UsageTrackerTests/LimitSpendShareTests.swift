@@ -158,9 +158,9 @@ final class LimitSpendShareTests: XCTestCase {
         utc.timeZone = try XCTUnwrap(TimeZone(identifier: "UTC"))
         let log = TurnCostLog(turns: [Fixture.turnCost(at: at(-60), chat: "chat-a", cost: 50)])
         let expected: [(sent: String, trailing: String, bars: Int, topLabel: String)] = [
-            (#""monthly_limit": 100, "used_credits": 1e22"#, "9999 %+ of limit", 1, "5000 %"),
-            (#""monthly_limit": 1e-17, "used_credits": 0"#, "9999 %+ of limit", 1, "9999 %+"),
-            (#""monthly_limit": 1e-306, "used_credits": 0"#, "– of limit", 0, "1 %"),
+            (#""monthly_limit": 100, "used_credits": 1e22"#, "9999%+ of limit", 1, "5000%"),
+            (#""monthly_limit": 1e-17, "used_credits": 0"#, "9999%+ of limit", 1, "9999%+"),
+            (#""monthly_limit": 1e-306, "used_credits": 0"#, "– of limit", 0, "1%"),
         ]
         for one in expected {
             let payload = #"{"extra_usage": {"is_enabled": true, \#(one.sent)}}"#

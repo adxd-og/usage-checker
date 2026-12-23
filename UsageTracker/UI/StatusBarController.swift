@@ -214,7 +214,7 @@ final class StatusBarController: NSObject {
                 // says what the Claude tab's row says, "$231 / $250", in either mode.
                 if let credit = b.credit {
                     let dollars = CreditCopy.value(
-                        usedDollars: credit.usedDollars, limitDollars: credit.limitDollars, locale: locale
+                        usedDollars: credit.usedDollars, limitDollars: credit.limitDollars
                     )
                     lines.append("  \(b.label): \(dollars)")
                     continue
@@ -222,32 +222,15 @@ final class StatusBarController: NSObject {
                 lines.append("  \(b.label): \(PercentDisplay.percentPhrase(b.clampedPercent, mode: mode))")
             }
             if let cost = service.weekCost {
-                lines.append(String(format: "  Last 7 days: $%.2f", cost))
+                lines.append("  Last 7 days: \(MoneyCopy.cents(cost))")
             }
         }
         let updated = snapshot.fetchedAt
         if updated.timeIntervalSince1970 > 1 {
             lines.append("")
-            lines.append("Updated \(ago(updated, now: now))")
+            lines.append("Updated \(DurationCopy.ago(updated, now: now))")
         }
         return lines.joined(separator: "\n")
-    }
-
-    nonisolated static func ago(_ date: Date, now: Date = Date()) -> String {
-        let delta = max(0, now.timeIntervalSince(date))
-        if delta < 5 { return "just now" }
-        if delta < 60 { return "\(Int(delta)) sec ago" }
-        if delta < 3600 {
-            let m = Int(delta / 60)
-            return "\(m) min ago"
-        }
-        if delta < 24 * 3600 {
-            let h = Int(delta / 3600)
-            let m = Int(delta.truncatingRemainder(dividingBy: 3600) / 60)
-            return m > 0 ? "\(h)h \(m)m ago" : "\(h)h ago"
-        }
-        let d = Int(delta / (24 * 3600))
-        return "\(d)d ago"
     }
 }
 

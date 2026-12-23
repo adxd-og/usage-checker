@@ -39,7 +39,7 @@ enum AgentsLayout {
 
     /// "Live": 15 pt, weight 650 (semibold).
     static let liveTitleSize: CGFloat = 15
-    /// "3 sessions" and the empty row: 12.5 pt, secondary.
+    /// "3 agents" and the empty row: 12.5 pt, secondary.
     static let liveCountSize: CGFloat = 12.5
     static let liveTitleCountSpacing: CGFloat = 10
     /// The mockup's 6 pt spacer between the header and the first row.
