@@ -73,6 +73,7 @@ final class PermissionBroker: ObservableObject {
     private let featureEnabled: @MainActor () -> Bool
     private let holdWindow: TimeInterval
     private let recheckInterval: TimeInterval
+    private let traces: AgentRowTraces
 
     /// `featureEnabled` is `@MainActor` so the default (a static of this class) and
     /// test closures reading main-actor state pass without losing the actor; it is
@@ -82,13 +83,15 @@ final class PermissionBroker: ObservableObject {
         presence: PresenceMonitor = .shared,
         featureEnabled: @escaping @MainActor () -> Bool = PermissionBroker.featureIsUsable,
         holdWindow: TimeInterval = PermissionBroker.holdWindow,
-        recheckInterval: TimeInterval = 1
+        recheckInterval: TimeInterval = 1,
+        traces: AgentRowTraces = .shared
     ) {
         self.store = store
         self.presence = presence
         self.featureEnabled = featureEnabled
         self.holdWindow = holdWindow
         self.recheckInterval = recheckInterval
+        self.traces = traces
         presence.onActivation = { [weak self] front in
             self?.hostActivated(front)
         }
@@ -283,6 +286,7 @@ final class PermissionBroker: ObservableObject {
             presenceRecheck = nil
         }
         NSLog("[UT] permission resolved request=%@ %@", String(id.prefix(8)), String(describing: resolution))
+        traces.show(AgentRowTrace(kind: AgentRowTraceRules.kind(resolution), request: request), for: request.sessionID)
         onResolved?(request, resolution)
     }
 }

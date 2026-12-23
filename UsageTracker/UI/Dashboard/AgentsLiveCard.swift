@@ -24,6 +24,8 @@ struct AgentsLiveCard: View {
 
     /// The held requests, for the rows that offer Allow and Deny.
     @ObservedObject private var broker = PermissionBroker.shared
+    /// What became of the last requests, for two seconds.
+    @ObservedObject private var traces = AgentRowTraces.shared
 
     /// Rows from both sources can mix here (the filter's All), so each wears its logo.
     nonisolated static let showsProviderIcon = true
@@ -115,6 +117,7 @@ struct AgentsLiveCard: View {
             metrics: Self.rowMetrics,
             resources: Self.resourceText(for: session, figures: figures, scale: scale, cores: cores),
             held: broker.pending(for: session.id),
+            trace: traces.bySession[session.id],
             onAllow: { AgentsSection.answer(session, .allow) },
             onDeny: { AgentsSection.answer(session, .deny) },
             action: { SessionActivator.jump(to: session) }

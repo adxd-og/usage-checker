@@ -77,6 +77,8 @@ struct AgentsSection: View {
     @ObservedObject private var settings = SettingsStore.shared
     /// The held requests, for the rows that offer Allow and Deny.
     @ObservedObject private var broker = PermissionBroker.shared
+    /// What became of the last requests, for two seconds.
+    @ObservedObject private var traces = AgentRowTraces.shared
 
     var body: some View {
         VStack(alignment: .leading, spacing: OMSpacing.s) {
@@ -182,6 +184,7 @@ struct AgentsSection: View {
                 cores: ProcessInfo.processInfo.activeProcessorCount
             ),
             held: broker.pending(for: session.id),
+            trace: traces.bySession[session.id],
             onAllow: { Self.answer(session, .allow) },
             onDeny: { Self.answer(session, .deny) },
             action: { Self.jump(to: session, onLanded: onJumpStarted?()) }

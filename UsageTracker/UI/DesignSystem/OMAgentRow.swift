@@ -20,6 +20,12 @@ struct AgentHeldLook: Equatable, Sendable {
     var marks: String? = nil
 }
 
+/// The row's last line: the buttons while a request is held, or what became of the last one.
+struct AgentRowFoot: Equatable, Sendable {
+    let showsButtons: Bool
+    let line: String?
+}
+
 /// Pure text rules for an agent row. They live outside the view so the wording
 /// and the clock arithmetic are unit-tested instead of eyeballed in a preview.
 enum AgentRowText {
@@ -229,11 +235,22 @@ enum AgentRowText {
         return AgentHeldLook(summary: line, spokenSummary: line, excerpt: excerpt, fullText: fullText)
     }
 
-    /// The look of this row's own hold; nil when it has none, or when the hold at hand is not
-    /// the one the row's buttons answer.
-    static func heldLook(for session: AgentSession, held: PendingPermission?) -> AgentHeldLook? {
-        guard let held, held.id == session.pendingPermissionID else { return nil }
-        return heldLook(of: held)
+    /// The look of this row's own hold, or of the one its line is about; nil when it has neither,
+    /// or when the hold at hand is not the one the row's buttons answer.
+    static func heldLook(
+        for session: AgentSession, held: PendingPermission?, trace: AgentRowTrace? = nil
+    ) -> AgentHeldLook? {
+        if let held, held.id == session.pendingPermissionID { return heldLook(of: held) }
+        guard session.pendingPermissionID == nil else { return nil }
+        return trace?.request.map(heldLook(of:))
+    }
+
+    /// A hold beats the line of the one before it.
+    static func foot(showsButtons: Bool, trace: AgentRowTrace?) -> AgentRowFoot {
+        AgentRowFoot(
+            showsButtons: showsButtons,
+            line: showsButtons ? nil : trace.map { AgentRowTraceRules.text($0.kind) }
+        )
     }
 
     /// nil when the excerpt is the whole text and is sure to be drawn whole. 56 characters: the
@@ -456,6 +473,8 @@ struct OMAgentRow: View {
     var resources: String? = nil
     /// The request held for this session (`PermissionBroker.pending(for:)`): what Allow allows.
     var held: PendingPermission? = nil
+    /// What became of the session's last request (`AgentRowTraces.bySession`).
+    var trace: AgentRowTrace? = nil
     /// Called by the row's **Allow** / **Deny**. Defaults do nothing so previews and
     /// any host that does not deal in permissions can ignore them. They precede
     /// `action`, which is why every call site passes `action:` by name: an unlabeled
@@ -505,6 +524,7 @@ struct OMAgentRow: View {
             source: session.source
         )
     }
+    private var foot: AgentRowFoot { AgentRowText.foot(showsButtons: showsPermission, trace: trace) }
 
     @State private var expanded = false
     @State private var detailHeight: CGFloat = 0
@@ -515,7 +535,7 @@ struct OMAgentRow: View {
     nonisolated static let detailLineHeight: CGFloat = 13
     nonisolated static var detailMaxHeight: CGFloat { detailLineHeight * CGFloat(detailVisibleLines) }
 
-    private var look: AgentHeldLook? { AgentRowText.heldLook(for: session, held: held) }
+    private var look: AgentHeldLook? { AgentRowText.heldLook(for: session, held: held, trace: trace) }
 
     private var textInset: CGFloat { Self.textInset(showsProviderIcon: showsProviderIcon, metrics: metrics) }
     private var heldInset: CGFloat { Self.heldInset(showsProviderIcon: showsProviderIcon, metrics: metrics) }
@@ -549,16 +569,15 @@ struct OMAgentRow: View {
             }
             if let marks = look?.marks { marksLine(marks) }
 
-            if showsPermission {
-                permissionLine
-            }
+            if foot.showsButtons { permissionLine }
+            if let line = foot.line { footLine(line) }
         }
         .padding(.horizontal, Self.horizontalPadding)
         .padding(.vertical, Self.verticalPadding)
         .frame(maxWidth: .infinity, alignment: .leading)
         // The row grows by a line when a request arrives and shrinks when it is
         // answered; without this the list jumps. Reduce Motion gets the jump.
-        .animation(reduceMotion ? nil : .smooth(duration: 0.18), value: showsPermission)
+        .animation(reduceMotion ? nil : .smooth(duration: 0.18), value: foot)
         .animation(reduceMotion ? nil : .smooth(duration: 0.18), value: expanded)
     }
 
@@ -722,6 +741,16 @@ struct OMAgentRow: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.leading, heldInset)
+    }
+
+    /// As tall as the buttons it replaces, so the row under it stays where it is.
+    private func footLine(_ line: String) -> some View {
+        Text(line)
+            .font(.system(size: metrics.subtitleSize, weight: .medium))
+            .foregroundStyle(.om(.text))
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, minHeight: OMButtonRules.height(.small), alignment: .leading)
+            .padding(.leading, heldInset)
     }
 
     /// Only this text is on the one-second clock, and only while a request is held.

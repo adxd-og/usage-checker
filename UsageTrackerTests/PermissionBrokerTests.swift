@@ -6,6 +6,7 @@ import XCTest
 final class PermissionBrokerTests: XCTestCase {
     private var directory: URL!
     private var store: AgentSessionStore!
+    private var traces: AgentRowTraces!
     private var presence: PresenceMonitor!
     private var frontmost: PresenceMonitor.Frontmost? = (1, "com.other.app")   // "the user is elsewhere"
     private var featureEnabled = true
@@ -22,6 +23,7 @@ final class PermissionBrokerTests: XCTestCase {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         store = AgentSessionStore(historyURL: directory.appendingPathComponent("agent-sessions.jsonl"))
         presence = PresenceMonitor(frontmost: { [weak self] in self?.frontmost }, hostHasVisibleWindow: { [weak self] _ in self?.hostVisible ?? true })
+        traces = AgentRowTraces(after: { _, _ in })
     }
 
     override func tearDown() async throws {
@@ -31,7 +33,7 @@ final class PermissionBrokerTests: XCTestCase {
     }
 
     private func makeBroker(holdWindow: TimeInterval = PermissionBroker.holdWindow, recheckInterval: TimeInterval = 1) -> PermissionBroker {
-        PermissionBroker(store: store, presence: presence, featureEnabled: { [weak self] in self?.featureEnabled ?? true }, holdWindow: holdWindow, recheckInterval: recheckInterval)
+        PermissionBroker(store: store, presence: presence, featureEnabled: { [weak self] in self?.featureEnabled ?? true }, holdWindow: holdWindow, recheckInterval: recheckInterval, traces: traces)
     }
 
     private func event(host: AgentHostInfo? = nil, sessionID: String = "s1", requestID: String = AgentFixture.requestID) -> AgentEvent {
@@ -533,5 +535,58 @@ final class PermissionBrokerTests: XCTestCase {
             "an untrusted Codex hook is one Codex refuses to run"
         )
         XCTAssertFalse(usable(true, .conflict("x"), .notInstalled, .trusted))
+    }
+
+    // MARK: - The line a hold leaves (UX pass 2026-12-23 § U1, O21)
+
+    func testEveryEndOfAHoldLeavesItsLineOnTheRow() {
+        let ends: [(AgentRowTrace.Kind, @MainActor (PermissionBroker) -> Void)] = [
+            (.allowed, { $0.answer(id: AgentFixture.requestID, .allow) }),
+            (.denied, { $0.answer(id: AgentFixture.requestID, .deny) }),
+            (.backInTerminal, { $0.release(id: AgentFixture.requestID) }),
+        ]
+        for (kind, end) in ends {
+            traces.clear("claude:s1")
+            let broker = makeBroker()
+            let (reply, _) = reply()
+            broker.register(event: event(), reply: reply, session: nil, now: t0)
+            XCTAssertNil(traces.bySession["claude:s1"], "nothing while it is held")
+            end(broker)
+            XCTAssertEqual(traces.bySession["claude:s1"]?.kind, kind)
+            XCTAssertEqual(traces.bySession["claude:s1"]?.request?.id, AgentFixture.requestID)
+        }
+    }
+
+    func testAHoldReplacedByTheNextOneWentBackToTheTerminal() {
+        let broker = makeBroker()
+        let second = String(repeating: "b", count: 32)
+        let (first, _) = reply()
+        let (next, _) = reply(second)
+        broker.register(event: event(), reply: first, session: nil, now: t0)
+        broker.register(event: event(requestID: second), reply: next, session: nil, now: t0)
+        XCTAssertEqual(traces.bySession["claude:s1"]?.kind, .backInTerminal)
+        XCTAssertEqual(broker.pending(for: "claude:s1")?.id, second)
+    }
+
+    /// Two agents ask at once and one is answered in its terminal: the other row is untouched.
+    func testOneSessionsLineLeavesAnothersHoldAlone() {
+        let broker = makeBroker()
+        let second = String(repeating: "b", count: 32)
+        let (first, _) = reply()
+        let (other, _) = reply(second)
+        broker.register(event: event(), reply: first, session: nil, now: t0)
+        broker.register(event: event(sessionID: "s2", requestID: second), reply: other, session: nil, now: t0)
+        broker.release(id: AgentFixture.requestID)
+        XCTAssertEqual(traces.bySession["claude:s1"]?.kind, .backInTerminal)
+        XCTAssertNil(traces.bySession["claude:s2"])
+        XCTAssertEqual(broker.pending(for: "claude:s2")?.id, second)
+    }
+
+    func testARequestThatWasNeverHeldLeavesNoLine() {
+        featureEnabled = false
+        let broker = makeBroker()
+        let (reply, _) = reply()
+        broker.register(event: event(), reply: reply, session: nil, now: t0)
+        XCTAssertTrue(traces.bySession.isEmpty)
     }
 }
