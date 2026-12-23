@@ -27,6 +27,9 @@ struct TurnCost: Equatable, Sendable {
     let cost: Double
     /// False on a sub-agent's turn.
     let isMainThread: Bool
+    /// The sub-agent that ran the turn: Claude Code's `agentId`, or the id of a Codex
+    /// sub-agent's own thread. nil on the chat's own turns.
+    var agentID: String? = nil
 }
 
 /// What `turnCosts(from:to:)` answers: every turn in the range, oldest first, the name of

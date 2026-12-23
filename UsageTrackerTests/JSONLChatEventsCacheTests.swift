@@ -166,6 +166,42 @@ final class JSONLChatEventsCacheTests: XCTestCase {
         ])
     }
 
+    func testTheSubAgentOfATurnSurvivesARelaunch() async throws {
+        try writeMain([mainTurn(id: "msg_a1", at: minutesAgo(100), session: chatA)], session: chatA)
+        try writeSubagent([agentTurn(id: "msg_agent", at: minutesAgo(50), session: chatA)], session: chatA)
+        await aggregator().refresh()
+
+        let relaunched = aggregator()
+        await relaunched.refresh()
+        let log = await relaunched.turnCosts(from: minutesAgo(200), to: now)
+
+        let reopened = await relaunched.filesParsedInLastScan
+        XCTAssertEqual(reopened, 0, "the cache answers")
+        XCTAssertEqual(log.turns.map(\.agentID), [nil, agentID])
+    }
+
+    /// Spec 2026-12-23 features 4.5 § F3: a cached row without the agent's id reads as before,
+    /// and no cache is thrown away for it.
+    func testACachedTurnWithoutAnAgentIsTheChatsOwn() async throws {
+        try writeMain([mainTurn(id: "msg_a1", at: minutesAgo(100), session: chatA)], session: chatA)
+        try writeSubagent([agentTurn(id: "msg_agent", at: minutesAgo(50), session: chatA)], session: chatA)
+        await aggregator().refresh()
+        let text = try String(contentsOf: cacheURL, encoding: .utf8)
+        XCTAssertTrue(text.contains(#""agentID":"#))
+        try text.replacingOccurrences(of: #""agentID":"#, with: #""agentIDBefore":"#)
+            .write(to: cacheURL, atomically: true, encoding: .utf8)
+
+        let relaunched = aggregator()
+        await relaunched.refresh()
+        let log = await relaunched.turnCosts(from: minutesAgo(200), to: now)
+
+        let reopened = await relaunched.filesParsedInLastScan
+        XCTAssertEqual(reopened, 0, "the cache is kept")
+        XCTAssertEqual(log.turns.count, 2)
+        XCTAssertEqual(log.turns.map(\.agentID), [nil, nil])
+        XCTAssertEqual(log.turns.map(\.isMainThread), [true, true])
+    }
+
     func testACacheFromBeforeTheseEventsGetsThemBackWithoutCountingATurnTwice() async throws {
         try writeMain([
             humanPrompt("Fix the flaky reset test", at: minutesAgo(110), session: chatA),

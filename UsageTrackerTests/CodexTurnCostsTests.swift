@@ -144,6 +144,13 @@ final class CodexTurnCostsTests: XCTestCase {
         )
     }
 
+    func testAResponseNamesTheSubAgentThatRanIt() async throws {
+        try writeRollouts()
+        let log = await loaded().turnCosts(from: at(7_200), to: now)
+
+        XCTAssertEqual(log.turns.map(\.agentID), [nil, agent, nil], "a sub-agent is its own thread")
+    }
+
     func testEachChatInTheRangeIsNamedByTheIndexOrItsFirstPrompt() async throws {
         try writeRollouts()
         let log = await loaded().turnCosts(from: at(7_200), to: now)
