@@ -1,8 +1,12 @@
 import Foundation
 
 /// What a tool call is about, in two sizes: a one-line headline for rows and
-/// banners, and the full text behind it for the row's expanded block. Lives in
-/// memory only — it is derived from `tool_input`, which is never persisted.
+/// banners, and the full text behind it for the row's expanded block. Both come
+/// from `tool_input`. The headline is the session's activity line, which
+/// `StatusFileWriter` writes to `status.json`. The app writes the full text to no
+/// file, but a banner hands macOS its first line, a question's options or a plan's
+/// opening lines (`AgentNotificationRules.permissionBody`, `attentionBody`), and
+/// macOS keeps the notifications it delivers.
 struct ToolSummary: Equatable, Sendable {
     /// One line, ≤ 80 characters, whitespace collapsed. Shown in rows and banners.
     let headline: String

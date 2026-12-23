@@ -5,8 +5,9 @@ import Foundation
 ///
 /// Pure and static for the same reason as `UsageNotifier.thresholdOutcome` and
 /// `watchableBuckets`: the notification centre is out of reach in tests, and the
-/// rules are the part worth testing. Nothing here touches disk — an activity string
-/// is hook payload and lives in memory only (spec, "Security and privacy").
+/// rules are the part worth testing. Nothing here touches disk, but the text comes
+/// from a hook payload: `StatusFileWriter` writes the activity line to
+/// `status.json`, and macOS keeps the banners it is handed.
 enum AgentNotificationRules {
     /// One banner per session, filed under a stable name, so a second approval
     /// prompt for the same session replaces the first instead of stacking, and the

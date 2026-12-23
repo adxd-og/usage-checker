@@ -1,8 +1,9 @@
 import Foundation
 
-/// One finished agent session, summarised. Deliberately narrow: the spec forbids
-/// persisting anything from a hook payload, so there is no cwd, no tool name and no
-/// tool input here — only what the phase-3 "run history" needs to draw a row.
+/// One finished agent session, summarised. Deliberately narrow: of a hook payload it
+/// keeps the session's id and the project's name, which is made from the payload's
+/// `cwd`. There is no path, no tool name and no tool input here — only what the
+/// phase-3 "run history" needs to draw a row.
 struct AgentSessionRecord: Codable, Equatable, Sendable {
     let id: String
     let source: AgentSource
