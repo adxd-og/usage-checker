@@ -304,11 +304,24 @@ enum ModelsDevPricing {
         return nil
     }
 
-    static func writeCache(_ cache: Cache, to url: URL) {
+    /// Deletes the earlier versions' files beside `cacheURL`, once this version has its own.
+    static func removeOlderCaches(than cacheURL: URL) {
+        for url in olderCaches(than: cacheURL) {
+            try? FileManager.default.removeItem(at: url)
+        }
+    }
+
+    /// Whether `cache` is on disk now.
+    @discardableResult
+    static func writeCache(_ cache: Cache, to url: URL) -> Bool {
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
-        guard let data = try? encoder.encode(cache) else { return }
-        try? data.write(to: url, options: [.atomic])
+        do {
+            try encoder.encode(cache).write(to: url, options: [.atomic])
+            return true
+        } catch {
+            return false
+        }
     }
 
     /// The Mistral family to load and to cache after a fetch: the answer's, or, when the
@@ -392,9 +405,10 @@ actor ModelsDevRefresher {
             let mistral = ModelsDevPricing.familyToKeep(fetched: table.mistral, cached: current?.mistral)
             ModelPricing.updateDynamic(table.prices)
             loadFamily(mistral)
-            ModelsDevPricing.writeCache(
+            let written = ModelsDevPricing.writeCache(
                 ModelsDevPricing.Cache(fetchedAt: now, prices: table.prices, mistral: mistral), to: cacheURL
             )
+            if written { ModelsDevPricing.removeOlderCaches(than: cacheURL) }
             NSLog("[UT] models.dev pricing: %d models fetched, %d Mistral", table.prices.count, mistral.count)
             return .fetched
         } catch {

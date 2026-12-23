@@ -226,4 +226,45 @@ final class ModelsDevOlderCacheTests: XCTestCase {
         XCTAssertEqual(liveInput, 4, "a day later and offline: what v4 said this morning is newer than v3")
         XCTAssertFalse(isProvisional)
     }
+
+    // MARK: - The older copies go
+
+    private func namesInTheFolder() throws -> [String] {
+        try FileManager.default.contentsOfDirectory(atPath: directory.path).sorted()
+    }
+
+    func testAGoodAnswerRemovesTheOlderVersionsFilesAndNothingElse() async throws {
+        write("models-dev-pricing-v2.json", input: 2)
+        write("models-dev-pricing-v3.json", input: 3)
+        write("models-dev-pricing-v5.json", input: 5)
+        write("models-dev-pricing.json", input: 1)
+        try Data("{}".utf8).write(to: file("cost-cache-claude-v1.json"))
+        let newer = try Data(contentsOf: file("models-dev-pricing-v5.json"))
+
+        await refresher(v4, Network([table(9)])).refreshIfStale(now: t0)
+
+        XCTAssertEqual(try namesInTheFolder(), [
+            "cost-cache-claude-v1.json", "models-dev-pricing-v4.json",
+            "models-dev-pricing-v5.json", "models-dev-pricing.json",
+        ])
+        XCTAssertEqual(try Data(contentsOf: file("models-dev-pricing-v5.json")), newer)
+    }
+
+    func testAFailedFetchRemovesNothing() async throws {
+        write("models-dev-pricing-v2.json", input: 2)
+        write("models-dev-pricing-v3.json", input: 3)
+        await refresher(v4, Network()).refreshIfStale(now: t0)
+        XCTAssertEqual(try namesInTheFolder(), ["models-dev-pricing-v2.json", "models-dev-pricing-v3.json"])
+    }
+
+    func testTheOlderCopiesStayWhenTheNewOneCouldNotBeWritten() async throws {
+        write("models-dev-pricing-v3.json", input: 3)
+        try FileManager.default.createDirectory(at: v4.appendingPathComponent("in the way"), withIntermediateDirectories: true)
+        await refresher(v4, Network([table(9)])).refreshIfStale(now: t0)
+        XCTAssertEqual(liveInput, 9)
+        XCTAssertNotNil(
+            ModelsDevPricing.readCache(at: file("models-dev-pricing-v3.json")),
+            "it is still the only copy the next launch can price from"
+        )
+    }
 }
