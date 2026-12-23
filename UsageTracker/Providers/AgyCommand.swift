@@ -50,6 +50,7 @@ enum AgyCommand {
     static func fetch(
         environment: [String: String] = ProcessInfo.processInfo.environment,
         homeDirectory: String = NSHomeDirectory(),
+        isExecutable: (String) -> Bool = { FileManager.default.isExecutableFile(atPath: $0) },
         keychainState: () -> KeychainNoUI.LockState = { KeychainNoUI.defaultKeychainLockState },
         directory: URL = FileManager.default.temporaryDirectory,
         logDirectory: URL = AgyCommand.defaultLogDirectory
@@ -57,7 +58,7 @@ enum AgyCommand {
         guard let path = executablePath(
             environment: environment,
             homeDirectory: homeDirectory,
-            isExecutable: { FileManager.default.isExecutableFile(atPath: $0) }
+            isExecutable: isExecutable
         ) else {
             throw AgyUsageError.notInstalled
         }
@@ -142,24 +143,28 @@ enum AgyCommand {
         }
     }
 
-    /// Where agy is, as the fleet finds it plus the installer's default: `AGY_BIN` (an
+    /// Homebrew's folders on Apple silicon and on Intel. An app started from Finder or at login
+    /// has neither on PATH.
+    static let homebrewFolders = ["/opt/homebrew/bin", "/usr/local/bin"]
+
+    /// Where agy is, as the fleet finds it plus the installers' defaults: `AGY_BIN` (an
     /// absolute path, or one under `~/`), then `~/.local/bin/agy`, then each absolute PATH
-    /// entry in order. The first candidate `isExecutable` accepts wins; nil when none does.
-    /// A bare `AGY_BIN` name ("agy-beta") is resolved as the fleet's `locateBin` resolves
-    /// it: in the absolute PATH entries, in order, and nowhere else; when none holds it
-    /// there is no agy. A relative entry never answers: the child runs elsewhere.
+    /// entry in order, then `homebrewFolders`. The first candidate `isExecutable` accepts wins;
+    /// nil when none does. A bare `AGY_BIN` name ("agy-beta") is looked up in the PATH entries
+    /// and Homebrew's folders, in that order, and nowhere else; when none holds it there is no
+    /// agy. A relative entry never answers: the child runs elsewhere.
     static func executablePath(
         environment: [String: String],
         homeDirectory: String,
         isExecutable: (String) -> Bool
     ) -> String? {
         let pathEntries = (environment["PATH"] ?? "").split(separator: ":").map(String.init).filter { $0.hasPrefix("/") }
-        func onPath(_ name: String) -> [String] {
-            pathEntries.map { $0.hasSuffix("/") ? $0 + name : $0 + "/" + name }
+        func inFolders(_ name: String) -> [String] {
+            (pathEntries + homebrewFolders).map { $0.hasSuffix("/") ? $0 + name : $0 + "/" + name }
         }
         let bin = environment["AGY_BIN"]?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         if !bin.isEmpty, !bin.contains("/") {
-            return onPath(bin).first(where: isExecutable)
+            return inFolders(bin).first(where: isExecutable)
         }
         var candidates: [String] = []
         if bin.hasPrefix("/") {
@@ -168,7 +173,7 @@ enum AgyCommand {
             candidates.append(homeDirectory + String(bin.dropFirst()))
         }
         candidates.append(homeDirectory + "/.local/bin/agy")
-        candidates += onPath("agy")
+        candidates += inFolders("agy")
         return candidates.first(where: isExecutable)
     }
 }

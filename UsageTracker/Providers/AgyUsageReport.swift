@@ -8,7 +8,7 @@ enum AgyUsageError: Error, Equatable {
     case status(String)
     /// agy printed no JSON object, or one without a quota group.
     case unreadable(String)
-    /// No executable agy at `AGY_BIN`, `~/.local/bin/agy` or on PATH.
+    /// No executable agy at `AGY_BIN`, `~/.local/bin/agy`, on PATH or in Homebrew's folders.
     case notInstalled
     /// The login keychain is locked; agy, which reads its sign-in there, was not started.
     case keychainLocked

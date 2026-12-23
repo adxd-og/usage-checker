@@ -249,6 +249,8 @@ final class AgyCommandRunTests: XCTestCase {
             _ = try await AgyCommand.fetch(
                 environment: ["PATH": directory.path],
                 homeDirectory: directory.path,
+                // Not this Mac's file system: an agy from Homebrew would be found and started.
+                isExecutable: { _ in false },
                 keychainState: { .unlocked },
                 directory: directory
             )
