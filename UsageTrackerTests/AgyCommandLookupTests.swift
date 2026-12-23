@@ -82,4 +82,10 @@ final class AgyCommandLookupTests: XCTestCase {
         XCTAssertNil(lookup(["PATH": "/usr/bin:/bin"], executables: []))
         XCTAssertNil(lookup([:], executables: ["/usr/bin/agy"]), "no PATH means no PATH entries")
     }
+
+    func testInstalledMeansTheLookupFindsOne() {
+        let named = ["AGY_BIN": "/opt/agy/bin/agy"]
+        XCTAssertTrue(AgyCommand.isInstalled(environment: named, homeDirectory: home, isExecutable: { $0 == "/opt/agy/bin/agy" }))
+        XCTAssertFalse(AgyCommand.isInstalled(environment: named, homeDirectory: home, isExecutable: { _ in false }))
+    }
 }

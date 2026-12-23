@@ -1,7 +1,8 @@
 import Foundation
 
 /// Why an `agy -p /usage` run gave no reading. Every case is quiet: the provider logs it
-/// and asks the web API instead; the state chip stays the grey "not running" one.
+/// and asks the web API instead; the state chip stays the app's own grey one, "Not running"
+/// or "Needs agy".
 enum AgyUsageError: Error, Equatable {
     /// agy answered, with a `status` other than SUCCESS ("" when it wrote none).
     case status(String)

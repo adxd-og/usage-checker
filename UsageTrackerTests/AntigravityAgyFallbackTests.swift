@@ -452,6 +452,184 @@ final class AntigravityAgyFallbackTests: XCTestCase {
         XCTAssertEqual(agy.callCount, 2, "no second run while the first was in flight; one once it was over")
     }
 
+    // MARK: - An open app that keeps its token (spec 2026-12-23-backlog-closure § P7)
+
+    /// Antigravity 2.34 or later, open: the probe finds its server without a token, and the
+    /// web API has no sign-in.
+    private func openButUnreadable(
+        installed: Bool = true, agy: @escaping AntigravityProvider.AgyFetch
+    ) -> AntigravityProvider {
+        AntigravityProvider(
+            localFetch: { throw AntigravityStatusProbeError.missingCSRFToken },
+            remoteFetch: { throw AntigravityRemoteFetchError.notLoggedIn },
+            agyFetch: agy,
+            agyIsInstalled: { installed }
+        )
+    }
+
+    /// Session ruling of 2026-12-23: "Needs agy" is said only on evidence. Until the first
+    /// run ends there is none, for the poll that starts it and for one during it.
+    func testAUserWhoseAgyWorksNeverReadsNeedsAgy() async {
+        let agy = HeldAgy()
+        let provider = openButUnreadable(agy: { try await agy.fetch() })
+
+        let first = await provider.fetch(now: t0)
+        let during = await provider.fetch(now: t0.addingTimeInterval(46))
+        for snapshot in [first, during] {
+            XCTAssertEqual(snapshot.state, .notRunning)
+            XCTAssertEqual(snapshot.stateMessage, "Antigravity isn't running")
+        }
+
+        agy.release(.success(AgyUsageFixture.proOutput))
+        await provider.settleAgyRun()
+        let after = await provider.fetch(now: t0.addingTimeInterval(92))
+        XCTAssertEqual(after.state, .ok)
+        XCTAssertNil(after.stateMessage)
+        XCTAssertEqual(after.buckets, AgyUsageFixture.proBuckets)
+    }
+
+    /// Without an agy there is nothing to wait for, and the words stay however many runs end.
+    func testWithoutAgyTheFirstPollSaysToInstallIt() async {
+        let provider = openButUnreadable(installed: false, agy: { throw AgyUsageError.notInstalled })
+        for offset: TimeInterval in [0, 281, 562] {
+            let snapshot = await provider.fetch(now: t0.addingTimeInterval(offset))
+            await provider.settleAgyRun()
+            XCTAssertEqual(snapshot.state, .unavailable, "\(offset)")
+            XCTAssertEqual(snapshot.stateMessage, AntigravityProvider.agyMissingMessage, "\(offset)")
+        }
+    }
+
+    /// The polls of an open app before, after one and after two runs of `agy`.
+    private func pollsAroundTwoRuns(of agy: @escaping AntigravityProvider.AgyFetch) async -> [ServiceSnapshot] {
+        let provider = openButUnreadable(agy: agy)
+        var snapshots: [ServiceSnapshot] = []
+        for offset: TimeInterval in [0, 281, 327] { // the runs start at 0 and 281 s
+            snapshots.append(await provider.fetch(now: t0.addingTimeInterval(offset)))
+            await provider.settleAgyRun()
+        }
+        return snapshots
+    }
+
+    /// Session ruling of 2026-12-23: with an agy on this Mac one run without a reading, however
+    /// it ended, changes nothing on screen, and two in a row are "Needs agy". It is there, so
+    /// the words never ask to install it.
+    func testOneRunWithoutAReadingChangesNothingAndTwoInARowSayNeedsAgy() async {
+        let failures: [AgyUsageError] = [
+            .notInstalled, .status(""), .keychainLocked, .keychainStateUnknown, .launchFailed("denied"),
+            .timedOut, .outputTooLarge, .exitStatus(1), .unreadable("no JSON object in agy's output"),
+        ]
+        let noKnownWindow = AgyUsageFixture.output(
+            groups: #"[{"name":"Gemini Models","buckets":[{"id":"gemini-weekly","window":"weekly"}]}]"#
+        )
+        var runs: [(name: String, agy: AntigravityProvider.AgyFetch)] = []
+        for failure in failures {
+            runs.append((name: "\(failure)", agy: { throw failure }))
+        }
+        for output in [AgyUsageFixture.signedOutOutput, Data("zsh: killed".utf8), noKnownWindow] {
+            runs.append((name: String(decoding: output, as: UTF8.self), agy: { output }))
+        }
+        for run in runs {
+            let snapshots = await pollsAroundTwoRuns(of: run.agy)
+            XCTAssertEqual(snapshots.map(\.state), [.notRunning, .notRunning, .unavailable], run.name)
+            XCTAssertEqual(
+                snapshots.map(\.stateMessage),
+                ["Antigravity isn't running", "Antigravity isn't running", AntigravityProvider.agyNoReadingMessage],
+                run.name
+            )
+        }
+    }
+
+    /// Two in a row, not two in all.
+    func testAReadingBetweenTwoEmptyRunsClearsTheCount() async {
+        let agyCalls = Calls()
+        let output = AgyUsageFixture.proOutput
+        let provider = openButUnreadable(agy: {
+            agyCalls.count += 1
+            if agyCalls.count == 2 { return output }
+            throw AgyUsageError.timedOut
+        })
+        var states: [ServiceState] = []
+        // The runs start at 0, 281, 1182 and 1463 s: empty, a reading, empty, empty.
+        for offset: TimeInterval in [0, 281, 327, 1182, 1228, 1463, 1509] {
+            states.append(await provider.fetch(now: t0.addingTimeInterval(offset)).state)
+            await provider.settleAgyRun()
+        }
+        XCTAssertEqual(states, [
+            .notRunning, .notRunning, // up to one empty run
+            .ok, // the reading
+            .notRunning, // the reading is 901 s old (a Mac that slept), and nothing speaks against agy
+            .notRunning, .notRunning, // one empty run since the reading
+            .unavailable, // two in a row
+        ])
+        XCTAssertEqual(agyCalls.count, 4)
+    }
+
+    /// A relaunch has no last reading to show, only the stored plan, account and names
+    /// (`seed(from:)`), and its first run may well be the one that fails.
+    func testAfterARelaunchOneFailedRunDoesNotSayNeedsAgy() async {
+        let agyCalls = Calls()
+        let output = AgyUsageFixture.proOutput
+        let provider = openButUnreadable(agy: {
+            agyCalls.count += 1
+            if agyCalls.count == 1 { throw AgyUsageError.keychainLocked }
+            return output
+        })
+        await provider.seed(from: storedEntry)
+        var snapshots: [ServiceSnapshot] = []
+        for offset: TimeInterval in [0, 46, 281, 327] { // the second run starts at 281 s
+            snapshots.append(await provider.fetch(now: t0.addingTimeInterval(offset)))
+            await provider.settleAgyRun()
+        }
+        XCTAssertEqual(snapshots.map(\.state), [.notRunning, .notRunning, .notRunning, .ok])
+        XCTAssertEqual(snapshots.last?.plan, "Antigravity Google Ai Pro")
+    }
+
+    /// The rule that owns the words. A closed app has none of them, whatever is known of agy.
+    func testTheWordsFollowTheEvidence() {
+        XCTAssertEqual(AntigravityProvider.agyEvidence(found: false, emptyRuns: 0), .notFound)
+        XCTAssertEqual(AntigravityProvider.agyEvidence(found: false, emptyRuns: 2), .notFound)
+        XCTAssertEqual(AntigravityProvider.agyEvidence(found: true, emptyRuns: 1), .unproven)
+        XCTAssertEqual(AntigravityProvider.agyEvidence(found: true, emptyRuns: 2), .noReading)
+
+        let open = AntigravityStatusProbeError.missingCSRFToken
+        XCTAssertEqual(AntigravityProvider.quietVerdict(for: open, agy: .unproven), .closed)
+        XCTAssertEqual(
+            AntigravityProvider.quietVerdict(for: open, agy: .notFound),
+            AntigravityProvider.QuietVerdict(state: .unavailable, message: AntigravityProvider.agyMissingMessage)
+        )
+        XCTAssertEqual(
+            AntigravityProvider.quietVerdict(for: open, agy: .noReading),
+            AntigravityProvider.QuietVerdict(state: .unavailable, message: AntigravityProvider.agyNoReadingMessage)
+        )
+        for evidence in [AntigravityProvider.AgyEvidence.unproven, .notFound, .noReading] {
+            XCTAssertEqual(
+                AntigravityProvider.quietVerdict(for: AntigravityStatusProbeError.notRunning, agy: evidence), .closed
+            )
+        }
+    }
+
+    func testOnceTheAppQuitsItIsNotRunning() async {
+        let localCalls = Calls()
+        let provider = AntigravityProvider(
+            localFetch: {
+                localCalls.count += 1
+                if localCalls.count == 1 { throw AntigravityStatusProbeError.missingCSRFToken }
+                throw AntigravityStatusProbeError.notRunning
+            },
+            remoteFetch: { throw AntigravityRemoteFetchError.notLoggedIn },
+            agyFetch: { throw AgyUsageError.notInstalled },
+            agyIsInstalled: { false }
+        )
+
+        let open = await provider.fetch(now: t0)
+        await provider.settleAgyRun()
+        let closed = await provider.fetch(now: t0.addingTimeInterval(46))
+
+        XCTAssertEqual(open.state, .unavailable)
+        XCTAssertEqual(closed.state, .notRunning)
+        XCTAssertEqual(closed.stateMessage, "Antigravity isn't running")
+    }
+
     // MARK: - A web reading older than the app's own is not shown (ruling A9)
 
     /// Agy's rule for the web API's cached reading: numbers from before the app opened do

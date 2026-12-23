@@ -77,6 +77,15 @@ enum AgyCommand {
         )
     }
 
+    /// Whether there is an agy to run: `executablePath`'s answer, starting nothing.
+    static func isInstalled(
+        environment: [String: String] = ProcessInfo.processInfo.environment,
+        homeDirectory: String = NSHomeDirectory(),
+        isExecutable: (String) -> Bool = { FileManager.default.isExecutableFile(atPath: $0) }
+    ) -> Bool {
+        executablePath(environment: environment, homeDirectory: homeDirectory, isExecutable: isExecutable) != nil
+    }
+
     /// The environment agy runs with, an allowlist: `inheritedVariables` from `environment`
     /// when set there (HOME falls back to `homeDirectory`: agy keeps its state under it),
     /// PATH as `systemPath` plus the folder agy is in, and `environmentOverrides`. Nothing

@@ -11,6 +11,11 @@ import Foundation
 /// with weekly and five-hour windows; a Pro plan adds per-model pools such as Argon
 /// (`buckets(from:)`).
 ///
+/// From version 2.34 on the app no longer shows its local token to other processes. The
+/// probe then finds its server and cannot ask it (`.missingCSRFToken`): agy is asked as it
+/// is for a closed app, and the state is `.unavailable` once something speaks against agy
+/// (`agyEvidence`).
+///
 /// With the app closed, Antigravity's own CLI still answers: `agy -p /usage` prints the
 /// quota groups the language server would, group names included. It runs in the
 /// background (`AgyCommand`, `startAgyRunIfDue(now:)`), and a poll shows its last reading.
@@ -20,7 +25,10 @@ import Foundation
 actor AntigravityProvider: UsageProvider {
     /// Singleton so the throttle caches survive across poll cycles. The one instance that
     /// runs the real agy; every other one (the tests') leaves `agyFetch` nil.
-    static let shared = AntigravityProvider(agyFetch: { try await AgyCommand.fetch() })
+    static let shared = AntigravityProvider(
+        agyFetch: { try await AgyCommand.fetch() },
+        agyIsInstalled: { AgyCommand.isInstalled() }
+    )
 
     nonisolated let serviceID = "antigravity"
 
@@ -30,6 +38,9 @@ actor AntigravityProvider: UsageProvider {
     /// `agy -p /usage`'s stdout (`AgyCommand.fetch`). Injected like the two fetches, so no
     /// test starts agy.
     typealias AgyFetch = @Sendable () async throws -> Data
+    /// Whether there is an agy to run (`AgyCommand.isInstalled`). Injected with the run, so
+    /// no test looks for one on this Mac.
+    typealias AgyLookup = @Sendable () -> Bool
 
     /// Default for the settings toggle: on when Antigravity (app or CLI) is present.
     static var isAntigravityInstalled: Bool {
@@ -68,6 +79,7 @@ actor AntigravityProvider: UsageProvider {
     private let remoteFetch: StatusFetch
     /// nil: no agy step.
     private let agyFetch: AgyFetch?
+    private let agyIsInstalled: AgyLookup
 
     private var cached: (snapshot: ServiceSnapshot, at: Date)?
     /// The last remote outcome, kept for `remoteMinInterval`. A nil snapshot means
@@ -81,6 +93,9 @@ actor AntigravityProvider: UsageProvider {
     private var agyStartedAt: Date?
     /// The last good agy reading, stamped with the time of the poll that started its run.
     private var agyReading: ServiceSnapshot?
+    /// How many agy runs in a row have ended without a reading, however they ended. A reading
+    /// clears it, and a launch starts from none.
+    private var emptyAgyRuns = 0
     /// When the local probe last answered. An agy reading older than that is never shown:
     /// it would put older numbers over newer ones the moment the app closes.
     private var localReadAt: Date?
@@ -102,11 +117,13 @@ actor AntigravityProvider: UsageProvider {
         remoteFetch: @escaping StatusFetch = {
             try await AntigravityRemoteUsageFetcher().fetch()
         },
-        agyFetch: AgyFetch? = nil
+        agyFetch: AgyFetch? = nil,
+        agyIsInstalled: @escaping AgyLookup = { true }
     ) {
         self.localFetch = localFetch
         self.remoteFetch = remoteFetch
         self.agyFetch = agyFetch
+        self.agyIsInstalled = agyIsInstalled
     }
 
     func fetch() async -> ServiceSnapshot {
@@ -142,24 +159,25 @@ actor AntigravityProvider: UsageProvider {
             identity = (snapshot.plan, snapshot.accountLabel)
             return snapshot
         } catch {
-            // The local language server is only reachable while the app/CLI/IDE is
-            // up, so "not running" is the normal quiet state, not a sign-in problem.
+            // The local language server is only reachable while the app/CLI/IDE is up and
+            // shows its token, so an unreachable one is a quiet state, not a sign-in problem.
             NSLog("[UT] Antigravity fetch failed: %@", String(describing: error))
-            let isNotRunning = Self.isUnreachable(error)
-            // Only that quiet state is worth asking agy, then the web API. A signed-out
-            // probe or a parse failure is a different problem, and neither can fix it.
-            if isNotRunning, let reading = await closedAppSnapshot(now: now) {
+            // Only a quiet state is worth asking agy, then the web API. A signed-out probe
+            // or a parse failure is a different problem, and neither can fix it.
+            guard Self.isUnreachable(error) else {
+                return noReading(state: .error, message: error.localizedDescription, at: now)
+            }
+            // Before this poll starts a run: only runs that have ended are evidence.
+            let quiet = Self.quietVerdict(for: error, agy: currentAgyEvidence())
+            if let reading = await closedAppSnapshot(now: now) {
                 return reading
             }
-            return noReading(
-                state: isNotRunning ? .notRunning : .error,
-                message: isNotRunning ? nil : error.localizedDescription,
-                at: now
-            )
+            return noReading(state: quiet.state, message: quiet.message, at: now)
         }
     }
 
-    /// A reading with the app closed: agy's last one, else the web API's. agy runs in the
+    /// A reading with the app closed or keeping its token: agy's last one, else the web
+    /// API's. agy runs in the
     /// background (`startAgyRunIfDue`): this poll shows its last reading, never waits for
     /// one. nil when neither has a reading to show.
     private func closedAppSnapshot(now: Date) async -> ServiceSnapshot? {
@@ -170,8 +188,9 @@ actor AntigravityProvider: UsageProvider {
         return await remoteSnapshot(now: now)
     }
 
-    /// No numbers: the quiet "Antigravity isn't running" when `message` is nil, else the
-    /// probe's own error.
+    /// No numbers: the quiet "Antigravity isn't running" when `message` is nil, else
+    /// `message`: what an open app that cannot be read needs (`quietVerdict`), or the probe's
+    /// own error.
     private func noReading(state: ServiceState, message: String?, at now: Date) -> ServiceSnapshot {
         ServiceSnapshot(
             id: serviceID,
@@ -188,12 +207,10 @@ actor AntigravityProvider: UsageProvider {
         )
     }
 
-    /// "Not running" in the sense that matters here: nothing answered. A closed app
-    /// is the obvious case, but a lingering Antigravity process with no language
-    /// server behind it looks like a missing CSRF token, an undetectable port or a
-    /// timeout — CodexBar's own descriptor lumps those with `.notRunning` too. None of
-    /// them is the user's fault, so none earns the red chip; a signed-out CLI, an API
-    /// refusal, a parse failure or an account mismatch still does.
+    /// Quiet: nothing answered. A closed app is the obvious case; an app that keeps its
+    /// token (2.34 and later, `quietVerdict`), an undetectable port and a timeout are the
+    /// others. None of them is the user's fault, so none earns the red chip; a signed-out
+    /// CLI, an API refusal, a parse failure or an account mismatch still does.
     nonisolated static func isUnreachable(_ error: Error) -> Bool {
         if let probe = error as? AntigravityStatusProbeError {
             switch probe {
@@ -212,6 +229,53 @@ actor AntigravityProvider: UsageProvider {
             return [ECONNREFUSED, ECONNRESET, ETIMEDOUT, EHOSTUNREACH, ENETUNREACH, EPIPE].contains(Int32(nsError.code))
         }
         return false
+    }
+
+    /// What is known about agy when a poll has no reading.
+    enum AgyEvidence: Equatable, Sendable {
+        /// There is an agy, and fewer than `emptyRunsForEvidence` runs in a row gave nothing. A
+        /// signed-in agy fails one now and then: no network yet after a wake, a locked
+        /// keychain, the deadline.
+        case unproven
+        /// There is no agy to run.
+        case notFound
+        /// There is one, and its last runs ended without a reading.
+        case noReading
+    }
+
+    /// So many runs in a row without a reading speak against an agy that is there.
+    static let emptyRunsForEvidence = 2
+
+    nonisolated static func agyEvidence(found: Bool, emptyRuns: Int) -> AgyEvidence {
+        guard found else { return .notFound }
+        return emptyRuns >= emptyRunsForEvidence ? .noReading : .unproven
+    }
+
+    /// A poll's quiet answer: the state and its words. No message is `noReading`'s own
+    /// "Antigravity isn't running".
+    struct QuietVerdict: Equatable, Sendable {
+        let state: ServiceState
+        let message: String?
+
+        static let closed = QuietVerdict(state: .notRunning, message: nil)
+    }
+
+    /// What an unreachable probe means. A missing token is a language server that is running:
+    /// the app is open and does not share its limits. That is said only on evidence against
+    /// agy, in the words of that evidence, so a user who has agy is never told to install it.
+    nonisolated static func quietVerdict(for error: Error, agy: AgyEvidence) -> QuietVerdict {
+        guard (error as? AntigravityStatusProbeError) == .missingCSRFToken else { return .closed }
+        switch agy {
+        case .unproven: return .closed
+        case .notFound: return QuietVerdict(state: .unavailable, message: agyMissingMessage)
+        case .noReading: return QuietVerdict(state: .unavailable, message: agyNoReadingMessage)
+        }
+    }
+
+    /// The evidence as this poll finds it: agy is looked for on every quiet poll. A provider
+    /// without an agy step has none.
+    private func currentAgyEvidence() -> AgyEvidence {
+        Self.agyEvidence(found: agyFetch != nil && agyIsInstalled(), emptyRuns: emptyAgyRuns)
     }
 
     /// Starts an agy run in the background when one is due: there is an agy step, no run is
@@ -238,7 +302,7 @@ actor AntigravityProvider: UsageProvider {
     /// stores nothing, and the last good reading ages out. Every failure is quiet: agy
     /// missing, a locked keychain, the deadline, a failed run, a status other than SUCCESS
     /// (a signed-out agy among them), output with no row. The state chip is about the app,
-    /// which is closed; a red chip for an optional CLI the user may never run would come
+    /// closed or keeping its token; a red chip for a CLI the user may never run would come
     /// back every five minutes.
     private func finishAgyRun(_ result: Result<Data, Error>, startedAt: Date) {
         agyRun = nil
@@ -265,8 +329,10 @@ actor AntigravityProvider: UsageProvider {
                 fetchedAt: startedAt
             )
             NSLog("[UT] Antigravity agy fetch ok: %d window(s)", buckets.count)
+            emptyAgyRuns = 0
         } catch {
             NSLog("[UT] Antigravity agy fetch failed: %@", String(describing: error))
+            emptyAgyRuns += 1
         }
     }
 
@@ -321,7 +387,7 @@ actor AntigravityProvider: UsageProvider {
 
     /// The web API, at most once every `remoteMinInterval`. nil = no reading, either
     /// because the last attempt failed or because this one did; the caller then
-    /// returns the plain `.notRunning` snapshot and retention keeps the numbers.
+    /// returns the quiet snapshot and retention keeps the numbers.
     private func remoteSnapshot(now: Date) async -> ServiceSnapshot? {
         if let remoteCache, now.timeIntervalSince(remoteCache.at) < Self.remoteMinInterval {
             // agy's rule: a reading older than the local probe's last answer is not shown,
