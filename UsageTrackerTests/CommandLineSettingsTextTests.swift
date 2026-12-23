@@ -148,4 +148,13 @@ final class CommandLineSettingsTextTests: XCTestCase {
         XCTAssertEqual(CommandLineSettingsText.installButtonTitle(status), "Update")
         XCTAssertEqual(AgentsSettingsText.hookStatusLabel(status), "Installed — older than this build")
     }
+
+    /// Spec 2026-12-23 UX pass § U3 (session's ruling): the tools only read, but what they answer
+    /// goes to the agent that asked, and from there to its model.
+    func testTheMCPCaptionSaysWhoReceivesWhatItAnswers() {
+        XCTAssertFalse(CommandLineSettingsText.mcpCaption.contains("nothing leaves"))
+        XCTAssertTrue(CommandLineSettingsText.mcpCaption.contains("Brioche itself sends none of it off your Mac"))
+        XCTAssertTrue(CommandLineSettingsText.mcpCaption.contains("each session's project name and activity line included"))
+        XCTAssertTrue(CommandLineSettingsText.mcpCaption.contains("passes it on to its own model"))
+    }
 }

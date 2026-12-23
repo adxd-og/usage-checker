@@ -43,4 +43,10 @@ final class OnboardingCopyTests: XCTestCase {
         XCTAssertTrue(SettingsStore.Defaults.agentsAnswerPermissions, "the default is unchanged")
         XCTAssertEqual(IntegrationsSettingsCopy.permissionsTitle, "Answer permission requests from Brioche")
     }
+
+    /// The tour makes Settings' promise in Settings' words.
+    func testTheAgentsPageSaysWhereAnEventGoes() {
+        XCTAssertTrue(OnboardingCopy.agentsDescription.contains(IntegrationsSettingsCopy.claudeHooksCaption))
+        XCTAssertFalse(OnboardingCopy.agentsDescription.contains("the session id"))
+    }
 }

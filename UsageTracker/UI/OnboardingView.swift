@@ -21,7 +21,7 @@ enum OnboardingCopy {
     }
 
     /// The agents page's card.
-    static let agentsDescription = "Brioche can also show which Claude Code sessions are running, which one is **waiting for your approval**, and take you back to it in one click. Turning this on adds eight hooks to `~/.claude/settings.json` that call a small helper inside Brioche. They send the session id, the tool name and the folder — never your prompts or your files. Claude Code never waits on seven of the hooks; with the switch below on, the permission hook holds a request for up to two minutes while the terminal is not in front, so you can answer it here. \(SettingsPath.path(.integrations)) shows the exact JSON, adds Codex, and removes all of it again."
+    static let agentsDescription = "Brioche can also show which Claude Code sessions are running, which one is **waiting for your approval**, and take you back to it in one click. Turning this on adds eight hooks to `~/.claude/settings.json` that call a small helper inside Brioche. \(IntegrationsSettingsCopy.claudeHooksCaption) Claude Code never waits on seven of the hooks; with the switch below on, the permission hook holds a request for up to two minutes while the terminal is not in front, so you can answer it here. \(SettingsPath.path(.integrations)) shows the exact JSON, adds Codex, and removes all of it again."
 }
 
 struct OnboardingView: View {
