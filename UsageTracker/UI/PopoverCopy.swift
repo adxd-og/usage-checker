@@ -76,6 +76,14 @@ enum PopoverCopy {
         "Can't refresh — showing data from \(RelativeStamp.asOf(fetchedAt, now: now, calendar: calendar, locale: locale))"
     }
 
+    /// The words beside Retry under the notice: which provider failed and why. Nil when none said.
+    static func staleReason(lastError: PollFailure?) -> String? {
+        lastError?.line.map(RetainedCopy.cut)
+    }
+
+    /// The link under the notice, with or without a reason beside it: asks every provider again.
+    static let retry = "Retry"
+
     /// The notice's tooltip: why the refresh failed, when the poll said something.
     static func staleNoticeHelp(lastError: PollFailure?) -> String {
         lastError?.line ?? staleNoticeFallback

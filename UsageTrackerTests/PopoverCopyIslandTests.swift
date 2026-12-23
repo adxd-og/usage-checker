@@ -36,6 +36,19 @@ final class PopoverCopyIslandTests: XCTestCase {
         )
     }
 
+    /// Spec 2026-12-23 UX pass § U2, O24: the reason stands under the notice, not only in a hover,
+    /// beside a Retry that is there with or without one.
+    func testTheReasonStandsUnderTheNoticeWhenThePollGaveOne() {
+        func reason(_ message: String) -> String? {
+            PopoverCopy.staleReason(lastError: PollFailure(provider: "Claude", message: message))
+        }
+        XCTAssertEqual(reason(" Rate limited by usage API\n"), "Claude: Rate limited by usage API")
+        XCTAssertEqual(reason(String(repeating: "x", count: 400))?.count, RetainedCopy.maxMessageLength)
+        XCTAssertNil(reason(" "))
+        XCTAssertNil(PopoverCopy.staleReason(lastError: nil), "the link stands alone")
+        XCTAssertEqual(PopoverCopy.retry, "Retry")
+    }
+
     func testTheNoticesTooltipIsTheLastErrorOrAPlainFallback() {
         func help(_ message: String) -> String {
             PopoverCopy.staleNoticeHelp(lastError: PollFailure(provider: "Claude", message: message))

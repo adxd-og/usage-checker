@@ -62,7 +62,8 @@ extension RetainedCopy {
         return RelativeStamp.asOf(at, now: now, calendar: calendar, locale: locale)
     }
 
-    private static func cut(_ text: String) -> String {
+    /// A provider's message, ended where a reader can see it end.
+    static func cut(_ text: String) -> String {
         guard text.count > maxMessageLength else { return text }
         return String(text.prefix(maxMessageLength - 1)) + "…"
     }

@@ -940,10 +940,25 @@ struct PopoverView: View {
 
     /// Last-good data stays on screen; this row says why it isn't moving.
     private var staleNotice: some View {
-        noticeRow(
-            icon: "wifi.exclamationmark", token: Self.staleNoticeToken,
-            text: PopoverCopy.staleNotice(fetchedAt: state.snapshot.fetchedAt)
-        )
+        VStack(alignment: .leading, spacing: 2) {
+            noticeRow(
+                icon: "wifi.exclamationmark", token: Self.staleNoticeToken,
+                text: PopoverCopy.staleNotice(fetchedAt: state.snapshot.fetchedAt)
+            )
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                if let reason = PopoverCopy.staleReason(lastError: state.snapshot.lastError) {
+                    Text(reason)
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(.om(.secondary))
+                        .lineLimit(2)
+                }
+                Button(PopoverCopy.retry) { state.refreshNow() }
+                    .buttonStyle(.omLink)
+                    .disabled(state.isLoading)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 4)
+        }
         .help(PopoverCopy.staleNoticeHelp(lastError: state.snapshot.lastError))
     }
 
