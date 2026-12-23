@@ -122,7 +122,7 @@ final class UsageNotifier: NSObject {
             let thresholdHigh = SettingsStore.shared.finalWarning
             let thresholdMid = SettingsStore.shared.firstWarning
 
-            for service in Self.alertableServices(snapshot.services) {
+            for service in Self.alertableServices(snapshot.services, now: now) {
                 for bucket in Self.watchableBuckets(for: service) {
                     guard let level = fired.threshold(
                         "\(service.id):\(bucket.id)", percent: bucket.clampedPercent,
@@ -200,15 +200,31 @@ final class UsageNotifier: NSObject {
         return watchable
     }
 
-    /// The services an alert may speak for: the ones reporting now.
+    /// The services an alert may speak for, each with the windows that are current: all of them
+    /// while it reports; of one that fails, those Claude Code's status line keeps current.
     ///
-    /// A retained provider's windows are its last reading, not a limit being approached:
+    /// Any other window of a failing provider is its last reading, not a limit being approached:
     /// a session window frozen at 85% reaches its old reset time and would fire "resets
     /// in 10m, currently 85%" for a window that started over hours ago. Leaving it out of
     /// both loops also leaves its stored alert levels exactly as they were — nothing
     /// fires, nothing is re-armed, nothing is cleared — until it reports again.
-    nonisolated static func alertableServices(_ services: [ServiceSnapshot]) -> [ServiceSnapshot] {
-        services.filter { $0.state == .ok }
+    nonisolated static func alertableServices(_ services: [ServiceSnapshot], now: Date = Date()) -> [ServiceSnapshot] {
+        services.compactMap { alertable($0, now: now) }
+    }
+
+    /// One service as the alerts see it; nil when none of its windows is current. A failing
+    /// provider's extra usage never is: the status line does not carry it.
+    nonisolated static func alertable(_ service: ServiceSnapshot, now: Date) -> ServiceSnapshot? {
+        guard service.state != .ok else { return service }
+        let current = service.buckets.filter { !service.isLastKnown($0, now: now) }
+        guard !current.isEmpty else { return nil }
+        return ServiceSnapshot(
+            id: service.id, displayName: service.displayName, icon: service.icon, plan: service.plan,
+            accountLabel: service.accountLabel, buckets: current, extraUsage: nil, weekCost: service.weekCost,
+            state: service.state, stateMessage: service.stateMessage, fetchedAt: service.fetchedAt,
+            retryAfter: service.retryAfter, isCarriedOver: service.isCarriedOver,
+            signedOutReason: service.signedOutReason
+        )
     }
 
     // MARK: - Pace and reset
@@ -230,7 +246,7 @@ final class UsageNotifier: NSObject {
         // window worth predicting, and history is per service now.
         var recent: [String: [HistoryRecord]] = [:]
 
-        for service in Self.alertableServices(snapshot.services) {
+        for service in Self.alertableServices(snapshot.services, now: now) {
             for bucket in service.buckets where bucket.kind == .session && !bucket.isPromotional {
                 guard bucket.resetsAt < .distantFuture else { continue }
                 let untilReset = bucket.resetsAt.timeIntervalSince(now)
