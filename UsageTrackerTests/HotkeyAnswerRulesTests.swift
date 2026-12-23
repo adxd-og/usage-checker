@@ -60,6 +60,17 @@ final class HotkeyAnswerRulesTests: XCTestCase {
         )
     }
 
+    func testAPressThatAnsweredNothingHasALineOfItsOwn() {
+        XCTAssertEqual(
+            HotkeyAnswerRules.line(notAnswered: .early),
+            HotkeyAnswerLine(title: "Not answered", text: "Press again.", spoken: "Not answered. Press again.")
+        )
+        XCTAssertEqual(
+            HotkeyAnswerRules.line(notAnswered: .expired).spoken,
+            "Not answered. The request ran out. Answer it in the terminal."
+        )
+    }
+
     func testTheStripHangsUnderTheNotchOrTheMenuBar() {
         let size = CGSize(width: 177.5, height: 51)
         func frame(_ screen: IslandScreen) -> CGRect { HotkeyAnswerRules.frame(size: size, on: screen) }

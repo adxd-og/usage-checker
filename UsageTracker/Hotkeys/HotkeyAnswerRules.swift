@@ -41,6 +41,14 @@ enum HotkeyAnswerRules {
         )
     }
 
+    /// A press that answered nothing. It names no request: which one was meant is what is not known.
+    static func line(notAnswered miss: HotkeyMiss) -> HotkeyAnswerLine {
+        let next = HotkeyCopy.notAnswered(miss)
+        return HotkeyAnswerLine(
+            title: HotkeyCopy.notAnsweredTitle, text: next, spoken: "\(HotkeyCopy.notAnsweredTitle). \(next)"
+        )
+    }
+
     /// Centred under the notch, physical or virtual, else under the menu bar, else under the top edge.
     static func frame(size: CGSize, on screen: IslandScreen) -> CGRect {
         let notch = screen.islandNotch
