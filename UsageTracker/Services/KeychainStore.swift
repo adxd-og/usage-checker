@@ -23,8 +23,14 @@ enum KeychainStore {
         ]
         let status = SecItemAdd(attrs as CFDictionary, nil)
         if status != errSecSuccess {
-            throw NSError(domain: "KeychainStore", code: Int(status))
+            throw saveError(status: status)
         }
+    }
+
+    /// A failed write in macOS's own words; a bare code reads as nothing under a Settings row.
+    static func saveError(status: OSStatus) -> NSError {
+        let words = SecCopyErrorMessageString(status, nil) as String? ?? "keychain error \(status)"
+        return NSError(domain: "KeychainStore", code: Int(status), userInfo: [NSLocalizedDescriptionKey: words])
     }
 
     static func loadAdminKey() -> String? {

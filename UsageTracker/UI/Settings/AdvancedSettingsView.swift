@@ -113,6 +113,21 @@ enum AdvancedSettingsCopy {
         !(key ?? "").isEmpty
     }
 
+    /// What a press of Save leaves in the field and under the row.
+    struct AdminKeySave: Equatable, Sendable {
+        let draft: String
+        let error: String?
+    }
+
+    static func saveAdminKey(draft: String, save: (String) throws -> Void) -> AdminKeySave {
+        do {
+            try save(draft)
+            return AdminKeySave(draft: "", error: nil)
+        } catch {
+            return AdminKeySave(draft: draft, error: "The key was not saved: \(error.localizedDescription)")
+        }
+    }
+
     /// "12 received · 0 dropped".
     static func messages(received: Int, dropped: Int) -> String {
         "\(received) received · \(dropped) dropped"
@@ -156,6 +171,8 @@ struct AdvancedSettingsView: View {
 
     @State private var keychainRequest: AdvancedSettingsCopy.KeychainRequest?
     @State private var adminKeyDraft = ""
+    /// Why the last Save did not, until the field is typed in again.
+    @State private var adminKeyError: String?
     @State private var savedAdminKeyMasked = AdvancedSettingsCopy.maskedKey(nil)
     @State private var hasSavedAdminKey = false
     @State private var showsResetConfirmation = false
@@ -202,11 +219,14 @@ struct AdvancedSettingsView: View {
             SettingsRow(
                 title: AdvancedSettingsCopy.adminKeyTitle,
                 caption: savedAdminKeyMasked,
+                error: adminKeyError,
                 help: AdvancedSettingsCopy.adminHelp
             ) {
                 SecureField(AdvancedSettingsCopy.adminKeyPlaceholder, text: $adminKeyDraft)
                     .modifier(SettingsFieldStyle(width: AdvancedSettingsCopy.adminKeyWidth, monospaced: true))
                     .accessibilityLabel(AdvancedSettingsCopy.adminKeyLabel)
+                    // Typing starts a new attempt; a success empties the field and lands here too.
+                    .onChange(of: adminKeyDraft) { _, _ in adminKeyError = nil }
                 Button(AdvancedSettingsCopy.saveButton, action: saveAdminKey)
                     .buttonStyle(.settings)
                     .disabled(adminKeyDraft.isEmpty)
@@ -354,8 +374,9 @@ struct AdvancedSettingsView: View {
 
     private func saveAdminKey() {
         guard !adminKeyDraft.isEmpty else { return }
-        try? KeychainStore.saveAdminKey(adminKeyDraft)
-        adminKeyDraft = ""
+        let result = AdvancedSettingsCopy.saveAdminKey(draft: adminKeyDraft, save: { try KeychainStore.saveAdminKey($0) })
+        adminKeyDraft = result.draft
+        adminKeyError = result.error
         updateMaskedKey()
         AppState.shared.refreshNow()
     }
