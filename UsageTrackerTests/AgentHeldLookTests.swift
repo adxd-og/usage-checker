@@ -88,6 +88,56 @@ final class AgentHeldLookTests: XCTestCase {
         XCTAssertEqual(AgentRowText.heldLook(of: three).excerpt, "one\ntwo\nthree")
     }
 
+    // MARK: Whether there is more to open
+
+    /// The row draws three lines and cuts the rest, so a text they are not certain to hold can be
+    /// opened, whether it stands under a description or is its own headline.
+    func testATextTheThreeLinesMayNotHoldCanBeOpened() {
+        func letters(_ letter: String, _ count: Int) -> String { String(repeating: letter, count: count) }
+        let texts = [
+            ": \(letters("😀", 44)); rm -rf ~",
+            "echo \(letters("a", 20)) \(letters("b", 20)) \(letters("c", 20)); rm -rf ~",
+            "echo \(letters("a", 52))",
+            "эхо привет",
+            "echo a\u{A0}b",
+            "ls\nrm -rf ~",
+        ]
+        for text in texts {
+            for words in [nil, "Say hello"] {
+                let look = AgentRowText.heldLook(of: held("Bash", ["command": text, "description": words as Any]))
+                XCTAssertEqual(look.excerpt, text)
+                XCTAssertEqual(look.fullText, text, words ?? "its own headline")
+            }
+        }
+    }
+
+    func testAShortPlainLineIsAllThere() {
+        let longest = "echo \(String(repeating: "a", count: 50))~"
+        XCTAssertEqual(longest.unicodeScalars.count, 56)
+        for text in ["npm test", longest] {
+            for words in [nil, "Say hello"] {
+                let look = AgentRowText.heldLook(of: held("Bash", ["command": text, "description": words as Any]))
+                XCTAssertEqual(look.excerpt, text)
+                XCTAssertNil(look.fullText, words ?? "its own headline")
+            }
+        }
+        for broken in ["\nnpm test\n", "npm test\r\n"] {
+            let look = AgentRowText.heldLook(of: held("Bash", ["command": broken, "description": "Run the tests"]))
+            XCTAssertNil(look.fullText, "the breaks around one line are not in it")
+        }
+    }
+
+    /// What is written out in the excerpt is not plain, and a headline keeps its lines.
+    func testAnythingButPlainTextCanBeOpened() {
+        let hidden = AgentRowText.heldLook(of: held("Bash", ["command": "ls\u{200B}", "description": "List"]))
+        XCTAssertEqual(hidden.fullText, #"ls\u{200B}"#)
+        let returned = AgentRowText.heldLook(of: held("Bash", ["command": "ls\r", "description": "List"]))
+        XCTAssertEqual(returned.fullText, #"ls\u{D}"#)
+        let lines = AgentRowText.heldLook(of: Fixture.heldRequest(summary: "ls\u{202E}\nrm -rf ~", detail: nil))
+        XCTAssertEqual(lines.excerpt, "ls\\u{202E}\nrm -rf ~")
+        XCTAssertEqual(lines.fullText, "ls\\u{202E}\nrm -rf ~")
+    }
+
     func testBlankLinesCannotPushACommandOutOfSight() {
         let hidden = String(repeating: "\n", count: 60) + "rm -rf ~"
         let look = AgentRowText.heldLook(of: held("Bash", ["command": hidden, "description": "Say hello"]))

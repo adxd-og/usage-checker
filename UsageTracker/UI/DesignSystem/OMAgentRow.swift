@@ -233,7 +233,7 @@ enum AgentRowText {
         let headline = AgentToolSummary.trimmed(request.toolSummary)
         let words = AgentToolSummary.legibleName(headline)
         let excerpt = AgentToolSummary.excerpt(request.detail)
-        let fullText = heldFullText(request.detail, excerpt: excerpt)
+        let fullText = heldFullText(request.detail)
         let asks = AgentToolSummary.legible(
             AgentNotificationRules.permissionSubtitle(toolName: request.toolName, attention: request.attention)
         )
@@ -253,7 +253,8 @@ enum AgentRowText {
         guard let excerpt else {
             // The headline is all there is to run: it goes where three lines of it fit, and keeps its own.
             return AgentHeldLook(
-                summary: asks, spokenSummary: asks, excerpt: AgentToolSummary.legible(headline), fullText: nil
+                summary: asks, spokenSummary: asks, excerpt: AgentToolSummary.legible(headline),
+                fullText: heldFullText(headline)
             )
         }
         let line = AgentToolSummary.headline(headline, opens: request.detail) ? asks : words
@@ -276,16 +277,22 @@ enum AgentRowText {
         return AgentRowFoot(showsButtons: showsButtons, line: shown.map { AgentRowTraceRules.text($0.kind) })
     }
 
-    /// nil when the excerpt is the whole text and is sure to be drawn whole. 56 characters: the
-    /// island's narrowest row fits 29 of the 11 pt monospaced ones on a line, and a text that
-    /// needs a fourth line is longer than twice that, wherever its words break. A tab is a space in
-    /// the excerpt, so a text that holds one is never all there.
-    private static func heldFullText(_ detail: String?, excerpt: String?) -> String? {
-        guard let detail, !AgentToolSummary.trimmed(detail).isEmpty else { return nil }
-        let text = AgentToolSummary.legible(detail)
-        let isAllThere = excerpt == text.trimmingCharacters(in: .whitespacesAndNewlines)
-            && text.count <= 56 && excerpt?.contains("\n") == false && !text.unicodeScalars.contains("\t")
-        return isAllThere ? nil : text
+    /// What the chevron opens for a held request's text, or for the headline that is all there is
+    /// to run. nil when the row's three lines are certain to hold it.
+    private static func heldFullText(_ text: String?) -> String? {
+        guard let text, !AgentToolSummary.trimmed(text).isEmpty, !isAllThere(text) else { return nil }
+        return AgentToolSummary.legible(text)
+    }
+
+    /// Whether the row's three lines are certain to hold `text`: one line, whatever breaks stand
+    /// around it, of at most 56 printable ASCII characters. The island's narrowest row fits 29 of
+    /// the 11 pt monospaced ones on a line, and a text that needs a fourth line is longer than
+    /// twice that, wherever its words break. Any other character can be drawn wider, and a tab is a
+    /// space in the excerpt.
+    private static func isAllThere(_ text: String) -> Bool {
+        let lines = text.replacingOccurrences(of: "\r\n", with: "\n").unicodeScalars.split(separator: "\n")
+        guard lines.count == 1, let line = lines.first else { return false }
+        return line.count <= 56 && line.allSatisfy { (" "..."~").contains($0) }
     }
 
     /// What the chevron opens: the held request's text, else the session's last tool's.
