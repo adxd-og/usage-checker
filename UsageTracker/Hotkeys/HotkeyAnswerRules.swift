@@ -5,7 +5,7 @@ import Foundation
 struct HotkeyAnswerLine: Equatable, Sendable {
     /// "Allowed · Usage tracker · fix the login"
     let title: String
-    /// "Bash: npm test"
+    /// "Bash: npm test", or "Sandbox off · Bash: npm test"
     let text: String
     /// All of it, the answer first. The row's line is announced at the same moment
     /// (`AgentRowTraces.show`), and whether both are heard is not known.
@@ -16,6 +16,7 @@ struct HotkeyAnswerLine: Equatable, Sendable {
 enum HotkeyAnswerRules {
     /// Twice the row's line: that one replaces a text the person has read, this may be the first of it.
     static let duration: TimeInterval = 4
+    /// The most the second line holds, how it ran included.
     static let maxCall = 120
     /// The most the strip takes; two lines of the call fit.
     static let room = CGSize(width: 420, height: 200)
@@ -32,7 +33,9 @@ enum HotkeyAnswerRules {
         let place = project.map { AgentToolSummary.legibleName(SessionCopy.liveLabel(project: $0, name: name)) } ?? ""
         let call = AgentRowText.heldCall(request)
         let marks = request.runMarks.words
-        let shown: [String?] = [AgentNotificationRules.truncate(call, limit: maxCall), marks]
+        // How it ran stands first: the strip draws two lines and cuts what is left over.
+        let room = maxCall - (marks.map { $0.count + 3 } ?? 0)
+        let shown: [String?] = [marks, AgentNotificationRules.truncate(call, limit: room)]
         let spoken: [String?] = [call, marks, place.isEmpty ? nil : "in \(place)"]
         return HotkeyAnswerLine(
             title: place.isEmpty ? answer : "\(answer) · \(place)",

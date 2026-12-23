@@ -41,12 +41,19 @@ final class HotkeyAnswerRulesTests: XCTestCase {
         XCTAssertEqual(line(.allowed, request).text, "Bash: rm -rf build")
     }
 
+    /// The strip draws two lines and cuts what is left over, so how it ran stands first and the
+    /// call is cut to what the marks leave.
     func testALongCallIsCutAndHowItRanIsStillSaid() {
         let command = String(repeating: "x", count: 300)
         var request = Fixture.heldRequest(summary: command, detail: command)
         request.runMarks.sandboxOff = true
         let said = line(.allowed, request)
-        XCTAssertEqual(said.text, "Bash: " + String(repeating: "x", count: 113) + "… · Sandbox off")
+        XCTAssertEqual(said.text, "Sandbox off · Bash: " + String(repeating: "x", count: 99) + "…")
+        XCTAssertEqual(said.text.count, HotkeyAnswerRules.maxCall)
+        request.runMarks.inBackground = true
+        let both = line(.allowed, request).text
+        XCTAssertTrue(both.hasPrefix("Sandbox off, in the background · Bash: xxx"), both)
+        XCTAssertEqual(both.count, HotkeyAnswerRules.maxCall)
         XCTAssertTrue(said.spoken.hasPrefix("Allowed. Bash: xxx"), said.spoken)
         XCTAssertTrue(said.spoken.hasSuffix(", the line goes on, Sandbox off, in alpha"), said.spoken)
     }
