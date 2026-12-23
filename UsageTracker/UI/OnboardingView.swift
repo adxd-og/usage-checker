@@ -19,6 +19,9 @@ enum OnboardingCopy {
             ? "the island at the top of the screen to open Brioche"
             : "the menu bar icon to open Brioche"
     }
+
+    /// The agents page's card.
+    static let agentsDescription = "Brioche can also show which Claude Code sessions are running, which one is **waiting for your approval**, and take you back to it in one click. Turning this on adds eight hooks to `~/.claude/settings.json` that call a small helper inside Brioche. They send the session id, the tool name and the folder — never your prompts or your files — and Claude Code never waits on them. \(SettingsPath.path(.integrations)) shows the exact JSON, adds Codex, and removes all of it again."
 }
 
 struct OnboardingView: View {
@@ -196,7 +199,7 @@ struct OnboardingView: View {
 
     /// The one card that is an offer rather than a requirement: agent status is
     /// opt-in, works on Claude Code only from here, and is fully reversible in
-    /// Settings → Agents (which also handles Codex).
+    /// Settings › Integrations (which also handles Codex).
     private var agentsPage: some View {
         VStack(alignment: .leading, spacing: OMSpacing.l) {
             Text("Your agents, at a glance")
@@ -206,7 +209,7 @@ struct OnboardingView: View {
                 permissionRow(
                     icon: "bolt.horizontal.circle",
                     title: "Agent status (optional)",
-                    description: "Brioche can also show which Claude Code sessions are running, which one is **waiting for your approval**, and take you back to it in one click. Turning this on adds eight hooks to `~/.claude/settings.json` that call a small helper inside Brioche. They send the session id, the tool name and the folder — never your prompts or your files — and Claude Code never waits on them. Settings → Agents shows the exact JSON, adds Codex, and removes all of it again."
+                    description: OnboardingCopy.agentsDescription
                 )
 
                 HStack(spacing: OMSpacing.s) {
@@ -367,7 +370,7 @@ struct OnboardingView: View {
     }
 
     /// The keychain card's words: what is read, what to click, and where the button lives later.
-    nonisolated static let keychainDescription = "We read the sign-in Claude Code stored in your macOS Keychain. Click **Grant access** and macOS will ask you to allow it — choose **Always Allow**. Brioche then reads it without that dialog and keeps it in memory only; Settings → \(SettingsTab.advanced.rawValue) → **\(AdvancedSettingsCopy.keychainTitle)** brings the dialog back if it's ever needed again."
+    nonisolated static let keychainDescription = "We read the sign-in Claude Code stored in your macOS Keychain. Click **Grant access** and macOS will ask you to allow it — choose **Always Allow**. Brioche then reads it without that dialog and keeps it in memory only; \(SettingsPath.path(.advanced, "**\(AdvancedSettingsCopy.keychainTitle)**")) brings the dialog back if it's ever needed again."
 
     private func requestKeychainAccess() {
         do {

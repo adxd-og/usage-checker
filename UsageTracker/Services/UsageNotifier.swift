@@ -556,9 +556,8 @@ final class UsageNotifier: NSObject {
 
         SettingsStore.shared.agentsHooksPromptNotified = true
         fire(
-            title: "See what your agents are doing",
-            body: "Brioche can show which Claude Code session is working or waiting for you. "
-                + "\(AgentListCopy.hooksBannerNote); reversible in Settings → Agents.",
+            title: AgentHooksPrompt.bannerTitle,
+            body: AgentHooksPrompt.bannerBody,
             identifier: Self.agentHooksPromptIdentifier,
             category: Self.agentHooksPromptCategory
         )

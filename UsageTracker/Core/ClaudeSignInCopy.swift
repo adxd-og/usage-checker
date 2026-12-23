@@ -45,14 +45,14 @@ enum ClaudeSignInCopy {
 
     static let signInHelp = "Sign in with Claude Code's own sign-in. It opens in Terminal; Brioche only reads the result."
     static let expiredHelp = "Claude Code's sign-in expired and Claude Code could not renew it on its own. Sign in again; it opens in Terminal."
-    static let deniedHelp = "Claude Code's sign-in is in your keychain, but Brioche may not read it yet. Request access in Settings › \(SettingsTab.advanced.rawValue) and click Always Allow."
+    static let deniedHelp = "Claude Code's sign-in is in your keychain, but Brioche may not read it yet. Request access in \(SettingsPath.path(.advanced)) and click Always Allow."
     static let unreadableHelp = "Claude Code's sign-in is in your keychain but can't be read, so signing in again would not fix it."
     static let installHelp = "Claude Code isn't on this Mac. Install it, or the Claude app, then sign in here."
 
     // MARK: - The way out
 
     static let signInButton = "Sign in"
-    static let advancedButton = "Open Settings › \(SettingsTab.advanced.rawValue)"
+    static let advancedButton = "Open \(SettingsPath.path(.advanced))"
     static let installLinkTitle = "Install Claude Code"
     static let installURL = URL(string: "https://code.claude.com/docs/en/setup")!
 

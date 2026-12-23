@@ -27,7 +27,7 @@ final class OnboardingKeychainTests: XCTestCase {
 
     func testTheCardPointsToTheButtonWhereItIsNow() {
         let words = OnboardingView.keychainDescription
-        XCTAssertTrue(words.contains("Settings → \(SettingsTab.advanced.rawValue) → **\(AdvancedSettingsCopy.keychainTitle)**"))
+        XCTAssertTrue(words.contains("Settings › \(SettingsTab.advanced.rawValue) › **\(AdvancedSettingsCopy.keychainTitle)**"))
         XCTAssertTrue(words.contains("in memory only"))
         XCTAssertFalse(words.contains("own copy"), "Omelette keeps no copy of the token")
         XCTAssertFalse(words.contains("Account"), "the tab is Advanced")

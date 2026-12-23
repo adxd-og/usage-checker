@@ -13,8 +13,10 @@ struct OMHooksPromptRow: View {
     nonisolated static let title = "See what your agents are doing"
     nonisolated static let caption = """
         Adds hooks to ~/.claude/settings.json so sessions show live status and you \
-        get a ping when one needs you. Reversible in Settings → Agents.
+        get a ping when one needs you. Reversible in \(SettingsPath.path(.integrations)).
         """
+    /// "Not now"'s tooltip.
+    nonisolated static let dismissHelp = "Hides this; \(SettingsPath.path(.integrations)) can still turn hooks on later"
 
     nonisolated static let surface: OMPopoverSurface = .group
     nonisolated static var iconToken: OMColorToken { .working }
@@ -45,7 +47,7 @@ struct OMHooksPromptRow: View {
                         .buttonStyle(.omText)
                         .font(.system(size: 12.5))
                         .foregroundStyle(.om(.secondary))
-                        .help("Hides this; Settings → Agents can still turn hooks on later")
+                        .help(Self.dismissHelp)
                 }
                 .padding(.top, 5)
             }
