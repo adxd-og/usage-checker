@@ -1,8 +1,9 @@
 import Foundation
 
-/// Every word the pet says (notch-island spec 2026-10-29 § 3.5 "Mood rule", § 3.8): the mood
-/// line under the habitat and what VoiceOver reads for the habitat, one per mood, the label
-/// never empty. Percentages go through `PercentDisplay`, so "used" or "left" follows the
+/// Every word the pet says (notch-island spec 2026-10-29 § 3.5 "Mood rule", § 3.8; the label's
+/// and the hint's words: UX pass 2026-12-23 § U5, S28): the mood line under the habitat and what
+/// VoiceOver reads for the habitat, one per mood, the label never empty and the hint only where
+/// there is something to do. Percentages go through `PercentDisplay`, so "used" or "left" follows the
 /// user's setting; Claude's sign-in words are `ClaudeSignInCopy`'s, keep awake's clock is the
 /// card's.
 enum PetMoodCopy {
@@ -58,8 +59,8 @@ enum PetMoodCopy {
 
     // MARK: - VoiceOver
 
-    /// The habitat's accessibility label: the pet, what is going on, and what a double-tap
-    /// does. `petName` is the manifest's name ("Cat").
+    /// The habitat's accessibility label: the pet and what is going on. What it does is
+    /// `accessibilityHint(for:)`. `petName` is the manifest's name ("Cat").
     static func accessibilityLabel(
         for mood: PetMood,
         petName: String,
@@ -71,28 +72,46 @@ enum PetMoodCopy {
         switch mood {
         case .needsYou(let waiting):
             return waiting.count == 1
-                ? "\(petName): \(waitingLine(project: waiting[0].projectName)), double-tap to go to it"
-                : "\(petName): \(waitingAgents(waiting.count)), double-tap to see them"
+                ? "\(petName): \(waitingLine(project: waiting[0].projectName))"
+                : "\(petName): \(waitingAgents(waiting.count))"
         case .claudeSignedOut(let recovery):
-            let line = ClaudeSignInCopy.petLine(recovery)
-            switch recovery {
-            case .signIn: return "\(petName): \(line), double-tap to sign in"
-            case .install: return "\(petName): \(line), double-tap to install it"
-            case .keychainAccess: return "\(petName): \(line), double-tap to open \(SettingsTab.advanced.rawValue) settings"
-            case .noAction: return "\(petName): \(line)"
-            }
+            return "\(petName): \(ClaudeSignInCopy.petLine(recovery))"
         case .alert(let alert):
             let reading = PercentDisplay.spoken(alert.usedPercent, mode: mode)
-            return "\(petName): \(alert.serviceName) \(windowWord(alert.bucket)) \(reading), double-tap to open \(alert.serviceName)"
+            return "\(petName): \(alert.serviceName) \(windowWord(alert.bucket)) \(reading)"
         case .keepAwakeNight(let deadline):
             let clock = KeepAwakeCopy.clock(deadline, now: now, calendar: calendar, locale: locale)
-            return "\(petName) is asleep, the Mac stays awake until \(clock), double-tap to open keep awake"
+            return "\(petName) is asleep, the Mac stays awake until \(clock)"
         case .working(let count):
-            return "\(petName): \(count) working, double-tap to pat"
+            return "\(petName): \(count) working"
         case .nothingOn:
-            return "\(petName) is asleep, nothing is on, double-tap to open \(SettingsTab.providers.rawValue) settings"
+            return "\(petName) is asleep, nothing is on"
         case .idle:
-            return "\(petName), double-tap to pat"
+            return "\(petName), idle"
+        }
+    }
+
+    /// What activating the habitat does, as VoiceOver's hint. No gesture is named: VoiceOver says
+    /// its own. Empty where there is nothing to do.
+    static func accessibilityHint(for mood: PetMood) -> String {
+        switch mood {
+        case .needsYou(let waiting):
+            return waiting.count == 1 ? "Goes to the agent" : "Shows the agents that need you"
+        case .claudeSignedOut(let recovery):
+            switch recovery {
+            case .signIn: return "Starts Claude's sign-in"
+            case .install: return "Opens Claude Code's install page"
+            case .keychainAccess: return "Opens \(SettingsTab.advanced.rawValue) settings"
+            case .noAction: return ""
+            }
+        case .alert(let alert):
+            return "Opens \(alert.serviceName)"
+        case .keepAwakeNight:
+            return "Opens keep awake"
+        case .working, .idle:
+            return "Pats the pet"
+        case .nothingOn:
+            return "Opens \(SettingsTab.providers.rawValue) settings"
         }
     }
 }

@@ -87,24 +87,47 @@ final class PetMoodCopyTests: XCTestCase {
         XCTAssertNil(line(.idle))
     }
 
-    func testVoiceOverHearsWhoWhatAndWhatADoubleTapDoes() throws {
-        XCTAssertEqual(label(.needsYou([waiting("Usage tracker")])), "Cat: Usage tracker needs you, double-tap to go to it")
-        XCTAssertEqual(label(.needsYou([waiting("A"), waiting("B", id: "s2")])), "Cat: 2 agents need you, double-tap to see them")
-        XCTAssertEqual(label(.claudeSignedOut(.signIn)), "Cat: Claude is signed out, double-tap to sign in")
-        XCTAssertEqual(label(.claudeSignedOut(.install)), "Cat: Claude Code isn't installed, double-tap to install it")
-        XCTAssertEqual(label(.claudeSignedOut(.keychainAccess)), "Cat: Claude needs keychain access, double-tap to open Advanced settings")
+    /// Spec 2026-12-23 UX pass § U5, S28: the label is the mood, and says nothing to do.
+    func testTheLabelIsThePetAndItsMood() throws {
+        XCTAssertEqual(label(.needsYou([waiting("Usage tracker")])), "Cat: Usage tracker needs you")
+        XCTAssertEqual(label(.needsYou([waiting("A"), waiting("B", id: "s2")])), "Cat: 2 agents need you")
+        XCTAssertEqual(label(.claudeSignedOut(.signIn)), "Cat: Claude is signed out")
+        XCTAssertEqual(label(.claudeSignedOut(.install)), "Cat: Claude Code isn't installed")
+        XCTAssertEqual(label(.claudeSignedOut(.keychainAccess)), "Cat: Claude needs keychain access")
         XCTAssertEqual(label(.claudeSignedOut(.noAction)), "Cat: Claude's sign-in can't be read")
         let week = try claudeWeek()
-        XCTAssertEqual(label(week), "Cat: Claude week 92 percent used, double-tap to open Claude")
-        XCTAssertEqual(label(week, mode: .remaining), "Cat: Claude week 8 percent left, double-tap to open Claude")
+        XCTAssertEqual(label(week), "Cat: Claude week 92 percent used")
+        XCTAssertEqual(label(week, mode: .remaining), "Cat: Claude week 8 percent left")
         XCTAssertEqual(
             label(.keepAwakeNight(deadline: midnight.addingTimeInterval(26 * 3_600)), at: midnight.addingTimeInterval(25 * 3_600)),
-            "Cat is asleep, the Mac stays awake until 2:00, double-tap to open keep awake"
+            "Cat is asleep, the Mac stays awake until 2:00"
         )
-        XCTAssertEqual(label(.working(count: 2)), "Cat: 2 working, double-tap to pat")
-        XCTAssertEqual(label(.working(count: 1)), "Cat: 1 working, double-tap to pat")
-        XCTAssertEqual(label(.nothingOn), "Cat is asleep, nothing is on, double-tap to open Providers settings")
-        XCTAssertEqual(label(.idle), "Cat, double-tap to pat")
+        XCTAssertEqual(label(.working(count: 2)), "Cat: 2 working")
+        XCTAssertEqual(label(.nothingOn), "Cat is asleep, nothing is on")
+        XCTAssertEqual(label(.idle), "Cat, idle")
+    }
+
+    /// S28: the action is the hint, and the hint names no gesture.
+    func testTheHintSaysWhatThePetDoesAndNamesNoGesture() throws {
+        let week = try claudeWeek()
+        let hints: [(PetMood, String)] = [
+            (.needsYou([waiting("Usage tracker")]), "Goes to the agent"),
+            (.needsYou([waiting("A"), waiting("B", id: "s2")]), "Shows the agents that need you"),
+            (.claudeSignedOut(.signIn), "Starts Claude's sign-in"),
+            (.claudeSignedOut(.install), "Opens Claude Code's install page"),
+            (.claudeSignedOut(.keychainAccess), "Opens Advanced settings"),
+            (.claudeSignedOut(.noAction), ""),
+            (week, "Opens Claude"),
+            (.keepAwakeNight(deadline: midnight), "Opens keep awake"),
+            (.working(count: 2), "Pats the pet"),
+            (.nothingOn, "Opens Providers settings"),
+            (.idle, "Pats the pet"),
+        ]
+        for (mood, expected) in hints {
+            let hint = PetMoodCopy.accessibilityHint(for: mood)
+            XCTAssertEqual(hint, expected, "\(mood)")
+            for gesture in ["tap", "click", "press"] { XCTAssertFalse(hint.lowercased().contains(gesture), hint) }
+        }
     }
 
     func testTheLabelIsNeverEmptyAndAlwaysNamesThePet() throws {

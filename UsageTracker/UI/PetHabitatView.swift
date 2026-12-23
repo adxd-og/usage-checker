@@ -206,9 +206,10 @@ struct PetHabitatView: View {
             debugMenu(manifest, library: assets.library)
         }
         #endif
-        // One element for VoiceOver (§ 3.8): the mood's label, the click as its action.
+        // One element for VoiceOver (§ 3.8): the mood's label, the click as its action and hint.
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(presentation.accessibilityLabel)
+        .accessibilityHint(presentation.accessibilityHint)
         .accessibilityAddTraits(PetActionRules.isActionable(presentation.action) ? .isButton : [])
         .accessibilityAction {
             click(presentation.action)
