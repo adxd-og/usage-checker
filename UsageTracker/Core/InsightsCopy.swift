@@ -117,12 +117,13 @@ enum InsightsCopy {
 
     /// "↑ 24%" / "↓ 12%": this week's change on last week in whole percent, "0%" when it
     /// rounds to nothing. nil when last week had no spend: a change on nothing is no
-    /// percentage.
+    /// percentage. Past the highest percent written out it reads "↑ 9999%+".
     static func weekDelta(_ week: WeekOverWeek) -> String? {
-        guard week.lastWeek > 0, let delta = week.deltaPercent else { return nil }
-        let magnitude = abs(Int(delta.rounded()))
+        guard week.lastWeek > 0, let delta = week.deltaPercent,
+              let magnitude = PercentDisplay.whole(abs(delta))
+        else { return nil }
         guard magnitude > 0 else { return "0%" }
-        return "\(delta > 0 ? "↑" : "↓") \(magnitude)%"
+        return "\(delta > 0 ? "↑" : "↓") \(PercentDisplay.wholePercent(abs(delta)))"
     }
 
     // MARK: - Days at limit
