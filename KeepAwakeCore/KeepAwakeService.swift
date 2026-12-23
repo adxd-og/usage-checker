@@ -15,8 +15,9 @@ struct KeepAwakeMachine: Sendable {
     var readSleepDisabled: @Sendable () -> KeepAwakeFlagReading
     /// `pmset sleepnow`.
     var sleepNow: @Sendable () -> KeepAwakeCommandResult
-    /// Both clamshell keys of IOPMrootDomain (plan D5).
-    var lid: @Sendable () -> KeepAwakeLid
+    /// Both clamshell keys of IOPMrootDomain (plan D5); nil when the registry was not read, which
+    /// is no reading, not an open lid (rule 16).
+    var lid: @Sendable () -> KeepAwakeLid?
     /// The internal battery; nil on a Mac without one.
     var power: @Sendable () -> KeepAwakePower?
     /// This Mac's thermal level, `ProcessInfo.thermalState` (thermal guard spec 2026-11-19,
@@ -135,6 +136,9 @@ struct KeepAwakeMachine: Sendable {
 ///    armed duration has passed, whichever comes first: a clock set back does not extend it. The
 ///    next tick is the earlier of the two (rule 7). Neither the reply nor the file carries the
 ///    reading, and a start resumes no armed mode (rule 11), so nothing outlives the helper.
+/// 16. The lid (backlog closure spec 2026-12-23, P2 K2). A registry that does not answer leaves
+///    the last good reading standing, so one failed read neither stops the heat guard nor drops a
+///    sleep. A lid never read since the helper started counts as open, and that is logged once.
 actor KeepAwakeService {
     private let machine: KeepAwakeMachine
     private let stateFile: KeepAwakeStateFile
@@ -159,6 +163,10 @@ actor KeepAwakeService {
     /// The tick the machine was last asked for and that has not fired; nil while there is none
     /// (rule 7).
     private var pendingTick: Date?
+    /// The lid as the registry last gave it (rule 16); nil until it has.
+    private var lastLid: KeepAwakeLid?
+    /// The log says once that the lid was never read (rule 16).
+    private var unreadLidLogged = false
 
     /// How long the daemon stays idle before it exits (plan D7).
     static let idleExitDelay: TimeInterval = 60
@@ -312,10 +320,17 @@ actor KeepAwakeService {
     }
 
     /// What every input reads before anything else: the clock nobody can set, for the engine
-    /// (rule 15), and the lid, returned as closed and causing sleep.
+    /// (rule 15), and the lid, returned as closed and causing sleep. The only place the lid is
+    /// read (rule 16).
     private func beginInput() -> Bool {
         engine.readSteadyClock(machine.steadyClock())
-        return machine.lid().sleepsWhenClosed
+        if let lid = machine.lid() {
+            lastLid = lid
+        } else if lastLid == nil, !unreadLidLogged {
+            unreadLidLogged = true
+            NSLog("[keepawake] the lid could not be read; it counts as open until it is")
+        }
+        return lastLid?.sleepsWhenClosed ?? false
     }
 
     // MARK: - Idle exit (rule 9)

@@ -31,17 +31,17 @@ enum LiveMachine {
         )
     }
 
-    /// Both clamshell keys from the one IOPMrootDomain entry (plan D5). No entry reads as an
-    /// open lid that would not sleep.
-    static func lid() -> KeepAwakeLid {
+    /// Both clamshell keys from the one IOPMrootDomain entry (plan D5); nil when the registry did
+    /// not hand it over. An entry without the keys is a Mac without a lid, and reads as open
+    /// (`KeepAwakeReadings.lid(fromRootDomain:)`).
+    static func lid() -> KeepAwakeLid? {
         let root = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("IOPMrootDomain"))
-        guard root != 0 else { return KeepAwakeLid(closed: false, causesSleep: false) }
+        guard root != 0 else { return nil }
         defer { IOObjectRelease(root) }
         var properties: Unmanaged<CFMutableDictionary>?
-        guard IORegistryEntryCreateCFProperties(root, &properties, kCFAllocatorDefault, 0) == KERN_SUCCESS else {
-            return KeepAwakeLid(closed: false, causesSleep: false)
-        }
-        let dictionary = properties?.takeRetainedValue() as? [String: Any] ?? [:]
+        guard IORegistryEntryCreateCFProperties(root, &properties, kCFAllocatorDefault, 0) == KERN_SUCCESS,
+              let dictionary = properties?.takeRetainedValue() as? [String: Any]
+        else { return nil }
         return KeepAwakeReadings.lid(fromRootDomain: dictionary)
     }
 
