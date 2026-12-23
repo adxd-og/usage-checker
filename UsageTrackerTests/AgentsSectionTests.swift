@@ -51,9 +51,22 @@ final class AgentsSectionTests: XCTestCase {
         XCTAssertEqual(AgentsSection.flat(sessions).map(\.projectName), ["waiting", "recent", "old"])
     }
 
-    func testSeveralWaitingSessionsKeepRecencyOrder() {
-        let sessions = [session("first", .needsYou, minutesAgo: 9), session("second", .needsYou, minutesAgo: 3)]
-        XCTAssertEqual(AgentsSection.flat(sessions).map(\.projectName), ["second", "first"])
+    /// UX pass 2026-12-23 § U1, O2: the row at the top is the one that has waited longest, and an
+    /// event in either session moves neither.
+    func testTheLongestWaitLeadsWhateverHappenedLast() {
+        var first = session("first", .needsYou, minutesAgo: 9)
+        let second = session("second", .needsYou, minutesAgo: 3)
+        XCTAssertEqual(AgentsSection.flat([second, first]).map(\.projectName), ["first", "second"])
+        first.lastEventAt = now
+        XCTAssertEqual(AgentsSection.flat([second, first]).map(\.projectName), ["first", "second"])
+        XCTAssertEqual(AgentsSection.groups([second, first]).first?.sessions.map(\.projectName), ["first", "second"])
+    }
+
+    func testTwoWaitsThatBeganTogetherNeverSwap() {
+        let a = session("a", .needsYou, minutesAgo: 5)
+        let b = session("b", .needsYou, minutesAgo: 5)
+        XCTAssertEqual(AgentsSection.rows([b, a], grouped: true).map(\.projectName), ["a", "b"])
+        XCTAssertEqual(AgentsSection.rows([a, b], grouped: false).map(\.projectName), ["a", "b"])
     }
 
     // MARK: copy and styling rules

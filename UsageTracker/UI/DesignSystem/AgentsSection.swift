@@ -23,7 +23,7 @@ struct AgentsListGeometry: Equatable, Sendable {
 /// count over one group card of rows split by hairlines. On the All tab (`grouped`) the
 /// rows run in state order — needs you, working, done, idle — with provider logos,
 /// because rows from every provider mix there; on a provider tab (flat) whatever needs
-/// you comes first, then the most recent. Each row says its own state, so there are no
+/// you comes first, the longest wait on top, then the most recent. Each row says its own state, so there are no
 /// uppercase group headings (spec § Principles 3). The list is the part that scrolls, so
 /// the header, segments and footer stay put when an agent starts a long run — until even
 /// two rows cannot fit and the island's whole right column scrolls instead (§ 3.3).
@@ -263,32 +263,38 @@ private struct ListSurface: ViewModifier {
 // MARK: - Grouping and ordering (pure, unit-tested)
 
 extension AgentsSection {
-    /// Non-empty groups in state order (needs you → working → done → idle); the
-    /// most recently active session leads each group.
+    /// Non-empty groups in state order (needs you → working → done → idle). The longest wait
+    /// leads the first group, the most recently active session each of the others.
     nonisolated static func groups(_ sessions: [AgentSession]) -> [AgentGroup] {
         AgentState.allCases
             .sorted { $0.rank < $1.rank }
             .compactMap { state in
                 let members = sessions
                     .filter { $0.state == state }
-                    .sorted { $0.lastEventAt > $1.lastEventAt }
+                    .sorted { state == .needsYou ? waitsLonger($0, $1) : $0.lastEventAt > $1.lastEventAt }
                 return members.isEmpty ? nil : AgentGroup(state: state, sessions: members)
             }
     }
 
-    /// Flat list for a provider tab: anything waiting for you first, then most
-    /// recent activity first.
+    /// Flat list for a provider tab: anything waiting for you first, the longest wait on top,
+    /// then most recent activity first.
     nonisolated static func flat(_ sessions: [AgentSession]) -> [AgentSession] {
         sessions.sorted { a, b in
             let aWaits = a.state == .needsYou
             let bWaits = b.state == .needsYou
             if aWaits != bWaits { return aWaits }
-            return a.lastEventAt > b.lastEventAt
+            return aWaits ? waitsLonger(a, b) : a.lastEventAt > b.lastEventAt
         }
     }
 
-    /// The rows in list order. All tab: every state group in turn, most recent first
-    /// within each — the order the headings used to carry, now one card with the state
+    /// Since when it waits, not when it last said something: a second event of a waiting session
+    /// must not move the row under a click. Two that began together stand by id.
+    nonisolated static func waitsLonger(_ a: AgentSession, _ b: AgentSession) -> Bool {
+        a.stateSince == b.stateSince ? a.id < b.id : a.stateSince < b.stateSince
+    }
+
+    /// The rows in list order. All tab: every state group in turn, in the order
+    /// `groups` gives each — the order the headings used to carry, now one card with the state
     /// on each row. Provider tab: `flat`.
     nonisolated static func rows(_ sessions: [AgentSession], grouped: Bool) -> [AgentSession] {
         grouped ? groups(sessions).flatMap(\.sessions) : flat(sessions)

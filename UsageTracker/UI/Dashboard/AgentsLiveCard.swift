@@ -33,8 +33,8 @@ struct AgentsLiveCard: View {
     /// The mockup draws these rows a size up from the popover's (28 pt logo, 13.5 pt title).
     nonisolated static let rowMetrics: OMAgentRowMetrics = .dashboard
 
-    /// State order (needs you, working, done, idle), most recent first inside each
-    /// state: the popover's All tab, whichever source the filter shows. The CPU and memory
+    /// State order (needs you with the longest wait first, then working, done, idle, each most
+    /// recent first): the popover's All tab, whichever source the filter shows. The CPU and memory
     /// figures a row prints never move it.
     nonisolated static func rows(_ sessions: [AgentSession]) -> [AgentSession] {
         AgentsSection.rows(sessions, grouped: true)

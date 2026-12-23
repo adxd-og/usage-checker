@@ -3,7 +3,7 @@ import XCTest
 
 /// Spec 2026-11-19 agent resources § Where it shows, with its 2026-11-21 amendment: the Agents
 /// tab's Live card keeps its rows in state order (needs you, working, done, idle; most recent
-/// first inside a state), with no sort, no stored order and no switch. These tests pin what the
+/// first inside a state, but the longest wait first among the waiting: UX pass 2026-12-23 § U1), with no sort, no stored order and no switch. These tests pin what the
 /// removed CPU-order tests used to pin from the State side: a row that holds Allow / Deny is not
 /// lifted out of its state, recency decides inside a state, and the card's order is the island's
 /// All tab order, whichever way the store lists the sessions.
@@ -36,7 +36,7 @@ final class NoLiveSortVerificationTests: XCTestCase {
         )
     }
 
-    /// Most recent first inside each state, and the same list whichever order the store hands
+    /// The longest wait first, then most recent first inside each state, and the same list whichever order the store hands
     /// the sessions over in.
     func testRecencyOrdersEachStateAndTheInputOrderDoesNotMatter() {
         let live = [
@@ -49,7 +49,7 @@ final class NoLiveSortVerificationTests: XCTestCase {
             session("n-old", .needsYou, minutesAgo: 6),
             session("n-new", .needsYou, minutesAgo: 5),
         ]
-        let expected = ["n-new", "n-old", "w-new", "w-old", "d-new", "d-old", "i-new", "i-old"]
+        let expected = ["n-old", "n-new", "w-new", "w-old", "d-new", "d-old", "i-new", "i-old"]
 
         XCTAssertEqual(AgentsLiveCard.rows(live).map(\.projectName), expected)
         XCTAssertEqual(AgentsLiveCard.rows(live.reversed()).map(\.projectName), expected)
@@ -80,7 +80,7 @@ final class NoLiveSortVerificationTests: XCTestCase {
         )
         XCTAssertEqual(
             AgentsLiveCard.rows(live).map(\.projectName),
-            ["needs-codex", "needs-claude", "work-claude", "held", "done-codex", "idle-codex"]
+            ["needs-claude", "needs-codex", "work-claude", "held", "done-codex", "idle-codex"]
         )
     }
 }
