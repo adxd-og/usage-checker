@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import UserNotifications
 
@@ -81,5 +82,23 @@ enum NotificationLaunch {
     static func tourEnded(client: NotificationAccessClient) async {
         guard asksAtTourEnd(await client.read()) else { return }
         await client.request()
+    }
+}
+
+/// System Settings › Notifications: Brioche's own page where this macOS takes the id, else the list.
+enum SystemNotificationSettings {
+    static func urls(bundleID: String) -> [URL] {
+        [
+            "x-apple.systempreferences:com.apple.Notifications-Settings.extension?id=\(bundleID)",
+            "x-apple.systempreferences:com.apple.preference.notifications?id=\(bundleID)",
+            "x-apple.systempreferences:com.apple.preference.notifications",
+        ].compactMap(URL.init(string:))
+    }
+
+    @MainActor
+    static func open(bundleID: String = Bundle.main.bundleIdentifier ?? "com.usagetracker.app") {
+        for url in urls(bundleID: bundleID) where NSWorkspace.shared.open(url) {
+            return
+        }
     }
 }

@@ -57,6 +57,56 @@ enum NotificationsSettingsCopy {
     static func dailySummaryTitle(hour: Int) -> String {
         "Daily summary at \(self.hour(hour))"
     }
+
+    /// What the button in that row does.
+    enum AccessAction: Equatable, Sendable {
+        case openSystemSettings
+        /// Raise macOS's own question, which it asks once.
+        case ask
+    }
+
+    /// The row at the top while macOS stands between the switches below and the user (spec
+    /// 2026-12-23 UX pass § U3, O4).
+    struct AccessWarning: Equatable, Sendable {
+        let title: String
+        let caption: String
+        let action: AccessAction
+    }
+
+    static let openSystemSettingsButton = "Open System Settings"
+    static let askButton = "Allow notifications"
+
+    static func accessButton(_ action: AccessAction) -> String {
+        switch action {
+        case .openSystemSettings: return openSystemSettingsButton
+        case .ask: return askButton
+        }
+    }
+
+    static func accessWarning(_ access: NotificationAccess) -> AccessWarning? {
+        switch access {
+        case .denied:
+            return AccessWarning(
+                title: "macOS blocks Brioche's notifications",
+                caption: "Nothing on this page arrives until they are allowed.",
+                action: .openSystemSettings
+            )
+        case .quiet:
+            return AccessWarning(
+                title: "macOS delivers Brioche's notifications silently",
+                caption: "They land in Notification Centre without a banner.",
+                action: .openSystemSettings
+            )
+        case .notAsked:
+            return AccessWarning(
+                title: "macOS has not been asked about Brioche's notifications",
+                caption: "Nothing on this page arrives until you allow them.",
+                action: .ask
+            )
+        case .allowed:
+            return nil
+        }
+    }
 }
 
 /// Settings › Notifications: 2.x Notifications, plus the agent alerts from 2.x Agents ›
@@ -64,12 +114,43 @@ enum NotificationsSettingsCopy {
 struct NotificationsSettingsView: View {
     @ObservedObject private var settings = SettingsStore.shared
 
+    /// Read when the page shows and when Brioche comes back from System Settings; nil before.
+    @State private var access: NotificationAccess?
+
     var body: some View {
         SettingsPage(tab: .notifications) {
+            if let warning = access.flatMap(NotificationsSettingsCopy.accessWarning) {
+                accessRow(warning)
+            }
             limits
             timing
             agents
             quietHours
+        }
+        .task { access = await NotificationAccessClient.live.read() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            Task { access = await NotificationAccessClient.live.read() }
+        }
+    }
+
+    private func accessRow(_ warning: NotificationsSettingsCopy.AccessWarning) -> some View {
+        SettingsSection {
+            SettingsRow(title: warning.title, note: SettingsCaption(text: warning.caption, token: .warning)) {
+                Button(NotificationsSettingsCopy.accessButton(warning.action)) { act(warning.action) }
+                    .buttonStyle(.settings)
+            }
+        }
+    }
+
+    private func act(_ action: NotificationsSettingsCopy.AccessAction) {
+        switch action {
+        case .openSystemSettings:
+            SystemNotificationSettings.open()
+        case .ask:
+            Task {
+                await NotificationAccessClient.live.request()
+                access = await NotificationAccessClient.live.read()
+            }
         }
     }
 

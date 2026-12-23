@@ -384,27 +384,13 @@ struct OnboardingView: View {
                 Task { @MainActor in await refreshNotificationStatus() }
             }
         default:
-            openSystemNotificationSettings()
+            SystemNotificationSettings.open()
         }
     }
 
     private func refreshNotificationStatus() async {
         let settings = await UNUserNotificationCenter.current().notificationSettings()
         await MainActor.run { notificationStatus = settings.authorizationStatus }
-    }
-
-    private func openSystemNotificationSettings() {
-        let bundleID = Bundle.main.bundleIdentifier ?? "com.usagetracker.app"
-        let urls = [
-            "x-apple.systempreferences:com.apple.Notifications-Settings.extension?id=\(bundleID)",
-            "x-apple.systempreferences:com.apple.preference.notifications?id=\(bundleID)",
-            "x-apple.systempreferences:com.apple.preference.notifications",
-        ]
-        for raw in urls {
-            if let url = URL(string: raw), NSWorkspace.shared.open(url) {
-                return
-            }
-        }
     }
 
     /// The chip's answer for a silent read of Claude Code's item: granted only when it was read.
