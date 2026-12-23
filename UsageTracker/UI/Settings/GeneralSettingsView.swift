@@ -19,7 +19,7 @@ enum GeneralSettingsCopy {
     static let checkNowButton = "Check now"
     static let githubTitle = AppVersion.githubLabel
     static let keepAwakeHeader = "Keep awake"
-    static let keepAwakeFloorTitle = "End below \(KeepAwakeRules.batteryFloorPercent) % on battery"
+    static let keepAwakeFloorTitle = "End below \(PercentDisplay.wholePercent(Double(KeepAwakeRules.batteryFloorPercent))) on battery"
     /// Spec 2026-11-19 (thermal guard), § Settings.
     static let keepAwakeThermalTitle = "End when the Mac overheats with the lid closed"
     static let keepAwakeFooter = "Keep awake with the lid closed ends on time even when Brioche is not running, and never resumes after a restart."

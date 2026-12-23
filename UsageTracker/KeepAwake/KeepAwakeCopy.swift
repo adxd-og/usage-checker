@@ -98,7 +98,7 @@ enum KeepAwakeCopy {
     static func reason(_ reason: KeepAwakeEndReason) -> String {
         switch reason {
         case .deadline: return "time is up"
-        case .batteryFloor: return "battery below \(KeepAwakeRules.batteryFloorPercent) %"
+        case .batteryFloor: return "battery below \(PercentDisplay.wholePercent(Double(KeepAwakeRules.batteryFloorPercent)))"
         case .cancelled: return "cancelled"
         case .restarted: return "the Mac or the helper restarted"
         case .stopped: return "the helper was stopped"
@@ -106,7 +106,7 @@ enum KeepAwakeCopy {
         }
     }
 
-    /// § UI: "Ended 14:02 · battery below 25 %".
+    /// § UI: "Ended 14:02 · battery below 25%".
     static func endedLine(at: Date, reason: KeepAwakeEndReason, now: Date, calendar: Calendar = .current, locale: Locale = .current) -> String {
         "Ended \(Self.clock(at, now: now, calendar: calendar, locale: locale)) · \(Self.reason(reason))"
     }

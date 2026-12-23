@@ -98,7 +98,7 @@ final class KeepAwakeCopyTests: XCTestCase {
 
     // MARK: - Why it ended
 
-    /// § UI: "Ended 14:02 · battery below 25 %"; one reason per way a mode ends.
+    /// § UI: "Ended 14:02 · battery below 25%"; one reason per way a mode ends.
     func testEveryEndSaysWhy() {
         let at = now.addingTimeInterval(14 * 60)       // 14:02
         let later = now.addingTimeInterval(42 * 60)    // 14:30
@@ -106,7 +106,7 @@ final class KeepAwakeCopyTests: XCTestCase {
             KeepAwakeCopy.endedLine(at: at, reason: reason, now: later, calendar: calendar, locale: locale)
         }
         XCTAssertEqual(line(.deadline), "Ended 14:02 · time is up")
-        XCTAssertEqual(line(.batteryFloor), "Ended 14:02 · battery below 25 %")
+        XCTAssertEqual(line(.batteryFloor), "Ended 14:02 · battery below 25%")
         XCTAssertEqual(line(.cancelled), "Ended 14:02 · cancelled")
         XCTAssertEqual(line(.restarted), "Ended 14:02 · the Mac or the helper restarted")
         XCTAssertEqual(line(.stopped), "Ended 14:02 · the helper was stopped")
