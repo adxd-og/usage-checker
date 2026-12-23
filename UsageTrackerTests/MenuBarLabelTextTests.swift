@@ -42,6 +42,20 @@ final class MenuBarLabelTextTests: XCTestCase {
         )
     }
 
+    func testAnOpenAppThatCannotBeReadSaysWhatItNeeds() {
+        let service = Fixture.snapshot(
+            id: "antigravity", displayName: "Antigravity",
+            buckets: [Fixture.bucket(id: "antigravity_gemini", percent: 62, kind: .weekly)],
+            state: .unavailable,
+            at: moment(day: 5, hour: 14, minute: 5)
+        )
+        XCTAssertEqual(
+            MenuBarLabel.text(for: service, now: moment(day: 5, hour: 17, minute: 40),
+                              calendar: calendar, locale: locale),
+            "Antigravity: last known 62% (as of 14:05) — Needs agy"
+        )
+    }
+
     func testYesterdaysReadingCarriesItsDay() {
         let service = Fixture.snapshot(
             id: "antigravity", displayName: "Antigravity",

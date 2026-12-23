@@ -24,6 +24,15 @@ final class OMProviderTileTextTests: XCTestCase {
         )
     }
 
+    func testARetainedTileOfAnOpenAppSaysItNeedsAgy() {
+        let service = Fixture.snapshot(id: "antigravity", displayName: "Antigravity",
+                                       buckets: [hero], state: .unavailable)
+        XCTAssertEqual(
+            OMProviderTile.accessibilityText(for: service, hero: hero),
+            "Antigravity, Gemini models 62 percent used, last known, Needs agy"
+        )
+    }
+
     func testATileWithNothingToShowIsJustItsState() {
         let service = Fixture.snapshot(id: "codex", displayName: "Codex", buckets: [], state: .notSignedIn)
         XCTAssertEqual(OMProviderTile.accessibilityText(for: service, hero: nil), "Codex, Sign in")

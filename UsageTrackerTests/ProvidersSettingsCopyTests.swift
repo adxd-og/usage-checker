@@ -125,6 +125,18 @@ final class ProvidersSettingsCopyTests: XCTestCase {
         XCTAssertEqual(status(bare), SettingsStatus(text: "Not running", dot: .muted))
     }
 
+    /// Spec 2026-12-23-backlog-closure § P7: the row says "Needs agy" in its own shape, with
+    /// a muted dot like a closed app's.
+    func testAnOpenAntigravityThatCannotBeReadNeedsAgy() {
+        let kept = Fixture.snapshot(
+            id: "antigravity", displayName: "Antigravity", plan: "Antigravity Pro",
+            buckets: [session()], state: .unavailable, at: moment(day: 25, hour: 12, minute: 50)
+        )
+        let bare = Fixture.snapshot(id: "antigravity", displayName: "Antigravity", buckets: [], state: .unavailable)
+        XCTAssertEqual(status(kept), SettingsStatus(text: "Needs agy · last known 12:50", dot: .muted))
+        XCTAssertEqual(status(bare), SettingsStatus(text: "Needs agy", dot: .muted))
+    }
+
     func testASignedOutProviderAsksForSignIn() {
         let codex = Fixture.snapshot(id: "codex", displayName: "Codex", buckets: [], state: .notSignedIn)
         XCTAssertEqual(status(codex), SettingsStatus(text: "Sign in needed", dot: .warning))

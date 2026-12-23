@@ -10,6 +10,7 @@ extension RetainedCopy {
         switch state {
         case .notSignedIn: "Sign in"
         case .notRunning: "Not running"
+        case .unavailable: "Needs agy"
         case .error: "Error"
         case .ok: "No data"
         }

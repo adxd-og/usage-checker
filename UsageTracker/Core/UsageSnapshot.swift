@@ -135,6 +135,9 @@ enum ServiceState: String, Sendable, Codable {
     case ok
     case notSignedIn
     case notRunning
+    /// The provider's app is open, but its limits cannot be read (Antigravity 2.34 and
+    /// later without `agy`; spec 2026-12-23-backlog-closure § P7). As quiet as `notRunning`.
+    case unavailable
     case error
 }
 

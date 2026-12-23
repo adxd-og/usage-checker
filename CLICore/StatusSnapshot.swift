@@ -56,7 +56,8 @@ struct StatusSnapshot: Codable, Equatable, Sendable {
     struct Service: Codable, Equatable, Sendable {
         let id: String
         let name: String
-        /// `ServiceState.rawValue`: "ok", "notSignedIn", "notRunning", "error".
+        /// `ServiceState.rawValue`: "ok", "notSignedIn", "notRunning", "unavailable", "error".
+        /// A string, not the enum: a reader that does not know a word still reads the file.
         let state: String
         /// The provider stopped reporting and these are its last known numbers.
         let retained: Bool

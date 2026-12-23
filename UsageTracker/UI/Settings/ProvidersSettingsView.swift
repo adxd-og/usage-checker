@@ -96,6 +96,8 @@ enum ProvidersSettingsCopy {
             return SettingsStatus(text: ["Connected", plan].compactMap { $0 }.joined(separator: " · "), dot: .ok)
         case .notRunning:
             return SettingsStatus(text: withStamp("Not running", stamp), dot: .muted)
+        case .unavailable:
+            return SettingsStatus(text: withStamp("Needs agy", stamp), dot: .muted)
         case .notSignedIn:
             return SettingsStatus(text: withStamp("Sign in needed", stamp), dot: .warning)
         case .error:
