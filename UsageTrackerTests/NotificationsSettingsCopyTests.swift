@@ -89,11 +89,11 @@ final class NotificationsSettingsCopyTests: XCTestCase {
         XCTAssertEqual(NotificationsSettingsCopy.firstWarningTitle, "First warning")
         XCTAssertEqual(NotificationsSettingsCopy.finalWarningTitle, "Final warning")
         XCTAssertEqual(NotificationsSettingsCopy.limitsFooter, "One notification per window when it crosses a threshold.")
-        XCTAssertEqual(NotificationsSettingsCopy.timingHeader, "Session timing")
-        XCTAssertEqual(NotificationsSettingsCopy.paceTitle, "Warn when the session is burning fast")
+        XCTAssertEqual(NotificationsSettingsCopy.timingHeader, "Timing")
+        XCTAssertEqual(NotificationsSettingsCopy.paceTitle, "Warn when a limit is burning fast")
         XCTAssertEqual(NotificationsSettingsCopy.paceCaption, "Only when you'd hit the limit before the window resets.")
         XCTAssertEqual(NotificationsSettingsCopy.leadTitle, "Warn this far ahead")
-        XCTAssertEqual(NotificationsSettingsCopy.resetTitle, "Tell me when the window is about to reset")
+        XCTAssertEqual(NotificationsSettingsCopy.resetTitle, "Tell me when a limit is about to reset or is back")
         XCTAssertEqual(NotificationsSettingsCopy.agentsHeader, "Agents")
         XCTAssertEqual(NotificationsSettingsCopy.needsYouTitle, "When an agent needs you")
         XCTAssertEqual(NotificationsSettingsCopy.bypassQuietTitle, "Even during quiet hours")
@@ -115,11 +115,25 @@ final class NotificationsSettingsCopyTests: XCTestCase {
         XCTAssertTrue(NotificationsSettingsCopy.doneHelp.contains("fire on every reply"))
     }
 
+    /// Spec 2026-12-23 features 4.5 § F6: what each switch does for a session window and for a week.
+    func testTheTimingRowsSayWhichLimitsTheyCover() {
+        XCTAssertEqual(
+            NotificationsSettingsCopy.leadCaption,
+            "For a session window. A weekly limit warns once it would run out more than 12 hours before it resets."
+        )
+        XCTAssertTrue(NotificationsSettingsCopy.paceHelp.hasSuffix(
+            "A session window is judged by its last half hour, a weekly limit by its average pace, once it is a day old and half used."
+        ), NotificationsSettingsCopy.paceHelp)
+        XCTAssertTrue(NotificationsSettingsCopy.resetHelp.hasSuffix(
+            "A limit that ran out says once that it is back instead, whatever its length."
+        ), NotificationsSettingsCopy.resetHelp)
+    }
+
     /// Spec 2026-12-23 UX pass § U2: what the notifier does with each kind, in one sentence.
     func testTheQuietHoursHelpSaysWhichAlertsWaitAndWhichAreDropped() {
         XCTAssertEqual(
             NotificationsSettingsCopy.quietHelp,
-            "Limit warnings, session timing, provider problems and the daily summary wait until quiet hours end "
+            "Limit warnings, timing alerts, provider problems and the daily summary wait until quiet hours end "
                 + "and are sent then if they still apply; agent alerts are dropped, except \"needs you\" while "
                 + "\"Even during quiet hours\" is on."
         )
