@@ -54,6 +54,9 @@ enum AgentPaths {
     /// Not `settings.json`: MCP servers have never lived there.
     static var claudeConfigURL: URL { home.appendingPathComponent(".claude.json") }
     static var claudeProjectsURL: URL { home.appendingPathComponent(".claude/projects", isDirectory: true) }
+    /// ~/.claude/sessions — Claude Code's list of its running processes, one `<pid>.json` each.
+    /// It keeps key files there too: only `ClaudeSessionProcesses` reads this folder.
+    static var claudeSessionsURL: URL { home.appendingPathComponent(".claude/sessions", isDirectory: true) }
     static var codexConfigURL: URL { home.appendingPathComponent(".codex/config.toml") }
     /// ~/.codex/hooks.json — Codex CLI 0.153.4 reads hooks from here, in Claude's shape.
     static var codexHooksURL: URL { home.appendingPathComponent(".codex/hooks.json") }
@@ -82,6 +85,12 @@ enum AgentPaths {
     /// Shortens the helper's decision wait (seconds) — tests only; honoured only
     /// together with a socket override, and never above the production 140 s.
     static let decisionTimeoutEnvironmentKey = "OMELETTE_DECISION_TIMEOUT"
+    /// Replaces the helper's 800 ms budget (milliseconds) — tests only, in a Debug helper, and
+    /// honoured only together with a socket override.
+    static let hookBudgetEnvironmentKey = "OMELETTE_HOOK_BUDGET_MS"
+    /// Replaces the helper's 0.3 s for the connection and the write (seconds) — tests only, under
+    /// the same two conditions.
+    static let connectTimeoutEnvironmentKey = "OMELETTE_CONNECT_TIMEOUT"
     /// A request id is 128 random bits as lowercase hex.
     static let requestIDLength = 32
     /// `sockaddr_un.sun_path` holds 104 bytes including the terminating NUL.

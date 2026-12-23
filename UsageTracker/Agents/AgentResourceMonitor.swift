@@ -7,8 +7,9 @@ import Foundation
 /// otherwise, and that does not run at all while no live session has a tty. A change of the
 /// ttys or of the open surfaces restarts it with a sample at once; the sampler skips a tty read
 /// less than two seconds before. A surface is open while any of its view instances says so, each
-/// by its own token, so a view that leaves late cannot switch off the one that replaced it. The
-/// island, the Agents tab and `status.json` read `bySession`.
+/// by its own token, so a view that leaves late cannot switch off the one that replaced it. While
+/// the Mac sleeps or its screen is locked no surface counts as open (`setSuspended`). The island,
+/// the Agents tab and `status.json` read `bySession`.
 @MainActor
 final class AgentResourceMonitor: ObservableObject {
     static let shared = AgentResourceMonitor()
@@ -36,6 +37,8 @@ final class AgentResourceMonitor: ObservableObject {
     private(set) var sessions: [AgentSession] = []
     /// The view instances that hold each surface open, by the token each view owns.
     private var watchers: [Watcher: Set<UUID>] = [:]
+    /// The Mac sleeps or its screen is locked (`setSuspended`).
+    private var isSuspended = false
     /// The one loop that samples, nil while there is none. Only `restart()` writes it, and it
     /// cancels the loop it replaces first, so two loops never sample side by side.
     private var loop: Task<Void, Never>?
@@ -63,7 +66,8 @@ final class AgentResourceMonitor: ObservableObject {
 
     var isSampling: Bool { loop != nil }
 
-    private var isWatched: Bool { watchers.values.contains { !$0.isEmpty } }
+    /// Somebody can see the figures: a surface is open and the screen is not locked over it.
+    private var isWatched: Bool { !isSuspended && watchers.values.contains { !$0.isEmpty } }
 
     /// Follows the session list. `@Published` sends the new list before the store holds it, so
     /// the sent list is the one read.
@@ -95,6 +99,17 @@ final class AgentResourceMonitor: ObservableObject {
         var tokens = watchers[watcher, default: []]
         if watching { tokens.insert(token) } else { tokens.remove(token) }
         watchers[watcher] = tokens.isEmpty ? nil : tokens
+        guard isWatched != wasWatched else { return }
+        restart()
+    }
+
+    /// The Mac went to sleep or its screen was locked, or both ended. An island left open keeps
+    /// its token behind the lock, but nobody sees it, so the loop samples at the unwatched
+    /// cadence, which keeps `status.json` current; the end of the suspension brings the watched
+    /// one back with a sample at once.
+    func setSuspended(_ suspended: Bool) {
+        let wasWatched = isWatched
+        isSuspended = suspended
         guard isWatched != wasWatched else { return }
         restart()
     }

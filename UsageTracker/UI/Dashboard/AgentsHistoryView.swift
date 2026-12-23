@@ -9,8 +9,22 @@ struct AgentsHistoryView: View {
     @ObservedObject private var agents = AgentSessionStore.shared
     /// Each live session's CPU and memory, and the scale to print them on (spec 2026-11-19 agent
     /// resources § Where it shows).
-    @ObservedObject private var monitor = AgentResourceMonitor.shared
+    @ObservedObject private var monitor: AgentResourceMonitor
     @ObservedObject private var settings = SettingsStore.shared
+    /// The log the finished sessions are counted from.
+    private let historyURL: URL
+
+    /// The app passes the dashboard alone. A test hosts the whole tab over a monitor and a log of
+    /// its own, so it reads neither the real process table nor the real history.
+    init(
+        dashboard: DashboardState,
+        monitor: AgentResourceMonitor = .shared,
+        historyURL: URL = AgentPaths.historyURL
+    ) {
+        self.dashboard = dashboard
+        self.monitor = monitor
+        self.historyURL = historyURL
+    }
 
     nonisolated static let sourceKey = "agentsHistorySource"
 
@@ -72,7 +86,7 @@ struct AgentsHistoryView: View {
         // A session ending is what appends to the log, so the live store changing is
         // the cheapest signal that the count is stale. Also runs on first appearance.
         .task(id: Self.historyReloadKey(sessions: agents.sessions.count, lastEventAt: agents.lastEventAt)) {
-            await dashboard.refreshAgentHistory()
+            await dashboard.refreshAgentHistory(historyURL: historyURL)
         }
         .modifier(ResourceWatch(monitor: monitor))
     }

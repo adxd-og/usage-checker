@@ -5,8 +5,9 @@ import Foundation
 ///
 /// Pure and static for the same reason as `UsageNotifier.thresholdOutcome` and
 /// `watchableBuckets`: the notification centre is out of reach in tests, and the
-/// rules are the part worth testing. Nothing here touches disk — an activity string
-/// is hook payload and lives in memory only (spec, "Security and privacy").
+/// rules are the part worth testing. Nothing here touches disk, but the text comes
+/// from a hook payload: `StatusFileWriter` writes the activity line to
+/// `status.json`, and macOS keeps the banners it is handed.
 enum AgentNotificationRules {
     /// One banner per session, filed under a stable name, so a second approval
     /// prompt for the same session replaces the first instead of stacking, and the
@@ -220,11 +221,14 @@ enum AgentNotificationRules {
         truncate(session.activity ?? "Waiting for your approval.")
     }
 
-    /// What the turn did and how many turns the app has seen the session take. A
-    /// session first met at the end of a turn (the app started while the agent worked)
-    /// has none: the zero is left out, and with no activity the title stands alone.
+    /// What the turn did and how many turns the session took. The number stands only when the
+    /// app saw the session begin, or its CLI does not say how it began
+    /// (`AgentSession.startWasSeen`): after a relaunch, or for a session resumed or met halfway,
+    /// it would be short by every turn before, "1 turn" on a long session. Without it, or at
+    /// zero, the activity stands alone; with no activity either, the title does.
     static func doneBody(for session: AgentSession) -> String {
-        let turns: String? = session.turns < 1 ? nil : session.turns == 1 ? "1 turn" : "\(session.turns) turns"
+        let counted = session.startWasSeen ? session.turns : 0
+        let turns: String? = counted < 1 ? nil : counted == 1 ? "1 turn" : "\(counted) turns"
         switch (session.activity, turns) {
         case let (activity?, turns?): return truncate("\(activity) · \(turns)")
         case let (activity?, nil): return truncate(activity)

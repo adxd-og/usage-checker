@@ -46,6 +46,7 @@ final class OmeletteHookOversizedPayloadTests: XCTestCase {
         process.arguments = arguments
         var environment = ProcessInfo.processInfo.environment
         environment[AgentPaths.socketEnvironmentKey] = socketURL.path
+        environment[AgentPaths.hookBudgetEnvironmentKey] = "60000"
         process.environment = environment
         let stdinPipe = Pipe()
         process.standardOutput = FileHandle.nullDevice
@@ -167,5 +168,29 @@ final class OmeletteHookOversizedPayloadTests: XCTestCase {
         XCTAssertEqual(event.kind, .toolStarted)
         XCTAssertEqual(event.toolSummary, "Write Notes.txt")
         XCTAssertEqual(event.toolDetail, "/tmp/Notes.txt\n" + AgentToolSummary.truncationNotice)
+    }
+
+    /// Without the word, an oversized start of a resumed session would read as one that does not
+    /// say how it began, and its banner would count turns (spec 2026-12-23 backlog closure § P1,
+    /// A6).
+    func testAnOversizedClaudeSessionStartKeepsHowItBegan() throws {
+        try startServer()
+        let payload = AgentFixture.claude("SessionStart", extra: #""source":"resume","blob":"\#(bulk)""#)
+
+        XCTAssertEqual(try runHelper(stdin: payload), 0)
+        let event = try onlyEvent()
+        XCTAssertEqual(event.kind, .sessionStart)
+        XCTAssertEqual(event.startSource, "resume")
+    }
+
+    func testAnOversizedCodexSessionStartKeepsHowItBegan() throws {
+        try startServer()
+        let payload = AgentFixture.codexHook("SessionStart", extra: #""source":"clear","blob":"\#(bulk)""#)
+
+        XCTAssertEqual(try runHelper(stdin: payload, arguments: ["--codex-hook"]), 0)
+        let event = try onlyEvent()
+        XCTAssertEqual(event.source, .codex)
+        XCTAssertEqual(event.kind, .sessionStart)
+        XCTAssertEqual(event.startSource, "clear")
     }
 }

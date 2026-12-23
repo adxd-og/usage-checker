@@ -341,6 +341,9 @@ final class AppState: ObservableObject {
         let wasSuspended = isSuspended
         if let asleep { systemAsleep = asleep }
         if let locked { screenLocked = locked }
+        if wasSuspended != isSuspended {
+            AgentResourceMonitor.shared.setSuspended(isSuspended)
+        }
         // Coming back from sleep/lock: the data on screen is stale — refresh
         // right away instead of waiting out the remainder of the poll interval.
         if wasSuspended && !isSuspended {
@@ -545,18 +548,19 @@ final class AppState: ObservableObject {
     /// Sessions no hook has spoken for, read from the CLIs' own logs. Riding the poll
     /// tick means it inherits the 60-second cadence and, more importantly, the
     /// sleep/lock suspension — a laptop with the lid shut walks no log trees. The scan
-    /// itself is file I/O over two directory trees, so it runs off the main actor and
-    /// only the merge comes back.
+    /// itself is file I/O over two directory trees, and for Claude's rows a look at their
+    /// processes, so it runs off the main actor and only the merge comes back.
     private func scanAgentsPassively() async {
         let claudeProjects = AgentPaths.claudeProjectsURL
         let codexSessions = AgentPaths.codexSessionsURL
+        let claudeSessions = AgentPaths.claudeSessionsURL
         let renewalDirectory = ClaudeRenewalProbe.directory
         let scanned = await Task.detached(priority: .utility) {
             // Omelette's own renewal start of Claude Code is not a session.
             let renewal = ClaudeRenewalProbe.storedSessionID(in: renewalDirectory).map { [$0] } ?? []
             return PassiveSessionScanner.scan(
                 claudeProjects: claudeProjects, codexSessions: codexSessions,
-                ignoringClaudeSessions: Set(renewal)
+                ignoringClaudeSessions: Set(renewal), claudeSessions: claudeSessions
             )
         }.value
         AgentSessionStore.shared.mergePassive(scanned)

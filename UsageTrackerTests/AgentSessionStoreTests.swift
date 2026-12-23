@@ -33,7 +33,8 @@ final class AgentSessionStoreTests: XCTestCase {
         toolDetail: String? = nil,
         attention: AgentAttention? = nil,
         isSubagent: Bool = false,
-        pid: Int32? = nil
+        pid: Int32? = nil,
+        startSource: String? = nil
     ) -> AgentEvent {
         AgentEvent(
             source: source,
@@ -46,7 +47,8 @@ final class AgentSessionStoreTests: XCTestCase {
             attention: attention,
             isSubagent: isSubagent,
             host: AgentHostInfo(pid: pid, bundleID: nil, tty: nil),
-            receivedAt: t0
+            receivedAt: t0,
+            startSource: startSource
         )
     }
 
@@ -722,6 +724,173 @@ final class AgentSessionStoreTests: XCTestCase {
         XCTAssertEqual(store.sessions.count, 1)
         store.mergePassive([passive(state: .idle, at: at(2))], now: at(2))
         XCTAssertEqual(store.sessions.first?.state, .working, "a live hook session is never overruled by the scan")
+    }
+
+    // MARK: - Seen from its beginning (spec 2026-12-23 backlog closure § P1, A6)
+
+    func testAStartupOrAClearMarksANewRowAsSeenFromItsBeginning() {
+        for source in [AgentSource.claude, .codex] {
+            for began in ["startup", "clear"] {
+                let store = makeStore()
+                store.apply(event(.sessionStart, source: source, startSource: began), now: t0)
+                XCTAssertEqual(store.sessions.first?.startWasSeen, true, "\(source) \(began)")
+            }
+        }
+    }
+
+    func testAStartThatEarlierTurnsMayPrecedeLeavesTheRowUnmarked() {
+        for source in [AgentSource.claude, .codex] {
+            for began in ["resume", "compact", "fork", "Startup", "something-new", ""] {
+                let store = makeStore()
+                store.apply(event(.sessionStart, source: source, startSource: began), now: t0)
+                XCTAssertEqual(store.sessions.first?.startWasSeen, false, "\(source) \"\(began)\"")
+            }
+        }
+    }
+
+    /// Hooks are async: the prompt of `claude "fix it"` can arrive before its own start.
+    func testAStartOvertakenByItsOwnPromptStillMarksTheRow() throws {
+        let overtakers: [AgentEvent.Kind] = [.promptSubmitted, .toolStarted, .permissionRequested, .notificationIdle]
+        for source in [AgentSource.claude, .codex] {
+            for began in ["startup", "clear"] {
+                for kind in overtakers {
+                    let store = makeStore()
+                    store.apply(event(kind, source: source), now: t0)
+                    XCTAssertEqual(store.sessions.first?.startWasSeen, false, "\(kind): nobody has said how it began")
+                    store.apply(event(.sessionStart, source: source, startSource: began), now: at(1))
+                    XCTAssertEqual(store.sessions.first?.startWasSeen, true, "\(source) \(kind), then \(began)")
+                }
+            }
+        }
+
+        let store = makeStore()
+        store.apply(event(.promptSubmitted), now: t0)
+        store.apply(event(.sessionStart, startSource: "startup"), now: at(1))
+        store.apply(event(.toolStarted, toolSummary: "Edit A.swift"), now: at(2))
+        store.apply(event(.stop), now: at(3))
+        XCTAssertEqual(
+            AgentNotificationRules.doneBody(for: try XCTUnwrap(store.sessions.first)), "Edit A.swift · 1 turn"
+        )
+    }
+
+    func testAnOvertakenStartThatEarlierTurnsMayPrecedeLeavesTheRowUnmarked() {
+        for began in ["resume", "compact", "fork", "something-new"] {
+            let store = makeStore()
+            store.apply(event(.promptSubmitted), now: t0)
+            store.apply(event(.sessionStart, startSource: began), now: at(1))
+            XCTAssertEqual(store.sessions.first?.startWasSeen, false, began)
+        }
+    }
+
+    /// The app started while the agent worked, and the turn it met halfway has finished. A start
+    /// after that cannot vouch for the turns before it, however many prompts follow.
+    func testAStartAfterAFinishedTurnDoesNotMarkTheRow() {
+        for finished in [AgentEvent.Kind.stop, .codexTurnComplete] {
+            for began in ["startup", "clear"] {
+                let store = makeStore()
+                store.apply(event(.toolStarted), now: t0)
+                store.apply(event(finished), now: at(1))
+                store.apply(event(.sessionStart, startSource: began), now: at(2))
+                XCTAssertEqual(store.sessions.first?.startWasSeen, false, "\(finished), then \(began)")
+                store.apply(event(.promptSubmitted), now: at(3))
+                store.apply(event(.sessionStart, startSource: began), now: at(4))
+                XCTAssertEqual(store.sessions.first?.startWasSeen, false, "\(finished), a prompt, then \(began)")
+            }
+        }
+    }
+
+    /// A CLI whose start does not say how the session began behaves as it did before the word was
+    /// read: the turns are counted from there, whatever came before.
+    func testAStartThatDoesNotSayHowItBeganKeepsTheCount() {
+        for source in [AgentSource.claude, .codex] {
+            let prompt = event(.promptSubmitted, source: source)
+            let histories: [[AgentEvent]] = [[], [prompt], [prompt, event(.stop, source: source)]]
+            for history in histories {
+                let store = makeStore()
+                for earlier in history { store.apply(earlier, now: t0) }
+                store.apply(event(.sessionStart, source: source), now: at(1))
+                XCTAssertEqual(store.sessions.first?.startWasSeen, true, "\(source) after \(history.count) events")
+            }
+        }
+    }
+
+    func testAStartTakingOverAGuessedRowMarksItOnlyWhenItBeginsTheSession() {
+        for (began, expected) in [("startup", true), ("clear", true), ("compact", false), ("resume", false)] {
+            let store = makeStore()
+            store.mergePassive([passive(state: .working, at: t0)], now: t0)
+            XCTAssertEqual(store.sessions.first?.startWasSeen, false, "a guess never is")
+            store.apply(event(.sessionStart, startSource: began), now: at(1))
+            XCTAssertEqual(store.sessions.count, 1)
+            XCTAssertEqual(store.sessions.first?.isApproximate, false)
+            XCTAssertEqual(store.sessions.first?.startWasSeen, expected, began)
+        }
+    }
+
+    func testALaterCompactResumeOrScanKeepsTheMark() {
+        let store = makeStore()
+        store.apply(event(.sessionStart, startSource: "startup"), now: t0)
+        store.apply(event(.promptSubmitted), now: at(1))
+        store.apply(event(.sessionStart, startSource: "compact"), now: at(2))
+        store.apply(event(.sessionStart, startSource: "resume"), now: at(3))
+        store.mergePassive([passive(state: .working, at: at(60))], now: at(60))
+
+        XCTAssertEqual(store.sessions.first?.startWasSeen, true)
+        XCTAssertEqual(store.sessions.first?.turns, 1)
+    }
+
+    /// The report this fixes: after a relaunch a long session's banner said "1 turn".
+    func testTheFinishedBannerCountsTurnsOnlyForASessionSeenFromItsBeginning() throws {
+        let turn = [event(.promptSubmitted), event(.toolStarted, toolSummary: "Edit A.swift"), event(.stop)]
+        let relaunched = makeStore()
+        for one in turn { relaunched.apply(one, now: at(1)) }
+        XCTAssertEqual(
+            AgentNotificationRules.doneBody(for: try XCTUnwrap(relaunched.sessions.first)), "Edit A.swift"
+        )
+
+        let whole = makeStore()
+        whole.apply(event(.sessionStart, startSource: "startup"), now: t0)
+        for one in turn { whole.apply(one, now: at(1)) }
+        XCTAssertEqual(
+            AgentNotificationRules.doneBody(for: try XCTUnwrap(whole.sessions.first)), "Edit A.swift · 1 turn"
+        )
+    }
+
+    // MARK: - A start that comes while the agent works (spec 2026-12-23 backlog closure § P1)
+
+    /// A prompt can overtake its own start, and a compaction sends a start in the middle of a turn.
+    func testASessionStartDoesNotTakeAWorkingSessionBackToIdle() {
+        let words: [String?] = ["startup", "clear", "compact", "resume", "fork", nil]
+        for source in [AgentSource.claude, .codex] {
+            for began in words {
+                let store = makeStore()
+                store.apply(event(.promptSubmitted, source: source), now: t0)
+                store.apply(event(.sessionStart, source: source, startSource: began), now: at(1))
+                let label = "\(source) \(began ?? "no word")"
+                XCTAssertEqual(store.sessions.first?.state, .working, label)
+                XCTAssertEqual(store.sessions.first?.stateSince, t0, "one stretch of working, \(label)")
+            }
+        }
+    }
+
+    /// A working the scan guessed is no hook's word, and once a hook has spoken no scan takes it
+    /// back: there the start decides, as it does for a session that has finished.
+    func testASessionStartStillIdlesARowNoHookCalledWorking() {
+        let guessed = makeStore()
+        guessed.mergePassive([passive(state: .working, at: t0)], now: t0)
+        guessed.apply(event(.sessionStart, startSource: "resume"), now: at(1))
+        XCTAssertEqual(guessed.sessions.first?.state, .idle, "a row read from the log")
+
+        let lifted = makeStore()
+        lifted.apply(event(.codexTurnComplete, source: .codex), now: t0)
+        lifted.mergePassive([passive(source: .codex, state: .working, at: at(10))], now: at(20))
+        XCTAssertEqual(lifted.sessions.first?.workingFromScan, true)
+        lifted.apply(event(.sessionStart, source: .codex, startSource: "resume"), now: at(30))
+        XCTAssertEqual(lifted.sessions.first?.state, .idle, "a Codex row the scan lifted")
+
+        let finished = makeStore()
+        finished.apply(event(.stop), now: t0)
+        finished.apply(event(.sessionStart, startSource: "compact"), now: at(1))
+        XCTAssertEqual(finished.sessions.first?.state, .idle, "a finished one")
     }
 
     // MARK: - pruneStale

@@ -2,10 +2,11 @@ import Darwin
 import Foundation
 
 /// The machine's side of agent resources (spec 2026-11-19 agent resources § Which processes,
-/// § Figures): the process table in one `sysctl`, and one process's CPU time and footprint from
-/// `proc_pid_rusage`. Called only from `AgentResourceSampler`, an actor, so never on the main
-/// actor. No test calls it: a test never reads the real process table (CLAUDE.md, Tests); the
-/// rules it feeds are tested, and the gate compares its figures with Activity Monitor's.
+/// § Figures): the process table in one `sysctl`, one process's CPU time and footprint from
+/// `proc_pid_rusage`, and when one process started. Called from `AgentResourceSampler`, an actor,
+/// and from the passive scan's detached task, so never on the main actor. No test calls it: a
+/// test never reads the real process table (CLAUDE.md, Tests); the rules it feeds are tested, and
+/// the gate compares its figures with Activity Monitor's.
 enum AgentProcessTable {
     /// Every process as (pid, parent, tty, start time), in one `KERN_PROC_ALL` read: `sysctl`
     /// answers for other users' processes too, which the member walk needs to cross root's
@@ -66,13 +67,24 @@ enum AgentProcessTable {
         )
     }
 
+    /// When `pid` started, to the microsecond; nil for a process that has gone. `sysctl` answers a
+    /// pid nobody has with success and no bytes.
+    static func startedAt(_ pid: pid_t) -> Date? {
+        var mib: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_PID, pid]
+        var info = kinfo_proc()
+        var size = MemoryLayout<kinfo_proc>.stride
+        guard sysctl(&mib, UInt32(mib.count), &info, &size, nil, 0) == 0, size > 0 else { return nil }
+        let started = info.kp_proc.p_un.__p_starttime
+        return Date(timeIntervalSince1970: TimeInterval(started.tv_sec) + TimeInterval(started.tv_usec) / 1_000_000)
+    }
+
     /// `/dev/ttys003` for a controlling terminal; nil for none (`NODEV`, -1) or a device
     /// that has no name. Each device is named once per table.
     ///
-    /// `devname_r` into a buffer of this call's own, not `devname`: that one answers from one
-    /// buffer the whole process shares, and `HostProcessWalk` calls it from a detached task on a
-    /// tmux jump while the sampler reads here. A name read while the other thread rewrote it
-    /// would put a process under another tab's tty for a sample.
+    /// `devname_r` into a buffer of this call's own, not `devname`, which answers from one buffer
+    /// the whole process shares. `HostProcessWalk` names ttys on other threads while the sampler
+    /// reads here, and a name read while another thread rewrote it would put a process under
+    /// another tab's tty for a sample.
     private static func ttyPath(_ device: dev_t, names: inout [dev_t: String]) -> String? {
         guard device != -1, device != 0 else { return nil }
         if let known = names[device] { return known }

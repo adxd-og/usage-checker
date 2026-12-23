@@ -130,6 +130,29 @@ final class AgentEventDecoderTests: XCTestCase {
         XCTAssertNil(other.requestID, "only a PermissionRequest can be held")
     }
 
+    // MARK: How a session began (spec 2026-12-23 backlog closure § P1, A6)
+
+    func testASessionStartCarriesHowItBegan() throws {
+        for source in ["startup", "resume", "clear", "compact", "fork"] {
+            let extra = #""source":"\#(source)""#
+            let claude = try decode(AgentFixture.claude("SessionStart", extra: extra))
+            XCTAssertEqual(claude.startSource, source, "claude")
+            XCTAssertEqual(claude.source, .claude, "the envelope's source is another key")
+            let codex = try decodeCodexHook(AgentFixture.codexHook("SessionStart", extra: extra))
+            XCTAssertEqual(codex.startSource, source, "codex")
+        }
+    }
+
+    func testOnlyASessionStartWithATextSourceCarriesOne() throws {
+        let text = #""source":"startup""#
+        XCTAssertNil(try decode(AgentFixture.claude("SessionStart")).startSource, "no key")
+        XCTAssertNil(try decode(AgentFixture.claude("SessionStart", extra: #""source":null"#)).startSource)
+        XCTAssertNil(try decode(AgentFixture.claude("SessionStart", extra: #""source":7"#)).startSource)
+        XCTAssertNil(try decode(AgentFixture.claude("UserPromptSubmit", extra: text)).startSource)
+        XCTAssertNil(try decodeCodexHook(AgentFixture.codexHook("Stop", extra: text)).startSource)
+        XCTAssertNil(try decode(AgentFixture.codexTurnComplete, source: "codex").startSource, "notify")
+    }
+
     /// The hook's `session_id` and the rollout file name have to produce the same
     /// `codex:<uuid>` session, or a Codex session shows up twice in the popover.
     func testCodexHookSessionIDMatchesTheRolloutFileName() throws {

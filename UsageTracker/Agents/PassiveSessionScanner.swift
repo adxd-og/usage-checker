@@ -19,19 +19,29 @@ enum PassiveSessionScanner {
 
     /// `ignoringClaudeSessions`: Omelette's own renewal start of Claude Code
     /// (`ClaudeRenewalProbe`), which is not a session (spec 2026-10-25 § Package 2).
+    ///
+    /// `claudeSessions`: Claude Code's list of its running processes, from which a Claude row gets
+    /// its terminal (`withTerminals`). nil, the default, gives no row a host and asks nothing of
+    /// the machine. `processStart` and `terminal` are the kernel's answers about one process.
     static func scan(
         claudeProjects: URL,
         codexSessions: URL,
         now: Date = Date(),
         recentWindow: TimeInterval = 30 * 60,
         workingWindow: TimeInterval = 30,
-        ignoringClaudeSessions: Set<String> = []
+        ignoringClaudeSessions: Set<String> = [],
+        claudeSessions: URL? = nil,
+        processStart: (pid_t) -> Date? = { AgentProcessTable.startedAt($0) },
+        terminal: (pid_t) -> HostWalk.Terminal = { HostWalk.describe(from: $0) }
     ) -> [AgentSession] {
-        scanClaude(
+        let claude = scanClaude(
             root: claudeProjects, now: now, recentWindow: recentWindow, workingWindow: workingWindow,
             ignoring: Set(ignoringClaudeSessions.map { $0.lowercased() })
         )
-            + scanCodex(root: codexSessions, now: now, recentWindow: recentWindow, workingWindow: workingWindow)
+        let codex = scanCodex(
+            root: codexSessions, now: now, recentWindow: recentWindow, workingWindow: workingWindow
+        )
+        return withTerminals(claude, from: claudeSessions, processStart: processStart, terminal: terminal) + codex
     }
 
     // MARK: - Claude Code
@@ -72,6 +82,28 @@ enum PassiveSessionScanner {
             ))
         }
         return sessions
+    }
+
+    /// The rows with the terminal their process runs in, where Claude Code's own list names a live
+    /// one (spec 2026-12-23 backlog closure § P1, A5). After a relaunch the app has no hook event
+    /// to take a terminal from; with this a row's CPU, memory and jump work at the first poll. The
+    /// rest of the row stays a guess, and the next hook event replaces the host with its own,
+    /// which under tmux or cmux also says which pane.
+    private static func withTerminals(
+        _ sessions: [AgentSession], from folder: URL?,
+        processStart: (pid_t) -> Date?, terminal: (pid_t) -> HostWalk.Terminal
+    ) -> [AgentSession] {
+        guard let folder, !sessions.isEmpty else { return sessions }
+        let running = ClaudeSessionProcesses.read(folder)
+        return sessions.map { session in
+            guard let pid = ClaudeSessionProcesses.pid(
+                of: session.sessionID, in: running, processStart: processStart
+            ) else { return session }
+            let found = terminal(pid)
+            var placed = session
+            placed.host = AgentHostInfo(pid: found.pid, bundleID: found.bundleID, tty: found.tty)
+            return placed
+        }
     }
 
     // MARK: - Codex

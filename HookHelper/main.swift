@@ -4,7 +4,8 @@ import Foundation
 // `--codex-hook`) or one Codex notify payload (`--codex '<json>'`) to Omelette over
 // its Unix socket, and for a hook `PermissionRequest` waits for Omelette's decision.
 //
-// Contract with the agents that spawn us: exit 0 no matter what; never block past
+// Contract with the agents that spawn us: exit 0 no matter what (only a Debug build under a
+// test's socket exits 75, when its watchdog had to end it); never block past
 // 800 ms unless Omelette is actually listening and this is a PermissionRequest
 // (then ≤ 140 s, watchdog at 145 s); write to stdout only the one decision line
 // Claude Code understands, and only for a reply that carries our own request id;
@@ -15,18 +16,29 @@ enum HookMain {
     static let wireVersion = 2
     static let maxLineBytes = 64 * 1024
     static let connectTimeout: TimeInterval = 0.3
+    /// The most OMELETTE_CONNECT_TIMEOUT can ask for.
+    static let maxConnectTimeout: TimeInterval = 60
     static let totalBudgetMilliseconds = 800
+    /// The most OMELETTE_HOOK_BUDGET_MS can ask for: ten minutes.
+    static let maxBudgetMilliseconds = 600_000
+    /// What a watchdog exits with in a Debug build whose socket override was honoured (tests):
+    /// `EX_TEMPFAIL`, so a test can tell a helper its watchdog ended from one that left by
+    /// itself. Everywhere else a watchdog exits 0.
+    static let testWatchdogStatus: Int32 = 75
     /// Spec rule 5: helper ≤ 140 s < hook timeout 150 s; the app gives up at 120 s.
     static let decisionTimeout: TimeInterval = 140
     /// The PermissionRequest watchdog fires this long after the decision deadline.
     static let permissionWatchdogGraceMilliseconds = 5_000
     static let socketEnvironmentKey = "OMELETTE_AGENT_SOCKET"
     static let decisionTimeoutEnvironmentKey = "OMELETTE_DECISION_TIMEOUT"
+    static let budgetEnvironmentKey = "OMELETTE_HOOK_BUDGET_MS"
+    static let connectTimeoutEnvironmentKey = "OMELETTE_CONNECT_TIMEOUT"
     static let requestIDBytes = 16
 
     static func run() -> Never {
         // Watchdog first: whatever blocks below, the agent gets its process back on time.
-        let watchdog = Watchdog.arm(milliseconds: totalBudgetMilliseconds)
+        let plan = watchdogPlan()
+        let watchdog = Watchdog.arm(milliseconds: plan.milliseconds, status: plan.status)
         let receivedAt = Date().timeIntervalSince1970
 
         guard let input = readPayload(CommandLine.arguments) else { exit(0) }
@@ -78,8 +90,10 @@ enum HookMain {
             line = smaller
         }
 
-        let socket = socketPath(environment: ProcessInfo.processInfo.environment)
-        guard let fd = SocketClient.send(line, to: socket.path, connectTimeout: connectTimeout) else { exit(0) }
+        let environment = ProcessInfo.processInfo.environment
+        let socket = socketPath(environment: environment)
+        let sendTimeout = connectTimeout(environment: environment, overrideAllowed: socket.overridden)
+        guard let fd = SocketClient.send(line, to: socket.path, connectTimeout: sendTimeout) else { exit(0) }
         guard let requestID else {
             close(fd)
             exit(0)
@@ -88,9 +102,11 @@ enum HookMain {
         // Omelette is listening and has our request: swap the 800 ms watchdog for the
         // long one, then wait. Cancelling an unfired DispatchWorkItem is what makes
         // the swap safe; if it fired already we are gone anyway.
-        let timeout = decisionTimeout(environment: ProcessInfo.processInfo.environment, overrideAllowed: socket.overridden)
+        let timeout = decisionTimeout(environment: environment, overrideAllowed: socket.overridden)
         watchdog.cancel()
-        Watchdog.arm(milliseconds: Int(timeout * 1000) + permissionWatchdogGraceMilliseconds)
+        Watchdog.arm(
+            milliseconds: Int(timeout * 1000) + permissionWatchdogGraceMilliseconds, status: plan.status
+        )
         let decision = SocketClient.awaitDecision(fd: fd, requestID: requestID, timeout: timeout)
         close(fd)
         if let decision {
@@ -155,7 +171,7 @@ enum HookMain {
     /// `last_assistant_message`, `tool_response` or `prompt` no longer loses the event.
     static let keptPayloadKeys: Set<String> = [
         "hook_event_name", "session_id", "tool_name", "tool_input",
-        "notification_type", "agent_id", "cwd",
+        "notification_type", "agent_id", "cwd", "source",
         "type", "thread-id",
     ]
 
@@ -243,6 +259,47 @@ enum HookMain {
         #endif
     }
 
+    /// How long the first watchdog waits, and what both watchdogs exit with. A Release build
+    /// reads nothing to decide it, neither a variable nor the home folder, so nothing can block
+    /// ahead of the watchdog: always 800 ms and 0. A Debug build whose socket override was
+    /// honoured (tests) takes the budget from OMELETTE_HOOK_BUDGET_MS and exits 75.
+    static func watchdogPlan() -> (milliseconds: Int, status: Int32) {
+        #if DEBUG
+        let environment = ProcessInfo.processInfo.environment
+        let overridden = socketPath(environment: environment).overridden
+        let budget = totalBudgetMilliseconds(environment: environment, overrideAllowed: overridden)
+        return (budget, overridden ? testWatchdogStatus : 0)
+        #else
+        return (totalBudgetMilliseconds, 0)
+        #endif
+    }
+
+    /// 800 ms, or OMELETTE_HOOK_BUDGET_MS when — and only when — the socket override was honoured
+    /// (tests). A test that gives the helper a minute can read from its status, not from a clock,
+    /// that it left by itself.
+    static func totalBudgetMilliseconds(environment: [String: String], overrideAllowed: Bool) -> Int {
+        #if DEBUG
+        guard overrideAllowed, let raw = environment[budgetEnvironmentKey],
+              let value = Int(raw), value > 0 else { return totalBudgetMilliseconds }
+        return min(value, maxBudgetMilliseconds)
+        #else
+        return totalBudgetMilliseconds
+        #endif
+    }
+
+    /// 0.3 s for the connection and the write, or OMELETTE_CONNECT_TIMEOUT when — and only when —
+    /// the socket override was honoured (tests). Capped at a minute: `SocketClient` turns what is
+    /// left of the deadline into an `Int32` of milliseconds, which traps on an infinite one.
+    static func connectTimeout(environment: [String: String], overrideAllowed: Bool) -> TimeInterval {
+        #if DEBUG
+        guard overrideAllowed, let raw = environment[connectTimeoutEnvironmentKey],
+              let value = TimeInterval(raw), value > 0 else { return connectTimeout }
+        return min(value, maxConnectTimeout)
+        #else
+        return connectTimeout
+        #endif
+    }
+
     /// 140 s, or a shorter value from OMELETTE_DECISION_TIMEOUT when — and only when —
     /// the socket override was honoured (tests). Shorter can only mean "no decision",
     /// so this is not a lever anyone can pull to make us print more.
@@ -261,8 +318,8 @@ enum HookMain {
 /// lock, and atexit handlers would wait on it forever.
 enum Watchdog {
     @discardableResult
-    static func arm(milliseconds: Int) -> DispatchWorkItem {
-        let item = DispatchWorkItem { _exit(0) }
+    static func arm(milliseconds: Int, status: Int32) -> DispatchWorkItem {
+        let item = DispatchWorkItem { _exit(status) }
         DispatchQueue.global().asyncAfter(deadline: .now() + .milliseconds(milliseconds), execute: item)
         return item
     }

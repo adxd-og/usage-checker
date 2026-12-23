@@ -47,6 +47,7 @@ final class OmeletteHookShrinkVerificationTests: XCTestCase {
         process.executableURL = AgentPaths.bundledHelperURL
         var environment = ProcessInfo.processInfo.environment
         environment[AgentPaths.socketEnvironmentKey] = socketURL.path
+        environment[AgentPaths.hookBudgetEnvironmentKey] = "60000"
         process.environment = environment
         let stdinPipe = Pipe()
         process.standardOutput = FileHandle.nullDevice

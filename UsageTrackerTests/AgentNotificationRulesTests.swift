@@ -13,11 +13,12 @@ private func agentSession(
     project: String = "Usage tracker",
     state: AgentState = .needsYou,
     activity: String? = "Bash: xcodegen generate",
-    turns: Int = 1
+    turns: Int = 1,
+    startWasSeen: Bool = false
 ) -> AgentSession {
     let source: AgentSource = id.hasPrefix("codex") ? .codex : .claude
     let sessionID = String(id.drop(while: { $0 != ":" }).dropFirst())
-    return AgentSession(
+    var session = AgentSession(
         sessionID: sessionID.isEmpty ? "abc-123" : sessionID,
         source: source,
         projectName: project,
@@ -32,6 +33,8 @@ private func agentSession(
         turns: turns,
         needsYouCount: 1
     )
+    session.startWasSeen = startWasSeen
+    return session
 }
 
 /// Which agent events may page the user. The notification centre is deliberately
@@ -169,21 +172,34 @@ final class AgentNotificationCopyTests: XCTestCase {
             "Orion finished"
         )
         XCTAssertEqual(
-            AgentNotificationRules.doneBody(for: agentSession(state: .done, activity: nil, turns: 1)),
+            AgentNotificationRules.doneBody(
+                for: agentSession(state: .done, activity: nil, turns: 1, startWasSeen: true)
+            ),
             "1 turn"
         )
         XCTAssertEqual(
             AgentNotificationRules.doneBody(
-                for: agentSession(state: .done, activity: "Edit: MenuBarLabel.swift", turns: 7)
+                for: agentSession(state: .done, activity: "Edit: MenuBarLabel.swift", turns: 7, startWasSeen: true)
             ),
             "Edit: MenuBarLabel.swift · 7 turns"
         )
     }
 
-    /// A session the app first met at the end of a turn has no turns counted: no "0 turns".
+    /// After a relaunch, or for a session resumed or met halfway, the count is short by every turn
+    /// before: it is left out, however high (spec 2026-12-23 backlog closure § P1, A6).
+    func testAFinishedBannerLeavesOutACountItDidNotSeeFromTheBeginning() {
+        let editing = agentSession(state: .done, activity: "Edit: MenuBarLabel.swift", turns: 7)
+        let silent = agentSession(state: .done, activity: nil, turns: 1)
+        XCTAssertEqual(AgentNotificationRules.doneBody(for: editing), "Edit: MenuBarLabel.swift")
+        XCTAssertEqual(AgentNotificationRules.doneBody(for: silent), "", "the title stands alone")
+    }
+
+    /// A session seen from its beginning that finished with no prompt counted: no "0 turns".
     func testAFinishedBannerLeavesOutACountOfZero() {
-        let silent = agentSession(state: .done, activity: nil, turns: 0)
-        let editing = agentSession(state: .done, activity: "Edit: MenuBarLabel.swift", turns: 0)
+        let silent = agentSession(state: .done, activity: nil, turns: 0, startWasSeen: true)
+        let editing = agentSession(
+            state: .done, activity: "Edit: MenuBarLabel.swift", turns: 0, startWasSeen: true
+        )
         XCTAssertEqual(AgentNotificationRules.doneBody(for: silent), "", "the title stands alone")
         XCTAssertEqual(AgentNotificationRules.doneBody(for: editing), "Edit: MenuBarLabel.swift")
     }

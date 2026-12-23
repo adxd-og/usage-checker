@@ -131,6 +131,7 @@ final class OmeletteHookOversizedPayloadVerificationTests: XCTestCase {
         process.arguments = arguments
         var environment = ProcessInfo.processInfo.environment
         environment[AgentPaths.socketEnvironmentKey] = socketURL.path
+        environment[AgentPaths.hookBudgetEnvironmentKey] = "60000"
         if let decisionTimeout { environment[AgentPaths.decisionTimeoutEnvironmentKey] = String(decisionTimeout) }
         environment.removeValue(forKey: ClaudeRenewalMarker.environmentKey)
         process.environment = environment
@@ -306,7 +307,7 @@ final class OmeletteHookOversizedPayloadVerificationTests: XCTestCase {
         let envelope = try envelope(of: try XCTUnwrap(listener.waitForLine()))
         let sent = try XCTUnwrap(envelope["payload"] as? [String: Any])
         XCTAssertNil(sent["tool_input"])
-        XCTAssertNil(sent["source"])
+        XCTAssertEqual(sent["source"] as? String, "startup", "the app reads how the session began")
         // The envelope itself is untouched by the shrink.
         XCTAssertEqual(envelope["v"] as? Int, 2)
         XCTAssertEqual(envelope["source"] as? String, "claude")
@@ -537,7 +538,7 @@ final class OmeletteHookOversizedPayloadVerificationTests: XCTestCase {
 
         XCTAssertEqual(run.status, 0)
         XCTAssertEqual(run.stdout, "")
-        XCTAssertLessThan(Date().timeIntervalSince(started), 3, "dropped, not held")
+        XCTAssertLessThan(Date().timeIntervalSince(started), 60, "dropped, not held for its 140 s")
         XCTAssertEqual(box.events.count, 0)
     }
 

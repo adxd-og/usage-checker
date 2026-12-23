@@ -51,7 +51,9 @@ enum AgentFixture {
         return #"{"session_id":"\#(sessionID)","cwd":"\#(cwd)","permission_mode":"default","hook_event_name":"\#(event)"\#(tail)}"#
     }
 
-    static let codexHookSessionStart = codexHook("SessionStart")
+    /// `source` is required in Codex's own schema for this event, from 0.153.4 on: startup,
+    /// resume, clear or compact, and later fork.
+    static let codexHookSessionStart = codexHook("SessionStart", extra: #""source":"startup""#)
     static let codexHookPreToolUseBash = codexHook(
         "PreToolUse",
         extra: #""tool_name":"Bash","tool_input":{"command":"cargo test","description":"Run the tests"},"tool_use_id":"call_01""#

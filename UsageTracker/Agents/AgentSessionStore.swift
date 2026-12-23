@@ -130,6 +130,11 @@ final class AgentSessionStore: ObservableObject {
         if event.host.pid != nil || event.host.bundleID != nil || event.host.tty != nil {
             session.host = event.host
         }
+        // Hooks are async: a prompt can overtake its own start, so the start may find a row that
+        // an earlier event of the same session made.
+        if event.vouchesForTurns(afterAFinishedTurn: session.hasFinishedATurn) {
+            session.startWasSeen = true
+        }
         // A hook has spoken for this id, so whatever the passive scan guessed is
         // superseded from here on: its approximate row, and a working it lifted.
         session.isApproximate = false
@@ -139,7 +144,9 @@ final class AgentSessionStore: ObservableObject {
 
         switch event.kind {
         case .sessionStart:
-            transition(&session, to: .idle, now: now)
+            // A prompt can overtake its own start, and a compaction sends one in the middle of a
+            // turn: the agent works on.
+            if !Self.aHookSaidWorking(existing) { transition(&session, to: .idle, now: now) }
         case .promptSubmitted:
             session.turns += 1
             session.activity = nil
@@ -181,6 +188,7 @@ final class AgentSessionStore: ObservableObject {
                 transition(&session, to: .idle, now: now)
             }
         case .stop, .codexTurnComplete:
+            session.hasFinishedATurn = true
             session.attention = nil
             transition(&session, to: .done, now: now)
         case .unknown:
@@ -410,6 +418,13 @@ final class AgentSessionStore: ObservableObject {
         guard session.state != state else { return }
         session.state = state
         session.stateSince = now
+    }
+
+    /// Whether a hook, not the passive scan, put this row in `working`. Asked of the row as it was
+    /// before the event: `apply` has already made the new one the hook's.
+    private static func aHookSaidWorking(_ row: AgentSession?) -> Bool {
+        guard let row else { return false }
+        return row.state == .working && !row.isApproximate && !row.workingFromScan
     }
 
     /// `PostToolUse` for the two tools that *are* a question: `AskUserQuestion` and

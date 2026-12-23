@@ -98,6 +98,7 @@ final class HookHelperTransportWireVerificationTests: XCTestCase {
         process.arguments = arguments
         var environment = ProcessInfo.processInfo.environment
         environment[AgentPaths.socketEnvironmentKey] = socketURL.path
+        environment[AgentPaths.hookBudgetEnvironmentKey] = "60000"
         environment[AgentPaths.decisionTimeoutEnvironmentKey] = "1"
         process.environment = environment
         let stdin = Pipe()

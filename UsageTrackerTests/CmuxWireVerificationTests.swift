@@ -44,6 +44,7 @@ final class CmuxWireVerificationTests: XCTestCase {
         process.executableURL = AgentPaths.bundledHelperURL
         var environment = ProcessInfo.processInfo.environment
         environment[AgentPaths.socketEnvironmentKey] = socketURL.path
+        environment[AgentPaths.hookBudgetEnvironmentKey] = "60000"
         for key in ["CMUX_WORKSPACE_ID", "CMUX_SURFACE_ID", "CMUX_SOCKET_PATH"] { environment.removeValue(forKey: key) }
         for (key, value) in cmux { environment[key] = value }
         process.environment = environment
