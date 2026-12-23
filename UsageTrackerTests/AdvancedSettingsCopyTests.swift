@@ -168,4 +168,14 @@ final class AdvancedSettingsCopyTests: XCTestCase {
         )
         XCTAssertEqual(AdvancedSettingsCopy.cancelButton, "Cancel")
     }
+
+    /// Spec 2026-12-23 UX pass § U3, O33: "Delete asks first", as both resets below it do.
+    func testDeletingTheAdminKeyAsksFirst() {
+        XCTAssertEqual(AdvancedSettingsCopy.deleteConfirmTitle, "Delete the Admin API key?")
+        XCTAssertEqual(AdvancedSettingsCopy.deleteConfirmButton, "Delete key")
+        XCTAssertEqual(
+            AdvancedSettingsCopy.deleteConfirmMessage,
+            "Brioche removes it from your keychain and stops showing the organisation's figures. The key itself keeps working; to use it here again, paste it again."
+        )
+    }
 }

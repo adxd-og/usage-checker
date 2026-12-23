@@ -23,6 +23,9 @@ enum AdvancedSettingsCopy {
     static let adminHelp = "Only needed for Anthropic Team/Enterprise organisations. Personal Pro/Max accounts use the Claude Code OAuth token automatically."
     static let saveButton = "Save"
     static let deleteButton = "Delete"
+    static let deleteConfirmTitle = "Delete the Admin API key?"
+    static let deleteConfirmButton = "Delete key"
+    static let deleteConfirmMessage = "Brioche removes it from your keychain and stops showing the organisation's figures. The key itself keeps working; to use it here again, paste it again."
     static let maskedPrefixLength = 14
 
     static let budgetHeader = "Budget and API"
@@ -175,6 +178,7 @@ struct AdvancedSettingsView: View {
     @State private var adminKeyError: String?
     @State private var savedAdminKeyMasked = AdvancedSettingsCopy.maskedKey(nil)
     @State private var hasSavedAdminKey = false
+    @State private var showsDeleteKeyConfirmation = false
     @State private var showsResetConfirmation = false
     @State private var showsKeepAwakeResetConfirmation = false
     @State private var received = 0
@@ -231,11 +235,23 @@ struct AdvancedSettingsView: View {
                     .buttonStyle(.settings)
                     .disabled(adminKeyDraft.isEmpty)
                 if hasSavedAdminKey {
-                    Button(action: deleteAdminKey) {
+                    Button {
+                        showsDeleteKeyConfirmation = true
+                    } label: {
                         Text(AdvancedSettingsCopy.deleteButton)
                             .foregroundStyle(.om(SettingsRowRules.destructiveLabel))
                     }
                     .buttonStyle(.settings)
+                    .confirmationDialog(
+                        AdvancedSettingsCopy.deleteConfirmTitle,
+                        isPresented: $showsDeleteKeyConfirmation,
+                        titleVisibility: .visible
+                    ) {
+                        Button(AdvancedSettingsCopy.deleteConfirmButton, role: .destructive, action: deleteAdminKey)
+                        Button(AdvancedSettingsCopy.cancelButton, role: .cancel) {}
+                    } message: {
+                        Text(AdvancedSettingsCopy.deleteConfirmMessage)
+                    }
                 }
             }
         }
