@@ -43,4 +43,17 @@ enum DashboardShellLayout {
     nonisolated static func windowButtonsStripHeight(closeButtonSize: CGSize) -> CGFloat {
         windowInset + windowButtonsPadding + closeButtonSize.height
     }
+
+    /// How far below the window's top edge a double-click is one on the title bar
+    /// (`TitleBarDoubleClickRules`). The scene hides the title bar, so the shell says
+    /// where its strip is: over the sidebar, the panel's top padding and the row kept
+    /// for the traffic lights, which hold nothing else; over the detail column, the
+    /// band above the header, 2 pt more than AppKit's own 32 pt strip. A page scrolled
+    /// up under that band keeps its single presses; the second press of a double-click
+    /// there is the strip's.
+    nonisolated static func titleStripHeight(atX x: CGFloat) -> CGFloat {
+        x < windowInset + DashboardSidebarRules.width
+            ? windowInset + DashboardSidebarRules.topPadding + DashboardSidebarRules.windowControlsRowHeight
+            : windowInset + columnTop
+    }
 }
