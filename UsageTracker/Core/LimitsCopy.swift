@@ -18,9 +18,14 @@ extension LimitsCopy {
 
     /// "≈ 4.2 %": a chat's, a project's or Outside's points, to one decimal. Under a
     /// tenth of a point it reads "< 0.1 %", a chat whose half hours moved nothing
-    /// included: with whole-number percents its quota shows in a later step.
+    /// included: with whole-number percents its quota shows in a later step. Past the highest
+    /// percent written out it reads "≈ 9999 %+", and points past any number read "–": a share
+    /// of a spend limit is worked out from a figure the server chose.
     static func share(_ points: Double) -> String {
         guard points + LimitShareRules.pointSlack >= shareFloor else { return "< 0.1 %" }
+        guard points <= PercentDisplay.highestWholePercent else {
+            return points.isFinite ? wholeShare(points) : PercentDisplay.wholePercent(points)
+        }
         // Halves round away from zero, as status.json writes a share (§ Published data).
         let tenths = (points * 10).rounded() / 10
         return String(format: "≈ %.1f %%", tenths)
@@ -29,7 +34,7 @@ extension LimitsCopy {
     /// "≈ 2 %": Outside this Mac on a Claude subscription. It takes whole half hours of
     /// whole-number percents, so it is whole points (§ The tab, item 2).
     static func wholeShare(_ points: Double) -> String {
-        "≈ \(Int(points.rounded())) %"
+        "≈ " + PercentDisplay.wholePercent(points, sign: " %")
     }
 
     /// "$1,358", "$62", "$6.20": whole dollars from $10, as the mockup prints them; cents
@@ -292,14 +297,14 @@ extension LimitsCopy {
     /// On the title's baseline: how full the window, budget or limit is, in whole points;
     /// without a budget, what the shares are of.
     static func rankedTrailing(mode: LimitMode, percent: Double) -> String {
-        let whole = Int(percent.rounded())
+        let whole = PercentDisplay.wholePercent(percent, sign: " %")
         switch mode {
         case .subscription:
-            return "\(whole) % so far"
+            return "\(whole) so far"
         case .payAsYouGo(let budget):
-            return budget == nil ? "% of spend in 7 days" : "\(whole) % of budget"
+            return budget == nil ? "% of spend in 7 days" : "\(whole) of budget"
         case .spendLimit:
-            return "\(whole) % of limit"
+            return "\(whole) of limit"
         }
     }
 
@@ -480,7 +485,7 @@ extension LimitsCopy {
         guard case .past = period, mode == .subscription else {
             return rankedTrailing(mode: mode, percent: percent)
         }
-        return "\(Int(percent.rounded())) % used"
+        return "\(PercentDisplay.wholePercent(percent, sign: " %")) used"
     }
 
     /// In place of the rows when the period had no chat on this Mac.
@@ -528,7 +533,7 @@ extension LimitsCopy {
 
     /// "3 %" on the y axis.
     static func timelineAxisLabel(_ points: Double) -> String {
-        "\(Int(points.rounded())) %"
+        PercentDisplay.wholePercent(points, sign: " %")
     }
 
     /// "+1 %", "+1.4 %": how far the percent rose in a half hour, to one decimal, a whole

@@ -60,10 +60,11 @@ enum PercentDisplay {
     }
 
     /// "42%", "104%": a used percent as text, whatever number it is. Above
-    /// `highestWholePercent` it is "9999%+", below 0 "0%", and no number at all is "–".
-    static func wholePercent(_ percent: Double) -> String {
+    /// `highestWholePercent` it is "9999%+", below 0 "0%", and no number at all is "–". The
+    /// Limits tab writes its `sign` after a space: "104 %", "9999 %+".
+    static func wholePercent(_ percent: Double, sign: String = "%") -> String {
         guard let number = whole(percent) else { return "–" }
-        return "\(number)%" + (percent > highestWholePercent ? "+" : "")
+        return "\(number)\(sign)" + (percent > highestWholePercent ? "+" : "")
     }
 
     /// "42%" / "58% left" — for text with no gauge next to it: the menu bar tooltip,

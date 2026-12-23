@@ -44,4 +44,31 @@ final class LimitsCopyTests: XCTestCase {
         XCTAssertEqual(LimitsCopy.title, DashboardTab.limits.rawValue, "the sidebar and the page name the tab alike")
         XCTAssertEqual(LimitsCopy.subtitle, "Limit analytics")
     }
+
+    // MARK: - A figure no integer holds (spec 2026-12-23 § P3, A)
+
+    /// A spend limit's percent is worked out from the server's dollars, so it can be any number,
+    /// or none.
+    func testAPercentOfALimitIsPrintedWhateverNumberItIs() {
+        let limit = LimitMode.spendLimit(monthlyLimit: 1, usedCredits: 1e20)
+        XCTAssertEqual(LimitsCopy.rankedTrailing(mode: limit, percent: 104), "104 % of limit")
+        XCTAssertEqual(LimitsCopy.rankedTrailing(mode: limit, percent: 9_999), "9999 % of limit")
+        XCTAssertEqual(LimitsCopy.rankedTrailing(mode: limit, percent: 1e22), "9999 %+ of limit")
+        XCTAssertEqual(LimitsCopy.rankedTrailing(mode: limit, percent: .infinity), "– of limit")
+        XCTAssertEqual(LimitsCopy.rankedTrailing(mode: .payAsYouGo(weeklyBudget: 500), percent: 1e22), "9999 %+ of budget")
+        XCTAssertEqual(LimitsCopy.rankedTrailing(mode: .payAsYouGo(weeklyBudget: nil), percent: .nan), "% of spend in 7 days")
+        XCTAssertEqual(LimitsCopy.rankedTrailing(mode: .subscription, percent: 1e22), "9999 %+ so far")
+
+        let end = Date(timeIntervalSince1970: 1_788_696_000)
+        let past = LimitsPeriod.past(LimitPastWindow(start: end.addingTimeInterval(-604_800), end: end, resets: end...end))
+        XCTAssertEqual(LimitsCopy.rankedTrailing(mode: .subscription, percent: 1e22, period: past), "9999 %+ used")
+    }
+
+    func testAShareNobodyCanReadAsPointsSaysSo() {
+        XCTAssertEqual(LimitsCopy.share(9_999), "≈ 9999.0 %")
+        XCTAssertEqual(LimitsCopy.share(5e22), "≈ 9999 %+")
+        XCTAssertEqual(LimitsCopy.share(.infinity), "–")
+        XCTAssertEqual(LimitsCopy.wholeShare(5e22), "≈ 9999 %+")
+        XCTAssertEqual(LimitsCopy.timelineAxisLabel(5e22), "9999 %+")
+    }
 }

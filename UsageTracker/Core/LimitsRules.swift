@@ -660,7 +660,8 @@ extension LimitsRules {
                 parts.append(LimitsTimelinePart(seriesID: id, points: points, base: base))
                 base += points
             }
-            guard !parts.isEmpty else { continue }
+            // Nothing moved, or the points are no number and the chart has no place for the bar.
+            guard let height = parts.last?.top, height.isFinite else { continue }
             if other > LimitShareRules.pointSlack { hasOther = true }
             if bin.outside > LimitShareRules.pointSlack { hasOutside = true }
             bars.append(LimitsTimelineBar(
@@ -684,9 +685,10 @@ extension LimitsRules {
     /// The y axis: whole points from 0 up to the tallest bar rounded up, at least 1, in at
     /// most four steps (the mockup's 0 % to 3 %).
     nonisolated static func timelineAxis(top: Double) -> [Double] {
+        guard top.isFinite else { return [0, 1] }
         let ceiling = max(1, (top - LimitShareRules.pointSlack).rounded(.up))
         let step = max(1, (ceiling / 4).rounded(.up))
-        let marks = Int((ceiling / step).rounded(.up))
+        let marks = PercentDisplay.whole((ceiling / step).rounded(.up)) ?? 1
         return (0...marks).map { Double($0) * step }
     }
 

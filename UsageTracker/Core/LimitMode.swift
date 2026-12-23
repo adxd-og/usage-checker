@@ -85,6 +85,12 @@ extension LimitShareRules {
         max(0, usedCredits - localSpend)
     }
 
+    /// The most points Outside this Mac can hold in a share of dollars: ten thousand times the
+    /// limit. The server's dollars are any finite number, and over a small limit they need not
+    /// stay one. A limit lowered in the middle of a month gives thousands of points, and those
+    /// stay as they are.
+    static let maximumOutsidePoints: Double = 1_000_000
+
     /// The period's chats measured against `denominator`. Each chat's points are its
     /// dollars over the denominator, times 100.
     ///
@@ -120,7 +126,7 @@ extension LimitShareRules {
             )
         }
         let chats = chatShares(turns: turns, points: points, titles: log.titles)
-        let outside = percentOf(outsideDollars)
+        let outside = min(percentOf(outsideDollars), maximumOutsidePoints)
         // Local dollars the turns no longer itemise: one row, never Outside.
         let earlier = earlierDollars >= minimumEarlierDollars
             ? EarlierLocalShare(points: percentOf(earlierDollars), cost: earlierDollars)

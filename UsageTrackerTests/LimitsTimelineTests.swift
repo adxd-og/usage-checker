@@ -168,4 +168,23 @@ final class LimitsTimelineTests: XCTestCase {
         XCTAssertNotEqual(before.cardKey, recut.cardKey)
         XCTAssertEqual(before.cardKey, Fixture.limitLoad(share: before.share).cardKey)
     }
+
+    // MARK: - Points no chart can place (spec 2026-12-23 § P3, A)
+
+    func testAHalfHourWhosePointsAreNoNumberDrawsNoBar() {
+        let chats = [chat("c1", project: "p1", points: .infinity), chat("c2", project: "p2", points: 3)]
+        let bins = [
+            LimitBinShare(start: week.start, delta: .infinity, chats: ["c1": .infinity, "c2": 1], outside: 0),
+            LimitBinShare(start: week.start.addingTimeInterval(1_800), delta: 2, chats: ["c2": 2], outside: 0),
+        ]
+        let timeline = LimitsRules.timeline(of: share(chats, bins: bins), serviceID: "claude", projectName: named)
+        XCTAssertEqual(timeline.bars.map(\.start), [week.start.addingTimeInterval(1_800)])
+        XCTAssertEqual(timeline.axis, [0, 1, 2])
+    }
+
+    func testTheAxisOfAnAbsurdBarStillHasAtMostFourSteps() {
+        XCTAssertEqual(LimitsRules.timelineAxis(top: .infinity), [0, 1])
+        XCTAssertEqual(LimitsRules.timelineAxis(top: 5e22).count, 5)
+        XCTAssertEqual(LimitsRules.timelineAxis(top: 5e22).last, 5e22)
+    }
 }
