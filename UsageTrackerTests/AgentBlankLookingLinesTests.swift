@@ -195,6 +195,59 @@ final class AgentBlankLookingLinesTests: XCTestCase {
         XCTAssertEqual(AgentToolSummary.leadingLines("a\n \r \nb", limit: .max), ["a", #" \u{D}"#, "b"])
     }
 
+    /// The headline is a name and shows a return as a space, so the text under it is kept.
+    func testACommandWithACarriageReturnAroundItKeepsItsText() {
+        for (command, shown, written) in [
+            ("npm test\r\n", #"npm test\u{D}"#, "npm test\\u{D}\n"),
+            ("rm -rf build\r", #"rm -rf build\u{D}"#, "rm -rf build\\u{D}"),
+            ("\rrm -rf build", #"\u{D}rm -rf build"#, "\\u{D}rm -rf build"),
+        ] {
+            let request = held(command)
+            XCTAssertEqual(request.detail, command, command.debugDescription)
+            let look = AgentRowText.heldLook(of: request)
+            XCTAssertEqual(look.summary, "Wants to run Bash", command.debugDescription)
+            XCTAssertEqual(look.excerpt, shown, command.debugDescription)
+            XCTAssertEqual(look.fullText, written, command.debugDescription)
+            XCTAssertEqual(banner(request), shown, command.debugDescription)
+            XCTAssertEqual(AgentRowText.heldCall(request), "Bash: \(shown)", command.debugDescription)
+        }
+    }
+
+    /// Nothing to name it by, and a shell still runs it.
+    func testACommandOfCarriageReturnsOnlyIsWrittenOutEverywhere() {
+        for (command, lines, written) in [
+            ("\r", [#"\u{D}"#], "\\u{D}"), (" \r ", [#"\u{D}"#], " \\u{D} "), ("\r\n", [#"\u{D}"#], "\\u{D}\n"),
+            ("\r\r\n \t\n\r", [#"\u{D}\u{D}"#, #"\u{D}"#], "\\u{D}\\u{D}\n \t\n\\u{D}"),
+        ] {
+            let more = lines.count > 1
+            let request = held(command)
+            XCTAssertEqual(request.detail, command, command.debugDescription)
+            let look = AgentRowText.heldLook(of: request)
+            XCTAssertEqual(look.summary, "Wants to run Bash", command.debugDescription)
+            XCTAssertEqual(look.excerpt, lines.joined(separator: "\n"), command.debugDescription)
+            XCTAssertEqual(look.fullText, written, command.debugDescription)
+            XCTAssertEqual(banner(request), lines.joined(separator: " ⏎ "), command.debugDescription)
+            XCTAssertEqual(
+                AgentRowText.heldCall(request), "Bash: \(lines[0])" + (more ? ", more lines follow" : ""),
+                command.debugDescription
+            )
+
+            let described = held(command, description: "Say hello")
+            XCTAssertEqual(
+                AgentRowText.heldLook(of: described).excerpt, lines.joined(separator: "\n"), command.debugDescription
+            )
+            XCTAssertEqual(banner(described), "“Say hello”\n\(lines[0])" + (more ? " …" : ""), command.debugDescription)
+        }
+    }
+
+    func testAnOrdinaryCommandWithBlanksAndBreaksAroundItOnlyRepeatsItsHeadline() {
+        for command in ["npm test", "\n npm test \t\n", "\t\tnpm test\n\n"] {
+            let summary = AgentToolSummary.make(toolName: "Bash", toolInput: ["command": command])
+            XCTAssertEqual(summary?.headline, "npm test", command.debugDescription)
+            XCTAssertNil(summary?.detail, command.debugDescription)
+        }
+    }
+
     func testEveryOtherSpaceAloneOnALineIsWrittenOut() {
         let others = (UInt32(0)...0x10FFFF).compactMap(Unicode.Scalar.init).filter {
             $0.properties.isWhitespace && ![" ", "\t", "\n", "\r"].contains($0)
@@ -231,7 +284,7 @@ final class AgentBlankLookingLinesTests: XCTestCase {
         let described = held("\u{3000}", description: "Say hello")
         XCTAssertEqual(banner(described), "“Say hello”\n\\u{3000}")
         XCTAssertEqual(AgentRowText.heldLook(of: described).excerpt, #"\u{3000}"#)
-        XCTAssertNil(AgentToolSummary.make(toolName: "Bash", toolInput: ["command": " \t\r\n \r\n"]), "nothing to run")
+        XCTAssertNil(AgentToolSummary.make(toolName: "Bash", toolInput: ["command": " \t\n \n"]), "nothing to run")
     }
 
     /// The cut's own mark is all the ink such a line has.

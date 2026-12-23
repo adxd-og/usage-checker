@@ -122,7 +122,7 @@ final class AgentCommandTextTests: XCTestCase {
         let request = held(" \n\u{3000}\r\n \t\n\u{A0} \n")
         XCTAssertEqual(banner(request), #"\u{3000}\u{D} ⏎ \u{A0}"#)
         XCTAssertEqual(AgentRowText.heldLook(of: request).excerpt, "\\u{3000}\\u{D}\n\\u{A0}")
-        XCTAssertNil(AgentToolSummary.make(toolName: "Bash", toolInput: ["command": " \n\t\r\n "]))
+        XCTAssertNil(AgentToolSummary.make(toolName: "Bash", toolInput: ["command": " \n\t\n "]))
     }
 
     /// The row draws three lines: blanks inside one cannot take the next one's place.

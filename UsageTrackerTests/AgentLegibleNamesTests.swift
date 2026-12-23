@@ -128,6 +128,14 @@ final class AgentLegibleNamesTests: XCTestCase {
         XCTAssertEqual(body(held("Edit", ["file_path": "~/alpha/my  notes.md"])), "Edit my  notes.md\n~/alpha/my  notes.md")
     }
 
+    /// A name shows a carriage return as a space, so the path under it is kept to show the return.
+    func testAFilesNameThatHoldsACarriageReturnKeepsItsPathUnderIt() {
+        let request = held("Edit", ["file_path": "notes\r.md"])
+        XCTAssertEqual(body(request), "Edit notes .md\nnotes\\u{D}.md")
+        XCTAssertEqual(AgentRowText.heldLook(of: request).summary, "Edit notes .md")
+        XCTAssertEqual(AgentRowText.heldLook(of: request).excerpt, #"notes\u{D}.md"#)
+    }
+
     func testAnMCPCallsNamesAreOneLineOfTheBannersBody() {
         XCTAssertEqual(body(held("mcp__no\ntion__fe\ttch", ["a": 1])), "No tion: fe tch\n{\"a\":1}")
         XCTAssertEqual(body(held("mcp__no\ntion__fetch", [:])), "No tion: fetch")

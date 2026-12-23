@@ -94,7 +94,7 @@ enum AgentNotificationRules {
         case nil:
             break
         }
-        let tool = AgentToolSummary.trimmed(toolName)
+        let tool = AgentToolSummary.trimmedName(toolName)
         guard !tool.isEmpty else { return "Wants to run a tool" }
         if let parts = AgentToolSummary.mcpParts(tool) {
             return "Wants to use \(AgentToolSummary.legibleName(AgentToolSummary.mcpServerName(parts.server)))"
@@ -115,10 +115,15 @@ enum AgentNotificationRules {
     /// line with "⏎" where it breaks and nowhere else. Whatever does not fit is marked "…", because
     /// a banner carries Allow and Allow runs all of it. A description is in quotation marks: those
     /// are the agent's words, the line under them is what runs, and the marks take nothing from its
-    /// room. A headline is one line, so nothing in it can stand where that line does.
+    /// room. A headline is one line, so nothing in it can stand where that line does. With no
+    /// headline, or one a name shows nothing of (a command of carriage returns alone), the lines
+    /// of the full text stand alone, and the sentence only where there are none.
     static func permissionBody(headline: String?, detail: String?, isDescription: Bool = false) -> String {
-        let head = AgentToolSummary.trimmed(headline)
-        guard !head.isEmpty else { return "Waiting for your approval." }
+        let head = AgentToolSummary.trimmedName(headline)
+        guard !head.isEmpty else {
+            return AgentToolSummary.oneLine(detail).map { truncate($0, limit: maxPermissionBodyLength) }
+                ?? "Waiting for your approval."
+        }
         let words = AgentToolSummary.writingOutMarks(AgentToolSummary.legibleName(head))
         if !isDescription, AgentToolSummary.headline(head, opens: detail) {
             return truncate(AgentToolSummary.oneLine(detail) ?? words, limit: maxPermissionBodyLength)
@@ -230,7 +235,7 @@ enum AgentNotificationRules {
     /// spaces?" → "Tabs or spaces?". A headline that was *only* those words leaves
     /// nothing, and the body starts with the lines under it instead.
     static func attentionLead(headline: String?, attention: AgentAttention) -> String {
-        let head = AgentToolSummary.trimmed(headline)
+        let head = AgentToolSummary.trimmedName(headline)
         guard !head.isEmpty else { return "" }
         let prefixes: [String]
         let bare: [String]

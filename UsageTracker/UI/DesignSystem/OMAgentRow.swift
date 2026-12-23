@@ -158,15 +158,18 @@ enum AgentRowText {
 
     /// The call a button answers: "Bash: npm test", "Edit a.swift", "Notion: create page". Never the
     /// agent's description of it, which can say anything. The tool's name goes in front only where
-    /// the words do not say what is being done, and what is not read out is said to be there.
+    /// the words do not say what is being done, and what is not read out is said to be there. The
+    /// text's first line is the call where the headline is not: under a description, where the
+    /// headline only opens the text, and where a name shows nothing of it.
     static func heldCall(_ held: PendingPermission?) -> String {
-        let tool = AgentToolSummary.legibleName(AgentToolSummary.trimmed(held?.toolName))
-        let headline = AgentToolSummary.trimmed(held?.toolSummary)
+        let tool = AgentToolSummary.legibleName(AgentToolSummary.trimmedName(held?.toolName))
+        let headline = AgentToolSummary.trimmedName(held?.toolSummary)
         let isDescribed = held?.summaryIsDescription == true
         var call = isDescribed ? "" : AgentToolSummary.legibleName(headline)
         var rest = ""
         let lines = AgentToolSummary.leadingLines(held?.detail, limit: 2)
-        if let first = lines.first, isDescribed || AgentToolSummary.headline(headline, opens: held?.detail) {
+        let textIsTheCall = isDescribed || headline.isEmpty || AgentToolSummary.headline(headline, opens: held?.detail)
+        if let first = lines.first, textIsTheCall {
             call = String(first.prefix(maxSpokenCall))
             if first.count > maxSpokenCall { rest += ", the line goes on" }
             if lines.count > 1 { rest += ", more lines follow" }
@@ -183,7 +186,7 @@ enum AgentRowText {
         let marks = held?.runMarks.words.map { ", \($0)" } ?? ""
         let label = "\(verb) \(heldCall(held))\(marks), in \(AgentToolSummary.legibleName(project))"
         guard let held, held.summaryIsDescription else { return label }
-        let words = AgentToolSummary.legibleName(AgentToolSummary.trimmed(held.toolSummary))
+        let words = AgentToolSummary.legibleName(AgentToolSummary.trimmedName(held.toolSummary))
         return words.isEmpty ? label : "\(label); in its own words, \(words)"
     }
 
@@ -230,7 +233,7 @@ enum AgentRowText {
     }
 
     private static func wordsLook(of request: PendingPermission) -> AgentHeldLook {
-        let headline = AgentToolSummary.trimmed(request.toolSummary)
+        let headline = AgentToolSummary.trimmedName(request.toolSummary)
         let words = AgentToolSummary.legibleName(headline)
         let excerpt = AgentToolSummary.excerpt(request.detail)
         let fullText = heldFullText(request.detail)
@@ -242,7 +245,7 @@ enum AgentRowText {
         }
         if request.summaryIsDescription {
             let spoken = "in its own words, \(words)"
-            let tool = AgentToolSummary.legibleName(AgentToolSummary.trimmed(request.toolName))
+            let tool = AgentToolSummary.legibleName(AgentToolSummary.trimmedName(request.toolName))
             guard excerpt == nil, !tool.isEmpty else {
                 return AgentHeldLook(summary: quoted(words), spokenSummary: spoken, excerpt: excerpt, fullText: fullText)
             }
@@ -278,9 +281,10 @@ enum AgentRowText {
     }
 
     /// What the chevron opens for a held request's text, or for the headline that is all there is
-    /// to run. nil when the row's three lines are certain to hold it.
+    /// to run. nil when it holds nothing but spaces, tabs and line feeds, and when the row's three
+    /// lines are certain to hold it.
     private static func heldFullText(_ text: String?) -> String? {
-        guard let text, !AgentToolSummary.trimmed(text).isEmpty, !isAllThere(text) else { return nil }
+        guard let text, !AgentToolSummary.trimmedDetail(text).isEmpty, !isAllThere(text) else { return nil }
         return AgentToolSummary.legible(text)
     }
 

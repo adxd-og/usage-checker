@@ -307,8 +307,15 @@ final class AgentPermissionNotificationCopyTests: XCTestCase {
     }
 
     func testAMissingHeadlineFallsBackToTheWaitingSentence() {
-        XCTAssertEqual(AgentNotificationRules.permissionBody(headline: nil, detail: "x"), "Waiting for your approval.")
+        XCTAssertEqual(AgentNotificationRules.permissionBody(headline: nil, detail: nil), "Waiting for your approval.")
         XCTAssertEqual(AgentNotificationRules.permissionBody(headline: " ", detail: nil), "Waiting for your approval.")
+        XCTAssertEqual(AgentNotificationRules.permissionBody(headline: "\r", detail: " \n"), "Waiting for your approval.")
+    }
+
+    /// Allow runs the text whether or not there are words for it.
+    func testAMissingHeadlineDoesNotHideTheFullText() {
+        XCTAssertEqual(AgentNotificationRules.permissionBody(headline: nil, detail: "x"), "x")
+        XCTAssertEqual(AgentNotificationRules.permissionBody(headline: " ", detail: "x\ny"), "x ⏎ y")
     }
 
     func testTheBodyIsCutAtTwoHundred() {

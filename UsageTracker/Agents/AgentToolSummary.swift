@@ -144,7 +144,8 @@ enum AgentToolSummary {
     private static func bash(_ input: [String: Any]) -> ToolSummary? {
         // Cut first: the headline is read from what the detail shows, never from more.
         let command = commandText(input["command"] as? String ?? "")
-        // A command of other spaces alone has no word for a headline, and a shell runs it as a name.
+        // A command of other spaces or of carriage returns alone has no word for a headline, and a
+        // shell runs it as a name: what stands between its spaces, tabs and line feeds is the headline.
         let words = collapse(command) ?? ""
         let line = words.isEmpty
             ? command.unicodeScalars.split(whereSeparator: isBlankOrBreak).map { String($0) }.joined(separator: " ")
@@ -191,8 +192,10 @@ enum AgentToolSummary {
         scalar == " " || scalar == "\t"
     }
 
+    /// What stands around a detail and between its words without being one of its characters:
+    /// U+0020, the tab and LF. Not a CR.
     private static func isBlankOrBreak(_ scalar: Unicode.Scalar) -> Bool {
-        isSpaceOrTab(scalar) || scalar == "\n" || scalar == "\r"
+        isSpaceOrTab(scalar) || scalar == "\n"
     }
 
     private static func runMarks(_ input: [String: Any]) -> AgentRunMarks {
@@ -462,7 +465,7 @@ enum AgentToolSummary {
     /// whoever trimmed the headline and by whichever definition. A headline of nothing but spaces
     /// opens a detail of nothing but spaces.
     static func headline(_ headline: String, opens detail: String?) -> Bool {
-        guard let detail, !trimmed(headline).isEmpty else { return false }
+        guard let detail, !trimmedName(headline).isEmpty else { return false }
         let start = ink(of: headline)
         return start.isEmpty ? ink(of: detail).isEmpty : ink(of: detail).starts(with: start)
     }
@@ -479,13 +482,24 @@ enum AgentToolSummary {
         scalar.properties.isWhitespace || CharacterSet.whitespacesAndNewlines.contains(scalar)
     }
 
-    /// A headline, a tool's name or a detail without the spaces, tabs and line breaks around it, ""
-    /// when there is nothing else. Foundation's set would take U+200B and the other spaces too, and
-    /// a shell runs those.
-    static func trimmed(_ text: String?) -> String {
+    /// A headline or a tool's name without the spaces, tabs, line feeds and carriage returns around
+    /// it, "" when there is nothing else: in a name a CR is a space (`legibleName`). Foundation's set
+    /// would take U+200B and the other spaces too. Never for a detail, where a CR is a character:
+    /// that is `trimmedDetail`.
+    static func trimmedName(_ name: String?) -> String {
+        trimmed(name) { isBlankOrBreak($0) || $0 == "\r" }
+    }
+
+    /// A detail without the spaces, tabs and line feeds around it, "" when there is nothing else. A
+    /// CR stays, like every other space: a shell runs them.
+    static func trimmedDetail(_ detail: String?) -> String {
+        trimmed(detail, isBlankOrBreak)
+    }
+
+    private static func trimmed(_ text: String?, _ goes: (Unicode.Scalar) -> Bool) -> String {
         guard let scalars = text?.unicodeScalars,
-              let first = scalars.firstIndex(where: { !isBlankOrBreak($0) }),
-              let last = scalars.lastIndex(where: { !isBlankOrBreak($0) })
+              let first = scalars.firstIndex(where: { !goes($0) }),
+              let last = scalars.lastIndex(where: { !goes($0) })
         else { return "" }
         return String(scalars[first...last])
     }
@@ -528,13 +542,15 @@ enum AgentToolSummary {
     /// "WalletView.swift" is a chevron that opens onto the line above it.
     ///
     /// Not under a description: those are words about the command, and the command under them
-    /// is what Allow runs, whatever the words end with.
+    /// is what Allow runs, whatever the words end with. And never a detail that holds a CR: the
+    /// headline is a name, which shows a CR as a space, so only the detail shows it.
     private static func plain(headline: String, detail: String?, isDescription: Bool = false) -> ToolSummary? {
         let headline = cap(headline, maxHeadlineLength)
         guard !headline.isEmpty else { return nil }
         let body = detail.map { cap($0, maxDetailLength) } ?? ""
-        let text = trimmed(body)
-        let repeats = text.isEmpty || (!isDescription && headline.hasSuffix(text))
+        let text = trimmedDetail(body)
+        let holdsCR = text.unicodeScalars.contains("\r")
+        let repeats = text.isEmpty || (!isDescription && !holdsCR && headline.hasSuffix(text))
         return ToolSummary(
             headline: headline, detail: repeats ? nil : body, attention: nil, headlineIsDescription: isDescription
         )
