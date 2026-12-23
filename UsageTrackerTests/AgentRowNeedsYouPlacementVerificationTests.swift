@@ -82,7 +82,7 @@ final class AgentRowNeedsYouPlacementVerificationTests: XCTestCase {
         XCTAssertEqual(secondLine(withActivity, metrics: .dashboard, providerTab: false), "Bash: ls")
         XCTAssertEqual(secondLine(withActivity, metrics: .dashboard, providerTab: true), "Bash: ls")
         let bare = Fixture.agentSession(state: .needsYou, activity: nil)
-        XCTAssertEqual(secondLine(bare, metrics: .dashboard, providerTab: false), "Needs approval")
+        XCTAssertEqual(secondLine(bare, metrics: .dashboard, providerTab: false), "Waiting for your approval")
         let approx = Fixture.agentSession(state: .needsYou, activity: "Bash: ls", isApproximate: true)
         XCTAssertEqual(secondLine(approx, metrics: .dashboard, providerTab: false), "≈ Bash: ls")
     }
@@ -110,12 +110,12 @@ final class AgentRowNeedsYouPlacementVerificationTests: XCTestCase {
         let s = Fixture.agentSession(state: .needsYou, activity: nil)
         XCTAssertEqual(
             AgentRowText.accessibilityLabel(for: s, now: now),
-            "Usage tracker, Claude Code, Needs approval, for 5 minutes"
+            "Usage tracker, Claude Code, Needs you, for 5 minutes"
         )
         let a = Fixture.agentSession(state: .needsYou, activity: "Bash: ls", isApproximate: true)
         XCTAssertEqual(
             AgentRowText.accessibilityLabel(for: a, now: now),
-            "Usage tracker, Claude Code, Needs approval, approximately Bash: ls, for 5 minutes"
+            "Usage tracker, Claude Code, Needs you, approximately Bash: ls, for 5 minutes"
         )
     }
 }

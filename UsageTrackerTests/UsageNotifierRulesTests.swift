@@ -267,7 +267,7 @@ final class AgentNeedsYouBannerTests: XCTestCase {
         let banner = UsageNotifier.needsYouBanner(
             for: session(attention: nil, activity: "Warm the cache", detail: "swift build")
         )
-        XCTAssertEqual(banner.title, "Usage tracker needs your approval")
+        XCTAssertEqual(banner.title, "Usage tracker needs you")
         XCTAssertNil(banner.subtitle)
         XCTAssertEqual(banner.body, "Warm the cache")
     }

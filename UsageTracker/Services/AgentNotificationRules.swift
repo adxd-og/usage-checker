@@ -130,8 +130,9 @@ enum AgentNotificationRules {
         return nil
     }
 
+    /// "Usage tracker needs you": the state's one name. The body says what for.
     static func title(for session: AgentSession) -> String {
-        "\(session.projectName) needs your approval"
+        "\(session.projectName) needs you"
     }
 
     static func doneTitle(for session: AgentSession) -> String {

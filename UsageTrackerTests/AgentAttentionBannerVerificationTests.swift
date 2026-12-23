@@ -116,7 +116,7 @@ final class AgentAttentionBannerVerificationTests: XCTestCase {
 
     func testAPlainNeedsYouSessionGetsNoSubtitleAndTheOldSentenceTitle() {
         let banner = UsageNotifier.needsYouBanner(for: session(attention: nil, activity: "Regenerate the project", detail: "xcodegen generate"))
-        XCTAssertEqual(banner.title, "Usage tracker needs your approval")
+        XCTAssertEqual(banner.title, "Usage tracker needs you")
         XCTAssertNil(banner.subtitle)
         XCTAssertEqual(banner.body, "Regenerate the project", "the plain banner body is only the activity, not the detail")
     }

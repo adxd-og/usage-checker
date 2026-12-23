@@ -140,7 +140,7 @@ final class AgentNotificationIdentifierTests: XCTestCase {
 final class AgentNotificationCopyTests: XCTestCase {
     func testTheTitleNamesTheProjectAndTheBodyTheTool() {
         let session = agentSession(project: "Usage tracker", activity: "Bash: xcodegen generate")
-        XCTAssertEqual(AgentNotificationRules.title(for: session), "Usage tracker needs your approval")
+        XCTAssertEqual(AgentNotificationRules.title(for: session), "Usage tracker needs you")
         XCTAssertEqual(AgentNotificationRules.body(for: session), "Bash: xcodegen generate")
     }
 

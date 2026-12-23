@@ -13,7 +13,7 @@ final class AgentRowTextTests: XCTestCase {
     }
 
     func testSubtitleFallsBackToTheStatePhrase() {
-        XCTAssertEqual(AgentRowText.subtitle(for: Fixture.agentSession(state: .needsYou)), "Needs approval")
+        XCTAssertEqual(AgentRowText.subtitle(for: Fixture.agentSession(state: .needsYou)), "Needs you")
         XCTAssertEqual(AgentRowText.subtitle(for: Fixture.agentSession(state: .working)), "Working")
         XCTAssertEqual(AgentRowText.subtitle(for: Fixture.agentSession(state: .done)), "Done")
         XCTAssertEqual(AgentRowText.subtitle(for: Fixture.agentSession(state: .idle)), "Idle")
@@ -31,13 +31,24 @@ final class AgentRowTextTests: XCTestCase {
     }
 
     /// Provider-tab rows have no group heading above them, so the state is spelled
-    /// out in front of the activity (mockup: "Needs approval · Bash: xcodegen generate").
+    /// out in front of the activity (mockup: "Needs you · Bash: xcodegen generate").
     func testProviderTabRowsPrefixTheStateToTheActivity() {
         let session = Fixture.agentSession(state: .needsYou, activity: "Bash: xcodegen generate")
-        XCTAssertEqual(AgentRowText.subtitle(for: session, showsState: true), "Needs approval · Bash: xcodegen generate")
+        XCTAssertEqual(AgentRowText.subtitle(for: session, showsState: true), "Needs you · Bash: xcodegen generate")
         XCTAssertEqual(AgentRowText.subtitle(for: Fixture.agentSession(state: .working), showsState: true), "Working")
         let scanned = Fixture.agentSession(state: .working, activity: "Edit: A.swift", isApproximate: true)
         XCTAssertEqual(AgentRowText.subtitle(for: scanned, showsState: true), "≈ Working · Edit: A.swift")
+    }
+
+    /// The title of the dashboard's row already says "Needs you" (UX pass 2026-12-23 § U1, S20):
+    /// with nothing else to show, the second line names the reason.
+    func testAWaitingRowWithNoActivityNamesTheReasonUnderTheTitle() {
+        var waiting = Fixture.agentSession(state: .needsYou)
+        XCTAssertEqual(AgentRowText.rowSubtitle(for: waiting, providerTab: false), "Waiting for your approval")
+        waiting.attention = .question(count: 1, multiSelect: false)
+        XCTAssertEqual(AgentRowText.rowSubtitle(for: waiting, providerTab: false), "Waiting for your answer")
+        waiting.attention = .plan
+        XCTAssertEqual(AgentRowText.rowSubtitle(for: waiting, providerTab: true), "Waiting for you to read its plan")
     }
 
     // MARK: elapsed
@@ -70,7 +81,7 @@ final class AgentRowTextTests: XCTestCase {
         )
         XCTAssertEqual(
             AgentRowText.accessibilityLabel(for: session, now: now),
-            "Usage tracker, Claude Code, Needs approval, Bash: xcodegen generate, for 1 minute"
+            "Usage tracker, Claude Code, Needs you, Bash: xcodegen generate, for 1 minute"
         )
     }
 

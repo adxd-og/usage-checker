@@ -23,7 +23,7 @@ enum AgentRowText {
 
     static func statePhrase(_ state: AgentState) -> String {
         switch state {
-        case .needsYou: return "Needs approval"
+        case .needsYou: return NeedsYouCopy.state
         case .working: return "Working"
         case .done: return "Done"
         case .idle: return "Idle"
@@ -127,7 +127,7 @@ enum AgentRowText {
     /// from the mockup since 2026-11-02 by the owner's decision (narrow column) and
     /// opens the second line with it (`titleBadge(_:metrics:)`, `subtitleBadge`).
     static func titleBadge(_ state: AgentState) -> String? {
-        state == .needsYou ? "Needs you" : nil
+        state == .needsYou ? NeedsYouCopy.state : nil
     }
 
     /// The accent word on the title after the project: Needs you in the dashboard's
@@ -168,8 +168,8 @@ enum AgentRowText {
     }
 
     /// The subtitle after the second line's badge: what the agent is doing, or nothing
-    /// when it reported no activity — the state phrase ("Needs approval") would only
-    /// repeat the badge (owner, 2026-11-02).
+    /// when it reported no activity — the state phrase would only repeat the badge
+    /// (owner, 2026-11-02).
     static func badgedSubtitle(for session: AgentSession) -> String {
         let activity = session.activity?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         return activity.isEmpty ? "" : subtitle(for: session, showsState: false)
@@ -183,9 +183,22 @@ enum AgentRowText {
 
     /// The row's second line. A provider tab has no logo to set the state against, so
     /// the line says it ("Done · Probe whether…") — except Needs you, which the badge
-    /// already says.
+    /// already says. A waiting row with nothing to show names what it waits for instead of
+    /// the state a second time.
     static func rowSubtitle(for session: AgentSession, providerTab: Bool) -> String {
-        subtitle(for: session, showsState: providerTab && titleBadge(session.state) == nil)
+        let activity = session.activity?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if session.state == .needsYou, activity.isEmpty { return needsYouReason(session.attention) }
+        return subtitle(for: session, showsState: providerTab && titleBadge(session.state) == nil)
+    }
+
+    /// Why the session waits. With no question and no plan it is a permission: the store moves a
+    /// row to `needsYou` for nothing else.
+    static func needsYouReason(_ attention: AgentAttention?) -> String {
+        switch attention {
+        case .question: return "Waiting for your answer"
+        case .plan: return "Waiting for you to read its plan"
+        case nil: return "Waiting for your approval"
+        }
     }
 
     /// The state dot: yolk when it needs you, blue while it works, green when the turn
