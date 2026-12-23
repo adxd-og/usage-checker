@@ -377,4 +377,21 @@ enum WidgetEntryRules {
         }
         return (bucket?.resetsAt).map { WidgetNote(WidgetTime.until($0, now: moment.now)) }
     }
+
+    /// The line that dates a widget's live numbers: at the medium's header, at the foot of the
+    /// large ones. nil when nothing listed is live: the file is written at each poll, so "Updated
+    /// just now" would stand beside numbers from yesterday, and their rows carry their own date.
+    static func updatedLine(_ services: [WidgetService], at moment: WidgetMoment) -> String? {
+        newestLiveReading(services, at: moment)
+            .map { WidgetCopy.updated(WidgetMoment(updatedAt: $0, now: moment.now)) }
+    }
+
+    /// The date of the newest live number among them: the file's while a provider is live, else
+    /// that of the newest window Claude Code fed that is still fresh.
+    private static func newestLiveReading(_ services: [WidgetService], at moment: WidgetMoment) -> Date? {
+        if services.contains(where: { !$0.isRetained }) { return moment.updatedAt }
+        return services.flatMap { service in
+            service.buckets.filter { !isLastKnown(service, bucket: $0, at: moment) }.compactMap(\.asOf)
+        }.max()
+    }
 }

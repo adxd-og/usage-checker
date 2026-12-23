@@ -260,7 +260,7 @@ struct MediumProviderView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            ServiceHeader(service: service, moment: moment)
+            ServiceHeader(service: service, line: WidgetEntryRules.updatedLine([service], at: moment))
             ForEach(displayBuckets) { bucket in
                 WidgetBucketRow(
                     bucket: bucket, note: WidgetEntryRules.rowNote(service, bucket: bucket, at: moment), mode: mode,
@@ -297,7 +297,7 @@ struct LargeProviderView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            ServiceHeader(service: service, moment: nil)
+            ServiceHeader(service: service, line: nil)
             Divider()
             ForEach(service.sessionBuckets.prefix(2)) { bucket in
                 WidgetBucketRow(
@@ -318,9 +318,9 @@ struct LargeProviderView: View {
                 )
             }
             Spacer()
-            Text(WidgetCopy.updated(moment))
-                .font(.system(size: WidgetText.note.size))
-                .widgetInk(.note)
+            if let line = WidgetEntryRules.updatedLine([service], at: moment) {
+                WidgetNoteText(text: line)
+            }
         }
         .padding(16)
     }
@@ -356,7 +356,7 @@ struct AllProvidersWidgetView: View {
         return VStack(alignment: .leading, spacing: 10) {
             ForEach(shown) { service in
                 VStack(alignment: .leading, spacing: 6) {
-                    ServiceHeader(service: service, moment: nil)
+                    ServiceHeader(service: service, line: nil)
                     ForEach(WidgetEntryRules.windowRows(of: service, limit: windows)) { bucket in
                         WidgetBucketRow(
                             bucket: bucket, note: WidgetEntryRules.rowNote(service, bucket: bucket, at: moment),
@@ -376,9 +376,9 @@ struct AllProvidersWidgetView: View {
                 }
             }
             Spacer()
-            Text(WidgetCopy.updated(moment))
-                .font(.system(size: WidgetText.note.size))
-                .widgetInk(.note)
+            if let line = WidgetEntryRules.updatedLine(shown, at: moment) {
+                WidgetNoteText(text: line)
+            }
         }
         .padding(16)
     }
@@ -443,7 +443,8 @@ struct SpendRow: View {
 
 struct ServiceHeader: View {
     let service: WidgetService
-    let moment: WidgetMoment?
+    /// `WidgetEntryRules.updatedLine`; nil where the widget says it at its foot, or not at all.
+    let line: String?
 
     var body: some View {
         HStack(spacing: 6) {
@@ -452,18 +453,15 @@ struct ServiceHeader: View {
             Text(service.name)
                 .font(.system(size: WidgetText.headerName.size, weight: .semibold))
                 .widgetInk(.headerName)
-            if let plan = service.plan {
-                Text(plan)
-                    .font(.system(size: WidgetText.headerPlan.size))
-                    .widgetInk(.headerPlan)
-                    .lineLimit(1)
-            }
-            Spacer()
-            if let moment {
-                Text(WidgetCopy.updated(moment))
-                    .font(.system(size: WidgetText.note.size))
-                    .widgetInk(.note)
-            }
+                .lineLimit(1)
+                .layoutPriority(1)
+            // Takes what is left, empty or not, so the plan is what a long line cuts.
+            Text(service.plan ?? "")
+                .font(.system(size: WidgetText.headerPlan.size))
+                .widgetInk(.headerPlan)
+                .lineLimit(1)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            if let line { WidgetNoteText(text: line) }
         }
     }
 }
