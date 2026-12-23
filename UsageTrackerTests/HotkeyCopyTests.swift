@@ -57,6 +57,29 @@ final class HotkeyCopyTests: XCTestCase {
         )
     }
 
+    func testTheIslandSwitchSaysWhatItsKeyDoes() {
+        XCTAssertEqual(HotkeyCopy.islandTitle, "Open Brioche from the keyboard")
+        XCTAssertEqual(
+            HotkeyCopy.islandCaption, "⌃⌥⌘Space opens the island on the display with the pointer, and closes it."
+        )
+        XCTAssertEqual(
+            HotkeyCopy.islandHelp,
+            "Control-Option-Command-Space. While this is on the combination goes to Brioche and not to the app in front. It does nothing while the screen is locked, or while this login is not the one on screen."
+        )
+    }
+
+    /// Its key is asked for when the switch goes on, so the way to ask again is the switch.
+    func testARefusedIslandKeySaysHowToAskAgain() {
+        XCTAssertNil(HotkeyCopy.islandNote(refusals: [.allow: Hotkey.takenStatus]))
+        XCTAssertEqual(
+            HotkeyCopy.islandNote(refusals: [.island: Hotkey.takenStatus]),
+            SettingsCaption(
+                text: "Another app has reserved ⌃⌥⌘Space for itself, so Brioche cannot use it. To ask again, turn this off and on.",
+                token: .warning
+            )
+        )
+    }
+
     func testASwitchThatIsOffHasNothingToSay() {
         XCTAssertNil(answersNote(isOn: false, held: false, [.allow: Hotkey.takenStatus]))
     }

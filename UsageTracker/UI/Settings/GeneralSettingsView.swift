@@ -41,10 +41,12 @@ enum GeneralSettingsCopy {
 }
 
 /// Settings › General: 2.x General's Startup, Refresh and Updates sections, regrouped
-/// as the mockup does. 2.x's popover shortcut is gone (owner's decision, 2026-09-26).
+/// as the mockup does. 2.x's popover shortcut went on 2026-09-26; the island's key is fixed
+/// (`Hotkey.island`).
 struct GeneralSettingsView: View {
     @ObservedObject private var settings = SettingsStore.shared
     @ObservedObject private var keepAwakeModel = KeepAwakeModel.shared
+    @ObservedObject private var hotkeys = HotkeyStatus.shared
     /// "Last check" and the check button follow Sparkle through `Updater`'s published copies.
     @ObservedObject private var updater = Updater.shared
     /// OS state (`SMAppService`), not a preference: read back after every toggle, when the page
@@ -95,7 +97,7 @@ struct GeneralSettingsView: View {
     }
 
     /// Island on displays without a notch (spec 2026-11-03 § P4). `IslandController` re-places the
-    /// pills at once. Show in menu bar heads the Menu bar tab.
+    /// pills at once. Show in menu bar heads the Menu bar tab. Then the island's key (features 4.5 § F7).
     private var island: some View {
         SettingsSection(header: GeneralSettingsCopy.islandHeader) {
             SettingsSwitchRow(
@@ -103,6 +105,14 @@ struct GeneralSettingsView: View {
                 caption: GeneralSettingsCopy.virtualNotchCaption,
                 isOn: $settings.virtualNotchEnabled
             )
+            SettingsRow(
+                title: HotkeyCopy.islandTitle,
+                caption: HotkeyCopy.islandCaption,
+                note: HotkeyCopy.islandNote(refusals: hotkeys.refusals),
+                help: HotkeyCopy.islandHelp
+            ) {
+                SettingsSwitch(label: HotkeyCopy.islandTitle, isOn: $settings.islandHotkeyEnabled)
+            }
         }
     }
 

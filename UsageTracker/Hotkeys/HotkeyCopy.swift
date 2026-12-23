@@ -18,6 +18,15 @@ enum HotkeyCopy {
         return refusal(refusals, of: Hotkey.answers, again: "Brioche asks again when the next request comes.")
     }
 
+    static let islandTitle = "Open Brioche from the keyboard"
+    static let islandCaption = "\(Hotkey.island.symbols) opens the island on the display with the pointer, and closes it."
+    static let islandHelp = "Control-Option-Command-Space. While this is on the combination goes to Brioche and not to the app in front. It does nothing while the screen is locked, or while this login is not the one on screen."
+
+    /// A switch that is off has no refusal: `HotkeyController` forgets it with the switch.
+    static func islandNote(refusals: [Hotkey: OSStatus]) -> SettingsCaption? {
+        refusal(refusals, of: [.island], again: "To ask again, turn this off and on.")
+    }
+
     /// Which of `keys` macOS refused and why, then `again`: when they are asked for next. nil when it
     /// refused none. macOS refuses a combination that another app has reserved; one that an app uses
     /// without reserving it goes to Brioche, which the switch's help says.
