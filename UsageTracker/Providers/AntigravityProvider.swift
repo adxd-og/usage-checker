@@ -91,6 +91,10 @@ actor AntigravityProvider: UsageProvider {
     private var agyRun: Task<Void, Never>?
     /// When the last agy run started; the next one waits `agyMinInterval` from here.
     private var agyStartedAt: Date?
+    /// What the last quiet probe said, words included (`quietVerdict`). A poll during our own
+    /// agy run skips the probe and repeats it. Only a quiet probe starts a run, so it is set
+    /// by then.
+    private var lastQuiet = QuietVerdict.closed
     /// The last good agy reading, stamped with the time of the poll that started its run.
     private var agyReading: ServiceSnapshot?
     /// How many agy runs in a row have ended without a reading, however they ended. A reading
@@ -146,9 +150,11 @@ actor AntigravityProvider: UsageProvider {
     private func fetchFresh(now: Date) async -> ServiceSnapshot {
         // Our own agy run is an agy process too: the probe (`.ideAndCLI`) would find it and
         // could wait on its endpoints or report its sign-in error. While it is in flight
-        // the app counts as closed, and the poll goes straight to agy and the web API.
+        // the poll goes straight to agy and the web API, and without a reading repeats what
+        // the last probe said, so the chip does not flip.
         if agyRun != nil {
-            return await closedAppSnapshot(now: now) ?? noReading(state: .notRunning, message: nil, at: now)
+            return await closedAppSnapshot(now: now)
+                ?? noReading(state: lastQuiet.state, message: lastQuiet.message, at: now)
         }
         do {
             let status = try await localFetch()
@@ -169,6 +175,7 @@ actor AntigravityProvider: UsageProvider {
             }
             // Before this poll starts a run: only runs that have ended are evidence.
             let quiet = Self.quietVerdict(for: error, agy: currentAgyEvidence())
+            lastQuiet = quiet
             if let reading = await closedAppSnapshot(now: now) {
                 return reading
             }

@@ -630,6 +630,69 @@ final class AntigravityAgyFallbackTests: XCTestCase {
         XCTAssertEqual(closed.stateMessage, "Antigravity isn't running")
     }
 
+    /// While our own agy run is in flight the probe is not asked (ruling A2): the poll repeats
+    /// what the last one said, words included. Here two runs ended empty and the third is in
+    /// flight; during the very first run it is still the quiet closed state
+    /// (`testAUserWhoseAgyWorksNeverReadsNeedsAgy`).
+    func testAPollDuringAnAgyRunRepeatsTheLastProbesVerdict() async {
+        let agy = HeldAgy()
+        let agyCalls = Calls()
+        let provider = openButUnreadable(agy: {
+            agyCalls.count += 1
+            if agyCalls.count <= 2 { throw AgyUsageError.timedOut }
+            return try await agy.fetch()
+        })
+        for offset: TimeInterval in [0, 281] {
+            _ = await provider.fetch(now: t0.addingTimeInterval(offset))
+            await provider.settleAgyRun()
+        }
+        let before = await provider.fetch(now: t0.addingTimeInterval(562)) // the third run starts
+        XCTAssertEqual(before.state, .unavailable)
+
+        let during = await provider.fetch(now: t0.addingTimeInterval(608))
+        XCTAssertEqual(during.state, .unavailable)
+        XCTAssertEqual(during.stateMessage, AntigravityProvider.agyNoReadingMessage)
+
+        agy.release(.failure(AgyUsageError.timedOut))
+        await provider.settleAgyRun()
+    }
+
+    /// The last verdict, not the first: an app that was open and has quit is "Not running"
+    /// during the next run too.
+    func testAPollDuringARunAfterTheAppQuitIsNotRunning() async {
+        let agy = HeldAgy()
+        let localCalls = Calls()
+        let agyCalls = Calls()
+        let provider = AntigravityProvider(
+            localFetch: {
+                localCalls.count += 1
+                if localCalls.count <= 3 { throw AntigravityStatusProbeError.missingCSRFToken }
+                throw AntigravityStatusProbeError.notRunning
+            },
+            remoteFetch: { throw AntigravityRemoteFetchError.notLoggedIn },
+            agyFetch: {
+                agyCalls.count += 1
+                if agyCalls.count <= 2 { throw AgyUsageError.timedOut }
+                return try await agy.fetch()
+            }
+        )
+        for offset: TimeInterval in [0, 281] {
+            _ = await provider.fetch(now: t0.addingTimeInterval(offset))
+            await provider.settleAgyRun()
+        }
+        let open = await provider.fetch(now: t0.addingTimeInterval(327))
+        XCTAssertEqual(open.state, .unavailable, "two runs ended empty")
+        _ = await provider.fetch(now: t0.addingTimeInterval(562)) // quit; the third run starts
+
+        let during = await provider.fetch(now: t0.addingTimeInterval(608))
+        XCTAssertEqual(localCalls.count, 4, "the probe was not asked while the run was in flight")
+        XCTAssertEqual(during.state, .notRunning)
+        XCTAssertEqual(during.stateMessage, "Antigravity isn't running")
+
+        agy.release(.failure(AgyUsageError.timedOut))
+        await provider.settleAgyRun()
+    }
+
     // MARK: - A web reading older than the app's own is not shown (ruling A9)
 
     /// Agy's rule for the web API's cached reading: numbers from before the app opened do
