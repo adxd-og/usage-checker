@@ -195,8 +195,17 @@ final class AgentCommandTextTests: XCTestCase {
     func testAFullTextWithATabAlwaysOpens() {
         XCTAssertEqual(AgentRowText.heldLook(of: held("ls\t-la")).fullText, "ls\t-la")
         XCTAssertEqual(AgentRowText.heldLook(of: held("\tls", description: "Say hello")).fullText, "\tls")
-        XCTAssertNil(AgentRowText.heldLook(of: held("ls  -la")).fullText, "the excerpt is all there is")
         XCTAssertNil(AgentRowText.heldLook(of: held("ls -la", description: "Say hello")).fullText)
+    }
+
+    /// The row's lines write a run of spaces as one, and inside quotes a run is part of a word.
+    func testAFullTextWithSpacesInARowAlwaysOpens() {
+        let quoted = held(#"rm -rf "my  dir""#)
+        XCTAssertEqual(AgentRowText.heldLook(of: quoted).excerpt, #"rm -rf "my dir""#)
+        XCTAssertEqual(AgentRowText.heldLook(of: quoted).fullText, #"rm -rf "my  dir""#)
+        XCTAssertEqual(AgentRowText.heldLook(of: held("ls  -la")).fullText, "ls  -la")
+        XCTAssertEqual(AgentRowText.heldLook(of: held("ls  -la", description: "Say hello")).fullText, "ls  -la")
+        XCTAssertNil(AgentRowText.heldLook(of: held("ls -la -h")).fullText, "single spaces are in the lines as written")
     }
 
     /// No-break spaces are no blanks, and they fill the text up to the cut.
