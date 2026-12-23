@@ -507,8 +507,9 @@ keep their tokens.
   reports if you add an Admin API key), `models.dev` (public pricing data),
   `cloudcode-pa.googleapis.com` and `oauth2.googleapis.com` (Antigravity's quota
   while neither the app nor agy gives a reading, with the sign-in CodexBar saved
-  in `~/.codexbar/antigravity/oauth_creds.json`, whenever the Antigravity
-  provider is on and that file exists), `grok.com` and
+  in `~/.codexbar/antigravity/oauth_creds.json` or handed to Brioche in the
+  `ANTIGRAVITY_OAUTH_CREDENTIALS_JSON` variable, whenever the Antigravity
+  provider is on and one of the two is there), `grok.com` and
   `cli-chat-proxy.grok.com` (Grok's plan tier on each poll and its billing when
   the CLI can't answer, with the sign-in the Grok CLI saved, whenever the Grok
   provider is on), `api.mistral.ai` (Mistral's plan and allowances, with the
