@@ -1143,7 +1143,6 @@ private struct ProviderDetail: View {
 
     @State private var showUnusedWindows = false
 
-    private var sessionBuckets: [UsageBucket] { service.buckets.filter { $0.kind == .session } }
     private var weeklyBuckets: [UsageBucket] { service.buckets.filter { $0.kind == .weekly || $0.kind == .modelSpecific } }
     /// The session window when the service has one: "can I keep working right
     /// now" is what this tab is for, and every other window still gets a row
@@ -1207,19 +1206,15 @@ private struct ProviderDetail: View {
     private var usageBlock: some View {
         VStack(alignment: .leading, spacing: OMSpacing.m) {
             if let hero {
-                // Last-known numbers can't be extrapolated: a provider that stopped
-                // reporting isn't burning anything, whatever the last slope said.
-                // The caption under the state already says the numbers are frozen —
-                // same call the dashboard's hero makes (`OverviewView.heroCard`).
+                // The verdict asks the window as the ring does, and as the Overview's last
+                // line does (`OverviewCopy.footer(for:burn:now:)`).
                 let isLastKnown = service.isLastKnown(hero)
                 OMHero(
                     hero: hero,
                     mode: mode,
                     finalWarning: finalWarning,
                     muted: isLastKnown,
-                    verdict: service.isRetained
-                        ? nil
-                        : BurnVerdict.make(burn: burn, sessionBuckets: sessionBuckets)
+                    verdict: BurnVerdict.make(burn: burn, for: service)
                 )
                 .opacity(PopoverView.readingOpacity(isLastKnown: isLastKnown))
             }

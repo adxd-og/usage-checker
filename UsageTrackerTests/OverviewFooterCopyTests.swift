@@ -24,6 +24,22 @@ final class OverviewFooterCopyTests: XCTestCase {
                        "Burn rate: paused")
     }
 
+    /// Spec 2026-12-23 UX pass § U2, S8: the window the pace is about decides, not its provider.
+    func testTheLastLineJudgesAWindowClaudeCodeFeedsWhileClaudesOwnFetchFails() {
+        let now = Date(timeIntervalSince1970: 1_798_034_700)
+        func footer(fed minutes: Double, paceRead paceMinutes: Double = 2) -> OverviewLine {
+            OverviewCopy.footer(
+                for: Fixture.claudeFedByTheStatusLine(minutesAgo: minutes, now: now, session: 90),
+                burn: Fixture.prediction(secondsToLimit: 1_800, readAt: now.addingTimeInterval(-paceMinutes * 60)),
+                now: now
+            )
+        }
+        XCTAssertEqual(footer(fed: 1), OverviewLine(text: "At this pace, limit in ~30m", token: .warning))
+        XCTAssertEqual(footer(fed: 61), OverviewLine(text: "Burn rate: paused", token: .secondary))
+        XCTAssertEqual(footer(fed: 1, paceRead: 11), OverviewLine(text: "Burn rate: not enough data", token: .secondary),
+                       "Claude's own readings stopped, and the pace with them")
+    }
+
     func testAVerdictThatHitsTheLimitIsAmber() {
         let verdict = BurnVerdict(willHit: true, text: "At this pace, limit in ~1h 40m")
         XCTAssertEqual(OverviewCopy.footer(verdict: verdict, burn: nil, retained: false),

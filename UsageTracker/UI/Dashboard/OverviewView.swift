@@ -91,11 +91,7 @@ struct OverviewView: View {
                 service: service,
                 mode: settings.percentMode,
                 finalWarning: settings.finalWarningPercent,
-                footer: OverviewCopy.footer(
-                    verdict: verdict(for: service),
-                    burn: dashboard.sessionBurn,
-                    retained: service.isRetained
-                ),
+                footer: OverviewCopy.footer(for: service, burn: dashboard.sessionBurn),
                 retainedCaption: RetainedCopy.caption(for: service),
                 link: OverviewLink.onFirstCard(hasBreakdown: dashboard.costSource.hasBreakdown),
                 onLink: { follow($0) }
@@ -103,15 +99,6 @@ struct OverviewView: View {
         } else {
             burnCard
         }
-    }
-
-    /// Last-known numbers can't be extrapolated: a provider that stopped reporting isn't
-    /// burning anything, whatever the last slope said.
-    private func verdict(for service: ServiceSnapshot) -> BurnVerdict? {
-        service.isRetained ? nil : BurnVerdict.make(
-            burn: dashboard.sessionBurn,
-            sessionBuckets: service.buckets.filter { $0.kind == .session }
-        )
     }
 
     /// Titled after the window it actually predicts — with several providers a
@@ -149,11 +136,14 @@ struct OverviewView: View {
         bucket.map { "\($0.label) burn rate" } ?? "Burn rate"
     }
 
-    /// `retained`: the provider stopped reporting, so its numbers are frozen — a
-    /// prediction drawn from them would describe a limit nobody is walking towards.
-    nonisolated static func burnValue(_ burn: BurnRatePrediction?, retained: Bool = false) -> String {
+    /// `retained`: the window's number is frozen — a prediction drawn from it would describe
+    /// a limit nobody is walking towards. A pace measured too long ago is no data either
+    /// (`BurnRatePrediction.isStale(at:)`).
+    nonisolated static func burnValue(
+        _ burn: BurnRatePrediction?, retained: Bool = false, now: Date = Date()
+    ) -> String {
         if retained { return "Paused" }
-        guard let burn else { return "Not enough data" }
+        guard let burn, !burn.isStale(at: now) else { return "Not enough data" }
         guard let secs = burn.secondsToLimit else {
             return burn.percentPerMinute > 0 ? "Stable" : "Idle"
         }

@@ -341,6 +341,50 @@ final class OverviewRingsRulesTests: XCTestCase {
         XCTAssertNil(OverviewRingsRules.status(for: claude(state: .notRunning), finalWarning: 90))
     }
 
+    // MARK: - A window is last known by its own reading (spec 2026-12-23 UX pass § U2, S8)
+
+    func testTheVerdictSpeaksForAWorstWindowThatIsCurrentWhileItsProviderFails() {
+        func status(_ service: ServiceSnapshot) -> OverviewLine? {
+            OverviewRingsRules.status(for: service, finalWarning: 95, now: now, calendar: calendar, locale: gb)
+        }
+        XCTAssertEqual(
+            status(Fixture.claudeFedByTheStatusLine(minutesAgo: 1, now: now)),
+            OverviewLine(text: "Almost at the limit", token: .critical)
+        )
+        XCTAssertNil(status(Fixture.claudeFedByTheStatusLine(minutesAgo: 1, now: now, session: 40, week: 96)),
+                     "the worst window is the week, and it is last known")
+        XCTAssertNil(status(Fixture.claudeFedByTheStatusLine(minutesAgo: 61, now: now)))
+    }
+
+    func testEachRingAndLegendRowIsDimmedByItsOwnReading() {
+        func lastKnown(_ service: ServiceSnapshot) -> [Bool] {
+            OverviewRingsRules.lastKnown(OverviewRingsRules.windows(for: service), of: service, now: now)
+        }
+        XCTAssertEqual(lastKnown(Fixture.claudeFedByTheStatusLine(minutesAgo: 1, now: now)), [false, true])
+        XCTAssertEqual(lastKnown(Fixture.claudeFedByTheStatusLine(minutesAgo: 61, now: now)), [true, true])
+        XCTAssertEqual(lastKnown(claude()), [false, false, false])
+        XCTAssertEqual([false, true].map(OverviewRingsRules.strength(isLastKnown:)), [1, 0.55])
+    }
+
+    func testOnlyACurrentWindowSaysItResetsNow() {
+        let aMinuteAgo = now.addingTimeInterval(-60)
+        let service = Fixture.snapshot(buckets: [
+            Fixture.bucket(id: "five_hour", percent: 99, resetsAt: aMinuteAgo, kind: .session,
+                           source: .statusLine, asOf: now.addingTimeInterval(-600)),
+            Fixture.bucket(id: "seven_day", percent: 40, resetsAt: aMinuteAgo, kind: .weekly),
+        ], state: .error, at: now.addingTimeInterval(-3 * 3_600))
+        XCTAssertEqual(
+            service.buckets.map { OverviewRingsRules.subline(for: $0, service: service, now: now) }, ["resets now", nil]
+        )
+    }
+
+    func testTheCentreSpeaksForTheEmphasisedWindowOrTheOutermost() {
+        XCTAssertEqual(OverviewRingsRules.centreIndex(count: 3, emphasised: nil), 0)
+        XCTAssertEqual(OverviewRingsRules.centreIndex(count: 3, emphasised: 2), 2)
+        XCTAssertEqual(OverviewRingsRules.centreIndex(count: 3, emphasised: 7), 0)
+        XCTAssertNil(OverviewRingsRules.centreIndex(count: 0, emphasised: nil))
+    }
+
     // MARK: - Drawing
 
     func testThePaceDotShowsInsideTheWindowAndNeverOnLastKnownNumbers() {

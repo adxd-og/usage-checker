@@ -6,8 +6,19 @@ struct BurnVerdict: Equatable {
     let willHit: Bool
     let text: String
 
+    /// What a provider's page and the Overview say about its session. A last-known window can't be
+    /// extrapolated: its number stopped, whatever the last slope said. One that is current all the same
+    /// (`ServiceSnapshot.isLastKnown`) is judged like any other while the provider's own fetch fails.
+    static func make(burn: BurnRatePrediction?, for service: ServiceSnapshot, now: Date = Date()) -> BurnVerdict? {
+        make(
+            burn: burn,
+            sessionBuckets: service.buckets.filter { $0.kind == .session && !service.isLastKnown($0, now: now) },
+            now: now
+        )
+    }
+
     static func make(burn: BurnRatePrediction?, sessionBuckets: [UsageBucket], now: Date = Date()) -> BurnVerdict? {
-        guard let burn, !burn.isStale,
+        guard let burn, !burn.isStale(at: now),
               let secs = burn.secondsToLimit,
               let bucket = sessionBuckets.first(where: { $0.id == burn.bucketId }),
               // A used-up window has no pace left to extrapolate: its phrase says when it is back.

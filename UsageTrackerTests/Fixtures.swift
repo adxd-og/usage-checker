@@ -128,13 +128,15 @@ enum Fixture {
         secondsToLimit: TimeInterval?,
         percentPerMinute: Double = 1,
         bucketId: String = "five_hour",
-        isStale: Bool = false
+        isStale: Bool = false,
+        readAt: Date? = nil
     ) -> BurnRatePrediction {
         BurnRatePrediction(
             secondsToLimit: secondsToLimit,
             percentPerMinute: percentPerMinute,
             bucketId: bucketId,
-            isStale: isStale
+            isStale: isStale,
+            readAt: readAt
         )
     }
 }
