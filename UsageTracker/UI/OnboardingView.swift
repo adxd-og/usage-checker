@@ -49,6 +49,24 @@ struct OnboardingView: View {
             status: loginItem.status, offeredBefore: SettingsStore.shared.launchAtLoginOffered
         )
     }
+
+    /// Start tracking has acted and the page stayed (`OnboardingRules.finish`).
+    @State private var hasStarted = false
+
+    private func pressLastButton() {
+        guard !hasStarted else { return onFinish() }
+        hasStarted = !OnboardingRules.finish(launchAtLogin: launchAtLogin, loginItem: loginItem, close: onFinish)
+    }
+
+    /// Before Start tracking the switch is a choice; after it, the login item itself.
+    private var launchAtLoginSwitch: Binding<Bool> {
+        Binding(
+            get: { hasStarted ? loginItem.isOn : launchAtLogin },
+            set: { wanted in
+                if hasStarted { loginItem.set(wanted) } else { launchAtLoginChoice = wanted }
+            }
+        )
+    }
     @State private var notificationStatus: UNAuthorizationStatus = .notDetermined
     /// Background polling never prompts, so the keychain dialog has to be asked for
     /// explicitly — here on first run, or from Settings later.
@@ -115,9 +133,7 @@ struct OnboardingView: View {
                     .keyboardShortcut(OnboardingRules.forwardShortcut)
                     .glassProminentButtonStyle()
                 } else {
-                    Button("Start tracking") {
-                        OnboardingRules.finish(launchAtLogin: launchAtLogin, loginItem: loginItem, close: onFinish)
-                    }
+                    Button(OnboardingRules.lastButton(afterStart: hasStarted), action: pressLastButton)
                         .keyboardShortcut(OnboardingRules.forwardShortcut)
                         .glassProminentButtonStyle()
                 }
@@ -452,12 +468,26 @@ struct OnboardingView: View {
     }
 
     private var launchAtLoginRow: some View {
-        Toggle(
-            GeneralSettingsCopy.launchAtLoginTitle,
-            isOn: Binding(get: { launchAtLogin }, set: { launchAtLoginChoice = $0 })
-        )
-        .toggleStyle(.switch)
-        .controlSize(.small)
+        VStack(alignment: .leading, spacing: OMSpacing.s) {
+            Toggle(GeneralSettingsCopy.launchAtLoginTitle, isOn: launchAtLoginSwitch)
+                .toggleStyle(.switch)
+                .controlSize(.small)
+            // What Settings › General would say of it, by the same rules.
+            if hasStarted, let line = LoginItemRules.note(loginItem.status) ?? loginItem.error {
+                HStack(spacing: OMSpacing.s) {
+                    Text(line)
+                        .font(OMFont.caption)
+                        .foregroundStyle(.orange)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer()
+                    if LoginItemRules.note(loginItem.status) != nil {
+                        Button(LoginItemCopy.openButton, action: loginItem.openSystemSettings)
+                            .glassButtonStyle()
+                            .controlSize(.small)
+                    }
+                }
+            }
+        }
     }
 
     private func tip(_ label: String, _ description: String) -> some View {

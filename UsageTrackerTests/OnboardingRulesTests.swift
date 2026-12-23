@@ -79,4 +79,36 @@ final class OnboardingRulesTests: XCTestCase {
             )
         }
     }
+
+    /// The words are Settings › General's, by the same rules, so the page only has to stay.
+    @MainActor func testTheLastPageStaysWhenMacOSWantsApprovalOrRefuses() {
+        let waits = Login(.notRegistered)
+        waits.afterRegister = .requiresApproval
+        let waiting = waits.model()
+        XCTAssertFalse(OnboardingRules.finish(
+            launchAtLogin: true, loginItem: waiting, close: { waits.steps.append("close") }
+        ))
+        XCTAssertEqual(waits.steps, ["register"])
+        XCTAssertEqual(LoginItemRules.note(waiting.status), "Needs approval in Login Items")
+
+        let refuses = Login(.notRegistered)
+        refuses.refuses = true
+        let refused = refuses.model()
+        XCTAssertFalse(OnboardingRules.finish(
+            launchAtLogin: true, loginItem: refused, close: { refuses.steps.append("close") }
+        ))
+        XCTAssertEqual(refuses.steps, ["register"])
+        XCTAssertNotNil(refused.error)
+
+        let done = Login(.notRegistered)
+        XCTAssertTrue(OnboardingRules.finish(
+            launchAtLogin: true, loginItem: done.model(), close: { done.steps.append("close") }
+        ))
+        XCTAssertEqual(done.steps, ["register", "close"])
+    }
+
+    func testTheLastPagesButtonReadsDoneOnceStartTrackingHasActed() {
+        XCTAssertEqual(OnboardingRules.lastButton(afterStart: false), "Start tracking")
+        XCTAssertEqual(OnboardingRules.lastButton(afterStart: true), "Done")
+    }
 }

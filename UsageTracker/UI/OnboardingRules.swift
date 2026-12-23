@@ -25,10 +25,24 @@ enum OnboardingRules {
     }
 
     /// Start tracking: the switch is applied once, here, while the window is still open. Skip and
-    /// a close go past it and change nothing about the login item.
+    /// a close go past it and change nothing about the login item. False: macOS has more to say,
+    /// so the page stays to say it.
     @MainActor
-    static func finish(launchAtLogin: Bool, loginItem: LoginItemModel, close: () -> Void) {
+    @discardableResult
+    static func finish(launchAtLogin: Bool, loginItem: LoginItemModel, close: () -> Void) -> Bool {
         loginItem.set(launchAtLogin)
+        guard settles(status: loginItem.status, error: loginItem.error) else { return false }
         close()
+        return true
+    }
+
+    /// Nothing under the switch to read: neither an approval to give nor a refusal.
+    static func settles(status: LoginItemStatus, error: String?) -> Bool {
+        LoginItemRules.note(status) == nil && error == nil
+    }
+
+    /// After Start tracking has acted and the page stayed, the button only closes the tour.
+    static func lastButton(afterStart: Bool) -> String {
+        afterStart ? "Done" : "Start tracking"
     }
 }
