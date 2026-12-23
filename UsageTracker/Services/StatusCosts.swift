@@ -40,32 +40,42 @@ enum StatusCosts {
     /// `StatusFileWriter.build` drops any whose window has gone by then. The turns are
     /// already in memory and the rule is linear in turns and readings, and it runs in a
     /// task the poll does not wait for.
-    /// `vibe` is the one log here a test can point elsewhere (Mistral's, spec 2026-11-10
-    /// Mistral provider § Local usage (P2)); the app passes nothing and gets `.shared`.
+    ///
+    /// Every log is asked as of `now`, the moment the rest of this write is cut at (spec
+    /// 2026-12-23 backlog closure § P5, item 8), so the four providers agree with each other on
+    /// which day is today. A gather that crosses midnight reports the day it started in until
+    /// the next poll. Codex's and Grok's refreshes take no moment of their own.
+    ///
+    /// The four logs are here for tests to point elsewhere; the app passes none and gets
+    /// `.shared`. The shares' turns always come from `.shared` (`shareSources`), so a test that
+    /// passes a log passes no `services`.
     static func gather(
         serviceIDs: Set<String>,
         services: [ServiceSnapshot] = [],
         weeklyBudgetUSD: Double = 0,
         now: Date = Date(),
+        claude: JSONLAggregator = .shared,
+        codex: CodexUsageAggregator = .shared,
+        grok: GrokUsageAggregator = .shared,
         vibe: VibeUsageAggregator = .shared
     ) async -> Gathered {
         var out = Gathered()
         let start = now.addingTimeInterval(-sessionWindow)
         if serviceIDs.contains("claude") {
-            await JSONLAggregator.shared.refresh()
-            out.costs["claude"] = entry(await JSONLAggregator.shared.breakdown())
-            out.sessions["claude"] = await JSONLAggregator.shared.sessions(from: start, to: now)
+            await claude.refresh(now: now)
+            out.costs["claude"] = entry(await claude.breakdown(now: now))
+            out.sessions["claude"] = await claude.sessions(from: start, to: now)
         }
         if serviceIDs.contains("codex") {
-            await CodexUsageAggregator.shared.refresh()
-            out.costs["codex"] = entry(await CodexUsageAggregator.shared.breakdown())
-            out.sessions["codex"] = await CodexUsageAggregator.shared.sessions(from: start, to: now)
+            await codex.refresh()
+            out.costs["codex"] = entry(await codex.breakdown(now: now))
+            out.sessions["codex"] = await codex.sessions(from: start, to: now)
         }
         // Grok is costed and never listed: its log prices a turn without saying which
         // conversation the turn belonged to (`DashboardState.hasSessionLog`).
         if serviceIDs.contains("grok") {
-            await GrokUsageAggregator.shared.refresh()
-            out.costs["grok"] = entry(await GrokUsageAggregator.shared.breakdown())
+            await grok.refresh()
+            out.costs["grok"] = entry(await grok.breakdown(now: now))
         }
         // Mistral's vibe keeps a store per chat: costed and listed. Read as of `now`, the
         // moment the rest of this write is cut at; within 20 s of the provider's poll it

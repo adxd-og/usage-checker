@@ -136,6 +136,50 @@ final class JSONLFallbackRepricingTests: XCTestCase {
         XCTAssertEqual(try XCTUnwrap(chat.days.first?.tokens.cost).total, 36, accuracy: 1e-9)
     }
 
+    // MARK: - A provisional table (spec 2026-12-23 backlog closure § P5, item 11)
+
+    /// Sonnet 5 has a row of its own in the offline table ($2 / $10), so no turn here is a guess.
+    private func sonnet5(input: Double, output: Double) -> [String: ModelPrice] {
+        ["claude-sonnet-5": ModelPrice(
+            inputPerM: input, outputPerM: output, cacheReadPerM: 0.2, cacheCreate5mPerM: 2.5, cacheCreate1hPerM: 4
+        )]
+    }
+
+    func testATurnPricedFromAProvisionalTableIsPricedAgainByTheNextOne() async throws {
+        try writeTranscript([record(id: "msg_01OlderA", model: "claude-sonnet-5", minutesAgo: 10)])
+        let aggregator = JSONLAggregator(rootURL: root, cacheURL: nil, calendar: utc)
+        ModelPricing.updateDynamic(sonnet5(input: 3, output: 15), provisional: true)
+        await aggregator.refresh()
+        let provisional = await lastHour(aggregator)
+        XCTAssertEqual(provisional.cost, 18, accuracy: 1e-9, "$3 in + $15 out, the provisional table's")
+
+        ModelPricing.updateDynamic(sonnet5(input: 2, output: 10))
+        await aggregator.refresh()
+        let current = await lastHour(aggregator)
+        XCTAssertEqual(current.cost, 12, accuracy: 1e-9)
+        let chats = await aggregator.sessions(from: now.addingTimeInterval(-3600), to: now)
+        XCTAssertEqual(try XCTUnwrap(chats.first?.tokens.cost).total, 12, accuracy: 1e-9, "its chat with it")
+
+        ModelPricing.updateDynamic(sonnet5(input: 999, output: 999))
+        await aggregator.refresh()
+        let later = await lastHour(aggregator)
+        XCTAssertEqual(later.cost, 12, accuracy: 1e-9, "priced by a table that stands: its dollars stay from then on")
+    }
+
+    func testATurnTheNextTableConfirmsKeepsItsDollarsFromThenOn() async throws {
+        try writeTranscript([record(id: "msg_01OlderB", model: "claude-sonnet-5", minutesAgo: 10)])
+        let aggregator = JSONLAggregator(rootURL: root, cacheURL: nil, calendar: utc)
+        ModelPricing.updateDynamic(sonnet5(input: 2, output: 10), provisional: true)
+        await aggregator.refresh()
+        ModelPricing.updateDynamic(sonnet5(input: 2, output: 10))
+        await aggregator.refresh()
+
+        ModelPricing.updateDynamic(sonnet5(input: 999, output: 999))
+        await aggregator.refresh()
+        let usage = await lastHour(aggregator)
+        XCTAssertEqual(usage.cost, 12, accuracy: 1e-9)
+    }
+
     // MARK: - Across a relaunch
 
     func testAGuessSavedByAnEarlierRunIsRepricedAfterTheRelaunch() async throws {
@@ -152,6 +196,23 @@ final class JSONLFallbackRepricingTests: XCTestCase {
         XCTAssertEqual(parsed, 0, "the turn came back from the cache, not from reading the transcript again")
         let usage = await lastHour(relaunched)
         XCTAssertEqual(usage.cost, 36, accuracy: 1e-9)
+    }
+
+    func testATurnPricedFromAProvisionalTableIsPricedAgainAfterARelaunch() async throws {
+        try writeTranscript([record(id: "msg_01OlderC", model: "claude-sonnet-5", minutesAgo: 10)])
+        ModelPricing.updateDynamic(sonnet5(input: 3, output: 15), provisional: true)
+        let first = JSONLAggregator(rootURL: root, cacheURL: cacheURL, saveInterval: 0, calendar: utc)
+        await first.refresh()
+        await first.flushCache()
+
+        ModelPricing.updateDynamic(sonnet5(input: 2, output: 10))
+        let relaunched = JSONLAggregator(rootURL: root, cacheURL: cacheURL, saveInterval: 0, calendar: utc)
+        await relaunched.refresh()
+
+        let parsed = await relaunched.filesParsedInLastScan
+        XCTAssertEqual(parsed, 0, "the turn and its mark came back from the cache")
+        let usage = await lastHour(relaunched)
+        XCTAssertEqual(usage.cost, 12, accuracy: 1e-9)
     }
 
     private func decodedTurn(model: String, extra: String = "") throws -> CLITurn {

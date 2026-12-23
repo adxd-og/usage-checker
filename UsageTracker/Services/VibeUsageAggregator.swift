@@ -10,8 +10,8 @@ import Foundation
 /// between the days. vibe prunes a long session's early journal segments, so what has been
 /// attributed is kept in `vibe-usage-ledger-v1.json` beside the Claude cost cache: a pruned
 /// segment never moves tokens already counted, and a relaunch finds each day where it was. A
-/// session directory whose files have not moved is not read again, and reads within
-/// `minimumReadInterval` share one.
+/// session directory whose files have not moved is not read again, a journal that grew is read
+/// from where the last read stopped, and reads within `minimumReadInterval` share one.
 ///
 /// Every session directory counts, the fleet's own runs included (Decision 1). Dollars are
 /// models.dev's list price for the session's model (`MistralModelPricing`), worked out when
@@ -33,7 +33,7 @@ actor VibeUsageAggregator: CostLogAggregating {
 
     /// Reads closer together than this share one read (plan R9): the provider's poll, the status
     /// file's gather and an open Dashboard ask within seconds of each other, and a session vibe
-    /// is writing changes between them, so each would read its whole journal again.
+    /// is writing changes between them, so each would open its files again.
     static let minimumReadInterval: TimeInterval = 20
 
     private let rootURL: URL
@@ -48,6 +48,15 @@ actor VibeUsageAggregator: CostLogAggregating {
     private var skipped: [String: VibeSessionStore.Mark] = [:]
     /// How many sessions the last read skipped for their store format (spec § Unknown store).
     private(set) var lastSkippedCount = 0
+    /// Where the last read of each session's journal segments stopped, by session, then by segment
+    /// file name (spec 2026-12-23 backlog closure § P5, item 9). In memory only: after a relaunch
+    /// a session that changed is read whole once. Kept for the sessions the ledger holds and no
+    /// other: a tail carries cumulative totals, and without the mark they rise above it would
+    /// count from zero.
+    private var journalCursors: [String: [String: VibeSessionStore.SegmentCursor]] = [:]
+    /// The journal bytes the last refresh that looked at the store read: the tails of the segments
+    /// that grew, 0 when nothing moved. A refresh within `minimumReadInterval` leaves it alone.
+    private(set) var lastBytesRead = 0
 
     /// `~/.vibe` only: a `VIBE_HOME` set in a shell is invisible to an app started from the Dock
     /// (spec § Local usage (P2), Decisions). A nil `ledgerURL` keeps nothing on disk.
@@ -68,7 +77,8 @@ actor VibeUsageAggregator: CostLogAggregating {
         refresh(now: Date())
     }
 
-    /// Reads each session directory whose files moved since it was last read, once, and lets
+    /// Reads each session directory whose files moved since it was last read, once, its journal
+    /// from where that read stopped (`journalCursors`), and lets
     /// that one read feed the steps, the meta and the last activity; tidies the ledger and saves
     /// it when anything changed. Within `minimumReadInterval` of the last read it reads nothing.
     /// A directory untouched for a year holds nothing any figure reaches back to and is not opened.
@@ -78,12 +88,16 @@ actor VibeUsageAggregator: CostLogAggregating {
         loadLedgerOnce()
         var changed = false
         var skippedNow = 0
+        var bytesRead = 0
         let oldest = now.addingTimeInterval(-VibeLedger.dayRetention)
         for directory in VibeSessionStore.children(of: rootURL) {
             let id = directory.lastPathComponent
             guard let mark = VibeSessionStore.mark(of: directory), mark.newest >= oldest else { continue }
             if ledger.sessions[id]?.mark == mark || skipped[id] == mark { continue }
-            switch VibeSessionStore.read(directory) {
+            let reading = VibeSessionStore.read(directory, after: journalCursors[id] ?? [:])
+            journalCursors[id] = reading.cursors
+            bytesRead += reading.bytesRead
+            switch reading.contents {
             case .unknownStore:
                 skipped[id] = mark
                 skippedNow += 1
@@ -102,6 +116,7 @@ actor VibeUsageAggregator: CostLogAggregating {
             }
         }
         lastSkippedCount = skippedNow
+        lastBytesRead = bytesRead
         if skippedNow > 0 {
             NSLog("[UT] vibe: %d session(s) skipped, store format is not %@", skippedNow, VibeSessionStore.storeFormat)
         }
@@ -110,6 +125,8 @@ actor VibeUsageAggregator: CostLogAggregating {
             ledger = tidied
             changed = true
         }
+        // With the ledger, which has just forgotten what nothing reaches back to.
+        journalCursors = journalCursors.filter { ledger.sessions[$0.key] != nil }
         if changed { saveLedger() }
     }
 

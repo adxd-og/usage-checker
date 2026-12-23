@@ -10,12 +10,14 @@ import XCTest
 /// and the cache's v1 rejection / v2 round trip / foreign-root rejection.
 final class JSONLAggregatorVerificationTests: XCTestCase {
     private var root: URL!
-    /// Taken when a test first asks, and at least an hour into the local day, for the reason
-    /// `JSONLAggregatorTests` gives: today's fixtures sit seconds before `now`, and
-    /// `breakdown()` reads the real clock.
-    private lazy var now: Date = {
-        let real = Date()
-        return max(real, Calendar.current.startOfDay(for: real).addingTimeInterval(3600))
+    /// 2026-09-06 12:00 UTC, a Sunday: every refresh and every question is as of this moment, in
+    /// `utc`.
+    private let now = Date(timeIntervalSince1970: 1_788_696_000)
+    private let utc: Calendar = {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+        calendar.locale = Locale(identifier: "en_US_POSIX")
+        return calendar
     }()
     private let slug = "-Users-verifier-Projects-checked"
 
@@ -84,8 +86,8 @@ final class JSONLAggregatorVerificationTests: XCTestCase {
 
     func testARealShapedLineParsesTheFullSplitWithBothCacheTTLsNonZero() async throws {
         try write([realShapedLine(id: "msg_real", minutesAgo: 5, thinking: 98_765)])
-        let aggregator = JSONLAggregator(rootURL: root, cacheURL: nil)
-        await aggregator.refresh()
+        let aggregator = JSONLAggregator(rootURL: root, cacheURL: nil, calendar: utc)
+        await aggregator.refresh(now: now)
         let usage = await aggregator.usage(from: now.addingTimeInterval(-3600), to: now)
 
         XCTAssertEqual(usage.turns, 1)
@@ -113,8 +115,8 @@ final class JSONLAggregatorVerificationTests: XCTestCase {
         "output_tokens_details":{"thinking_tokens":null}}}}
         """
         try write([raw])
-        let aggregator = JSONLAggregator(rootURL: root, cacheURL: nil)
-        await aggregator.refresh()
+        let aggregator = JSONLAggregator(rootURL: root, cacheURL: nil, calendar: utc)
+        await aggregator.refresh(now: now)
         let usage = await aggregator.usage(from: now.addingTimeInterval(-3600), to: now)
 
         XCTAssertEqual(usage.turns, 1, "a JSON null in thinking_tokens must not drop the whole turn")
@@ -130,8 +132,8 @@ final class JSONLAggregatorVerificationTests: XCTestCase {
         "cache_creation":{"ephemeral_5m_input_tokens":0,"ephemeral_1h_input_tokens":0}}}}
         """
         try write([raw])
-        let aggregator = JSONLAggregator(rootURL: root, cacheURL: nil)
-        await aggregator.refresh()
+        let aggregator = JSONLAggregator(rootURL: root, cacheURL: nil, calendar: utc)
+        await aggregator.refresh(now: now)
         let usage = await aggregator.usage(from: now.addingTimeInterval(-3600), to: now)
 
         XCTAssertEqual(usage.turns, 1)
@@ -146,8 +148,8 @@ final class JSONLAggregatorVerificationTests: XCTestCase {
         // (a tail re-scan, a forked replay); three is a real multiplicity, not just two.
         let line = realShapedLine(id: "msg_triple", minutesAgo: 10, thinking: 0)
         try write([line, line, line])
-        let aggregator = JSONLAggregator(rootURL: root, cacheURL: nil)
-        await aggregator.refresh()
+        let aggregator = JSONLAggregator(rootURL: root, cacheURL: nil, calendar: utc)
+        await aggregator.refresh(now: now)
         let usage = await aggregator.usage(from: now.addingTimeInterval(-3600), to: now)
 
         XCTAssertEqual(usage.turns, 1, "three identical message ids in the log are one turn")
@@ -169,8 +171,8 @@ final class JSONLAggregatorVerificationTests: XCTestCase {
         // content identity, not a per-line nonce.
         let a = idlessLine(input: 2_000_000, output: 300_000, thinking: 40_000, minutesAgo: 12)
         try write([a, a])
-        let aggregator = JSONLAggregator(rootURL: root, cacheURL: nil)
-        await aggregator.refresh()
+        let aggregator = JSONLAggregator(rootURL: root, cacheURL: nil, calendar: utc)
+        await aggregator.refresh(now: now)
         let usage = await aggregator.usage(from: now.addingTimeInterval(-3600), to: now)
 
         XCTAssertEqual(usage.turns, 1, "byte-identical id-less lines, thinking included, are one turn")
@@ -190,8 +192,8 @@ final class JSONLAggregatorVerificationTests: XCTestCase {
             """
         }
         try write([line(cacheRead: 0), line(cacheRead: 500)])
-        let aggregator = JSONLAggregator(rootURL: root, cacheURL: nil)
-        await aggregator.refresh()
+        let aggregator = JSONLAggregator(rootURL: root, cacheURL: nil, calendar: utc)
+        await aggregator.refresh(now: now)
         let usage = await aggregator.usage(from: now.addingTimeInterval(-3600), to: now)
 
         XCTAssertEqual(usage.turns, 2)
@@ -204,9 +206,9 @@ final class JSONLAggregatorVerificationTests: XCTestCase {
         // into `oldDays` rather than keeping it in `recentTurns`. The file itself is
         // written just now, so its mtime is well inside the 90-day scan window.
         try write([realShapedLine(id: "msg_old", minutesAgo: 40 * 24 * 60, thinking: 12_000)])
-        let aggregator = JSONLAggregator(rootURL: root, cacheURL: nil)
-        await aggregator.refresh()
-        let breakdown = await aggregator.breakdown()
+        let aggregator = JSONLAggregator(rootURL: root, cacheURL: nil, calendar: utc)
+        await aggregator.refresh(now: now)
+        let breakdown = await aggregator.breakdown(now: now)
         let day = try XCTUnwrap(breakdown.daily.first)
 
         XCTAssertEqual(day.tokens.input, 1_234_567)
@@ -234,9 +236,9 @@ final class JSONLAggregatorVerificationTests: XCTestCase {
                 """
             }(),
         ])
-        let aggregator = JSONLAggregator(rootURL: root, cacheURL: nil)
-        await aggregator.refresh()
-        let b = await aggregator.breakdown()
+        let aggregator = JSONLAggregator(rootURL: root, cacheURL: nil, calendar: utc)
+        await aggregator.refresh(now: now)
+        let b = await aggregator.breakdown(now: now)
 
         XCTAssertEqual(b.byModelToday.count, 2)
         let summedInput = b.byModelToday.reduce(0) { $0 + $1.breakdown.input }
@@ -266,8 +268,8 @@ final class JSONLAggregatorVerificationTests: XCTestCase {
                 """
             }(),
         ])
-        let aggregator = JSONLAggregator(rootURL: root, cacheURL: nil)
-        await aggregator.refresh()
+        let aggregator = JSONLAggregator(rootURL: root, cacheURL: nil, calendar: utc)
+        await aggregator.refresh(now: now)
         let usage = await aggregator.usage(from: now.addingTimeInterval(-3600), to: now)
 
         XCTAssertEqual(usage.turns, 1, "the 5-hour-old turn must not be inside a 1-hour window")
@@ -281,7 +283,7 @@ final class JSONLAggregatorVerificationTests: XCTestCase {
         try write([realShapedLine(id: "msg_cache1", minutesAgo: 10, thinking: 0)])
 
         let fabricatedDayISO = ISO8601DateFormatter().string(
-            from: Calendar.current.startOfDay(for: now.addingTimeInterval(-15 * 24 * 3600))
+            from: utc.startOfDay(for: now.addingTimeInterval(-15 * 24 * 3600))
         )
         let object: [String: Any] = [
             "version": 1,
@@ -304,10 +306,10 @@ final class JSONLAggregatorVerificationTests: XCTestCase {
         ]
         try JSONSerialization.data(withJSONObject: object).write(to: cacheURL)
 
-        let aggregator = JSONLAggregator(rootURL: root, cacheURL: cacheURL)
-        await aggregator.refresh()
+        let aggregator = JSONLAggregator(rootURL: root, cacheURL: cacheURL, calendar: utc)
+        await aggregator.refresh(now: now)
         let parsed = await aggregator.filesParsedInLastScan
-        let breakdown = await aggregator.breakdown()
+        let breakdown = await aggregator.breakdown(now: now)
 
         XCTAssertGreaterThan(parsed, 0, "a v1 snapshot must not stop the real logs from being read")
         XCTAssertFalse(
@@ -323,15 +325,15 @@ final class JSONLAggregatorVerificationTests: XCTestCase {
     func testAV2RoundTripPreservesDayEntryTokensIncludingCost() async throws {
         try write([realShapedLine(id: "msg_cache2", minutesAgo: 40 * 24 * 60, thinking: 7_000)])
 
-        let first = JSONLAggregator(rootURL: root, cacheURL: cacheURL, saveInterval: 0)
-        await first.refresh()
-        let firstBreakdown = await first.breakdown()
+        let first = JSONLAggregator(rootURL: root, cacheURL: cacheURL, saveInterval: 0, calendar: utc)
+        await first.refresh(now: now)
+        let firstBreakdown = await first.breakdown(now: now)
         let firstDay = try XCTUnwrap(firstBreakdown.daily.first)
 
-        let second = JSONLAggregator(rootURL: root, cacheURL: cacheURL, saveInterval: 0)
-        await second.refresh()
+        let second = JSONLAggregator(rootURL: root, cacheURL: cacheURL, saveInterval: 0, calendar: utc)
+        await second.refresh(now: now)
         let secondParsed = await second.filesParsedInLastScan
-        let secondBreakdown = await second.breakdown()
+        let secondBreakdown = await second.breakdown(now: now)
         let secondDay = try XCTUnwrap(secondBreakdown.daily.first)
 
         XCTAssertEqual(secondParsed, 0, "the v2 cache must answer without reopening the transcript")
@@ -352,7 +354,7 @@ final class JSONLAggregatorVerificationTests: XCTestCase {
             "fileMarks": [String: Any](),
             "recentTurns": [Any](),
             "oldDays": [[
-                "day": ISO8601DateFormatter().string(from: Calendar.current.startOfDay(for: now)),
+                "day": ISO8601DateFormatter().string(from: utc.startOfDay(for: now)),
                 "cost": 42.0,
                 "tokens": 42,
                 "breakdown": [
@@ -369,10 +371,10 @@ final class JSONLAggregatorVerificationTests: XCTestCase {
         ]
         try JSONSerialization.data(withJSONObject: object).write(to: cacheURL)
 
-        let aggregator = JSONLAggregator(rootURL: root, cacheURL: cacheURL)
-        await aggregator.refresh()
+        let aggregator = JSONLAggregator(rootURL: root, cacheURL: cacheURL, calendar: utc)
+        await aggregator.refresh(now: now)
         let parsed = await aggregator.filesParsedInLastScan
-        let breakdown = await aggregator.breakdown()
+        let breakdown = await aggregator.breakdown(now: now)
 
         XCTAssertGreaterThan(parsed, 0, "a cache for another root must trigger a full rescan")
         XCTAssertFalse(breakdown.daily.contains { $0.turns == 1 && $0.tokens.input == 42 })

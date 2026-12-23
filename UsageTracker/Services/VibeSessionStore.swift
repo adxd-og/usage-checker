@@ -53,6 +53,30 @@ enum VibeSessionStore {
         case session(Meta, [Point])
     }
 
+    /// Where the last read of one journal segment stopped (spec 2026-12-23 backlog closure § P5,
+    /// item 9). A place to go on reading from and nothing more: what counts is the high-water
+    /// mark's business (`VibeLedger.attribute`), so starting over costs a read, never a token.
+    struct SegmentCursor: Equatable, Sendable {
+        /// Just past the last whole line read. An unfinished last line is read again.
+        var offset: UInt64
+        /// The segment's size at that read. A smaller one now is a file that was cut or rewritten.
+        var size: UInt64
+        /// Another inode under the same name is another file.
+        var inode: UInt64
+    }
+
+    /// One read of a session directory.
+    struct Reading: Equatable, Sendable {
+        /// With cursors, `Contents`' points are the generations' and the journal steps not read
+        /// before.
+        let contents: Contents
+        /// By segment file name, one for every segment this read opened. A segment vibe has pruned
+        /// since the last read is not among them.
+        let cursors: [String: SegmentCursor]
+        /// Journal bytes only: `CURRENT`, `meta.json` and the generations are small and read whole.
+        let bytesRead: Int
+    }
+
     /// The bytes a journal line must carry to hold a step's total. A segment is mostly model
     /// input and output: on this Mac a 13-minute session's segment is 13.3 MB and its 248
     /// envelope lines 2.5 MB (10 KB on average, 68 KB at most, since each carries the step's
@@ -61,14 +85,21 @@ enum VibeSessionStore {
 
     // MARK: - A directory
 
-    /// Every point on disk: each generation's snapshot and each journal segment's steps, sorted
-    /// by moment, a tie keeping the smaller total first.
+    /// Every point on disk: `read(_:after:)` with nothing read before.
     static func read(_ directory: URL) -> Contents {
+        read(directory, after: [:]).contents
+    }
+
+    /// Each generation's snapshot, and each journal segment's steps past its cursor in `cursors`
+    /// (from the start without one), sorted by moment, a tie keeping the smaller total first.
+    static func read(_ directory: URL, after cursors: [String: SegmentCursor]) -> Reading {
         guard let current = try? Data(contentsOf: directory.appendingPathComponent("CURRENT")) else {
-            return .unknownStore(nil)
+            return Reading(contents: .unknownStore(nil), cursors: [:], bytesRead: 0)
         }
         let found = Self.format(current: current)
-        guard found == storeFormat else { return .unknownStore(found) }
+        guard found == storeFormat else {
+            return Reading(contents: .unknownStore(found), cursors: [:], bytesRead: 0)
+        }
         let meta = (try? Data(contentsOf: directory.appendingPathComponent("meta.json"))).map { Self.meta($0) } ?? Meta()
         var all: [Point] = []
         for generation in children(of: directory.appendingPathComponent("generations")) {
@@ -77,13 +108,55 @@ enum VibeSessionStore {
                 all.append(snapshot)
             }
         }
+        var stopped: [String: SegmentCursor] = [:]
+        var bytesRead = 0
         for segment in children(of: directory.appendingPathComponent("journal")) where segment.pathExtension == "jsonl" {
-            if let data = try? Data(contentsOf: segment, options: .mappedIfSafe) {
-                all += Self.points(journal: data)
-            }
+            let name = segment.lastPathComponent
+            guard let tail = Self.tail(of: segment, after: cursors[name]) else { continue }
+            all += tail.points
+            stopped[name] = tail.cursor
+            bytesRead += tail.bytesRead
         }
         all.sort { ($0.at, $0.total) < ($1.at, $1.total) }
-        return .session(meta, all)
+        return Reading(contents: .session(meta, all), cursors: stopped, bytesRead: bytesRead)
+    }
+
+    /// One segment from its cursor to its end: from the start when there is no cursor, when the
+    /// name now leads to another file, or when the file is shorter than it was. Size and inode are
+    /// the opened file's own, so a segment replaced meanwhile cannot lend its size to another. nil
+    /// when it cannot be opened or read; it is then read from the start next time.
+    private static func tail(
+        of segment: URL, after cursor: SegmentCursor?
+    ) -> (points: [Point], cursor: SegmentCursor, bytesRead: Int)? {
+        guard let handle = try? FileHandle(forReadingFrom: segment) else { return nil }
+        defer { try? handle.close() }
+        var info = stat()
+        guard fstat(handle.fileDescriptor, &info) == 0 else { return nil }
+        let inode = UInt64(info.st_ino)
+        var start: UInt64 = 0
+        if let cursor, cursor.inode == inode, UInt64(max(0, info.st_size)) >= cursor.size {
+            start = cursor.offset
+        }
+        do {
+            try handle.seek(toOffset: start)
+            let data = try handle.readToEnd() ?? Data()
+            let whole = wholeLines(of: data)
+            let cursor = SegmentCursor(
+                offset: start + UInt64(whole.consumed), size: start + UInt64(data.count), inode: inode
+            )
+            return (whole.points, cursor, data.count)
+        } catch {
+            return nil
+        }
+    }
+
+    /// The steps in `data`'s whole lines, and how many bytes those lines take: up to the last
+    /// newline, never to the end. vibe may be in the middle of the last line, and an offset past
+    /// it would lose the step it carries.
+    static func wholeLines(of data: Data) -> (points: [Point], consumed: Int) {
+        guard let newline = data.lastIndex(of: 0x0A) else { return ([], 0) }
+        let lines = data[data.startIndex...newline]
+        return (points(journal: lines), lines.count)
     }
 
     /// The directory's mark: its `CURRENT`, `meta.json`, every generation's `projection-state.json`

@@ -40,17 +40,24 @@ enum ModelPricing {
     /// hardcoded table so a freshly launched model prices correctly with no code
     /// change; the static table remains the offline fallback. Keys are normalized.
     nonisolated(unsafe) private static var dynamicTable: [String: ModelPrice] = [:]
+    /// Whether those rates only stand in for a table still to come (`updateDynamic`).
+    nonisolated(unsafe) private static var dynamicIsProvisional = false
     /// Moves by one every time `updateDynamic` actually changes the live table.
     nonisolated(unsafe) private static var dynamicGeneration = 0
     private static let dynamicLock = NSLock()
 
-    static func updateDynamic(_ prices: [String: ModelPrice]) {
+    /// `provisional`: rates from an older version's copy, used until this version has a table
+    /// of its own (spec 2026-12-23 backlog closure § P5, item 11). They answer as any live
+    /// rate does, and `lookup` says that they only stand in.
+    static func updateDynamic(_ prices: [String: ModelPrice], provisional: Bool = false) {
         dynamicLock.lock()
         defer { dynamicLock.unlock() }
         // The same rates again — the launch reads the disk copy, the daily fetch
-        // usually brings what it already said — are not a new table.
-        guard prices != dynamicTable else { return }
+        // usually brings what it already said — are not a new table. The same rates, no
+        // longer provisional, are: what they priced is settled now.
+        guard prices != dynamicTable || provisional != dynamicIsProvisional else { return }
         dynamicTable = prices
+        dynamicIsProvisional = provisional
         dynamicGeneration &+= 1
     }
 
@@ -64,10 +71,10 @@ enum ModelPricing {
         return dynamicGeneration
     }
 
-    private static func dynamicPrice(for normalized: String) -> ModelPrice? {
+    private static func dynamicPrice(for normalized: String) -> (price: ModelPrice, isProvisional: Bool)? {
         dynamicLock.lock()
         defer { dynamicLock.unlock() }
-        return dynamicTable[normalized]
+        return dynamicTable[normalized].map { (price: $0, isProvisional: dynamicIsProvisional) }
     }
 
     /// models.dev lookup with progressive fallback for ids that carry variant
@@ -76,7 +83,7 @@ enum ModelPricing {
     static func dynamicLookup(for model: String) -> ModelPrice? {
         var candidate = normalize(model)
         for _ in 0..<4 {
-            if let price = dynamicPrice(for: candidate) { return price }
+            if let live = dynamicPrice(for: candidate) { return live.price }
             if let dash = candidate.lastIndex(of: "-") {
                 candidate = String(candidate[..<dash])
             } else if let dot = candidate.lastIndex(of: ".") {
@@ -88,13 +95,13 @@ enum ModelPricing {
         return nil
     }
 
-    /// `price(for:)`, and whether the answer is a guess: true when neither models.dev nor
-    /// the offline table names the model and the rate is its family's newest member's, or
-    /// the generic fallback. `JSONLAggregator` prices a guessed turn again once the live
-    /// table learns its model.
+    /// `price(for:)`, and whether the answer only stands in for a better one: true when
+    /// neither models.dev nor the offline table names the model and the rate is its family's
+    /// newest member's, or the generic fallback; and when the rate is a provisional table's
+    /// (`updateDynamic`). `JSONLAggregator` prices such a turn again when the live table moves.
     static func lookup(for model: String) -> (price: ModelPrice, isFallback: Bool) {
         let normalized = normalize(model)
-        if let live = dynamicPrice(for: normalized) { return (live, false) }
+        if let live = dynamicPrice(for: normalized) { return (live.price, live.isProvisional) }
         if let exact = table[normalized] { return (exact, false) }
         // Newest family member as the price fallback: deprecated models that priced
         // differently (Opus 4 / 4.1) are pinned in the table by their exact ids above.
