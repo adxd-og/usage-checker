@@ -99,4 +99,7 @@ enum WidgetLook {
     /// The widest a window's name may be inside that ring: a point clear of the stroke on each
     /// side, on the line the name stands on. "Current session" fits; a longer name is cut.
     static let smallWindowWidth: CGFloat = 78
+    /// A window's name gives way to the note beside it down to this width, and no further: past
+    /// it the note loses words instead (`WidgetNote`).
+    static let labelFloor: CGFloat = 60
 }

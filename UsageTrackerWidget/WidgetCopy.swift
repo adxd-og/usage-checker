@@ -7,6 +7,16 @@ struct WidgetMoment: Equatable, Sendable {
     /// The timeline entry's date, never `Date()`: WidgetKit renders the entries ahead of time,
     /// so a view that asks the clock prints one age on all of them.
     let now: Date
+
+    /// The age from which a number is last known and not current: an hour, the widget's own bound
+    /// and not the CLI's ten minutes (`StatusSnapshot.freshness`). `brioche status` reads the
+    /// app's file when it is asked; a placed widget reads its own when WidgetKit reloads it, every
+    /// 15 to 60 minutes for an app that is never in the foreground. Ten minutes would dim it about
+    /// half the time while Brioche polls.
+    static let oldAfter: TimeInterval = 3600
+
+    /// Whether a date still passes for current at this entry. Half-open: exactly an hour is old.
+    func isRecent(_ date: Date) -> Bool { now.timeIntervalSince(date) < Self.oldAfter }
 }
 
 enum WidgetTime {
@@ -28,9 +38,46 @@ enum WidgetTime {
     }
 }
 
+/// What stands at the end of a widget's row, in three lengths: the view draws the longest that
+/// fits beside the row's name and figure. A row never wraps and never sets smaller text.
+struct WidgetNote: Equatable, Sendable {
+    let full: String
+    let short: String
+    let shortest: String
+
+    init(full: String, short: String, shortest: String) {
+        self.full = full
+        self.short = short
+        self.shortest = shortest
+    }
+
+    /// A note with nothing to drop, like a countdown.
+    init(_ text: String) {
+        self.init(full: text, short: text, shortest: text)
+    }
+}
+
 /// The widget's words about time. In a file the app compiles too, as `WidgetEntryRules` is.
 enum WidgetCopy {
     static func updated(_ moment: WidgetMoment) -> String {
         "Updated \(WidgetTime.ago(moment.updatedAt, now: moment.now))"
+    }
+
+    /// "Last known 14:05 · Not running", in `RetainedCopy`'s title and stamp and the app's word
+    /// for the state. Where that does not fit, the title goes first and the word second: the
+    /// date is what makes an old number honest. No date (a file 4.4.0 wrote) is "Last known".
+    static func lastKnown(
+        at stamp: Date?, state: String?, now: Date, calendar: Calendar = .current, locale: Locale = .current
+    ) -> WidgetNote {
+        func joined(_ parts: [String?], by separator: String) -> String {
+            parts.compactMap { $0 }.joined(separator: separator)
+        }
+        let date = stamp.map { RelativeStamp.asOf($0, now: now, calendar: calendar, locale: locale) }
+        let titled = joined([RetainedCopy.lastKnownTitle, date], by: " ")
+        return WidgetNote(
+            full: joined([titled, state], by: " · "),
+            short: date.map { joined([$0, state], by: " · ") } ?? titled,
+            shortest: date ?? titled
+        )
     }
 }

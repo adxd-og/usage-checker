@@ -335,4 +335,46 @@ enum WidgetEntryRules {
         rows.append(contentsOf: others.prefix(max(0, limit - rows.count)))
         return Array(rows.prefix(limit))
     }
+
+    /// Whether a row's number is last known. A window that carries its own date (Claude Code's
+    /// status line fed it) is as old as that reading, whatever became of the provider's own fetch:
+    /// live for an hour. Any other row of a retained provider is last known. The popover's header
+    /// (`PopoverCopy.metaLine`) and the MCP answer (`MCPSummary.advice`) date such a window so too.
+    /// `bucket` is nil for a spend row.
+    static func isLastKnown(_ service: WidgetService, bucket: WidgetBucket?, at moment: WidgetMoment) -> Bool {
+        guard service.isRetained else { return false }
+        guard let readAt = bucket?.asOf else { return true }
+        return !moment.isRecent(readAt)
+    }
+
+    /// Whether a row's figure and bar, or the small widget's ring, are dimmed.
+    static func isDimmed(_ service: WidgetService, bucket: WidgetBucket?, at moment: WidgetMoment) -> Bool {
+        isLastKnown(service, bucket: bucket, at: moment)
+    }
+
+    /// When a last-known row's number was true and why the provider stopped: the window's own
+    /// date, or the provider's where it has none. nil while the row is live.
+    static func retainedNote(
+        _ service: WidgetService, bucket: WidgetBucket?, at moment: WidgetMoment,
+        calendar: Calendar = .current, locale: Locale = .current
+    ) -> WidgetNote? {
+        guard isLastKnown(service, bucket: bucket, at: moment) else { return nil }
+        return WidgetCopy.lastKnown(
+            at: bucket?.asOf ?? service.retainedAt, state: service.stateWord, now: moment.now,
+            calendar: calendar, locale: locale
+        )
+    }
+
+    /// What a row prints at its end: the countdown to its window's reset (nil for a window without
+    /// one and for a spend row), or, last known, `retainedNote` in the reset's place — a reset it
+    /// can no longer see is not worth a line (spec 2026-12-23 § U4).
+    static func rowNote(
+        _ service: WidgetService, bucket: WidgetBucket?, at moment: WidgetMoment,
+        calendar: Calendar = .current, locale: Locale = .current
+    ) -> WidgetNote? {
+        if let retained = retainedNote(service, bucket: bucket, at: moment, calendar: calendar, locale: locale) {
+            return retained
+        }
+        return (bucket?.resetsAt).map { WidgetNote(WidgetTime.until($0, now: moment.now)) }
+    }
 }

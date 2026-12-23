@@ -262,10 +262,16 @@ struct MediumProviderView: View {
         VStack(alignment: .leading, spacing: 10) {
             ServiceHeader(service: service, moment: moment)
             ForEach(displayBuckets) { bucket in
-                WidgetBucketRow(bucket: bucket, now: moment.now, mode: mode, dimmed: service.isRetained)
+                WidgetBucketRow(
+                    bucket: bucket, note: WidgetEntryRules.rowNote(service, bucket: bucket, at: moment), mode: mode,
+                    dimmed: WidgetEntryRules.isDimmed(service, bucket: bucket, at: moment)
+                )
             }
             if displayBuckets.isEmpty, let spend = service.spendLabel {
-                SpendRow(label: spend, dimmed: service.isRetained)
+                SpendRow(
+                    label: spend, note: WidgetEntryRules.rowNote(service, bucket: nil, at: moment),
+                    dimmed: WidgetEntryRules.isDimmed(service, bucket: nil, at: moment)
+                )
             }
         }
         .padding(14)
@@ -294,13 +300,22 @@ struct LargeProviderView: View {
             ServiceHeader(service: service, moment: nil)
             Divider()
             ForEach(service.sessionBuckets.prefix(2)) { bucket in
-                WidgetBucketRow(bucket: bucket, now: moment.now, mode: mode, dimmed: service.isRetained)
+                WidgetBucketRow(
+                    bucket: bucket, note: WidgetEntryRules.rowNote(service, bucket: bucket, at: moment), mode: mode,
+                    dimmed: WidgetEntryRules.isDimmed(service, bucket: bucket, at: moment)
+                )
             }
             ForEach(service.nonSessionBuckets.prefix(5)) { bucket in
-                WidgetBucketRow(bucket: bucket, now: moment.now, mode: mode, dimmed: service.isRetained)
+                WidgetBucketRow(
+                    bucket: bucket, note: WidgetEntryRules.rowNote(service, bucket: bucket, at: moment), mode: mode,
+                    dimmed: WidgetEntryRules.isDimmed(service, bucket: bucket, at: moment)
+                )
             }
             if service.buckets.isEmpty, let spend = service.spendLabel {
-                SpendRow(label: spend, dimmed: service.isRetained)
+                SpendRow(
+                    label: spend, note: WidgetEntryRules.rowNote(service, bucket: nil, at: moment),
+                    dimmed: WidgetEntryRules.isDimmed(service, bucket: nil, at: moment)
+                )
             }
             Spacer()
             Text(WidgetCopy.updated(moment))
@@ -343,10 +358,17 @@ struct AllProvidersWidgetView: View {
                 VStack(alignment: .leading, spacing: 6) {
                     ServiceHeader(service: service, moment: nil)
                     ForEach(WidgetEntryRules.windowRows(of: service, limit: windows)) { bucket in
-                        WidgetBucketRow(bucket: bucket, now: now, mode: snapshot.mode, dimmed: service.isRetained, compact: true)
+                        WidgetBucketRow(
+                            bucket: bucket, note: WidgetEntryRules.rowNote(service, bucket: bucket, at: moment),
+                            mode: snapshot.mode, dimmed: WidgetEntryRules.isDimmed(service, bucket: bucket, at: moment),
+                            compact: true
+                        )
                     }
                     if service.buckets.isEmpty, let spend = service.spendLabel {
-                        SpendRow(label: spend, dimmed: service.isRetained, compact: true)
+                        SpendRow(
+                            label: spend, note: WidgetEntryRules.rowNote(service, bucket: nil, at: moment),
+                            dimmed: WidgetEntryRules.isDimmed(service, bucket: nil, at: moment), compact: true
+                        )
                     }
                 }
                 if service.id != shown.last?.id {
@@ -364,18 +386,58 @@ struct AllProvidersWidgetView: View {
 
 // MARK: - Shared pieces
 
+/// A note in the widget's smallest line: a reset, a date, "Updated …". Never cut, never smaller,
+/// never dimmed.
+struct WidgetNoteText: View {
+    let text: String
+
+    var body: some View {
+        Text(text)
+            .font(.system(size: WidgetText.note.size))
+            .widgetInk(.note)
+            .lineLimit(1)
+            .fixedSize()
+    }
+}
+
+/// Draws a line with the longest form of its note that fits the width.
+struct WidgetNoteFit<Line: View>: View {
+    let note: WidgetNote?
+    @ViewBuilder let line: (String?) -> Line
+
+    var body: some View {
+        if let note {
+            ViewThatFits(in: .horizontal) {
+                line(note.full)
+                line(note.short)
+                line(note.shortest)
+            }
+        } else {
+            line(nil)
+        }
+    }
+}
+
 /// Stands in for a usage bar on pay-as-you-go accounts, which have no window to fill.
 struct SpendRow: View {
     let label: String
+    let note: WidgetNote?
+    /// `WidgetEntryRules.isDimmed`.
     let dimmed: Bool
     var compact: Bool = false
 
     var body: some View {
-        Text(label)
-            .font(.system(size: (compact ? WidgetText.compactSpend : WidgetText.spend).size, weight: .medium, design: .rounded))
-            .widgetInk(compact ? .compactSpend : .spend, dimmed: dimmed)
-            .monospacedDigit()
-            .lineLimit(1)
+        WidgetNoteFit(note: note) { note in
+            HStack(spacing: 8) {
+                Text(label)
+                    .font(.system(size: (compact ? WidgetText.compactSpend : WidgetText.spend).size, weight: .medium, design: .rounded))
+                    .widgetInk(compact ? .compactSpend : .spend, dimmed: dimmed)
+                    .monospacedDigit()
+                    .lineLimit(1)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                if let note { WidgetNoteText(text: note) }
+            }
+        }
     }
 }
 
@@ -408,31 +470,36 @@ struct ServiceHeader: View {
 
 struct WidgetBucketRow: View {
     let bucket: WidgetBucket
-    let now: Date
+    /// `WidgetEntryRules.rowNote`.
+    let note: WidgetNote?
     let mode: PercentDisplay.Mode
+    /// `WidgetEntryRules.isDimmed`.
     let dimmed: Bool
     var compact: Bool = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: compact ? 2 : 4) {
-            HStack {
-                Text(bucket.label)
-                    .font(.system(size: (compact ? WidgetText.compactWindowLabel : WidgetText.windowLabel).size, weight: .medium))
-                    .widgetInk(compact ? .compactWindowLabel : .windowLabel)
-                    .lineLimit(1)
-                Spacer()
-                Text(PercentDisplay.percentText(bucket.percent, mode: mode))
-                    .font(.system(size: (compact ? WidgetText.compactWindowFigure : WidgetText.windowFigure).size, weight: .semibold, design: .rounded))
-                    .monospacedDigit()
-                    .widgetInk(compact ? .compactWindowFigure : .windowFigure, dimmed: dimmed)
-                if let resets = bucket.resetsAt {
-                    Text(WidgetTime.until(resets, now: now))
-                        .font(.system(size: WidgetText.note.size))
-                        .widgetInk(.note)
-                }
-            }
+            WidgetNoteFit(note: note) { line($0) }
             BarSegment(used: bucket.percent, mode: mode, height: compact ? 5 : 6)
                 .opacity(WidgetLook.figureOpacity(dimmed: dimmed))
+        }
+    }
+
+    private func line(_ note: String?) -> some View {
+        HStack(spacing: 8) {
+            Text(bucket.label)
+                .font(.system(size: (compact ? WidgetText.compactWindowLabel : WidgetText.windowLabel).size, weight: .medium))
+                .widgetInk(compact ? .compactWindowLabel : .windowLabel)
+                .lineLimit(1)
+                // The ideal width is what `ViewThatFits` counts; the row then gives the name
+                // everything the figure and the note leave.
+                .frame(minWidth: 0, idealWidth: WidgetLook.labelFloor, maxWidth: .infinity, alignment: .leading)
+            Text(PercentDisplay.percentText(bucket.percent, mode: mode))
+                .font(.system(size: (compact ? WidgetText.compactWindowFigure : WidgetText.windowFigure).size, weight: .semibold, design: .rounded))
+                .monospacedDigit()
+                .widgetInk(compact ? .compactWindowFigure : .windowFigure, dimmed: dimmed)
+                .fixedSize()
+            if let note { WidgetNoteText(text: note) }
         }
     }
 }
