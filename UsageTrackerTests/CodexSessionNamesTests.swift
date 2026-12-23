@@ -287,6 +287,37 @@ final class CodexSessionNamesTests: XCTestCase {
         XCTAssertNil(name)
     }
 
+    /// A cut can leave an emoji without the rest of its sequence, or a letter without its accent.
+    func testACutInsideAnEmojiIsStillThePrompt() async throws {
+        let name = try await rowName(thread: "fix 👩…", prompt: "fix 👩\\u200d💻 the login")
+        XCTAssertNil(name)
+    }
+
+    func testACutBetweenALetterAndItsMarkIsStillThePrompt() async throws {
+        let name = try await rowName(thread: "fix the cafe…", prompt: "fix the cafe\\u0301 menu")
+        XCTAssertNil(name)
+    }
+
+    /// At 81 characters `SessionTitle.clean` cuts inside Codex's own three dots.
+    func testAMarkedCutOfAnyLengthIsStillThePrompt() async throws {
+        let prompt = String(repeating: "ledger", count: 20)
+        var shown: [Int] = []
+        for length in 76...81 where try await rowName(thread: prompt.prefix(length - 3) + "...", prompt: prompt) != nil {
+            shown.append(length)
+        }
+        XCTAssertEqual(shown, [])
+    }
+
+    func testAMarkOfAFullStopAndAnEllipsisIsStillThePrompt() async throws {
+        let name = try await rowName(thread: "read the ledger.…", prompt: "read the ledger and say what is left")
+        XCTAssertNil(name)
+    }
+
+    func testANameThatEndsInAFullStopAndIsNotThePromptIsShown() async throws {
+        let name = try await rowName(thread: "Review the ledger.", prompt: "read the ledger and say what is left")
+        XCTAssertEqual(name, "Review the ledger.")
+    }
+
     func testANameThatOnlySharesItsFirstWordsWithThePromptIsShown() async throws {
         let prompt = "read the \\u200b ledger and say what is left"
         for (thread, prompt) in [

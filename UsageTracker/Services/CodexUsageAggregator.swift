@@ -878,12 +878,15 @@ actor CodexUsageAggregator: CostLogAggregating {
 
     /// Codex names a thread by its first words until it has a better name: that is the user's text,
     /// whole or cut and marked. `name` is a cleaned one, and `prompt`, as typed or its
-    /// `promptOpening`, is cleaned the same way here.
+    /// `promptOpening`, is cleaned the same way here. Compared by scalars, since a cut can fall inside
+    /// a character: between a letter and its accent, or between an emoji and its joiner.
     nonisolated static func opensThePrompt(_ name: String, prompt: String) -> Bool {
-        let mark = ["…", "..."].first(where: name.hasSuffix) ?? ""
+        // The mark is every full stop and ellipsis at the end: `SessionTitle.clean` can cut a long name
+        // again, inside Codex's own three dots.
+        let opening = name.unicodeScalars.reversed().drop(while: { $0 == "." || $0 == "…" }).reversed()
         // The space after the last word: a cut in the blank lines a prompt ends with leaves one
         // before the mark.
-        return (SessionTitle.words(prompt) + " ").hasPrefix(name.dropLast(mark.count))
+        return (SessionTitle.words(prompt) + " ").unicodeScalars.starts(with: opening)
     }
 
     private func ingest(_ turns: [Turn]) {
