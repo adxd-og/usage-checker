@@ -85,10 +85,10 @@ final class MenuBarRemainingTests: XCTestCase {
             now: now, calendar: calendar, locale: locale
         )
         XCTAssertEqual(text, """
-        Max 20x
+        Claude Max 20x
           Current session: 58% left
           All models: 82% left
-          Last 7 days: $15.60
+          Last 7 days: $15.60 (API-equivalent)
 
         Updated just now
         """)
@@ -165,7 +165,7 @@ final class MenuBarRemainingTests: XCTestCase {
             snapshot: snapshot([claude], at: now), mode: .used, now: now, calendar: calendar, locale: us
         )
         XCTAssertEqual(used, """
-        Max 20x
+        Claude Max 20x
           All models: 69%
           Cloud session credits: $231 / $250
 
@@ -175,7 +175,7 @@ final class MenuBarRemainingTests: XCTestCase {
             snapshot: snapshot([claude], at: now), mode: .remaining, now: now, calendar: calendar, locale: us
         )
         XCTAssertEqual(remaining, """
-        Max 20x
+        Claude Max 20x
           All models: 31% left
           Cloud session credits: $231 / $250
 
@@ -197,6 +197,38 @@ final class MenuBarRemainingTests: XCTestCase {
         )
         XCTAssertTrue(text.hasPrefix("Antigravity: last known 38% left (as of 14:05) — Not running"), text)
         XCTAssertTrue(text.contains("  Gemini models: 38% left"), text)
+    }
+
+    /// Spec 2026-12-23 UX pass § U2, S8: the heading speaks for the window behind its number. Where the
+    /// windows are not all as old as that, each says for itself when it is last known.
+    func testTheTooltipDatesEachWindowByItsOwnReading() {
+        let now = moment(day: 5, hour: 17, minute: 40)
+        func block(_ claude: ServiceSnapshot) -> String {
+            StatusBarController.tooltipText(
+                snapshot: snapshot([claude], at: now), mode: .used, now: now, calendar: calendar, locale: locale
+            )
+        }
+        XCTAssertEqual(block(Fixture.claudeFedByTheStatusLine(minutesAgo: 1, now: now)), """
+        Claude usage 99% — Error
+          Current session: 99%
+          All models: last known 40% (as of 14:40)
+
+        Updated just now
+        """)
+        XCTAssertEqual(block(Fixture.claudeFedByTheStatusLine(minutesAgo: 1, now: now, session: 40, week: 96)), """
+        Claude: last known 96% (as of 14:40) — Error
+          Current session: 40%
+          All models: last known 96% (as of 14:40)
+
+        Updated just now
+        """)
+        XCTAssertEqual(block(Fixture.claudeFedByTheStatusLine(minutesAgo: 61, now: now)), """
+        Claude: last known 99% (as of 16:39) — Error
+          Current session: last known 99% (as of 16:39)
+          All models: last known 40% (as of 14:40)
+
+        Updated just now
+        """)
     }
 
     func testNothingReportingYetIsTheLoadingLine() {

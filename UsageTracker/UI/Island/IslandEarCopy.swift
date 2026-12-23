@@ -25,9 +25,18 @@ enum IslandEarCopy {
         "\(ClaudeSignInCopy.petLine(recovery)), open Claude"
     }
 
-    static func alert(_ alert: PetAlert, mode: PercentDisplay.Mode) -> String {
+    /// "Claude week 97 percent used, open Claude"; at a used-up limit, when it is back
+    /// (`LimitStatusCopy`).
+    static func alert(
+        _ alert: PetAlert, mode: PercentDisplay.Mode, now: Date, calendar: Calendar, locale: Locale
+    ) -> String {
         let reading = PercentDisplay.spoken(alert.usedPercent, mode: mode)
-        return "\(alert.serviceName) \(PetMoodCopy.windowWord(alert.bucket)) \(reading), open \(alert.serviceName)"
+        let usedUp = LimitStatusCopy.usedUpSpoken(
+            alert.usedPercent, resetsAt: alert.bucket.resetsAt, now: now, calendar: calendar, locale: locale
+        )
+        return [
+            "\(alert.serviceName) \(PetMoodCopy.windowWord(alert.bucket)) \(reading)", usedUp, "open \(alert.serviceName)",
+        ].compactMap { $0 }.joined(separator: ", ")
     }
 
     static func moon(deadline: Date, now: Date, calendar: Calendar, locale: Locale) -> String {

@@ -95,13 +95,15 @@ enum WindowRanking {
     static func sessionRowValue(
         _ bucket: UsageBucket,
         mode: PercentDisplay.Mode = .used,
+        isRetained: Bool,
         now: Date = Date(),
         calendar: Calendar = .current,
         locale: Locale = .current
     ) -> String {
         let percent = PercentDisplay.percentText(bucket.clampedPercent, mode: mode)
-        guard let reset = ResetCopy.both(resetsAt: bucket.resetsAt, now: now, calendar: calendar, locale: locale)
-        else { return percent }
+        guard let reset = ResetCopy.both(
+            resetsAt: bucket.resetsAt, now: now, isRetained: isRetained, calendar: calendar, locale: locale
+        ) else { return percent }
         return "\(percent) · \(reset)"
     }
 

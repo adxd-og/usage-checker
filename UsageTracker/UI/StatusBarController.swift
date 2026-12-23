@@ -18,13 +18,15 @@ final class StatusBarController: NSObject {
     private var keepAwakeObserver: AnyCancellable?
     /// Show in menu bar, as `SettingsStore` publishes it.
     private var visibilityObserver: AnyCancellable?
+    /// The pointer coming onto the item, which is when its tooltip is read.
+    private var pointerEntry: PointerEntry?
 
     init(island: IslandController) {
         self.island = island
         super.init()
-        // The snapshot notification is the only tooltip trigger: the data changes
-        // once per poll, so a wall-clock tick timer on top of it was pure waste
-        // (and was never invalidated).
+        // The tooltip is built when its data changes, once per poll, and again as the pointer comes
+        // in (`configureButton`), which is when its age has to be right. No timer: a wall-clock tick
+        // on top of the poll was pure waste (and was never invalidated).
         observeSnapshotForTooltip()
         observeKeepAwakeForTooltip()
         // A click on the item is its own toggle's, never also an outside click.
@@ -104,6 +106,7 @@ final class StatusBarController: NSObject {
         } else if !shown, let item = statusItem {
             NSStatusBar.system.removeStatusItem(item)
             statusItem = nil
+            pointerEntry = nil
         }
     }
 
@@ -120,6 +123,7 @@ final class StatusBarController: NSObject {
             host.trailingAnchor.constraint(equalTo: button.trailingAnchor, constant: -2),
             host.centerYAnchor.constraint(equalTo: button.centerYAnchor),
         ])
+        pointerEntry = PointerEntry(view: button) { [weak self] in self?.updateTooltip() }
         updateTooltip()
     }
 
@@ -158,16 +162,18 @@ final class StatusBarController: NSObject {
             snapshot: AppState.shared.snapshot,
             mode: SettingsStore.shared.percentMode,
             keepAwake: keepAwake ?? KeepAwakeModel.shared.state,
-            pollsNothing: AppState.shared.pollsNothing
+            pollsNothing: AppState.shared.pollsNothing,
+            week: AppState.shared.weekCosts
         )
     }
 
-    /// Every line of the status item's tooltip, from the snapshot alone. Pure, so
+    /// Every line of the status item's tooltip, from the snapshot and the week's dollars. Pure, so
     /// the wording — and which way each number counts — is unit-tested rather than
     /// eyeballed on a hover.
     ///
     /// Every provider with data gets a block; a retained one is headed by the line
-    /// that says why its numbers aren't moving, a healthy one by its plan. While keep
+    /// that says why its numbers aren't moving, a healthy one by its name and plan. Under it a
+    /// last-known window dates itself where its block also holds a current one. While keep
     /// awake is on, its line comes first (keep-awake spec 2026-10-26, § UI). With every
     /// provider off (`pollsNothing`) the usage part is `NothingOnCopy.tooltip` instead of
     /// "loading…" for good (spec 2026-10-25 § Package 1).
@@ -176,23 +182,46 @@ final class StatusBarController: NSObject {
         mode: PercentDisplay.Mode = .used,
         keepAwake: KeepAwakeState = .idle,
         pollsNothing: Bool = false,
+        week: [String: Double] = [:],
         now: Date = Date(),
         calendar: Calendar = .current,
         locale: Locale = .current
     ) -> String {
         let usage = pollsNothing
             ? NothingOnCopy.tooltip
-            : usageTooltip(snapshot: snapshot, mode: mode, now: now, calendar: calendar, locale: locale)
+            : usageTooltip(snapshot: snapshot, mode: mode, week: week, now: now, calendar: calendar, locale: locale)
         guard let line = KeepAwakeCopy.tooltipLine(keepAwake, now: now, calendar: calendar, locale: locale) else {
             return usage
         }
         return "\(line)\n\n\(usage)"
     }
 
+    /// The dollars of one provider's block: under windows what its page shows
+    /// (`ProviderGridRules.weekRow`); without them the reading's own, which the heading dates.
+    nonisolated private static func weekDollars(for service: ServiceSnapshot, week: [String: Double]) -> Double? {
+        guard WindowRanking.detailHero(for: service) != nil else { return service.weekCost }
+        return ProviderGridRules.weekRow(for: service, week: week)?.dollars
+    }
+
+    /// What one window's line prints after its name: its figure; where the block's windows are not
+    /// all as old as the heading says, a last-known one adds since when ("last known 40% (as of 13:05)").
+    nonisolated private static func windowReading(
+        _ figure: String, of bucket: UsageBucket, in service: ServiceSnapshot,
+        now: Date, calendar: Calendar, locale: Locale
+    ) -> String {
+        let heading = service.headlineLastKnownAt(now: now)
+        let headingSpeaksForAll = service.buckets.allSatisfy { service.lastKnownAt($0, now: now) == heading }
+        guard !headingSpeaksForAll,
+              let stamp = RetainedCopy.lastKnownStamp(for: bucket, of: service, now: now, calendar: calendar, locale: locale)
+        else { return figure }
+        return "last known \(figure) (as of \(stamp))"
+    }
+
     /// The tooltip's usage part: one block per provider with data, then when it was updated.
     nonisolated private static func usageTooltip(
         snapshot: UsageSnapshot,
         mode: PercentDisplay.Mode,
+        week: [String: Double],
         now: Date,
         calendar: Calendar,
         locale: Locale
@@ -201,11 +230,14 @@ final class StatusBarController: NSObject {
         guard !services.isEmpty else { return "Brioche — loading…" }
         var lines: [String] = []
         for service in services {
+            func reading(_ figure: String, of bucket: UsageBucket) -> String {
+                windowReading(figure, of: bucket, in: service, now: now, calendar: calendar, locale: locale)
+            }
             if !lines.isEmpty { lines.append("") }
             lines.append(service.isRetained
                          ? MenuBarLabel.text(for: service, mode: mode, now: now,
                                              calendar: calendar, locale: locale)
-                         : (service.plan ?? service.displayName))
+                         : PopoverCopy.nameLine(for: service))
             // Which windows appear is a question about usage, not about display: an
             // untouched window is hidden at 0% used, and it is still the untouched
             // window when the app is counting down from 100.
@@ -216,13 +248,13 @@ final class StatusBarController: NSObject {
                     let dollars = CreditCopy.value(
                         usedDollars: credit.usedDollars, limitDollars: credit.limitDollars
                     )
-                    lines.append("  \(b.label): \(dollars)")
+                    lines.append("  \(b.label): \(reading(dollars, of: b))")
                     continue
                 }
-                lines.append("  \(b.label): \(PercentDisplay.percentPhrase(b.clampedPercent, mode: mode))")
+                lines.append("  \(b.label): \(reading(PercentDisplay.percentPhrase(b.clampedPercent, mode: mode), of: b))")
             }
-            if let cost = service.weekCost {
-                lines.append("  Last 7 days: \(MoneyCopy.cents(cost))")
+            if let cost = weekDollars(for: service, week: week) {
+                lines.append("  Last 7 days: \(CostCopy.worded(MoneyCopy.cents(cost), of: service))")
             }
         }
         let updated = snapshot.fetchedAt
@@ -238,7 +270,8 @@ extension Notification.Name {
     static let snapshotUpdated = Notification.Name("com.usagetracker.snapshotUpdated")
     /// Posted when something outside the status item wants the island on screen: an agent
     /// notification the user acted on (`UsageNotifier`). Opens it on the display under the
-    /// pointer and leaves an open island open (notch-island spec 2026-10-29 § 3.1).
+    /// pointer and leaves an open island open (notch-island spec 2026-10-29 § 3.1). `object` may be
+    /// a provider's id: the island then shows that provider's page.
     static let showPopover = Notification.Name("com.usagetracker.showPopover")
 }
 
@@ -248,7 +281,7 @@ private struct MenuBarHostView: View {
     var body: some View {
         HStack(spacing: 2) {
             KeepAwakeMarkerSlot()
-            MenuBarLabel(snapshot: state.snapshot)
+            MenuBarLabel(snapshot: state.snapshot, now: Date())
         }
     }
 }

@@ -9,13 +9,18 @@ import UserNotifications
 final class UsageNotifier: NSObject {
     static let shared = UsageNotifier()
 
-    /// Which threshold each bucket has already fired at, persisted so a restart
-    /// (or an app update) doesn't replay every 80%/95% alert the user has seen.
-    private var lastFiredKey: [String: Int]
+    /// Which limit alerts have been sent, persisted so a restart (or an app update) doesn't
+    /// replay every one the user has seen.
+    private var fired: FiredAlerts {
+        didSet {
+            if fired.levels != oldValue.levels { UserDefaults.standard.set(fired.levels, forKey: Self.firedLevelsKey) }
+            if fired.windows != oldValue.windows { UserDefaults.standard.set(fired.windows, forKey: Self.firedWindowsKey) }
+        }
+    }
 
-    /// Which window (keyed by its reset time) each time-based alert last fired for, so
-    /// a 60-second poll doesn't repeat the same nudge — but a *new* window can nudge again.
-    private var firedForWindow: [String: Double]
+    /// What macOS lets Brioche show, asked once per poll: an alert it would not show is not sent.
+    /// Injected in `startAgentNotifications`, like the broker.
+    private var access: NotificationAccessClient = .live
 
     /// Session ids that currently have a "needs you" banner on screen. Not
     /// persisted: a banner does not survive a relaunch, so neither should the
@@ -33,34 +38,45 @@ final class UsageNotifier: NSObject {
 
     static let firedLevelsKey = "notifierFiredLevels"
     static let firedWindowsKey = "notifierFiredWindows"
+    static let providerProblemsKey = "notifierProviderProblems"
     /// How close to a reset counts as "about to start over".
     private static let resetLead: TimeInterval = 15 * 60
     /// How far a reading has to fall below the level it fired at before that level is
     /// armed again. See `thresholdOutcome`.
     nonisolated static let rearmMargin = 3
-    /// Two reset times this close are the same window. The stamp is a double that
-    /// round-trips through the preferences plist and comes from a server field that
-    /// nothing stops from moving by a fraction of a second between polls; an exact
-    /// inequality would replay the alert on every poll if it did.
-    private static let windowMatchTolerance: TimeInterval = 2
+
+    /// Which providers have stopped being watched, fed at every poll (spec 2026-12-23 UX pass § U2,
+    /// O12). Who has been announced is kept beside the fired levels: a relaunch says nothing twice.
+    private var providerWatch: ProviderWatch {
+        didSet {
+            guard providerWatch.announced != oldValue.announced else { return }
+            UserDefaults.standard.set(providerWatch.announced, forKey: Self.providerProblemsKey)
+        }
+    }
 
     private override init() {
-        lastFiredKey = UserDefaults.standard.dictionary(forKey: Self.firedLevelsKey) as? [String: Int] ?? [:]
-        firedForWindow = UserDefaults.standard.dictionary(forKey: Self.firedWindowsKey) as? [String: Double] ?? [:]
+        fired = FiredAlerts(
+            levels: UserDefaults.standard.dictionary(forKey: Self.firedLevelsKey) as? [String: Int] ?? [:],
+            windows: UserDefaults.standard.dictionary(forKey: Self.firedWindowsKey) as? [String: Double] ?? [:]
+        )
+        providerWatch = ProviderWatch(
+            announced: UserDefaults.standard.dictionary(forKey: Self.providerProblemsKey) as? [String: String] ?? [:]
+        )
         super.init()
     }
 
-    private func rememberFired(_ level: Int, for key: String) {
-        guard lastFiredKey[key] != level else { return }
-        lastFiredKey[key] = level
-        UserDefaults.standard.set(lastFiredKey, forKey: Self.firedLevelsKey)
+    /// The Mac slept or was locked, or came back from it: polls stopped, so a provider that was
+    /// being counted out is counted anew.
+    func restartProviderWatch() {
+        providerWatch.restart()
     }
 
     /// Drops every "already fired" record. A settings reset should let the alerts speak
     /// again from the new thresholds rather than inherit the old ones' history.
     func forgetFiredState() {
-        lastFiredKey = [:]
-        firedForWindow = [:]
+        fired = FiredAlerts()
+        providerWatch = ProviderWatch()
+        UserDefaults.standard.removeObject(forKey: Self.providerProblemsKey)
         UserDefaults.standard.removeObject(forKey: Self.firedLevelsKey)
         UserDefaults.standard.removeObject(forKey: Self.firedWindowsKey)
     }
@@ -95,48 +111,59 @@ final class UsageNotifier: NSObject {
         return .unchanged
     }
 
-    func evaluate(snapshot: UsageSnapshot) async {
+    /// `isOnline`: whether the Mac had a network for this poll (`NetworkPath`).
+    func evaluate(snapshot: UsageSnapshot, isOnline: Bool) async {
         let now = Date()
         let inQuiet = isInQuietHours(at: now)
+        let canDeliver = await access.read().canDeliver
 
         // Threshold notifications
         if SettingsStore.shared.notificationsEnabled && !inQuiet {
-            let thresholdHigh = SettingsStore.shared.threshold95
-            let thresholdMid = SettingsStore.shared.threshold80
+            let thresholdHigh = SettingsStore.shared.finalWarning
+            let thresholdMid = SettingsStore.shared.firstWarning
 
             for service in Self.alertableServices(snapshot.services) {
                 for bucket in Self.watchableBuckets(for: service) {
-                    let key = "\(service.id):\(bucket.id)"
-                    let p = Int(bucket.clampedPercent.rounded())
-
-                    switch Self.thresholdOutcome(
-                        percent: p,
-                        lastFired: lastFiredKey[key] ?? 0,
-                        mid: thresholdMid,
-                        high: thresholdHigh
-                    ) {
-                    case .fire(let level):
-                        let critical = level >= thresholdHigh
-                        fire(
-                            title: Self.thresholdTitle(service: service.displayName, window: bucket.label, level: level),
-                            body: Self.thresholdBody(percent: bucket.clampedPercent, resetsAt: bucket.resetsAt, now: now),
-                            critical: critical
-                        )
-                        rememberFired(level, for: key)
-                    case .rearm(let level):
-                        rememberFired(level, for: key)
-                    case .unchanged:
-                        break
-                    }
+                    guard let level = fired.threshold(
+                        "\(service.id):\(bucket.id)", percent: bucket.clampedPercent,
+                        mid: thresholdMid, high: thresholdHigh, canDeliver: canDeliver
+                    ) else { continue }
+                    fire(
+                        title: Self.thresholdTitle(
+                            service: service.displayName, window: bucket.label, level: level,
+                            mode: SettingsStore.shared.percentMode
+                        ),
+                        body: Self.thresholdBody(
+                            percent: bucket.clampedPercent, resetsAt: bucket.resetsAt,
+                            mode: SettingsStore.shared.percentMode, now: now
+                        ),
+                        critical: level >= thresholdHigh
+                    )
                 }
             }
         }
 
-        await evaluatePacing(snapshot: snapshot, now: now, inQuiet: inQuiet)
+        await evaluatePacing(snapshot: snapshot, now: now, inQuiet: inQuiet, canDeliver: canDeliver)
+
+        let problems = providerWatch.take(
+            snapshot.services, now: now, isOnline: isOnline,
+            speaks: SettingsStore.shared.providerProblemsEnabled && !inQuiet && canDeliver
+        )
+        if let banner = problems.banner {
+            fire(
+                title: banner.title, body: banner.body, identifier: banner.identifier,
+                category: Self.providerProblemCategory
+            )
+        }
+        if !problems.withdrawn.isEmpty {
+            let center = UNUserNotificationCenter.current()
+            center.removePendingNotificationRequests(withIdentifiers: problems.withdrawn)
+            center.removeDeliveredNotifications(withIdentifiers: problems.withdrawn)
+        }
 
         // Daily summary
         checkDailySummary(
-            at: now, inQuiet: inQuiet,
+            at: now, inQuiet: inQuiet, canDeliver: canDeliver,
             // The summary is Claude Code's log; whether those dollars are a bill is
             // Claude's account's question.
             isPayAsYouGo: snapshot.services
@@ -191,14 +218,14 @@ final class UsageNotifier: NSObject {
     ///
     /// Only session windows qualify. A weekly cap resets on a horizon nobody can act on,
     /// and burn rate over a week is dominated by whether you worked yesterday.
-    private func evaluatePacing(snapshot: UsageSnapshot, now: Date, inQuiet: Bool) async {
+    private func evaluatePacing(snapshot: UsageSnapshot, now: Date, inQuiet: Bool, canDeliver: Bool) async {
         guard !inQuiet, SettingsStore.shared.notificationsEnabled else { return }
         let wantsPace = SettingsStore.shared.paceAlertsEnabled
         let wantsReset = SettingsStore.shared.resetAlertsEnabled
         guard wantsPace || wantsReset else { return }
 
         let lead = TimeInterval(max(5, SettingsStore.shared.paceAlertLeadMinutes) * 60)
-        let highWaterMark = Double(SettingsStore.shared.threshold80)
+        let highWaterMark = Double(SettingsStore.shared.firstWarning)
         // Fetched lazily and at most once per provider: most polls have no session
         // window worth predicting, and history is per service now.
         var recent: [String: [HistoryRecord]] = [:]
@@ -236,14 +263,14 @@ final class UsageNotifier: NSObject {
                 case .aboutToReset:
                     fireOncePerWindow(
                         key: "reset:\(key)",
-                        window: bucket.resetsAt,
+                        window: bucket.resetsAt, now: now, canDeliver: canDeliver,
                         title: Self.aboutToResetTitle(service: service.displayName, window: bucket.label, untilReset: untilReset),
-                        body: Self.aboutToResetBody(percent: percent)
+                        body: Self.aboutToResetBody(percent: percent, mode: SettingsStore.shared.percentMode)
                     )
                 case .burningFast(let secondsToLimit):
                     fireOncePerWindow(
                         key: "pace:\(key)",
-                        window: bucket.resetsAt,
+                        window: bucket.resetsAt, now: now, canDeliver: canDeliver,
                         title: "\(service.displayName) — \(bucket.label) burning fast",
                         body: Self.burningFastBody(secondsToLimit: secondsToLimit, untilReset: untilReset),
                         critical: true
@@ -255,35 +282,38 @@ final class UsageNotifier: NSObject {
         }
     }
 
-    /// Fires at most once for a given window, identified by its reset time.
+    /// Fires at most once for a given window (`FiredAlerts.once`).
     private func fireOncePerWindow(
         key: String,
         window: Date,
+        now: Date,
+        canDeliver: Bool,
         title: String,
         body: String,
         critical: Bool = false
     ) {
-        let stamp = window.timeIntervalSince1970
-        if let fired = firedForWindow[key], abs(fired - stamp) < Self.windowMatchTolerance { return }
-        firedForWindow[key] = stamp
-        // Entries for windows long past are dead weight; drop them as we go.
-        let cutoff = Date().addingTimeInterval(-24 * 3600).timeIntervalSince1970
-        firedForWindow = firedForWindow.filter { $0.value >= cutoff }
-        UserDefaults.standard.set(firedForWindow, forKey: Self.firedWindowsKey)
+        guard fired.once(key, window: window, now: now, canDeliver: canDeliver) else { return }
         fire(title: title, body: body, critical: critical)
     }
 
     // MARK: - The limit banners' words
 
-    /// "Claude — All models at 80%+".
-    nonisolated static func thresholdTitle(service: String, window: String, level: Int) -> String {
-        "\(service) — \(window) at \(PercentDisplay.wholePercent(Double(level)))+"
+    // Every percent here counts the way the user set the app to (spec 2026-12-23 UX pass § U2,
+    // O7): a banner is read with no ring beside it.
+
+    /// "Claude — All models at 80% used" / "… at 20% left": the warning that was crossed.
+    nonisolated static func thresholdTitle(
+        service: String, window: String, level: Int, mode: PercentDisplay.Mode
+    ) -> String {
+        "\(service) — \(window) at \(PercentDisplay.worded(Double(level), mode: mode))"
     }
 
-    /// "Currently 82%. Resets in 1h 10m." A window with no reset says nothing about one.
-    nonisolated static func thresholdBody(percent: Double, resetsAt: Date, now: Date) -> String {
+    /// "Currently 82% used. Resets in 1h 10m." A window with no reset says nothing about one.
+    nonisolated static func thresholdBody(
+        percent: Double, resetsAt: Date, mode: PercentDisplay.Mode, now: Date
+    ) -> String {
         let reset = ResetCopy.relative(resetsAt: resetsAt, now: now).map { " Resets \($0)." } ?? ""
-        return "Currently \(PercentDisplay.wholePercent(percent)).\(reset)"
+        return "Currently \(PercentDisplay.worded(percent, mode: mode)).\(reset)"
     }
 
     /// "Claude — Current session resets in 12m".
@@ -291,30 +321,31 @@ final class UsageNotifier: NSObject {
         "\(service) — \(window) resets in \(DurationCopy.compact(untilReset))"
     }
 
-    nonisolated static func aboutToResetBody(percent: Double) -> String {
-        "Currently \(PercentDisplay.wholePercent(percent)). It's about to start over."
+    nonisolated static func aboutToResetBody(percent: Double, mode: PercentDisplay.Mode) -> String {
+        "Currently \(PercentDisplay.worded(percent, mode: mode)). It's about to start over."
     }
 
     nonisolated static func burningFastBody(secondsToLimit: TimeInterval, untilReset: TimeInterval) -> String {
-        "At this pace you'll hit 100% in about \(DurationCopy.compact(secondsToLimit)), "
+        "At this pace you'll reach the limit in about \(DurationCopy.compact(secondsToLimit)), "
             + "and it doesn't reset for another \(DurationCopy.compact(untilReset))."
     }
 
     // MARK: - Quiet hours
 
     func isInQuietHours(at date: Date = Date()) -> Bool {
-        guard SettingsStore.shared.quietHoursEnabled else { return false }
-        let cal = Calendar.current
-        let hour = cal.component(.hour, from: date)
-        let start = SettingsStore.shared.quietHoursStart
-        let end = SettingsStore.shared.quietHoursEnd
-        if start == end { return false }
-        if start < end {
-            return hour >= start && hour < end
-        } else {
-            // Wraps over midnight: 23:00 → 9:00
-            return hour >= start || hour < end
-        }
+        Self.isQuiet(
+            hour: Calendar.current.component(.hour, from: date),
+            enabled: SettingsStore.shared.quietHoursEnabled,
+            start: SettingsStore.shared.quietHoursStart,
+            end: SettingsStore.shared.quietHoursEnd
+        )
+    }
+
+    /// Whether an hour of the day is a quiet one. Equal ends are no quiet hours at all.
+    nonisolated static func isQuiet(hour: Int, enabled: Bool, start: Int, end: Int) -> Bool {
+        guard enabled, start != end else { return false }
+        // Wraps over midnight: 23:00 → 9:00
+        return start < end ? hour >= start && hour < end : hour >= start || hour < end
     }
 
     // MARK: - Daily summary
@@ -347,31 +378,47 @@ final class UsageNotifier: NSObject {
     /// Whether the daily summary goes out now. It is Claude Code's log, so it follows
     /// Claude's switch (spec 2026-10-25 § Package 1, ruling 2026-10-27): with Claude off
     /// nothing is read, nothing is sent and the day is not marked, so switching Claude
-    /// back on later that day still sends it.
+    /// back on later that day still sends it. The same while macOS would not show it
+    /// (`canDeliver`), and allowing notifications later that day still sends it.
     nonisolated static func dailySummaryDue(
         summaryEnabled: Bool,
         claudeEnabled: Bool,
         inQuiet: Bool,
+        canDeliver: Bool,
         lastSentKey: String,
         summaryHour: Int,
         now: Date,
         calendar: Calendar = .current
     ) -> Bool {
-        guard summaryEnabled, claudeEnabled, !inQuiet else { return false }
+        guard summaryEnabled, claudeEnabled, !inQuiet, canDeliver else { return false }
         let today = calendar.startOfDay(for: now)
         guard !isSameDay(storedKey: lastSentKey, as: today, calendar: calendar) else { return false }
         return calendar.component(.hour, from: now) >= summaryHour
     }
 
-    private func checkDailySummary(at now: Date, inQuiet: Bool, isPayAsYouGo: Bool) {
+    /// The hour a summary is set to: the stored number, read into the day. The menu stores no other;
+    /// `defaults write` can.
+    nonisolated static func summaryHour(stored: Int) -> Int {
+        min(23, max(0, stored))
+    }
+
+    /// The hour a summary set to `hour` goes out: its own, or the first one after quiet hours let
+    /// go. Nil when the day ends before they do, because the next day's summary waits for its own
+    /// hour (`dailySummaryDue`).
+    nonisolated static func dailySummaryArrival(hour: Int, quietEnabled: Bool, quietStart: Int, quietEnd: Int) -> Int? {
+        (0..<24).first { $0 >= hour && !isQuiet(hour: $0, enabled: quietEnabled, start: quietStart, end: quietEnd) }
+    }
+
+    private func checkDailySummary(at now: Date, inQuiet: Bool, canDeliver: Bool, isPayAsYouGo: Bool) {
         let settings = SettingsStore.shared
         let cal = Calendar.current
         guard Self.dailySummaryDue(
             summaryEnabled: settings.dailySummaryEnabled,
             claudeEnabled: settings.claudeProviderEnabled,
             inQuiet: inQuiet,
+            canDeliver: canDeliver,
             lastSentKey: settings.lastDailySummaryDay,
-            summaryHour: settings.dailySummaryHour,
+            summaryHour: settings.summaryHour,
             now: now,
             calendar: cal
         ) else { return }
@@ -409,8 +456,10 @@ final class UsageNotifier: NSObject {
 
     // MARK: - Agent sessions
 
+    static let providerProblemCategory = "PROVIDER_PROBLEM"
     static let agentNeedsYouCategory = "AGENT_NEEDS_YOU"
-    static let agentOpenAction = "AGENT_OPEN"
+    /// `nonisolated`: `providerPage` reads it off the main actor.
+    nonisolated static let agentOpenAction = "AGENT_OPEN"
     static let agentHooksPromptCategory = "AGENT_HOOKS_PROMPT"
     static let agentHooksEnableAction = "AGENT_HOOKS_ENABLE"
     /// Fixed, because there is only ever one of these.
@@ -447,15 +496,17 @@ final class UsageNotifier: NSObject {
     /// must find a delegate already installed, including on the launch that tap
     /// causes.
     ///
-    /// Three categories carry a button: "needs you" (**Open**), the one-time hooks
-    /// prompt (**Install hooks**) and a held permission request (**Allow** / **Deny**).
+    /// Four categories carry a button: a provider's problem and "needs you" (**Open**), the
+    /// one-time hooks prompt (**Install hooks**) and a held permission request (**Allow** / **Deny**).
     /// "Finished" needs none — its whole body is the action, and a click on the body
     /// arrives as `UNNotificationDefaultActionIdentifier`, which `handleAgentResponse`
     /// routes exactly like **Open**.
     func startAgentNotifications(
         store: AgentSessionStore = .shared,
-        broker: PermissionBroker = .shared
+        broker: PermissionBroker = .shared,
+        access: NotificationAccessClient = .live
     ) {
+        self.access = access
         let center = UNUserNotificationCenter.current()
         center.delegate = self
         // Allow / Deny banners from a previous run have dead buttons: pending
@@ -471,6 +522,18 @@ final class UsageNotifier: NSObject {
             }
         }
         center.setNotificationCategories([
+            UNNotificationCategory(
+                identifier: Self.providerProblemCategory,
+                actions: [
+                    UNNotificationAction(
+                        identifier: Self.agentOpenAction,
+                        title: "Open",
+                        options: [.foreground]
+                    )
+                ],
+                intentIdentifiers: [],
+                options: []
+            ),
             UNNotificationCategory(
                 identifier: Self.agentNeedsYouCategory,
                 actions: [
@@ -758,11 +821,23 @@ final class UsageNotifier: NSObject {
         )
     }
 
+    /// The provider whose page a response to its "provider problems" banner opens: a click on the
+    /// body or on **Open**. Nil for any other banner, and for one that was only closed.
+    nonisolated static func providerPage(identifier: String, action: String) -> String? {
+        guard action == UNNotificationDefaultActionIdentifier || action == agentOpenAction else { return nil }
+        return ProviderProblemCopy.serviceID(fromIdentifier: identifier)
+    }
+
     /// Routes a tap on an agent notification to the session it names. A session that
     /// has since ended has nothing to jump to, so the popover — where the remaining
-    /// sessions are — opens instead. The two banners that name no session are handled
-    /// first: the hooks prompt, and a permission request (which names a request id).
+    /// sessions are — opens instead. The three banners that name no session are handled
+    /// first: a provider's problem, which opens that provider's page, the hooks prompt,
+    /// and a permission request (which names a request id).
     func handleAgentResponse(identifier: String, action: String) {
+        if let serviceID = Self.providerPage(identifier: identifier, action: action) {
+            NotificationCenter.default.post(name: .showPopover, object: serviceID)
+            return
+        }
         if identifier == Self.agentHooksPromptIdentifier {
             handleHooksPromptResponse(action: action)
             return
@@ -819,7 +894,7 @@ final class UsageNotifier: NSObject {
 }
 
 extension UsageNotifier: UNUserNotificationCenterDelegate {
-    /// Tapping the banner, or its **Open** action, jumps to the session.
+    /// Tapping the banner, or its **Open** action, goes where `handleAgentResponse` says.
     nonisolated func userNotificationCenter(
         _ center: UNUserNotificationCenter,
         didReceive response: UNNotificationResponse,

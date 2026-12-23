@@ -26,7 +26,7 @@ final class PetMoodPresentationTests: XCTestCase {
         let codex = Fixture.snapshot(id: "codex", displayName: "Codex", buckets: [
             Fixture.bucket(id: "codex_primary", label: "Current session", percent: 95, kind: .session),
         ], at: now)
-        let alert = try XCTUnwrap(PetAlertSelector.alert(in: [codex], enabledIDs: nil))
+        let alert = try XCTUnwrap(PetAlertSelector.alert(in: [codex], finalWarning: 90, enabledIDs: nil))
         let one = Fixture.agentSession(sessionID: "s1", state: .needsYou)
         let two = Fixture.agentSession(sessionID: "s2", state: .needsYou)
         return [

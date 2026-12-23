@@ -19,6 +19,7 @@ final class AnalyticsBurnRateTests: XCTestCase {
         XCTAssertEqual(burn.secondsToLimit ?? 0, 60 * 60, accuracy: 1)
         XCTAssertEqual(burn.bucketId, "five_hour")
         XCTAssertFalse(burn.isStale)
+        XCTAssertNotNil(burn.readAt, "what lets a prediction left on screen grow old")
     }
 
     func testFlatUsageProjectsNoLimit() {

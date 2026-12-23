@@ -57,10 +57,32 @@ enum CostCopy {
         return service.buckets.allSatisfy { syntheticBucketIDs.contains($0.id) }
     }
 
+    /// Whether a provider's local dollars carry the mark on a surface with no room for the sentence:
+    /// the menu bar's tooltip and pill, the floating window (spec 2026-12-23 UX pass § U2, S10). The
+    /// same answer as the sentence on the provider's page (`ProviderGridRules.spendCaption`): all
+    /// but an account that is billed by use.
+    static func marksDollars(of service: ServiceSnapshot) -> Bool {
+        !isPayAsYouGo(service)
+    }
+
+    /// "$3.90 (API-equivalent)", or "$3.90" for a bill: where the word fits.
+    static func worded(_ dollars: String, of service: ServiceSnapshot) -> String {
+        marksDollars(of: service) ? "\(dollars) \(apiEquivalentSuffix)" : dollars
+    }
+
+    /// "≈$3.9", or "$3.9" for a bill: the status line's sign, where only a sign fits.
+    static func marked(_ dollars: String, of service: ServiceSnapshot) -> String {
+        marksDollars(of: service) ? StatusLineText.apiEquivalentMarker + dollars : dollars
+    }
+
+    /// "API-equivalent spend", or "spend" for a bill: the noun in front of a figure in a sentence.
+    static func spendNoun(of service: ServiceSnapshot) -> String {
+        marksDollars(of: service) ? "API-equivalent spend" : "spend"
+    }
+
     /// "Last 7 days $12.40": the floating panel's one line for a healthy account with
-    /// no window, and the All tab's tile for the same snapshot. No caption: an account with
-    /// no window of its own is pay-as-you-go by the rule above, and there the dollars are the
-    /// bill.
+    /// no window (`FloatingMiniLayout.spendText` adds the mark), and the All tab's tile for the
+    /// same snapshot, which has a caption of its own.
     static func lastSevenDays(_ dollars: Double) -> String {
         "Last 7 days \(MoneyCopy.cents(dollars))"
     }

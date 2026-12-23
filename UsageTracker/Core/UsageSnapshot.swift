@@ -220,11 +220,36 @@ struct ServiceSnapshot: Equatable, Sendable, Identifiable {
 
     /// The service failed but still has numbers on screen: this session's previous
     /// poll — or, after a relaunch, `LastKnownStore` — kept the last good reading.
-    /// One predicate for every surface that draws a service, so the tile, the
-    /// popover rows, the dashboard and the menu bar can't disagree about it.
+    /// One predicate for what every surface says of the provider: its state, its
+    /// dollars. A window's number is asked for by itself (`isLastKnown(_:now:)`).
     /// A pay-as-you-go account's carried-over spend counts as well, so it dims like
     /// any other last-known number.
     var isRetained: Bool { state != .ok && (!buckets.isEmpty || isCarriedOver) }
+
+    /// Whether one window's number is last known. A window that carries its own date was fed by
+    /// Claude Code's status line and is as old as that reading, whatever became of the provider's
+    /// own fetch: live for an hour, the widget's rule and its bound (`WidgetEntryRules.isLastKnown`),
+    /// and only until its reset: the number of a window that has reset is the window before's, which
+    /// the widget dims too (`hasReset`). Any other window of a retained provider is last known.
+    func isLastKnown(_ bucket: UsageBucket, now: Date = Date()) -> Bool {
+        guard isRetained else { return false }
+        guard let readAt = bucket.asOf, bucket.resetsAt > now else { return true }
+        return !WidgetMoment(updatedAt: now, now: now).isRecent(readAt)
+    }
+
+    /// When a last-known window's number was true: its own reading's date where it has one, else the
+    /// provider's, as the widget dates its rows. nil while the window is live.
+    func lastKnownAt(_ bucket: UsageBucket, now: Date = Date()) -> Date? {
+        isLastKnown(bucket, now: now) ? bucket.asOf ?? fetchedAt : nil
+    }
+
+    /// When the provider's one number (`headlinePercent`) was true; nil while it is live. The window
+    /// behind that number decides (`WindowRanking.heroBucket`, the same choice), and the provider where
+    /// it has no window.
+    func headlineLastKnownAt(now: Date = Date()) -> Date? {
+        guard let window = WindowRanking.heroBucket(for: self) else { return retainedAt }
+        return lastKnownAt(window, now: now)
+    }
 
     /// When the retained numbers were last true. nil for a live service — it has
     /// nothing to stamp.
@@ -246,11 +271,28 @@ func extraUsageTitle(plan: String?) -> String {
     return plan.contains("Enterprise") || plan.contains("Team") ? "Spend limit" : "Extra usage credits"
 }
 
+/// What a provider said when a poll failed, and which provider it was: under one "Can't refresh"
+/// for the whole island the sentence alone names nobody (spec 2026-12-23 UX pass § U2, O24).
+struct PollFailure: Equatable, Sendable {
+    let provider: String
+    let message: String
+
+    /// "Claude: Rate limited by usage API"; the message alone where it names the provider itself;
+    /// nil when there is nothing in it.
+    var line: String? {
+        let text = message.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return nil }
+        return text.hasPrefix(provider) ? text : "\(provider): \(text)"
+    }
+}
+
 struct UsageSnapshot: Equatable, Sendable {
     let services: [ServiceSnapshot]
     let fetchedAt: Date
     let isStale: Bool
-    let lastError: String?
+    /// The first failing provider of the poll with something to say, and what it said
+    /// (`ProviderCoordinator.failure(in:)`).
+    let lastError: PollFailure?
 
     static let empty = UsageSnapshot(
         services: [],

@@ -18,6 +18,18 @@ final class PopoverCopyTests: XCTestCase {
         XCTAssertNil(PopoverCopy.planLine(plan: "  ", displayName: "Claude"))
     }
 
+    /// Spec 2026-12-23 UX pass § U2, S12: "Pro" alone named nobody.
+    func testAProviderIsNamedWithItsPlanWhenThePlanSaysMore() {
+        func name(_ displayName: String, _ plan: String?) -> String {
+            PopoverCopy.nameLine(for: Fixture.snapshot(id: displayName.lowercased(), displayName: displayName, plan: plan))
+        }
+        XCTAssertEqual(name("Mistral", "Pro"), "Mistral Pro")
+        XCTAssertEqual(name("Claude", "Max 20x"), "Claude Max 20x")
+        XCTAssertEqual(name("Codex", "Codex Plus"), "Codex Plus")
+        XCTAssertEqual(name("Antigravity", "Antigravity"), "Antigravity")
+        XCTAssertEqual(name("Grok", nil), "Grok")
+    }
+
     func testTheAllTabSaysOnlyWhenItUpdated() {
         XCTAssertEqual(PopoverCopy.metaLine(service: nil, fetchedAt: fetchedAt, now: after(0)), "Just updated")
     }

@@ -11,6 +11,14 @@ struct BurnRatePrediction: Sendable, Equatable {
     /// True when the newest reading the prediction is built from is already old
     /// enough that acting on it would be a guess (see `Analytics.staleAfter`).
     let isStale: Bool
+    /// When that newest reading was taken. nil only in a prediction built by hand.
+    var readAt: Date? = nil
+
+    /// `isStale` as of `now` rather than of the moment the prediction was made. Only a provider that
+    /// answers adds readings, so while one fails its last prediction stays as it was.
+    func isStale(at now: Date) -> Bool {
+        isStale || readAt.map { now.timeIntervalSince($0) > Analytics.staleAfter } ?? false
+    }
 }
 
 enum Analytics {
@@ -72,7 +80,8 @@ enum Analytics {
             secondsToLimit: secondsToLimit,
             percentPerMinute: max(0, rate),
             bucketId: bucketId,
-            isStale: staleness > staleAfter
+            isStale: staleness > staleAfter,
+            readAt: last.0
         )
     }
 

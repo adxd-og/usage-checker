@@ -217,7 +217,7 @@ final class OverviewRingsRulesTests: XCTestCase {
         XCTAssertEqual(
             OverviewRingsRules.windows(for: service).map(\.id), ["five_hour", "seven_day", "seven_day_fable"]
         )
-        XCTAssertEqual(OverviewRingsRules.status(for: service), OverviewRingsRules.status(for: claude()))
+        XCTAssertEqual(OverviewRingsRules.status(for: service, finalWarning: 90), OverviewRingsRules.status(for: claude(), finalWarning: 90))
     }
 
     func testVoiceOverReadsADollarRowAsLabelFigureAndExpiry() {
@@ -288,7 +288,7 @@ final class OverviewRingsRulesTests: XCTestCase {
     // MARK: - Verdict
 
     func testTheLegendsVerdictIsTheWorstLimitsPhraseInItsTone() {
-        XCTAssertEqual(OverviewRingsRules.status(for: claude()), OverviewLine(text: "On track", token: .okText))
+        XCTAssertEqual(OverviewRingsRules.status(for: claude(), finalWarning: 90), OverviewLine(text: "On track", token: .okText))
     }
 
     func testAModelScopedWindowDoesNotDriveTheVerdict() {
@@ -297,7 +297,7 @@ final class OverviewRingsRulesTests: XCTestCase {
             Fixture.bucket(id: "seven_day", label: "All models", percent: 40, kind: .weekly),
             Fixture.bucket(id: "seven_day_fable", label: "Fable only", percent: 95, kind: .modelSpecific),
         ], at: now)
-        XCTAssertEqual(OverviewRingsRules.status(for: service),
+        XCTAssertEqual(OverviewRingsRules.status(for: service, finalWarning: 90),
                        OverviewLine(text: "Plenty of headroom", token: .okText))
     }
 
@@ -306,20 +306,85 @@ final class OverviewRingsRulesTests: XCTestCase {
             Fixture.bucket(id: "five_hour", label: "Current session", percent: 10, kind: .session),
             Fixture.bucket(id: "seven_day", label: "All models", percent: 92, kind: .weekly),
         ], at: now)
-        XCTAssertEqual(OverviewRingsRules.status(for: service),
+        XCTAssertEqual(OverviewRingsRules.status(for: service, finalWarning: 90),
                        OverviewLine(text: "Almost at the limit", token: .critical))
+    }
+
+    /// Spec 2026-12-23 UX pass § U2, O31 and O5: the page's rule, on the Overview.
+    func testTheVerdictFollowsTheFinalWarningAndSaysWhenAUsedUpWeekIsBack() {
+        func status(week percent: Double, finalWarning: Double) -> OverviewLine? {
+            let service = Fixture.snapshot(buckets: [
+                Fixture.bucket(id: "seven_day", label: "All models", percent: percent,
+                               resetsAt: now.addingTimeInterval(4 * 86_400 + 175 * 60), kind: .weekly),
+            ], at: now)
+            return OverviewRingsRules.status(
+                for: service, finalWarning: finalWarning, now: now, calendar: calendar, locale: gb
+            )
+        }
+        XCTAssertEqual(status(week: 92, finalWarning: 95)?.text, "Running hot")
+        XCTAssertEqual(status(week: 92, finalWarning: 85)?.text, "Almost at the limit")
+        XCTAssertEqual(
+            status(week: 100, finalWarning: 95),
+            OverviewLine(text: "Limit reached · back at Thu 14:15", token: .critical)
+        )
     }
 
     func testTheLegendVerdictIgnoresACreditPool() {
         // The pool at 92 % would read "Almost at the limit"; it is money, not a limit.
         XCTAssertEqual(
-            OverviewRingsRules.status(for: claude(extra: [Fixture.cloudCredits])),
-            OverviewRingsRules.status(for: claude())
+            OverviewRingsRules.status(for: claude(extra: [Fixture.cloudCredits]), finalWarning: 90),
+            OverviewRingsRules.status(for: claude(), finalWarning: 90)
         )
     }
 
     func testLastKnownNumbersGetNoVerdict() {
-        XCTAssertNil(OverviewRingsRules.status(for: claude(state: .notRunning)))
+        XCTAssertNil(OverviewRingsRules.status(for: claude(state: .notRunning), finalWarning: 90))
+    }
+
+    // MARK: - A window is last known by its own reading (spec 2026-12-23 UX pass § U2, S8)
+
+    func testTheVerdictSpeaksForAWorstWindowThatIsCurrentWhileItsProviderFails() {
+        func status(_ service: ServiceSnapshot) -> OverviewLine? {
+            OverviewRingsRules.status(for: service, finalWarning: 95, now: now, calendar: calendar, locale: gb)
+        }
+        XCTAssertEqual(
+            status(Fixture.claudeFedByTheStatusLine(minutesAgo: 1, now: now)),
+            OverviewLine(text: "Almost at the limit", token: .critical)
+        )
+        XCTAssertNil(status(Fixture.claudeFedByTheStatusLine(minutesAgo: 1, now: now, session: 40, week: 96)),
+                     "the worst window is the week, and it is last known")
+        XCTAssertNil(status(Fixture.claudeFedByTheStatusLine(minutesAgo: 61, now: now)))
+    }
+
+    func testEachRingAndLegendRowIsDimmedByItsOwnReading() {
+        func lastKnown(_ service: ServiceSnapshot) -> [Bool] {
+            OverviewRingsRules.lastKnown(OverviewRingsRules.windows(for: service), of: service, now: now)
+        }
+        XCTAssertEqual(lastKnown(Fixture.claudeFedByTheStatusLine(minutesAgo: 1, now: now)), [false, true])
+        XCTAssertEqual(lastKnown(Fixture.claudeFedByTheStatusLine(minutesAgo: 61, now: now)), [true, true])
+        XCTAssertEqual(lastKnown(claude()), [false, false, false])
+        XCTAssertEqual([false, true].map(OverviewRingsRules.strength(isLastKnown:)), [1, 0.55])
+    }
+
+    func testOnlyACurrentWindowSaysItResetsNow() {
+        let aMinuteAgo = now.addingTimeInterval(-60)
+        func sublines(_ state: ServiceState) -> [String?] {
+            let service = Fixture.snapshot(buckets: [
+                Fixture.bucket(id: "five_hour", percent: 99, resetsAt: aMinuteAgo, kind: .session,
+                               source: .statusLine, asOf: now.addingTimeInterval(-600)),
+                Fixture.bucket(id: "seven_day", percent: 40, resetsAt: aMinuteAgo, kind: .weekly),
+            ], state: state, at: now.addingTimeInterval(-3 * 3_600))
+            return service.buckets.map { OverviewRingsRules.subline(for: $0, service: service, now: now) }
+        }
+        XCTAssertEqual(sublines(.ok), ["resets now", "resets now"])
+        XCTAssertEqual(sublines(.error), [nil, nil], "a fed number read before the reset is the window before's")
+    }
+
+    func testTheCentreSpeaksForTheEmphasisedWindowOrTheOutermost() {
+        XCTAssertEqual(OverviewRingsRules.centreIndex(count: 3, emphasised: nil), 0)
+        XCTAssertEqual(OverviewRingsRules.centreIndex(count: 3, emphasised: 2), 2)
+        XCTAssertEqual(OverviewRingsRules.centreIndex(count: 3, emphasised: 7), 0)
+        XCTAssertNil(OverviewRingsRules.centreIndex(count: 0, emphasised: nil))
     }
 
     // MARK: - Drawing

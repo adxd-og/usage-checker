@@ -286,7 +286,7 @@ final class MistralProviderVerificationTests: XCTestCase {
             XCTAssertEqual(bucket?.resetsAt, .distantFuture, rest)
             XCTAssertNil(bucket?.windowLength, rest)
             XCTAssertEqual(bucket?.allowance?.limitDollars, 100, "the dollars do not need a reset: \(rest)")
-            XCTAssertNil(bucket.flatMap { ResetCopy.both(resetsAt: $0.resetsAt, now: now) }, rest)
+            XCTAssertNil(bucket.flatMap { ResetCopy.both(resetsAt: $0.resetsAt, now: now, isRetained: false) }, rest)
             XCTAssertNil(bucket?.elapsedFraction(now: now), rest)
         }
     }

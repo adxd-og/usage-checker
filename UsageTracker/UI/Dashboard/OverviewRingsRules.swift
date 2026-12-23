@@ -100,7 +100,26 @@ enum OverviewRingsRules {
         }
     }
 
+    /// Which of the windows are last known, in their order: each by its own reading
+    /// (`ServiceSnapshot.isLastKnown`), so a session Claude Code feeds stands live beside a last-known
+    /// week.
+    static func lastKnown(_ windows: [OverviewRingWindow], of service: ServiceSnapshot, now: Date) -> [Bool] {
+        windows.map { service.isLastKnown($0.bucket, now: now) }
+    }
+
+    /// How strong a window's ring, its legend row and its figure in the middle are drawn.
+    static func strength(isLastKnown: Bool) -> Double {
+        isLastKnown ? retainedOpacity : 1
+    }
+
     // MARK: - Centre
+
+    /// The window the middle speaks for: the emphasised one, or the outermost when nothing is
+    /// emphasised or the index no longer exists. nil with no window at all.
+    static func centreIndex(count: Int, emphasised: Int?) -> Int? {
+        guard count > 0 else { return nil }
+        return emphasised.flatMap { (0..<count).contains($0) ? $0 : nil } ?? 0
+    }
 
     /// What the middle of the rings says.
     struct Centre: Equatable {
@@ -108,11 +127,9 @@ enum OverviewRingsRules {
         let name: String
     }
 
-    /// The emphasised window's figure and short name, or the outermost window's when
-    /// nothing is emphasised (or the index no longer exists). nil with no window at all.
+    /// The figure and short name of the window the middle speaks for (`centreIndex`).
     static func centre(windows: [OverviewRingWindow], emphasised: Int?, mode: PercentDisplay.Mode) -> Centre? {
-        guard !windows.isEmpty else { return nil }
-        let index = emphasised.flatMap { windows.indices.contains($0) ? $0 : nil } ?? 0
+        guard let index = centreIndex(count: windows.count, emphasised: emphasised) else { return nil }
         let bucket = windows[index].bucket
         return Centre(
             percent: PercentDisplay.percentText(bucket.clampedPercent, mode: mode),
@@ -133,8 +150,8 @@ enum OverviewRingsRules {
 
     /// A legend row's grey line: a countdown within the hour ("resets in 15m"), the clock
     /// beyond it ("resets 13:00", "resets Thu 12:59"). The spend-limit window says what is
-    /// spent instead. A reset that has passed says "resets now" only while the provider
-    /// answers: on last-known numbers it may have passed hours ago. nil with no reset time.
+    /// spent instead. A reset that has passed says "resets now" only while the window is
+    /// current: on a last-known number it may have passed hours ago. nil with no reset time.
     static func subline(
         for bucket: UsageBucket,
         service: ServiceSnapshot,
@@ -146,7 +163,7 @@ enum OverviewRingsRules {
             return SpendLimitCopy.caption(service.extraUsage, compact: false)
         }
         guard let relative = ResetCopy.relative(resetsAt: bucket.resetsAt, now: now) else { return nil }
-        if relative == "now" { return service.isRetained ? nil : "resets now" }
+        if relative == "now" { return service.isLastKnown(bucket, now: now) ? nil : "resets now" }
         if bucket.resetsAt.timeIntervalSince(now) <= 3600 { return "resets \(relative)" }
         guard let absolute = ResetCopy.absolute(resetsAt: bucket.resetsAt, now: now, calendar: calendar, locale: locale)
         else { return "resets \(relative)" }
@@ -155,11 +172,20 @@ enum OverviewRingsRules {
 
     /// The legend title's verdict: the worst core window's phrase ("On track") in its
     /// gauge tone, as the provider tab says it. Model-scoped windows and promotional pools
-    /// do not drive it. nil on last-known numbers, which describe no present state.
-    static func status(for service: ServiceSnapshot) -> OverviewLine? {
-        guard !service.isRetained, let worst = WindowRanking.heroBucket(for: service) else { return nil }
+    /// do not drive it. nil when that window is last known, which describes no present state.
+    static func status(
+        for service: ServiceSnapshot,
+        finalWarning: Double,
+        now: Date = Date(),
+        calendar: Calendar = .current,
+        locale: Locale = .current
+    ) -> OverviewLine? {
+        guard let worst = WindowRanking.heroBucket(for: service), !service.isLastKnown(worst, now: now)
+        else { return nil }
         return OverviewLine(
-            text: OMHero.statusPhrase(worst.clampedPercent),
+            text: LimitStatusCopy.phrase(
+                for: worst, finalWarning: finalWarning, now: now, calendar: calendar, locale: locale
+            ),
             token: OMHero.statusToken(worst.clampedPercent)
         )
     }

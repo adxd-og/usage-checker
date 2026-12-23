@@ -16,6 +16,15 @@ enum PopoverCopy {
         return rest.isEmpty ? nil : rest
     }
 
+    /// The provider and its plan: "Claude Max 20x", "Mistral Pro", and the name alone when the plan
+    /// says nothing more. Heads a page's meta line, a block of the menu bar's tooltip and the floating
+    /// window.
+    static func nameLine(for service: ServiceSnapshot) -> String {
+        [service.displayName, planLine(plan: service.plan, displayName: service.displayName)]
+            .compactMap { $0 }
+            .joined(separator: " ")
+    }
+
     /// A weekly row's label on a provider tab: "Fable only" → "Fable"; "All models"
     /// stays whole (a row has room a 160 pt tile does not).
     static func limitRowLabel(_ label: String) -> String {
@@ -42,9 +51,7 @@ enum PopoverCopy {
     /// Claude Code" (spec 2026-11-02 Claude limits from the status line, § Source tag).
     static func metaLine(service: ServiceSnapshot?, fetchedAt: Date, now: Date) -> String {
         guard let service else { return UpdatedCopy.text(fetchedAt: fetchedAt, now: now) }
-        let name = [service.displayName, planLine(plan: service.plan, displayName: service.displayName)]
-            .compactMap { $0 }
-            .joined(separator: " ")
+        let name = nameLine(for: service)
         let fed = service.buckets.filter { $0.source?.words != nil }
         guard let words = fed.first?.source?.words else {
             return "\(name) · \(UpdatedCopy.text(fetchedAt: fetchedAt, now: now))"
@@ -68,20 +75,24 @@ enum PopoverCopy {
     /// The cannot-refresh notice's tooltip when the failed refresh left no error message.
     static let staleNoticeFallback = "The last refresh attempt failed."
 
-    /// "Can't refresh — showing data from 12:50": the numbers on screen are the last good
-    /// ones, from then.
-    static func staleNotice(fetchedAt: Date, calendar: Calendar = .current, locale: Locale = .current) -> String {
-        let time = fetchedAt.formatted(Date.FormatStyle(
-            date: .omitted, time: .shortened, locale: locale, calendar: calendar, timeZone: calendar.timeZone
-        ))
-        return "Can't refresh — showing data from \(time)"
+    /// "Can't refresh — showing data from 12:50", or "… from 4 Oct, 12:50" on another day: the
+    /// numbers on screen are the last good ones, from then.
+    static func staleNotice(
+        fetchedAt: Date, now: Date = Date(), calendar: Calendar = .current, locale: Locale = .current
+    ) -> String {
+        "Can't refresh — showing data from \(RelativeStamp.asOf(fetchedAt, now: now, calendar: calendar, locale: locale))"
     }
 
+    /// The words beside Retry under the notice: which provider failed and why. Nil when none said.
+    static func staleReason(lastError: PollFailure?) -> String? {
+        lastError?.line.map(RetainedCopy.cut)
+    }
+
+    /// The link under the notice, with or without a reason beside it: asks every provider again.
+    static let retry = "Retry"
+
     /// The notice's tooltip: why the refresh failed, when the poll said something.
-    static func staleNoticeHelp(lastError: String?) -> String {
-        guard let lastError, !lastError.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-            return staleNoticeFallback
-        }
-        return lastError
+    static func staleNoticeHelp(lastError: PollFailure?) -> String {
+        lastError?.line ?? staleNoticeFallback
     }
 }

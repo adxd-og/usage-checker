@@ -241,13 +241,13 @@ final class PopoverProviderTabVerificationTests: XCTestCase {
     /// "On track" (Principle 2: state as coloured text) at the mid band, with the
     /// other three phrases at their boundaries — none of them a chip.
     func testStatusPhraseBandsIncludingOnTrack() {
-        XCTAssertEqual(OMHero.statusPhrase(0), "Plenty of headroom")
-        XCTAssertEqual(OMHero.statusPhrase(49.9), "Plenty of headroom")
-        XCTAssertEqual(OMHero.statusPhrase(50), "On track")
-        XCTAssertEqual(OMHero.statusPhrase(69.9), "On track")
-        XCTAssertEqual(OMHero.statusPhrase(70), "Running hot")
-        XCTAssertEqual(OMHero.statusPhrase(89.9), "Running hot")
-        XCTAssertEqual(OMHero.statusPhrase(90), "Almost at the limit")
+        XCTAssertEqual(LimitStatusCopy.phrase(0, finalWarning: 90, resetsAt: .distantFuture, now: Date()), "Plenty of headroom")
+        XCTAssertEqual(LimitStatusCopy.phrase(49.9, finalWarning: 90, resetsAt: .distantFuture, now: Date()), "Plenty of headroom")
+        XCTAssertEqual(LimitStatusCopy.phrase(50, finalWarning: 90, resetsAt: .distantFuture, now: Date()), "On track")
+        XCTAssertEqual(LimitStatusCopy.phrase(69.9, finalWarning: 90, resetsAt: .distantFuture, now: Date()), "On track")
+        XCTAssertEqual(LimitStatusCopy.phrase(70, finalWarning: 90, resetsAt: .distantFuture, now: Date()), "Running hot")
+        XCTAssertEqual(LimitStatusCopy.phrase(89.4, finalWarning: 90, resetsAt: .distantFuture, now: Date()), "Running hot")
+        XCTAssertEqual(LimitStatusCopy.phrase(90, finalWarning: 90, resetsAt: .distantFuture, now: Date()), "Almost at the limit")
     }
 
     /// The status phrase's colour rides the same gauge-tone bands as the ring itself

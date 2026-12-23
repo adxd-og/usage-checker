@@ -18,7 +18,7 @@ final class IslandEarsPerDisplayVerificationTests: XCTestCase {
         sessions: [AgentSession] = [], services: [ServiceSnapshot] = [], keepAwake: KeepAwakeState = .idle
     ) -> PetMoodInput {
         PetMoodInput(
-            sessions: sessions, services: services, enabledIDs: ["claude", "codex"],
+            sessions: sessions, services: services, finalWarning: 90, enabledIDs: ["claude", "codex"],
             claudeBinaryFound: true, keepAwake: keepAwake
         )
     }

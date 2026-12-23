@@ -52,7 +52,7 @@ final class RetainedSpendDrawingTests: XCTestCase {
         let service = try retainedPayAsYouGo()
         XCTAssertEqual(
             MenuBarLabel.text(for: service, now: now, calendar: calendar, locale: locale),
-            "Claude: last known spend $31.70 (as of 14:05) — Error"
+            "Claude: last known API-equivalent spend $31.70 (as of 14:05) — Error"
         )
     }
 
@@ -79,8 +79,40 @@ final class RetainedSpendDrawingTests: XCTestCase {
         let retained = try retainedPayAsYouGo()
         XCTAssertEqual(
             MenuBarLabel.costPillText(for: retained, weekCost: 31.7, now: now, calendar: calendar, locale: locale),
-            "Claude: last known spend $31.70 (as of 14:05) — Error"
+            "Claude: last known API-equivalent spend $31.70 (as of 14:05) — Error"
         )
+    }
+
+    /// Backlog item 10 (spec 2026-12-23 UX pass § U2): the windows stay last known and dated, the
+    /// week's dollars are the ones the logs hold now, as on the provider's page and the cost tile.
+    func testTheTooltipShowsTheWeekTheLogsHoldUnderALastKnownReading() throws {
+        let session = Fixture.bucket(id: "five_hour", label: "Current session", percent: 42, kind: .session)
+        let codex = Fixture.snapshot(
+            id: "codex", displayName: "Codex", plan: "Codex Plus", buckets: [session], weekCost: 10, state: .error, at: readAt
+        )
+        func text(_ service: ServiceSnapshot, week: [String: Double]) -> String {
+            StatusBarController.tooltipText(
+                snapshot: UsageSnapshot(services: [service], fetchedAt: now, isStale: false, lastError: nil),
+                week: week, now: now, calendar: calendar, locale: locale
+            )
+        }
+        XCTAssertEqual(text(codex, week: ["codex": 3]), """
+        Codex: last known 42% (as of 14:05) — Error
+          Current session: 42%
+          Last 7 days: $3.00 (API-equivalent)
+
+        Updated just now
+        """)
+        XCTAssertFalse(text(codex, week: ["codex": 0]).contains("Last 7 days"), "a week of nothing has no line")
+        XCTAssertTrue(text(codex, week: [:]).contains("  Last 7 days: $10.00"), "the reading's own until the logs are summed")
+        let claude = Fixture.snapshot(id: "claude", buckets: [session], at: now)
+        XCTAssertTrue(
+            text(claude, week: ["claude": 41.37]).contains("  Last 7 days: $41.37 (API-equivalent)"),
+            "its own answer holds no dollars, its logs do"
+        )
+        XCTAssertFalse(text(claude, week: [:]).contains("Last 7 days"))
+        let billed = try retainedPayAsYouGo()
+        XCTAssertTrue(text(billed, week: ["claude": 3]).contains("  Last 7 days: $31.70"), "its heading dates it")
     }
 
     func testTheTooltipNeverInventsAPercentage() throws {
@@ -89,7 +121,7 @@ final class RetainedSpendDrawingTests: XCTestCase {
             snapshot: UsageSnapshot(services: [service], fetchedAt: readAt, isStale: true, lastError: nil),
             now: now, calendar: calendar, locale: locale
         )
-        XCTAssertTrue(text.contains("Claude: last known spend $31.70 (as of 14:05) — Error"), text)
+        XCTAssertTrue(text.contains("Claude: last known API-equivalent spend $31.70 (as of 14:05) — Error"), text)
         XCTAssertTrue(text.contains("  Last 7 days: $31.70"), text)
         XCTAssertFalse(text.contains("0%"), text)
     }

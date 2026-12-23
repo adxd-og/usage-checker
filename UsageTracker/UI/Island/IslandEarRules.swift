@@ -67,7 +67,7 @@ enum IslandEarRules {
     static func ears(_ input: IslandEarInput, now: Date, calendar: Calendar, locale: Locale) -> IslandEars {
         guard input.showsEars else { return .none }
         return IslandEars(
-            left: left(input, now: now, calendar: calendar),
+            left: left(input, now: now, calendar: calendar, locale: locale),
             right: right(input, now: now, calendar: calendar, locale: locale)
         )
     }
@@ -125,7 +125,9 @@ enum IslandEarRules {
         )
     }
 
-    private static func left(_ input: IslandEarInput, now: Date, calendar: Calendar) -> IslandEars.Ear<IslandEars.LeftMark>? {
+    private static func left(
+        _ input: IslandEarInput, now: Date, calendar: Calendar, locale: Locale
+    ) -> IslandEars.Ear<IslandEars.LeftMark>? {
         // The head only where its whole pixels fit the ear (spec 2026-11-03; review F2): a 24 pt pill
         // on a 1× display takes the dot, which never morphs (`IslandEarMorph.eligible`).
         let mark: IslandEars.LeftMark =
@@ -148,7 +150,7 @@ enum IslandEarRules {
             return IslandEars.Ear(
                 mark: mark,
                 action: .open(subject: alert.serviceID, reveal: nil),
-                label: IslandEarCopy.alert(alert, mode: input.mode)
+                label: IslandEarCopy.alert(alert, mode: input.mode, now: now, calendar: calendar, locale: locale)
             )
         case .keepAwakeNight, .working, .nothingOn, .idle:
             return nil
@@ -158,11 +160,14 @@ enum IslandEarRules {
     private static func right(
         _ input: IslandEarInput, now: Date, calendar: Calendar, locale: Locale
     ) -> IslandEars.Ear<IslandEars.RightMark>? {
-        if let alert = PetAlertSelector.alert(in: input.mood.services, enabledIDs: input.mood.enabledIDs) {
+        if let alert = PetAlertSelector.alert(
+            in: input.mood.services, finalWarning: input.mood.finalWarning, enabledIDs: input.mood.enabledIDs,
+            now: now
+        ) {
             return IslandEars.Ear(
                 mark: .number(lines: IslandEarCopy.numberLines(alert.usedPercent, mode: input.mode, earHeight: input.earHeight)),
                 action: .open(subject: alert.serviceID, reveal: nil),
-                label: IslandEarCopy.alert(alert, mode: input.mode)
+                label: IslandEarCopy.alert(alert, mode: input.mode, now: now, calendar: calendar, locale: locale)
             )
         }
         guard let deadline = KeepAwakeRules.effectiveState(input.mood.keepAwake, now: now).deadline,

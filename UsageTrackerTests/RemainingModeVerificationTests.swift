@@ -202,8 +202,8 @@ final class RemainingModeVerificationTests: XCTestCase {
             resetsAt: now.addingTimeInterval(70 * 60), kind: .session
         )
 
-        let used = WindowRanking.sessionRowValue(bucket, mode: .used, now: now, calendar: calendar, locale: locale)
-        let remaining = WindowRanking.sessionRowValue(bucket, mode: .remaining, now: now, calendar: calendar, locale: locale)
+        let used = WindowRanking.sessionRowValue(bucket, mode: .used, isRetained: false, now: now, calendar: calendar, locale: locale)
+        let remaining = WindowRanking.sessionRowValue(bucket, mode: .remaining, isRetained: false, now: now, calendar: calendar, locale: locale)
 
         XCTAssertTrue(used.hasPrefix("42%"), used)
         XCTAssertTrue(remaining.hasPrefix("58%"), remaining)

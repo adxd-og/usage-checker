@@ -119,7 +119,7 @@ final class PetHabitatRulesVerificationTests: XCTestCase {
         let locale = Locale(identifier: "en_GB")
         let deadline = moment(cal, 2026, 10, 29, 12)
         let input = PetMoodInput(
-            sessions: [], services: [], enabledIDs: nil, claudeBinaryFound: true,
+            sessions: [], services: [], finalWarning: 90, enabledIDs: nil, claudeBinaryFound: true,
             keepAwake: .armed(deadline: deadline, floorEnabled: true)
         )
         func scene(_ h: Int, _ m: Int, _ s: Int, plus: TimeInterval = 0) -> PetHabitatScene {

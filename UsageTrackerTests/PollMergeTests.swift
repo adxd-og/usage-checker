@@ -10,7 +10,7 @@ final class PollMergeTests: XCTestCase {
     private let t0 = Date(timeIntervalSince1970: 1_788_000_000)
     private var t1: Date { t0.addingTimeInterval(600) }
 
-    private func poll(_ services: [ServiceSnapshot], at date: Date, lastError: String? = nil) -> UsageSnapshot {
+    private func poll(_ services: [ServiceSnapshot], at date: Date, lastError: PollFailure? = nil) -> UsageSnapshot {
         UsageSnapshot(services: services, fetchedAt: date, isStale: false, lastError: lastError)
     }
 
@@ -26,7 +26,7 @@ final class PollMergeTests: XCTestCase {
             Fixture.snapshot(id: "codex", plan: "Codex Plus",
                              buckets: [Fixture.bucket(id: "codex_session", percent: 40, kind: .session)], at: t0),
         ], at: t0)
-        let next = poll([signedOutClaude(at: t1)], at: t1, lastError: "Sign in")
+        let next = poll([signedOutClaude(at: t1)], at: t1, lastError: PollFailure(provider: "Claude", message: "Sign in"))
 
         let merged = AppState.mergingPoll(previous: previous, next: next, stored: [:])
 
@@ -41,7 +41,7 @@ final class PollMergeTests: XCTestCase {
         )], at: t0)
         let next = poll([Fixture.snapshot(
             id: "claude", plan: nil, buckets: [], state: .error, stateMessage: "429: rate limited", at: t1
-        )], at: t1, lastError: "429: rate limited")
+        )], at: t1, lastError: PollFailure(provider: "Claude", message: "429: rate limited"))
 
         let merged = AppState.mergingPoll(previous: previous, next: next, stored: [:])
 
@@ -58,13 +58,13 @@ final class PollMergeTests: XCTestCase {
         )], at: t0)
         let next = poll([Fixture.snapshot(
             id: "claude", plan: nil, buckets: [], state: .error, stateMessage: "429: rate limited", at: t1
-        )], at: t1, lastError: "429: rate limited")
+        )], at: t1, lastError: PollFailure(provider: "Claude", message: "429: rate limited"))
 
         let merged = AppState.mergingPoll(previous: previous, next: next, stored: [:])
 
         XCTAssertTrue(merged.isStale)
         XCTAssertEqual(merged.fetchedAt, t0, "\"showing data from\" dates the numbers, not the failed attempt")
-        XCTAssertEqual(merged.lastError, "429: rate limited")
+        XCTAssertEqual(merged.lastError?.message, "429: rate limited")
     }
 
     func testOneLiveServiceKeepsTheSnapshotFresh() throws {

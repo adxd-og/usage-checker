@@ -34,7 +34,7 @@ final class KeepAwakeTooltipTests: XCTestCase {
         XCTAssertEqual(text, """
         Keep awake until 18:40
 
-        Max 20x
+        Claude Max 20x
           Current session: 42%
 
         Updated just now

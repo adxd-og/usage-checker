@@ -7,18 +7,21 @@ import AppKit
 struct OverviewRings: View {
     let windows: [OverviewRingWindow]
     let mode: PercentDisplay.Mode
-    /// Last-known numbers: no pace dots.
-    let retained: Bool
+    /// One per window (`OverviewRingsRules.lastKnown`): a last-known one is dimmed and has no pace dot.
+    let lastKnown: [Bool]
     /// One per window; a ring past the end of the list draws at full strength.
     let opacities: [Double]
     let centre: OverviewRingsRules.Centre?
+    /// How strong the middle is drawn: as the window it speaks for.
+    let centreStrength: Double
     let now: Date
 
     var body: some View {
         ZStack {
             ForEach(Array(windows.prefix(OverviewRingsRules.radii.count).enumerated()), id: \.element.id) { index, window in
-                ring(window, radius: OverviewRingsRules.radii[index])
+                ring(window, radius: OverviewRingsRules.radii[index], isLastKnown: lastKnown[index])
                     .opacity(index < opacities.count ? opacities[index] : 1)
+                    .opacity(OverviewRingsRules.strength(isLastKnown: lastKnown[index]))
             }
             if let centre {
                 VStack(spacing: 0) {
@@ -34,6 +37,7 @@ struct OverviewRings: View {
                         .lineLimit(2)
                 }
                 .frame(width: OverviewRingsRules.centreWidth)
+                .opacity(centreStrength)
                 .allowsHitTesting(false)
             }
         }
@@ -45,7 +49,7 @@ struct OverviewRings: View {
     /// One ring: its track in its own colour at 16 %, the arc with round caps from twelve
     /// o'clock and the pace dot on the arc's centre line. `OMRing`'s geometry, so this ring
     /// and the popover's agree on the same window in either percent mode.
-    private func ring(_ window: OverviewRingWindow, radius: CGFloat) -> some View {
+    private func ring(_ window: OverviewRingWindow, radius: CGFloat, isLastKnown: Bool) -> some View {
         let token = window.series ?? .muted
         let geometry = OMRing.geometry(
             used: window.bucket.clampedPercent,
@@ -59,7 +63,7 @@ struct OverviewRings: View {
                 .trim(from: 0, to: geometry.trim)
                 .stroke(OMColor(token), style: StrokeStyle(lineWidth: OverviewRingsRules.lineWidth, lineCap: .round))
                 .rotationEffect(.degrees(-90))
-            if OverviewRingsRules.showsPaceDot(pace: geometry.pace, retained: retained), let pace = geometry.pace {
+            if OverviewRingsRules.showsPaceDot(pace: geometry.pace, retained: isLastKnown), let pace = geometry.pace {
                 Circle()
                     .fill(.om(.paceMarker))
                     .frame(width: OverviewRingsRules.paceDotDiameter, height: OverviewRingsRules.paceDotDiameter)
@@ -81,6 +85,8 @@ struct OverviewRings: View {
 struct OverviewRingsCard: View {
     let service: ServiceSnapshot
     let mode: PercentDisplay.Mode
+    /// `SettingsStore.finalWarningPercent`: where the verdict says "Almost at the limit".
+    let finalWarning: Double
     /// The legend's last line: the burn verdict, or "Burn rate: idle".
     let footer: OverviewLine
     /// Last-known numbers: when they were true and why they stopped (`RetainedCopy`).
@@ -105,16 +111,18 @@ struct OverviewRingsCard: View {
             hovered: hovered, focused: focusedRow, keyboardNavigation: keyboardNavigation
         )
         let opacities = OverviewRingsRules.emphasis(hovered: emphasised, count: windows.count)
+        let lastKnown = OverviewRingsRules.lastKnown(windows, of: service, now: now)
+        let centreIndex = OverviewRingsRules.centreIndex(count: windows.count, emphasised: emphasised)
         HStack(alignment: .center, spacing: OverviewRingsRules.ringLegendSpacing) {
             OverviewRings(
                 windows: windows,
                 mode: mode,
-                retained: service.isRetained,
+                lastKnown: lastKnown,
                 opacities: opacities,
                 centre: OverviewRingsRules.centre(windows: windows, emphasised: emphasised, mode: mode),
+                centreStrength: centreIndex.map { OverviewRingsRules.strength(isLastKnown: lastKnown[$0]) } ?? 1,
                 now: now
             )
-            .opacity(service.isRetained ? OverviewRingsRules.retainedOpacity : 1)
             .contentShape(Circle())
             .onContinuousHover { phase in
                 switch phase {
@@ -124,7 +132,7 @@ struct OverviewRingsCard: View {
                     hovered = nil
                 }
             }
-            legend(windows, opacities: opacities, now: now)
+            legend(windows, lastKnown: lastKnown, opacities: opacities, now: now)
         }
         .animation(.easeInOut(duration: OverviewRingsRules.emphasisAnimation), value: opacities)
         .padding(.vertical, OverviewRingsRules.cardVerticalPadding)
@@ -133,14 +141,16 @@ struct OverviewRingsCard: View {
         .dashboardCard(padding: 0)
     }
 
-    private func legend(_ windows: [OverviewRingWindow], opacities: [Double], now: Date) -> some View {
+    private func legend(
+        _ windows: [OverviewRingWindow], lastKnown: [Bool], opacities: [Double], now: Date
+    ) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(OverviewCopy.legendTitle)
                     .font(.system(size: OverviewRingsRules.legendTitleSize, weight: .semibold))
                     .foregroundStyle(.om(.text))
                 Spacer(minLength: 0)
-                if let status = OverviewRingsRules.status(for: service) {
+                if let status = OverviewRingsRules.status(for: service, finalWarning: finalWarning, now: now) {
                     Text(status.text)
                         .font(.system(size: OverviewRingsRules.statusSize, weight: .semibold))
                         .foregroundStyle(.om(status.token))
@@ -148,29 +158,35 @@ struct OverviewRingsCard: View {
             }
             .padding(.bottom, OverviewRingsRules.legendTitleBottomPadding)
             VStack(alignment: .leading, spacing: 0) {
+                // A last-known window dims its row and the separator over it.
                 ForEach(Array(windows.enumerated()), id: \.element.id) { index, window in
-                    if index > 0 {
-                        Rectangle()
-                            .fill(.om(.hairline))
-                            .frame(height: 1)
+                    Group {
+                        if index > 0 {
+                            Rectangle()
+                                .fill(.om(.hairline))
+                                .frame(height: 1)
+                        }
+                        row(window, index: index, now: now)
+                            .opacity(index < opacities.count ? opacities[index] : 1)
                     }
-                    row(window, index: index, now: now)
-                        .opacity(index < opacities.count ? opacities[index] : 1)
+                    .opacity(OverviewRingsRules.strength(isLastKnown: lastKnown[index]))
                 }
                 // The dollar rows after the windows (extra usage, then each credit pool):
                 // dollars where a window shows its percent, no ring, and no part in the
-                // hover or focus emphasis. Inside this stack, so they take the separators
-                // and the last-known dimming.
+                // hover or focus emphasis. Inside this stack, so they take the separators.
+                // Only the provider reports them, so they are last known when it fails.
                 ForEach(Array(OverviewRingsRules.dollarRows(for: service, now: now).enumerated()), id: \.element.id) { index, dollars in
-                    if !windows.isEmpty || index > 0 {
-                        Rectangle()
-                            .fill(.om(.hairline))
-                            .frame(height: 1)
+                    Group {
+                        if !windows.isEmpty || index > 0 {
+                            Rectangle()
+                                .fill(.om(.hairline))
+                                .frame(height: 1)
+                        }
+                        dollarRow(dollars)
                     }
-                    dollarRow(dollars)
+                    .opacity(OverviewRingsRules.strength(isLastKnown: service.isRetained))
                 }
             }
-            .opacity(service.isRetained ? OverviewRingsRules.retainedOpacity : 1)
             // The ring follows the input, as on the segmented control and the sidebar: Tab
             // or an arrow turns it on (ignored, so the system still moves focus), focus a
             // key press moved in turns it on, a click turns it off.

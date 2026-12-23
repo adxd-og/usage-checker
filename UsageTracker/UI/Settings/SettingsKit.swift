@@ -112,9 +112,9 @@ enum SettingsStepperRules {
         stepped(value, by: direction, in: range, step: step) != value
     }
 
-    /// "80%".
+    /// "80% used", whichever way the app counts: a warning is set on what was used.
     static func figure(_ percent: Int) -> String {
-        PercentDisplay.wholePercent(Double(percent))
+        PercentDisplay.worded(Double(percent), mode: .used)
     }
 }
 

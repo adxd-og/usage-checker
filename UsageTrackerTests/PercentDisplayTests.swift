@@ -50,6 +50,16 @@ final class PercentDisplayTests: XCTestCase {
         XCTAssertEqual(PercentDisplay.percentPhrase(42, mode: .remaining), "58% left")
     }
 
+    /// Spec 2026-12-23 UX pass § U2, O7 and S13: a sentence read away from any gauge carries its
+    /// word in both directions. The CLI's `percentPhrase` keeps the bare form.
+    func testAWordedPercentSaysWhichWayItCounts() {
+        XCTAssertEqual(PercentDisplay.worded(81.6, mode: .used), "82% used")
+        XCTAssertEqual(PercentDisplay.worded(81.6, mode: .remaining), "18% left")
+        XCTAssertEqual(PercentDisplay.worded(104, mode: .used), "104% used")
+        XCTAssertEqual(PercentDisplay.worded(104, mode: .remaining), "0% left")
+        XCTAssertEqual(PercentDisplay.percentPhrase(81.6, mode: .used), "82%")
+    }
+
     func testVoiceOverAlwaysHearsTheWord() {
         XCTAssertEqual(PercentDisplay.spoken(42, mode: .used), "42 percent used")
         XCTAssertEqual(PercentDisplay.spoken(42, mode: .remaining), "58 percent left")

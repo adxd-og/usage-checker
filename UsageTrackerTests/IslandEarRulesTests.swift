@@ -22,7 +22,7 @@ final class IslandEarRulesTests: XCTestCase {
     ) -> IslandEarInput {
         IslandEarInput(
             mood: PetMoodInput(
-                sessions: sessions, services: services, enabledIDs: ["claude", "codex"],
+                sessions: sessions, services: services, finalWarning: 90, enabledIDs: ["claude", "codex"],
                 claudeBinaryFound: true, keepAwake: keepAwake
             ),
             mode: mode, petOn: pet, showsEars: ears, statusItemShown: itemShown, earHeight: earHeight,
@@ -48,6 +48,34 @@ final class IslandEarRulesTests: XCTestCase {
         XCTAssertEqual(ears(input()), IslandEars.none)
         XCTAssertEqual(ears(input(services: [claude(week: 40)])), IslandEars.none)
         XCTAssertEqual(ears(input(sessions: [Fixture.agentSession(state: .working)])), IslandEars.none, "working needs nobody")
+    }
+
+    /// Spec 2026-12-23 UX pass § U2, O31: both ears and the pet read one threshold.
+    func testTheEarsWaitForTheFinalWarning() {
+        var near = input(services: [claude(week: 92)])
+        near.mood.finalWarning = 95
+        XCTAssertEqual(ears(near), IslandEars.none)
+        XCTAssertEqual(PetMoodRules.mood(near.mood, now: now, calendar: utc), .idle)
+        near.mood.finalWarning = 85
+        XCTAssertEqual(ears(near).right?.mark, .number(lines: ["92%"]))
+        XCTAssertEqual(ears(near).left?.mark, .head)
+        // The figure the ear prints is what is compared with the setting.
+        for (percent, figure) in [(94.4, nil), (94.5, "95%"), (94.6, "95%")] as [(Double, String?)] {
+            var atWarning = input(services: [claude(week: percent)])
+            atWarning.mood.finalWarning = 95
+            XCTAssertEqual(ears(atWarning).right?.mark, figure.map { .number(lines: [$0]) }, "\(percent)")
+        }
+    }
+
+    /// Spec 2026-12-23 UX pass § U2, S8.
+    func testTheEarsShowAWindowClaudeCodeFeedsWhileClaudesOwnFetchFails() {
+        let fed = ears(input(services: [Fixture.claudeFedByTheStatusLine(minutesAgo: 1, now: now)]))
+        XCTAssertEqual(fed.right?.mark, .number(lines: ["99%"]))
+        XCTAssertEqual(fed.right?.action, .open(subject: "claude", reveal: nil))
+        XCTAssertEqual(fed.left?.mark, .head)
+        XCTAssertEqual(
+            ears(input(services: [Fixture.claudeFedByTheStatusLine(minutesAgo: 61, now: now)])), IslandEars.none
+        )
     }
 
     func testOneWaitingAgentPutsTheHeadOnTheLeftAndAClickJumps() {
@@ -152,6 +180,26 @@ final class IslandEarRulesTests: XCTestCase {
         XCTAssertEqual(
             ears(input(keepAwake: .armed(deadline: deadline, floorEnabled: true))).right?.label,
             "Keep awake until \(KeepAwakeCopy.clock(deadline, now: now, calendar: utc, locale: locale)), open Brioche"
+        )
+    }
+
+    /// Spec 2026-12-23 UX pass § U2, O5: the tile's rule, in the ear's words.
+    func testAnEarAtAUsedUpLimitSaysWhenItIsBack() {
+        func claude(resetsAt: Date) -> ServiceSnapshot {
+            Fixture.snapshot(id: "claude", displayName: "Claude", buckets: [
+                Fixture.bucket(id: "five_hour", label: "Current session", percent: 100, resetsAt: resetsAt, kind: .session),
+            ], at: now)
+        }
+        let back = now + 3 * 3_600
+        let clock = ResetCopy.absolute(resetsAt: back, now: now, calendar: utc, locale: locale) ?? ""
+        let shown = ears(input(services: [claude(resetsAt: back)]))
+        let label = "Claude session 100 percent used, limit reached, back at \(clock), open Claude"
+        XCTAssertEqual(shown.left?.label, label)
+        XCTAssertEqual(shown.right?.label, label)
+        XCTAssertEqual(shown.right?.mark, .number(lines: ["100%"]))
+        XCTAssertEqual(
+            ears(input(services: [claude(resetsAt: .distantFuture)])).right?.label,
+            "Claude session 100 percent used, limit reached, open Claude"
         )
     }
 

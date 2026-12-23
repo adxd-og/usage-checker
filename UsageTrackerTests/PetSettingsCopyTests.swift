@@ -7,11 +7,15 @@ import XCTest
 final class PetSettingsCopyTests: XCTestCase {
     func testTheEarsCaptionSaysWhatTheyShowOrWhyTheyDoNot() {
         XCTAssertEqual(
-            PetSettingsCopy.earsCaption(islandDisplayAttached: true),
-            "With the island closed: a waiting agent, a signed-out Claude, a limit at 90%, keep awake."
+            PetSettingsCopy.earsCaption(islandDisplayAttached: true, finalWarning: 95),
+            "With the island closed: a waiting agent, a signed-out Claude, a limit at 95% used, keep awake."
+        )
+        // Spec 2026-12-23 UX pass § U2, O31: the final warning the user set.
+        XCTAssertTrue(
+            PetSettingsCopy.earsCaption(islandDisplayAttached: true, finalWarning: 85).contains("a limit at 85% used")
         )
         XCTAssertEqual(
-            PetSettingsCopy.earsCaption(islandDisplayAttached: false),
+            PetSettingsCopy.earsCaption(islandDisplayAttached: false, finalWarning: 95),
             "Only while a display shows the island."
         )
     }

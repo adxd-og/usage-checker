@@ -239,7 +239,7 @@ final class VirtualNotchSwitchVerificationTests: XCTestCase {
     private func mood() -> PetMoodInput {
         PetMoodInput(
             sessions: [Fixture.agentSession(sessionID: "a", projectName: "Usage tracker", state: .needsYou)],
-            services: [], enabledIDs: ["claude"], claudeBinaryFound: true, keepAwake: .idle
+            services: [], finalWarning: 90, enabledIDs: ["claude"], claudeBinaryFound: true, keepAwake: .idle
         )
     }
 

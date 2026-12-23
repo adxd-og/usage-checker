@@ -137,7 +137,7 @@ final class OverviewRingsRulesVerificationTests: XCTestCase {
         let session = Fixture.bucket(id: "five_hour", label: "Current session", percent: 53, kind: .session)
         let service = Fixture.snapshot(buckets: [session], state: .error)
         XCTAssertTrue(service.isRetained, "state != .ok with buckets present is the retained predicate")
-        XCTAssertNil(OverviewRingsRules.status(for: service), "last-known numbers describe no present state (D5)")
+        XCTAssertNil(OverviewRingsRules.status(for: service, finalWarning: 90), "last-known numbers describe no present state (D5)")
     }
 
     func testStatusMatchesTheWorstCoreWindowsPhraseWhenLive() {
@@ -145,8 +145,8 @@ final class OverviewRingsRulesVerificationTests: XCTestCase {
         let weekly = Fixture.bucket(id: "seven_day", label: "All models", percent: 91, kind: .weekly)
         let service = Fixture.snapshot(buckets: [session, weekly], state: .ok)
         let worst = WindowRanking.heroBucket(for: service)!
-        let status = OverviewRingsRules.status(for: service)
-        XCTAssertEqual(status?.text, OMHero.statusPhrase(worst.clampedPercent))
+        let status = OverviewRingsRules.status(for: service, finalWarning: 90)
+        XCTAssertEqual(status?.text, LimitStatusCopy.phrase(worst.clampedPercent, finalWarning: 90, resetsAt: .distantFuture, now: Date()))
         XCTAssertEqual(status?.token, OMHero.statusToken(worst.clampedPercent))
     }
 

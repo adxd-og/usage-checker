@@ -24,19 +24,19 @@ final class PopoverRemainingTests: XCTestCase {
     func testTheHeroSaysWhatIsLeftAndStillCallsItAlmostAtTheLimit() {
         let hero = Fixture.bucket(id: "seven_day", label: "All models", percent: 93, kind: .weekly)
         XCTAssertEqual(
-            OMHero.accessibilityText(for: hero, mode: .used),
+            OMHero.accessibilityText(for: hero, mode: .used, finalWarning: 90, muted: false),
             "All models, 93 percent used, Almost at the limit"
         )
         // The phrase and the colour are the warning; only the number turns around.
         XCTAssertEqual(
-            OMHero.accessibilityText(for: hero, mode: .remaining),
+            OMHero.accessibilityText(for: hero, mode: .remaining, finalWarning: 90, muted: false),
             "All models, 7 percent left, Almost at the limit"
         )
     }
 
     func testTheHerosPhraseIsStillDecidedByUsage() {
-        XCTAssertEqual(OMHero.statusPhrase(93), "Almost at the limit")
-        XCTAssertEqual(OMHero.statusPhrase(7), "Plenty of headroom")
+        XCTAssertEqual(LimitStatusCopy.phrase(93, finalWarning: 90, resetsAt: .distantFuture, now: Date()), "Almost at the limit")
+        XCTAssertEqual(LimitStatusCopy.phrase(7, finalWarning: 90, resetsAt: .distantFuture, now: Date()), "Plenty of headroom")
     }
 
     // MARK: - OMProviderTile
@@ -100,11 +100,11 @@ final class PopoverRemainingTests: XCTestCase {
             resetsAt: now.addingTimeInterval(100 * 60), kind: .session
         )
         XCTAssertEqual(
-            WindowRanking.sessionRowValue(bucket, mode: .used, now: now, calendar: calendar, locale: locale),
+            WindowRanking.sessionRowValue(bucket, mode: .used, isRetained: false, now: now, calendar: calendar, locale: locale),
             "37% · resets in 1h 40m (13:00)"
         )
         XCTAssertEqual(
-            WindowRanking.sessionRowValue(bucket, mode: .remaining, now: now, calendar: calendar, locale: locale),
+            WindowRanking.sessionRowValue(bucket, mode: .remaining, isRetained: false, now: now, calendar: calendar, locale: locale),
             "63% · resets in 1h 40m (13:00)"
         )
     }
@@ -112,7 +112,7 @@ final class PopoverRemainingTests: XCTestCase {
     func testAWindowWithNoResetIsJustItsNumber() {
         let unknown = Fixture.bucket(id: "extra_usage", label: "Spend limit", percent: 25, kind: .other)
         XCTAssertEqual(
-            WindowRanking.sessionRowValue(unknown, mode: .remaining, now: now, calendar: calendar, locale: locale),
+            WindowRanking.sessionRowValue(unknown, mode: .remaining, isRetained: false, now: now, calendar: calendar, locale: locale),
             "75%"
         )
     }
@@ -120,7 +120,7 @@ final class PopoverRemainingTests: XCTestCase {
     func testAWindowPastItsLimitHasNothingLeft() {
         let over = Fixture.bucket(id: "extra_usage", label: "Spend limit", percent: 137, kind: .other)
         XCTAssertEqual(
-            WindowRanking.sessionRowValue(over, mode: .remaining, now: now, calendar: calendar, locale: locale),
+            WindowRanking.sessionRowValue(over, mode: .remaining, isRetained: false, now: now, calendar: calendar, locale: locale),
             "0%"
         )
     }

@@ -24,7 +24,7 @@ final class ResetTextVerificationTests: XCTestCase {
 
     func testAtExactlyOneHourTheParenthesisIsStillOmitted() {
         XCTAssertEqual(
-            ResetCopy.both(resetsAt: now.addingTimeInterval(3600), now: now, calendar: calendar, locale: locale),
+            ResetCopy.both(resetsAt: now.addingTimeInterval(3600), now: now, isRetained: false, calendar: calendar, locale: locale),
             "resets in 1h",
             "the rule is a strict '> 3600', so exactly one hour is still inside the short form"
         )
@@ -32,7 +32,7 @@ final class ResetTextVerificationTests: XCTestCase {
 
     func testOneSecondPastTheHourGainsTheParenthesis() {
         XCTAssertEqual(
-            ResetCopy.both(resetsAt: now.addingTimeInterval(3601), now: now, calendar: calendar, locale: locale),
+            ResetCopy.both(resetsAt: now.addingTimeInterval(3601), now: now, isRetained: false, calendar: calendar, locale: locale),
             "resets in 1h (12:20)"
         )
     }
@@ -42,15 +42,15 @@ final class ResetTextVerificationTests: XCTestCase {
         // must not shift when a percentage is prefixed in front of it.
         let atHour = Fixture.bucket(id: "five_hour", percent: 50, resetsAt: now.addingTimeInterval(3600), kind: .session)
         let pastHour = Fixture.bucket(id: "five_hour", percent: 50, resetsAt: now.addingTimeInterval(3601), kind: .session)
-        XCTAssertEqual(WindowRanking.sessionRowValue(atHour, now: now, calendar: calendar, locale: locale), "50% · resets in 1h")
-        XCTAssertEqual(WindowRanking.sessionRowValue(pastHour, now: now, calendar: calendar, locale: locale), "50% · resets in 1h (12:20)")
+        XCTAssertEqual(WindowRanking.sessionRowValue(atHour, isRetained: false, now: now, calendar: calendar, locale: locale), "50% · resets in 1h")
+        XCTAssertEqual(WindowRanking.sessionRowValue(pastHour, isRetained: false, now: now, calendar: calendar, locale: locale), "50% · resets in 1h (12:20)")
     }
 
     // MARK: - Percentage clamping at the other end (below 0)
 
     func testANegativePercentClampsToZeroInTheRow() {
         let negative = Fixture.bucket(id: "five_hour", percent: -12, resetsAt: .distantFuture, kind: .session)
-        XCTAssertEqual(WindowRanking.sessionRowValue(negative, now: now, calendar: calendar, locale: locale), "0%")
+        XCTAssertEqual(WindowRanking.sessionRowValue(negative, isRetained: false, now: now, calendar: calendar, locale: locale), "0%")
     }
 
     // MARK: - "no reset time" never prints anything resembling "(nil)"
@@ -79,7 +79,7 @@ final class ResetTextVerificationTests: XCTestCase {
     func testSessionRowValueOnAnUnknownWindowIsJustThePercentage() {
         let unknown = Fixture.bucket(id: "seven_day_cowork", label: "Cowork", percent: 44,
                                      resetsAt: .distantFuture, kind: .modelSpecific)
-        let value = WindowRanking.sessionRowValue(unknown, now: now, calendar: calendar, locale: locale)
+        let value = WindowRanking.sessionRowValue(unknown, isRetained: false, now: now, calendar: calendar, locale: locale)
         XCTAssertEqual(value, "44%")
         XCTAssertFalse(value.contains("nil"), value)
     }

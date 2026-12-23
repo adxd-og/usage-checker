@@ -8,7 +8,7 @@ enum PetMood: Equatable, Sendable {
     case needsYou([AgentSession])
     /// 2. Claude is signed out: the way out its reason calls for (`ClaudeSignInCopy.recovery`).
     case claudeSignedOut(ClaudeRecovery)
-    /// 3. A live window at 90 % or more (`PetAlertSelector`).
+    /// 3. A live window at the final warning or more (`PetAlertSelector`).
     case alert(PetAlert)
     /// 4. Keep awake is on and it is night, 22:00 to 06:00 on the local clock.
     case keepAwakeNight(deadline: Date)
@@ -26,6 +26,8 @@ struct PetMoodInput: Equatable, Sendable {
     var sessions: [AgentSession]
     /// `AppState.snapshot.services`, in display order.
     var services: [ServiceSnapshot]
+    /// `SettingsStore.finalWarningPercent`: the used percent a limit alarms from.
+    var finalWarning: Double
     /// `AppState.switchedOnIDs`: the providers switched on this moment; nil before the first poll.
     var enabledIDs: Set<String>?
     /// `ClaudeSignInModel.binaryFound`: Sign in, or the install link.
@@ -56,7 +58,9 @@ enum PetMoodRules {
             return .claudeSignedOut(recovery)
         }
 
-        if let alert = PetAlertSelector.alert(in: input.services, enabledIDs: input.enabledIDs) {
+        if let alert = PetAlertSelector.alert(
+            in: input.services, finalWarning: input.finalWarning, enabledIDs: input.enabledIDs, now: now
+        ) {
             return .alert(alert)
         }
 

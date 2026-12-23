@@ -21,8 +21,9 @@ struct OMColoredText: Equatable, Sendable {
 ///
 /// A provider that can't report right now keeps whatever it last reported: the ring
 /// stays, muted and dimmed, the line under the name says why ("Not running"), and the
-/// ring's caption dates the numbers ("Last known 12:50"). A provider with nothing to
-/// show is its name and its state in colour. No chips (spec § Principles 2).
+/// ring's caption dates the numbers ("Last known 12:50"). A window that is current all the
+/// same (`ServiceSnapshot.isLastKnown`) is drawn live beside that line. A provider with
+/// nothing to show is its name and its state in colour. No chips (spec § Principles 2).
 ///
 /// A button: a click opens the provider's page (§ 3.4). Under the pointer it rises a point,
 /// lights up and shows a chevron, which keyboard focus shows too; VoiceOver hears its numbers,
@@ -43,7 +44,9 @@ struct OMProviderTile: View {
 
     private var hero: UsageBucket? { WindowRanking.tileHero(for: service) }
     private var secondary: UsageBucket? { WindowRanking.secondaryBucket(for: service) }
-    private var contentOpacity: Double { service.isRetained ? Self.retainedOpacity : 1 }
+    /// What the provider says of itself, its name, its state and its dollars; each window has a
+    /// strength of its own (`windowOpacity`).
+    private var providerOpacity: Double { PopoverView.readingOpacity(isLastKnown: service.isRetained) }
 
     // MARK: - Metrics (`Main.dc.html`)
 
@@ -117,7 +120,7 @@ struct OMProviderTile: View {
             }
             // A retained provider dims its name; a waiting session is live news, so the dot
             // keeps full strength.
-            .opacity(contentOpacity)
+            .opacity(providerOpacity)
             Spacer(minLength: 0)
             if showsWaitingDot {
                 Circle()
@@ -141,17 +144,17 @@ struct OMProviderTile: View {
             HStack(spacing: Self.rowSpacing) {
                 OMRing(
                     used: hero.clampedPercent, mode: mode, size: .medium,
-                    pace: hero.elapsedFraction(), style: .slim, muted: service.isRetained
+                    pace: hero.elapsedFraction(), style: .slim, muted: service.isLastKnown(hero)
                 )
                 captionStack(caption)
                 Spacer(minLength: 0)
             }
-            .opacity(contentOpacity)
+            .opacity(Self.windowOpacity(hero, of: service))
         } else if let cost = service.spendHeadline {
             // Pay-as-you-go without windows: live, or last known and dimmed like any
             // retained number, dated by its title.
             captionStack(OMTileCaption(title: Self.spendTitle(for: service), value: MoneyCopy.cents(cost)))
-                .opacity(contentOpacity)
+                .opacity(providerOpacity)
         }
     }
 
@@ -174,7 +177,7 @@ struct OMProviderTile: View {
 
     /// The all-models weekly (or the next window) as "Week ▬▬▬ 41%" on one line: the label
     /// in the grid's shared column, so every tile's bar starts at the same x, then the bar,
-    /// then the figure. For a live tile and, dimmed, for a retained one.
+    /// then the figure. For a live tile and for a retained one, dimmed when it is last known.
     @ViewBuilder
     private var footer: some View {
         if let secondary, service.state == .ok || service.isRetained {
@@ -193,7 +196,7 @@ struct OMProviderTile: View {
                     .lineLimit(1)
                     .frame(width: Self.barValueWidth, alignment: .trailing)
             }
-            .opacity(contentOpacity)
+            .opacity(Self.windowOpacity(secondary, of: service))
         }
     }
 
@@ -220,6 +223,14 @@ struct OMProviderTile: View {
         }
         return PopoverCopy.planLine(plan: service.plan, displayName: service.displayName)
             .map { OMColoredText(text: $0, token: .secondary) }
+    }
+
+    /// How strong the tile draws one window, the ring with its caption or the bar: dimmed while its
+    /// own number is last known, so a session Claude Code feeds stands live over a last-known week.
+    nonisolated static func windowOpacity(
+        _ bucket: UsageBucket, of service: ServiceSnapshot, now: Date = Date()
+    ) -> Double {
+        PopoverView.readingOpacity(isLastKnown: service.isLastKnown(bucket, now: now))
     }
 
     /// A state's colour as text: amber when signing in would fix it, red for an error,
@@ -272,18 +283,23 @@ struct OMProviderTile: View {
     }
 
     /// Pure so the wording is unit-tested: VoiceOver can't see that the ring is
-    /// dimmed, so the label has to say the numbers are last known; nor the needs-you dot,
-    /// so the label says an agent waits (§ 3.8).
+    /// dimmed, so the label has to say its number is last known; nor the needs-you dot,
+    /// so the label says an agent waits (§ 3.8). A failed provider's state comes last, beside a
+    /// live number too.
     nonisolated static func accessibilityText(
-        for service: ServiceSnapshot, hero: UsageBucket?, mode: PercentDisplay.Mode = .used, waiting: Bool = false
+        for service: ServiceSnapshot, hero: UsageBucket?, mode: PercentDisplay.Mode = .used, waiting: Bool = false,
+        now: Date = Date(), calendar: Calendar = .current, locale: Locale = .current
     ) -> String {
         let state = RetainedCopy.chipText(for: service.state)
         let text: String
         if let hero {
             let reading = "\(hero.label) \(PercentDisplay.spoken(hero.clampedPercent, mode: mode))"
-            text = service.isRetained
-                ? "\(service.displayName), \(reading), last known, \(state)"
-                : "\(service.displayName), \(reading)"
+            let standing = service.isLastKnown(hero, now: now)
+                ? "last known"
+                : LimitStatusCopy.usedUpSpoken(for: hero, now: now, calendar: calendar, locale: locale)
+            text = [service.displayName, reading, standing, service.isRetained ? state : nil]
+                .compactMap { $0 }
+                .joined(separator: ", ")
         } else {
             text = "\(service.displayName), \(state)"
         }
@@ -303,9 +319,10 @@ struct OMProviderTile: View {
 
     /// The two lines beside the ring. A live window counts down ("Session / 11m
     /// left"); a spend limit, which never resets, shows the dollars its ring measures.
-    /// A retained service's numbers are old, and once its reset has passed the
+    /// A last-known window's number is old, and once its reset has passed the
     /// countdown read "resets now" — a closed Antigravity's tile said so for hours —
-    /// so it dates them instead: "Last known 12:50".
+    /// so it dates the number instead: "Last known 12:50". A live window with nothing left
+    /// says when it is back ("Limit reached / back at 14:05").
     nonisolated static func heroCaption(
         for service: ServiceSnapshot,
         hero: UsageBucket,
@@ -313,10 +330,14 @@ struct OMProviderTile: View {
         calendar: Calendar = .current,
         locale: Locale = .current
     ) -> OMTileCaption {
-        if let stamp = RetainedCopy.lastKnownStamp(for: service, now: now, calendar: calendar, locale: locale) {
+        if let stamp = RetainedCopy.lastKnownStamp(for: hero, of: service, now: now, calendar: calendar, locale: locale) {
             return OMTileCaption(title: RetainedCopy.lastKnownTitle, value: stamp)
         }
-        let title = shortLabel(for: hero)
+        let usedUp = LimitStatusCopy.isUsedUp(hero)
+        let title = usedUp ? LimitStatusCopy.reached : shortLabel(for: hero)
+        if usedUp, let back = LimitStatusCopy.backAt(resetsAt: hero.resetsAt, now: now, calendar: calendar, locale: locale) {
+            return OMTileCaption(title: title, value: back)
+        }
         if let remaining = WindowRanking.remainingText(until: hero.resetsAt, now: now) {
             return OMTileCaption(title: title, value: remaining)
         }

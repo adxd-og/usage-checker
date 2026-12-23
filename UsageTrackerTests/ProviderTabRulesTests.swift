@@ -36,6 +36,81 @@ final class ProviderTabRulesTests: XCTestCase {
         XCTAssertFalse(PopoverView.showsSpendGroup(service: Fixture.snapshot(id: "grok", displayName: "Grok", weekCost: 0), hasHero: false))
     }
 
+    // MARK: - The week's dollars (backlog item 10, spec 2026-12-23 UX pass § U2)
+
+    /// Mistral with a window and $10 in its last good reading, failing since.
+    private var failing: ServiceSnapshot {
+        Fixture.snapshot(
+            id: "mistral", displayName: "Mistral", plan: "Pro",
+            buckets: [Fixture.bucket(id: "mistral_vibe", label: "Vibe", percent: 40, kind: .weekly)],
+            weekCost: 10, state: .error, stateMessage: "HTTP 503", at: october4
+        )
+    }
+
+    func testThePageShowsTheWeekTheLogsHoldNow() {
+        let service = failing
+        let week = ["mistral": 3.0]
+        let row = ProviderGridRules.weekRow(for: service, week: week)
+        XCTAssertEqual(row, ProviderGridRules.WeekRow(dollars: 3, isCurrent: true))
+        XCTAssertEqual(PopoverView.weekOpacity(row, isRetained: true), 1, "current, so not dimmed with the last known windows")
+        XCTAssertEqual(row?.dollars, OMCostTile.weekCost(of: service, week: week), "the cost tile's figure")
+        XCTAssertTrue(PopoverView.showsSpendGroup(service: service, hasHero: true, week: week))
+        XCTAssertEqual(ProviderGridRules.spendCaption(for: service, week: week), CostCopy.apiEquivalent)
+    }
+
+    func testAWeekThatFellToNothingTakesItsRowAndItsNoteAway() {
+        let service = failing
+        XCTAssertNil(ProviderGridRules.weekRow(for: service, week: ["mistral": 0]))
+        XCTAssertNil(ProviderGridRules.spendCaption(for: service, week: ["mistral": 0]))
+        XCTAssertFalse(PopoverView.showsSpendGroup(service: service, hasHero: true, week: ["mistral": 0]))
+    }
+
+    /// The first poll after a relaunch fails and the logs are not summed yet.
+    func testALastKnownWeekStaysOnThePageDimmedUntilTheLogsAreRead() {
+        let service = failing
+        let row = ProviderGridRules.weekRow(for: service)
+        XCTAssertEqual(row, ProviderGridRules.WeekRow(dollars: 10, isCurrent: false))
+        XCTAssertEqual(PopoverView.weekOpacity(row, isRetained: true), 0.55)
+        XCTAssertEqual(
+            RetainedCopy.caption(for: service, now: october4, calendar: utcGB, locale: gb),
+            "Last known values from 12:00 — HTTP 503"
+        )
+        let live = Fixture.snapshot(id: "grok", displayName: "Grok", buckets: [session], weekCost: 6.41)
+        XCTAssertEqual(ProviderGridRules.weekRow(for: live), ProviderGridRules.WeekRow(dollars: 6.41, isCurrent: true))
+    }
+
+    /// There the dollars are the reading: its headline, dated and dimmed, and never the week's row.
+    func testAnAccountWithoutWindowsKeepsItsDatedLastKnownDollars() {
+        var service = Fixture.snapshot(
+            id: "claude", displayName: "Claude", plan: "Claude Enterprise", weekCost: 31.7,
+            state: .error, stateMessage: "HTTP 503", at: october4
+        )
+        service.isCarriedOver = true
+        XCTAssertNil(ProviderGridRules.weekRow(for: service, week: ["claude": 3]))
+        XCTAssertEqual(service.spendHeadline, 31.7)
+        XCTAssertTrue(PopoverView.showsSpendGroup(service: service, hasHero: false, week: ["claude": 3]))
+        XCTAssertEqual(PopoverView.weekOpacity(nil, isRetained: true), 0.55, "its note dims with it")
+        XCTAssertEqual(
+            RetainedCopy.caption(for: service, now: october4, calendar: utcGB, locale: gb),
+            "Last known values from 12:00 — HTTP 503"
+        )
+    }
+
+    /// Claude's own reading never holds dollars: its week is what the logs say, as on the cost tile.
+    func testAProviderWhoseReadingHasNoWeekShowsTheOneItsLogsHold() {
+        let week = ["claude": 41.37]
+        for state in [ServiceState.ok, .error] {
+            let claude = Fixture.snapshot(id: "claude", buckets: [session], state: state, at: october4)
+            XCTAssertEqual(
+                ProviderGridRules.weekRow(for: claude, week: week), ProviderGridRules.WeekRow(dollars: 41.37, isCurrent: true)
+            )
+            XCTAssertTrue(PopoverView.showsSpendGroup(service: claude, hasHero: true, week: week))
+            XCTAssertEqual(ProviderGridRules.spendCaption(for: claude, week: week), CostCopy.apiEquivalent)
+            XCTAssertNil(ProviderGridRules.weekRow(for: claude), "nothing until the logs are read")
+            XCTAssertNil(ProviderGridRules.weekRow(for: claude, week: ["claude": 0]))
+        }
+    }
+
     func testGroupsAreTheMockupsFourteenPointCards() {
         XCTAssertEqual(PopoverView.groupPadding, 14)
         XCTAssertEqual(PopoverView.groupSpacing, 14)
@@ -62,6 +137,87 @@ final class ProviderTabRulesTests: XCTestCase {
     func testTheExtraUsageRowReadsSpentOverItsLimit() {
         let extra = ExtraUsage(isEnabled: true, monthlyLimit: 1_500, usedCredits: 431.26, utilization: 28.75)
         XCTAssertEqual(PopoverView.extraUsageValue(extra), "$431.26 / $1,500")
+    }
+
+    // MARK: - A last-known page (spec 2026-12-23 UX pass § U2, S8)
+
+    /// Session 53 % used, read at 12:00 with two of its five hours left; the app closed after that.
+    private var closed: ServiceSnapshot {
+        let window = Fixture.bucket(
+            id: "five_hour", label: "Current session", percent: 53,
+            resetsAt: october4.addingTimeInterval(2 * 3_600), kind: .session, windowLength: 5 * 3_600
+        )
+        return Fixture.snapshot(
+            id: "antigravity", displayName: "Antigravity", plan: nil, buckets: [window], state: .notRunning, at: october4
+        )
+    }
+
+    func testALastKnownPageStillShowsItsNumbersDatedAndDimmed() {
+        XCTAssertTrue(closed.isRetained)
+        XCTAssertEqual(WindowRanking.detailHero(for: closed)?.clampedPercent, 53)
+        XCTAssertEqual(
+            RetainedCopy.caption(for: closed, now: october4.addingTimeInterval(3_600), calendar: utcGB, locale: gb),
+            "Last known values from 12:00"
+        )
+        XCTAssertEqual(PopoverView.readingOpacity(isLastKnown: true), 0.55)
+        XCTAssertEqual(PopoverView.readingOpacity(isLastKnown: false), 1)
+        XCTAssertEqual(PopoverView.limitsOpacity(closed.buckets, of: closed, now: october4), 0.55)
+        XCTAssertEqual(PopoverView.limitsOpacity([], of: closed, now: october4), 0.55, "nothing but the fold in it")
+    }
+
+    func testALastKnownWindowHasNoPace() throws {
+        let window = try XCTUnwrap(closed.buckets.first)
+        XCTAssertEqual(try XCTUnwrap(PopoverView.pace(for: window, isLastKnown: false, now: october4)), 0.6, accuracy: 0.000_1)
+        XCTAssertNil(PopoverView.pace(for: window, isLastKnown: true, now: october4))
+    }
+
+    /// Claude's own fetch has failed since 12:00; Claude Code's status line fed the named windows at
+    /// 13:28. It is 13:30.
+    private func failingClaude(fed: Set<String>) -> ServiceSnapshot {
+        func window(_ id: String, _ label: String, _ percent: Double, _ kind: BucketKind) -> UsageBucket {
+            Fixture.bucket(
+                id: id, label: label, percent: percent, resetsAt: october4.addingTimeInterval(2 * 3_600), kind: kind,
+                source: fed.contains(id) ? .statusLine : nil,
+                asOf: fed.contains(id) ? october4.addingTimeInterval(88 * 60) : nil
+            )
+        }
+        return Fixture.snapshot(
+            id: "claude",
+            buckets: [
+                window("five_hour", "Current session", 92, .session),
+                window("seven_day", "All models", 61, .weekly),
+                window("seven_day_opus", "Opus only", 30, .modelSpecific),
+            ],
+            state: .error, stateMessage: "Rate limited by usage API", at: october4
+        )
+    }
+    private var halfPastOne: Date { october4.addingTimeInterval(90 * 60) }
+
+    func testAWindowTheStatusLineFeedsKeepsItsLiveWordsOnAPageThatIsLastKnown() throws {
+        let claude = failingClaude(fed: ["five_hour"])
+        let session = try XCTUnwrap(WindowRanking.detailHero(for: claude))
+        XCTAssertEqual(session.id, "five_hour")
+        let muted = claude.isLastKnown(session, now: halfPastOne)
+        XCTAssertFalse(muted)
+        XCTAssertEqual(OMHero.statusText(for: session, finalWarning: 90, muted: muted, now: halfPastOne), "Almost at the limit")
+        XCTAssertNotNil(PopoverView.pace(for: session, isLastKnown: muted, now: halfPastOne))
+        let label = OMHero.accessibilityText(
+            for: session, mode: .used, finalWarning: 90, muted: muted, now: halfPastOne, calendar: utcGB, locale: gb
+        )
+        XCTAssertTrue(label.hasPrefix("Current session, 92 percent used, Almost at the limit"), label)
+        XCTAssertTrue(claude.isLastKnown(session, now: halfPastOne.addingTimeInterval(3_600)), "fed an hour ago, and not since")
+    }
+
+    /// The weekly nobody feeds is dimmed; the card around it only when nothing in it is current.
+    func testTheLimitsCardIsDimmedWholeOnlyWhileEveryWindowInItIsLastKnown() {
+        func strengths(fed: Set<String>) -> [Double] {
+            let claude = failingClaude(fed: fed)
+            let rows = claude.buckets.filter { $0.kind != .session }
+            return [PopoverView.limitsOpacity(rows, of: claude, now: halfPastOne)]
+                + rows.map { PopoverView.rowOpacity($0, in: rows, of: claude, now: halfPastOne) }
+        }
+        XCTAssertEqual(strengths(fed: ["five_hour"]), [0.55, 1, 1], "the card dims its rows")
+        XCTAssertEqual(strengths(fed: ["five_hour", "seven_day"]), [1, 1, 0.55])
     }
 
     func testACreditRowsTooltipSaysWhenTheCreditsExpire() {

@@ -128,13 +128,38 @@ enum Fixture {
         secondsToLimit: TimeInterval?,
         percentPerMinute: Double = 1,
         bucketId: String = "five_hour",
-        isStale: Bool = false
+        isStale: Bool = false,
+        readAt: Date? = nil
     ) -> BurnRatePrediction {
         BurnRatePrediction(
             secondsToLimit: secondsToLimit,
             percentPerMinute: percentPerMinute,
             bucketId: bucketId,
-            isStale: isStale
+            isStale: isStale,
+            readAt: readAt
+        )
+    }
+}
+
+/// One provider whose own reading fails while a window of it is current (spec 2026-12-23 UX pass
+/// § U2, S8): the case every surface that draws a window is asked.
+extension Fixture {
+    /// Claude whose usage endpoint has been failing since its last good answer three hours before
+    /// `now`. Claude Code's status line fed the session so many minutes ago; the week it did not feed.
+    static func claudeFedByTheStatusLine(
+        minutesAgo minutes: Double, now: Date, session: Double = 99, week: Double = 40, state: ServiceState = .error,
+        sessionResetsIn resetMinutes: Double = 100
+    ) -> ServiceSnapshot {
+        snapshot(
+            id: "claude", displayName: "Claude",
+            buckets: [
+                bucket(id: "five_hour", label: "Current session", percent: session,
+                       resetsAt: now.addingTimeInterval(resetMinutes * 60), kind: .session,
+                       source: .statusLine, asOf: now.addingTimeInterval(-minutes * 60)),
+                bucket(id: "seven_day", label: "All models", percent: week,
+                       resetsAt: now.addingTimeInterval(2 * 86_400), kind: .weekly),
+            ],
+            state: state, at: now.addingTimeInterval(-3 * 3_600)
         )
     }
 }

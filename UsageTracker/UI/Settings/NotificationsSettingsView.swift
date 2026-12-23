@@ -12,11 +12,10 @@ enum NotificationsSettingsCopy {
     static let limitsTitle = "Notify when limits get close"
     static let firstWarningTitle = "First warning"
     static let finalWarningTitle = "Final warning"
-    static let firstWarningRange = 50...90
-    static let firstWarningStep = 5
-    static let finalWarningRange = 80...99
-    static let finalWarningStep = 1
     static let limitsFooter = "One notification per window when it crosses a threshold."
+    static let providerProblemsTitle = "Provider problems"
+    static let providerProblemsCaption =
+        "Once, when a sign-in expires or a provider can't be read: its limits are not being watched."
 
     static let timingHeader = "Session timing"
     static let paceTitle = "Warn when the session is burning fast"
@@ -41,7 +40,10 @@ enum NotificationsSettingsCopy {
 
     static let quietHeader = "Quiet hours and summary"
     static let quietTitle = "Silence notifications at night"
-    static let quietHelp = "Every alert — thresholds, session timing and the daily summary — is suppressed during quiet hours."
+    static let quietHelp =
+        "Limit warnings, session timing, provider problems and the daily summary wait until quiet hours end "
+        + "and are sent then if they still apply; agent alerts are dropped, except \"needs you\" while "
+        + "\"Even during quiet hours\" is on."
     static let quietFromTitle = "From"
     static let quietTo = "to"
     static let quietFromLabel = "Quiet hours from"
@@ -54,10 +56,22 @@ enum NotificationsSettingsCopy {
         InsightsCopy.hour(hour, calendar: calendar, locale: locale)
     }
 
-    static func dailySummaryTitle(
-        hour: Int, calendar: Calendar = .current, locale: Locale = .current
-    ) -> String {
-        "Daily summary at \(self.hour(hour, calendar: calendar, locale: locale))"
+    static let dailySummaryTitle = "Daily summary"
+    static let dailySummaryHourLabel = "Daily summary at"
+
+    /// What quiet hours do to the summary's hour; nil when they leave it alone.
+    static func dailySummaryNote(
+        hour: Int, quietEnabled: Bool, quietStart: Int, quietEnd: Int,
+        calendar: Calendar = .current, locale: Locale = .current
+    ) -> SettingsCaption? {
+        guard let arrival = UsageNotifier.dailySummaryArrival(
+            hour: hour, quietEnabled: quietEnabled, quietStart: quietStart, quietEnd: quietEnd
+        ) else {
+            return SettingsCaption(text: "Quiet hours cover the rest of the day, so it never arrives.", token: .warning)
+        }
+        guard arrival != hour else { return nil }
+        let until = self.hour(arrival, calendar: calendar, locale: locale)
+        return SettingsCaption(text: "Quiet hours hold it until \(until).", token: .secondary)
     }
 
     /// What the button in that row does.
@@ -125,6 +139,7 @@ struct NotificationsSettingsView: View {
                 accessRow(warning)
             }
             limits
+            providerProblems
             timing
             agents
             quietHours
@@ -166,20 +181,30 @@ struct NotificationsSettingsView: View {
                 SettingsRow(title: NotificationsSettingsCopy.firstWarningTitle) {
                     SettingsStepper(
                         label: NotificationsSettingsCopy.firstWarningTitle,
-                        value: $settings.threshold80,
-                        range: NotificationsSettingsCopy.firstWarningRange,
-                        step: NotificationsSettingsCopy.firstWarningStep
+                        value: Binding(get: { settings.firstWarning }, set: { settings.threshold80 = $0 }),
+                        range: WarningThresholds.firstRange(final: settings.finalWarning),
+                        step: WarningThresholds.firstStep
                     )
                 }
                 SettingsRow(title: NotificationsSettingsCopy.finalWarningTitle) {
                     SettingsStepper(
                         label: NotificationsSettingsCopy.finalWarningTitle,
-                        value: $settings.threshold95,
-                        range: NotificationsSettingsCopy.finalWarningRange,
-                        step: NotificationsSettingsCopy.finalWarningStep
+                        value: Binding(get: { settings.finalWarning }, set: { settings.threshold95 = $0 }),
+                        range: WarningThresholds.finalRange(first: settings.firstWarning),
+                        step: WarningThresholds.finalStep
                     )
                 }
             }
+        }
+    }
+
+    private var providerProblems: some View {
+        SettingsSection {
+            SettingsSwitchRow(
+                title: NotificationsSettingsCopy.providerProblemsTitle,
+                caption: NotificationsSettingsCopy.providerProblemsCaption,
+                isOn: $settings.providerProblemsEnabled
+            )
         }
     }
 
@@ -248,10 +273,23 @@ struct NotificationsSettingsView: View {
                     hourPicker(NotificationsSettingsCopy.quietToLabel, selection: $settings.quietHoursEnd)
                 }
             }
-            SettingsSwitchRow(
-                title: NotificationsSettingsCopy.dailySummaryTitle(hour: settings.dailySummaryHour),
-                isOn: $settings.dailySummaryEnabled
-            )
+            SettingsRow(
+                title: NotificationsSettingsCopy.dailySummaryTitle,
+                note: settings.dailySummaryEnabled
+                    ? NotificationsSettingsCopy.dailySummaryNote(
+                        hour: settings.summaryHour, quietEnabled: settings.quietHoursEnabled,
+                        quietStart: settings.quietHoursStart, quietEnd: settings.quietHoursEnd
+                    )
+                    : nil
+            ) {
+                if settings.dailySummaryEnabled {
+                    hourPicker(
+                        NotificationsSettingsCopy.dailySummaryHourLabel,
+                        selection: Binding(get: { settings.summaryHour }, set: { settings.dailySummaryHour = $0 })
+                    )
+                }
+                SettingsSwitch(label: NotificationsSettingsCopy.dailySummaryTitle, isOn: $settings.dailySummaryEnabled)
+            }
         }
     }
 

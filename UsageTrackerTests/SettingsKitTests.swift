@@ -139,8 +139,10 @@ final class SettingsKitTests: XCTestCase {
         XCTAssertFalse(SettingsStepperRules.canStep(80, by: -1, in: 80...99, step: 1))
     }
 
-    func testTheFigureIsAPercentage() {
-        XCTAssertEqual(SettingsStepperRules.figure(80), "80%")
+    /// Spec 2026-12-23 UX pass § U2, S13: a threshold is set on what was used, also while the app
+    /// counts down.
+    func testTheFigureSaysItCountsWhatWasUsed() {
+        XCTAssertEqual(SettingsStepperRules.figure(80), "80% used")
     }
 
     func testTheStepperIsTheMockups() {

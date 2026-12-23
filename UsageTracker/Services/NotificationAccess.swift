@@ -78,8 +78,8 @@ enum NotificationLaunch {
         }
     }
 
-    /// The tour is over, by any way out. Nothing may be left never asked: an alert sent then is
-    /// dropped by macOS and marked as sent by Brioche.
+    /// The tour is over, by any way out. Nothing may be left never asked: until macOS has been, a
+    /// limit alert is neither posted nor marked as sent, and waits (`UsageNotifier`).
     static func asksAtTourEnd(_ access: NotificationAccess) -> Bool {
         access == .notAsked
     }

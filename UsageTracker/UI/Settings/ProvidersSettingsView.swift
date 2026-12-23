@@ -153,9 +153,9 @@ enum ProvidersSettingsCopy {
     }
 
     /// The last poll's error, 2.x Account's warning line, as an amber line under the list.
-    static func lastErrorNote(_ error: String?) -> SettingsCaption? {
-        guard let text = error?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return nil }
-        return SettingsCaption(text: text, token: .warning)
+    static func lastErrorNote(_ error: PollFailure?) -> SettingsCaption? {
+        guard let line = error?.line else { return nil }
+        return SettingsCaption(text: line, token: .warning)
     }
 
     private static func withStamp(_ state: String, _ stamp: String?) -> String {

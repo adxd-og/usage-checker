@@ -98,7 +98,7 @@ final class ProviderGridRulesAgentsCardTests: XCTestCase {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "UTC"))
         let mood = PetMoodRules.mood(
-            PetMoodInput(sessions: sessions, services: [], enabledIDs: [], claudeBinaryFound: true, keepAwake: .idle),
+            PetMoodInput(sessions: sessions, services: [], finalWarning: 90, enabledIDs: [], claudeBinaryFound: true, keepAwake: .idle),
             now: now, calendar: calendar
         )
         guard case .needsYou(let waiting) = mood else { return XCTFail("\(mood)") }

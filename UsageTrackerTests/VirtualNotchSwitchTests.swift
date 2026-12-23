@@ -43,7 +43,7 @@ final class VirtualNotchSwitchTests: XCTestCase {
     private func ears(on screens: [IslandScreen]) -> [UInt32: IslandEars] {
         IslandEarRules.earsByDisplay(
             mood: PetMoodInput(
-                sessions: [waiting("a")], services: [], enabledIDs: ["claude"],
+                sessions: [waiting("a")], services: [], finalWarning: 90, enabledIDs: ["claude"],
                 claudeBinaryFound: true, keepAwake: .idle
             ),
             mode: .used, petOn: true, earsOn: true, showInMenuBar: nil,

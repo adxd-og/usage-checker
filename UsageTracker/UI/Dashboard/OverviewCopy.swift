@@ -7,18 +7,32 @@ enum OverviewCopy {
     static let legendTitle = "Usage windows"
 
     /// "Burn rate: idle": `OverviewView.burnValue`'s answer, lower case after the colon.
-    static func burnLine(burn: BurnRatePrediction?, retained: Bool) -> String {
-        let value = OverviewView.burnValue(burn, retained: retained)
+    static func burnLine(burn: BurnRatePrediction?, retained: Bool, now: Date = Date()) -> String {
+        let value = OverviewView.burnValue(burn, retained: retained, now: now)
         return "Burn rate: \(value.prefix(1).lowercased())\(value.dropFirst())"
+    }
+
+    /// The legend's last line for one provider. The window the burn rate is about decides whether the
+    /// line is paused (`DashboardState.burnBucket`), and the provider where it has none.
+    static func footer(for service: ServiceSnapshot, burn: BurnRatePrediction?, now: Date = Date()) -> OverviewLine {
+        let window = DashboardState.burnBucket(of: service)
+        return footer(
+            verdict: BurnVerdict.make(burn: burn, for: service, now: now),
+            burn: burn,
+            retained: window.map { service.isLastKnown($0, now: now) } ?? service.isRetained,
+            now: now
+        )
     }
 
     /// The legend's last line: the burn verdict in its colour when there is one (amber
     /// when the limit will be hit), else the burn line in secondary.
-    static func footer(verdict: BurnVerdict?, burn: BurnRatePrediction?, retained: Bool) -> OverviewLine {
+    static func footer(
+        verdict: BurnVerdict?, burn: BurnRatePrediction?, retained: Bool, now: Date = Date()
+    ) -> OverviewLine {
         if let verdict {
             return OverviewLine(text: verdict.text, token: OMHero.verdictToken(verdict))
         }
-        return OverviewLine(text: burnLine(burn: burn, retained: retained), token: .secondary)
+        return OverviewLine(text: burnLine(burn: burn, retained: retained, now: now), token: .secondary)
     }
 }
 

@@ -23,7 +23,7 @@ final class PetAlertSelectorModelWindowVerificationTests: XCTestCase {
             service("claude", [Fixture.bucket(id: "five_hour", label: "Current session", percent: 20, kind: .session)]),
             service("antigravity", [model(99, id: "antigravity_model-argon")]),
         ]
-        let alert = PetAlertSelector.alert(in: services, enabledIDs: all)
+        let alert = PetAlertSelector.alert(in: services, finalWarning: 90, enabledIDs: all)
         XCTAssertEqual(alert?.serviceID, "antigravity")
         XCTAssertEqual(alert?.bucket.id, "antigravity_model-argon")
     }
@@ -32,7 +32,7 @@ final class PetAlertSelectorModelWindowVerificationTests: XCTestCase {
     func testSeveralModelWindowsAloneRankByUsedPercent() {
         let alert = PetAlertSelector.alert(
             in: [service("antigravity", [model(93, id: "a"), model(97, id: "b"), model(91, id: "c")])],
-            enabledIDs: all
+            finalWarning: 90, enabledIDs: all
         )
         XCTAssertEqual(alert?.bucket.id, "b")
     }
@@ -40,10 +40,10 @@ final class PetAlertSelectorModelWindowVerificationTests: XCTestCase {
     /// A model window is never *the* alert beside a core one, even when the core one is the
     /// only thing past the threshold and the model one is fuller, and not when it is below.
     func testBesideACoreWindowNoModelWindowIsEverChosen() {
-        for core in [0.0, 50, 89.99, 90, 100] {
+        for core in [0.0, 50, 89.4, 90, 100] {
             let alert = PetAlertSelector.alert(
                 in: [service("claude", [model(100, id: "seven_day_fable"), Fixture.bucket(id: "seven_day", percent: core, kind: .weekly)])],
-                enabledIDs: all
+                finalWarning: 90, enabledIDs: all
             )
             XCTAssertEqual(alert?.bucket.id, core >= 90 ? "seven_day" : nil, "core at \(core)")
         }
@@ -52,7 +52,7 @@ final class PetAlertSelectorModelWindowVerificationTests: XCTestCase {
     /// A window of no named kind is a window the provider has beside its model ones.
     func testAnOtherKindWindowIsNotAModelWindow() {
         let other = Fixture.bucket(id: "claude_other", label: "Other", percent: 20, kind: .other)
-        XCTAssertNil(PetAlertSelector.alert(in: [service("claude", [model(100, id: "seven_day_fable"), other])], enabledIDs: all))
+        XCTAssertNil(PetAlertSelector.alert(in: [service("claude", [model(100, id: "seven_day_fable"), other])], finalWarning: 90, enabledIDs: all))
     }
 
     // MARK: - Off means off
@@ -92,7 +92,7 @@ final class PetAlertSelectorModelWindowVerificationTests: XCTestCase {
         func alert(codex: Bool) -> String? {
             PetAlertSelector.alert(
                 in: services,
-                enabledIDs: AppState.switchedOnIDs(
+                finalWarning: 90, enabledIDs: AppState.switchedOnIDs(
                     polledIDs: polled, claudeEnabled: true, codexEnabled: codex, antigravityEnabled: false, grokEnabled: false
                 )
             )?.serviceID

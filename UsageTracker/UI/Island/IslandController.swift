@@ -51,7 +51,8 @@ final class IslandController: NSObject {
     private lazy var earModel = IslandEarModel(read: { [weak self] in
         Self.readEars(screens: self?.placedScreens ?? [])
     })
-    /// The open a click on an ear is making: its subject, its card, and whether the head morphs.
+    /// The open a click on an ear is making: its subject, its card, and whether the head morphs. A
+    /// notification about a provider makes one too, with that provider as its subject.
     private struct EarOpen {
         let subject: String?
         let reveal: PetCard?
@@ -172,9 +173,10 @@ final class IslandController: NSObject {
         // island is where the rest of them are.
         showPopoverObserver = NotificationCenter.default.addObserver(
             forName: .showPopover, object: nil, queue: .main
-        ) { [weak self] _ in
+        ) { [weak self] note in
+            let subject = note.object as? String
             Task { @MainActor [weak self] in
-                self?.handle(.notification(pointer: NSEvent.mouseLocation))
+                self?.openFromNotification(subject: subject)
             }
         }
         // Dashboard, Settings or any other Omelette window turning key closes the island.
@@ -764,6 +766,7 @@ final class IslandController: NSObject {
             mood: PetMoodInput(
                 sessions: AgentSessionStore.shared.sessions,
                 services: AppState.shared.snapshot.services,
+                finalWarning: settings.finalWarningPercent,
                 enabledIDs: AppState.shared.switchedOnIDs,
                 claudeBinaryFound: ClaudeSignInModel.shared.binaryFound,
                 keepAwake: KeepAwakeModel.shared.state
@@ -857,6 +860,14 @@ final class IslandController: NSObject {
         earOpen = nil
         // With its display gone nothing opened, and a request left waiting would surface at the next open.
         if isOpen { navigation.ask(toShow: target.reveal) }
+    }
+
+    /// The island for a notification the user acted on, at `subject`'s page when it names a provider
+    /// (spec 2026-12-23 UX pass § U2, O12); key, unlike an ear's open.
+    private func openFromNotification(subject: String?) {
+        if let subject { earOpen = EarOpen(subject: subject, reveal: nil, morphs: false) }
+        handle(.notification(pointer: NSEvent.mouseLocation))
+        earOpen = nil
     }
 
     /// The head sets off from the left ear toward the pet's place, where the presentation has a

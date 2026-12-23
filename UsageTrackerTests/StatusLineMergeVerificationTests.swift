@@ -166,7 +166,7 @@ final class StatusLineMergeVerificationTests: XCTestCase {
             id: "codex", displayName: "Codex", plan: "Plus",
             buckets: [Fixture.bucket(id: "codex_session", percent: 30, kind: .session)], at: now
         )
-        let before = UsageSnapshot(services: [codex, oauth], fetchedAt: ago(7), isStale: true, lastError: "boom")
+        let before = UsageSnapshot(services: [codex, oauth], fetchedAt: ago(7), isStale: true, lastError: PollFailure(provider: "Claude", message: "boom"))
 
         let r = StatusLineMergeRules.merge(before, sessions: [session("a", asOf: ago(60))], defaultConfigDir: dir, now: now)
 
@@ -175,7 +175,7 @@ final class StatusLineMergeVerificationTests: XCTestCase {
         XCTAssertEqual(r.snapshot.services[0], codex)
         XCTAssertEqual(r.snapshot.fetchedAt, ago(7))
         XCTAssertTrue(r.snapshot.isStale)
-        XCTAssertEqual(r.snapshot.lastError, "boom")
+        XCTAssertEqual(r.snapshot.lastError?.message, "boom")
         let after = r.snapshot.services[1]
         XCTAssertEqual(after.buckets.map(\.id), ["five_hour", "seven_day", "seven_day_opus", "iguana_necktie"])
         XCTAssertEqual(after.buckets[2], opus)

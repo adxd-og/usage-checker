@@ -36,7 +36,7 @@ final class DashboardRemainingTests: XCTestCase {
     func testTheOverviewHeroCountsDownWhileItsVerdictStaysOnUsage() {
         let hero = Fixture.bucket(id: "five_hour", label: "Current session", percent: 88, kind: .session)
         XCTAssertEqual(
-            OMHero.accessibilityText(for: hero, mode: .remaining),
+            OMHero.accessibilityText(for: hero, mode: .remaining, finalWarning: 90, muted: false),
             "Current session, 12 percent left, Running hot"
         )
         XCTAssertEqual(usageStatusColor(hero.clampedPercent), .orange)

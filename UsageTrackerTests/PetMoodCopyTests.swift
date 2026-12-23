@@ -32,7 +32,7 @@ final class PetMoodCopyTests: XCTestCase {
     /// The alert a provider with one hot window raises, as the selector hands it over.
     private func alert(_ name: String, _ bucket: UsageBucket) throws -> PetMood {
         let service = Fixture.snapshot(id: name.lowercased(), displayName: name, buckets: [bucket], at: day)
-        return .alert(try XCTUnwrap(PetAlertSelector.alert(in: [service], enabledIDs: nil)))
+        return .alert(try XCTUnwrap(PetAlertSelector.alert(in: [service], finalWarning: 90, enabledIDs: nil)))
     }
 
     private func claudeWeek() throws -> PetMood {

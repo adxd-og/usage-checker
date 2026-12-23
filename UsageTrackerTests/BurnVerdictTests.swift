@@ -36,6 +36,39 @@ final class BurnVerdictTests: XCTestCase {
         XCTAssertEqual(verdict, BurnVerdict(willHit: false, text: "At this pace you won't hit the limit before reset"))
     }
 
+    /// Spec 2026-12-23 UX pass § U2, O5: "limit in ~0m" under "Limit reached" is no news.
+    func testAUsedUpWindowIsNotExtrapolated() {
+        let now = Date(timeIntervalSince1970: 1_790_000_000)
+        let session = Fixture.bucket(id: "five_hour", percent: 100, resetsAt: now.addingTimeInterval(3_600), kind: .session)
+        XCTAssertNil(BurnVerdict.make(burn: Fixture.prediction(secondsToLimit: 0), sessionBuckets: [session], now: now))
+    }
+
+    /// Spec 2026-12-23 UX pass § U2, S8: a provider's page and the Overview ask the window the pace is
+    /// about, not its provider.
+    func testAWindowThatIsCurrentIsJudgedWhileItsProviderFails() {
+        let now = Date(timeIntervalSince1970: 1_798_034_700)
+        func verdict(fed minutes: Double, state: ServiceState = .error) -> String? {
+            let claude = Fixture.claudeFedByTheStatusLine(minutesAgo: minutes, now: now, session: 90, state: state)
+            return BurnVerdict.make(burn: Fixture.prediction(secondsToLimit: 1_800), for: claude, now: now)?.text
+        }
+        XCTAssertEqual(verdict(fed: 1), "At this pace, limit in ~30m")
+        XCTAssertNil(verdict(fed: 61), "an hour old, the number is last known")
+        XCTAssertEqual(verdict(fed: 61, state: .ok), "At this pace, limit in ~30m")
+    }
+
+    /// The pace comes from the provider's own readings, and none is recorded while it fails. A
+    /// prediction left on screen grows old as one made from old readings does.
+    func testAPaceMeasuredTenMinutesAgoIsNoVerdict() {
+        let now = Date(timeIntervalSince1970: 1_798_034_700)
+        let claude = Fixture.claudeFedByTheStatusLine(minutesAgo: 1, now: now, session: 90)
+        func verdict(paceRead minutes: Double) -> BurnVerdict? {
+            let burn = Fixture.prediction(secondsToLimit: 1_800, readAt: now.addingTimeInterval(-minutes * 60))
+            return BurnVerdict.make(burn: burn, for: claude, now: now)
+        }
+        XCTAssertNotNil(verdict(paceRead: 10))
+        XCTAssertNil(verdict(paceRead: 11))
+    }
+
     func testNilWhenPredictionIsStaleOrForAnotherBucket() {
         let now = Date()
         let session = Fixture.bucket(id: "five_hour", percent: 40, resetsAt: now.addingTimeInterval(3600), kind: .session)
@@ -66,6 +99,13 @@ final class OverviewBurnCardTests: XCTestCase {
 
     func testNoPredictionAtAllSaysSo() {
         XCTAssertEqual(OverviewView.burnValue(nil), "Not enough data")
+    }
+
+    /// Spec 2026-12-23 UX pass § U2, O5: the line under the Overview's rings with no verdict.
+    func testALimitAlreadyReachedIsNotADuration() {
+        let burn = Fixture.prediction(secondsToLimit: 0)
+        XCTAssertEqual(OverviewView.burnValue(burn), "Limit reached")
+        XCTAssertEqual(OverviewCopy.burnLine(burn: burn, retained: false), "Burn rate: limit reached")
     }
 
     func testAPredictedLimitKeepsTheOldWording() {

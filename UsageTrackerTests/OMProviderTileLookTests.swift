@@ -69,6 +69,126 @@ final class OMProviderTileLookTests: XCTestCase {
         XCTAssertEqual(OMProviderTile.heroCaption(for: claude, hero: hero).title, "Session")
     }
 
+    // MARK: - Used up (spec 2026-12-23 UX pass § U2, O5)
+
+    private let gb = Locale(identifier: "en_GB")
+    private var utc: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+        return calendar
+    }
+    /// Sunday 2026-09-06 11:20 UTC.
+    private var noon: Date { utc.date(from: DateComponents(year: 2026, month: 9, day: 6, hour: 11, minute: 20))! }
+
+    private func usedUpClaude(state: ServiceState = .ok) -> ServiceSnapshot {
+        Fixture.snapshot(id: "claude", displayName: "Claude", buckets: [
+            Fixture.bucket(id: "five_hour", label: "Current session", percent: 100,
+                           resetsAt: noon.addingTimeInterval(100 * 60), kind: .session),
+            weekly,
+        ], state: state, at: noon.addingTimeInterval(-30 * 60))
+    }
+
+    func testAUsedUpWindowSaysSoAndWhenItIsBack() throws {
+        let claude = usedUpClaude()
+        let hero = try XCTUnwrap(WindowRanking.tileHero(for: claude))
+        XCTAssertEqual(
+            OMProviderTile.heroCaption(for: claude, hero: hero, now: noon, calendar: utc, locale: gb),
+            OMTileCaption(title: "Limit reached", value: "back at 13:00")
+        )
+        XCTAssertEqual(
+            OMProviderTile.accessibilityText(for: claude, hero: hero, mode: .remaining, now: noon, calendar: utc, locale: gb),
+            "Claude, Current session 0 percent left, limit reached, back at 13:00"
+        )
+    }
+
+    func testAUsedUpSpendLimitKeepsItsDollars() throws {
+        let extra = ExtraUsage(isEnabled: true, monthlyLimit: 1500, usedCredits: 1560, utilization: 104)
+        let service = Fixture.snapshot(id: "claude", displayName: "Claude", plan: "Enterprise", extraUsage: extra)
+        let hero = try XCTUnwrap(WindowRanking.tileHero(for: service))
+        XCTAssertEqual(
+            OMProviderTile.heroCaption(for: service, hero: hero, now: noon, calendar: utc, locale: gb),
+            OMTileCaption(title: "Limit reached", value: "$1,560 of $1,500")
+        )
+    }
+
+    /// Prepaid credits are not a window: spent, they do not come "back" on the day they expire.
+    func testASpentCreditPoolsTileKeepsItsNameAndItsDate() throws {
+        let pool = Fixture.bucket(
+            id: "iguana_necktie", label: "Cloud session credits", percent: 100, resetsAt: noon.addingTimeInterval(30 * 86_400),
+            credit: CreditPool(usedDollars: 250, limitDollars: 250)
+        )
+        let service = Fixture.snapshot(id: "claude", displayName: "Claude", buckets: [pool])
+        let hero = try XCTUnwrap(WindowRanking.tileHero(for: service))
+        XCTAssertEqual(
+            OMProviderTile.heroCaption(for: service, hero: hero, now: noon, calendar: utc, locale: gb),
+            OMTileCaption(title: "Cloud session credits", value: "30d left")
+        )
+        XCTAssertEqual(
+            OMProviderTile.accessibilityText(for: service, hero: hero, mode: .used, now: noon, calendar: utc, locale: gb),
+            "Claude, Cloud session credits 100 percent used"
+        )
+    }
+
+    /// Last-known numbers make no claim about now: the provider stopped answering at 100 %, and
+    /// the window may have started over since.
+    func testARetainedUsedUpTileOnlyDatesItsNumbers() throws {
+        let closed = usedUpClaude(state: .error)
+        let hero = try XCTUnwrap(WindowRanking.tileHero(for: closed))
+        XCTAssertEqual(
+            OMProviderTile.heroCaption(for: closed, hero: hero, now: noon, calendar: utc, locale: gb),
+            OMTileCaption(title: "Last known", value: "10:50")
+        )
+        XCTAssertEqual(
+            OMProviderTile.accessibilityText(for: closed, hero: hero, mode: .used, now: noon, calendar: utc, locale: gb),
+            "Claude, Current session 100 percent used, last known, Error"
+        )
+    }
+
+    // MARK: - A window is last known by its own reading (spec 2026-12-23 UX pass § U2, S8)
+
+    func testATileCountsDownAWindowClaudeCodeFeedsWhileClaudesOwnFetchFails() throws {
+        let claude = Fixture.claudeFedByTheStatusLine(minutesAgo: 1, now: noon)
+        let hero = try XCTUnwrap(WindowRanking.tileHero(for: claude))
+        XCTAssertEqual(
+            OMProviderTile.heroCaption(for: claude, hero: hero, now: noon, calendar: utc, locale: gb),
+            OMTileCaption(title: "Session", value: "1h 40m left")
+        )
+        XCTAssertEqual(
+            OMProviderTile.accessibilityText(for: claude, hero: hero, mode: .used, now: noon, calendar: utc, locale: gb),
+            "Claude, Current session 99 percent used, Error"
+        )
+        let spent = Fixture.claudeFedByTheStatusLine(minutesAgo: 1, now: noon, session: 100)
+        XCTAssertEqual(
+            OMProviderTile.accessibilityText(
+                for: spent, hero: try XCTUnwrap(WindowRanking.tileHero(for: spent)), mode: .used, now: noon,
+                calendar: utc, locale: gb
+            ),
+            "Claude, Current session 100 percent used, limit reached, back at 13:00, Error"
+        )
+    }
+
+    func testATileDatesAFedWindowByItsOwnReadingOnceThatIsAnHourOld() throws {
+        let claude = Fixture.claudeFedByTheStatusLine(minutesAgo: 61, now: noon)
+        let hero = try XCTUnwrap(WindowRanking.tileHero(for: claude))
+        XCTAssertEqual(
+            OMProviderTile.heroCaption(for: claude, hero: hero, now: noon, calendar: utc, locale: gb),
+            OMTileCaption(title: "Last known", value: "10:19"), "Claude's own last answer is from 08:20"
+        )
+        XCTAssertEqual(
+            OMProviderTile.accessibilityText(for: claude, hero: hero, mode: .used, now: noon, calendar: utc, locale: gb),
+            "Claude, Current session 99 percent used, last known, Error"
+        )
+    }
+
+    func testATileDimsEachWindowByItsOwnReading() {
+        func strengths(_ service: ServiceSnapshot) -> [Double] {
+            service.buckets.map { OMProviderTile.windowOpacity($0, of: service, now: noon) }
+        }
+        XCTAssertEqual(strengths(Fixture.claudeFedByTheStatusLine(minutesAgo: 1, now: noon)), [1, 0.55])
+        XCTAssertEqual(strengths(Fixture.claudeFedByTheStatusLine(minutesAgo: 61, now: noon)), [0.55, 0.55])
+        XCTAssertEqual(strengths(Fixture.claudeFedByTheStatusLine(minutesAgo: 61, now: noon, state: .ok)), [1, 1])
+    }
+
     func testARetainedPayAsYouGoTileDatesItsDollars() {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "UTC")!

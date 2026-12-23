@@ -38,6 +38,7 @@ final class SettingsStoreTests: XCTestCase {
         s.notificationsEnabled = !SettingsStore.Defaults.notificationsEnabled
         s.threshold80 = 55
         s.threshold95 = 99
+        s.providerProblemsEnabled = !SettingsStore.Defaults.providerProblemsEnabled
         s.paceAlertsEnabled = !SettingsStore.Defaults.paceAlertsEnabled
         s.paceAlertLeadMinutes = 15
         s.resetAlertsEnabled = !SettingsStore.Defaults.resetAlertsEnabled
@@ -80,6 +81,7 @@ final class SettingsStoreTests: XCTestCase {
         UserDefaults.standard.set("claude=projects", forKey: LimitsRules.groupingKey)
         UserDefaults.standard.set("all=812/161", forKey: PopoverHeightRules.fixedHeightsKey)
         UserDefaults.standard.set(["claude:five_hour": 95], forKey: UsageNotifier.firedLevelsKey)
+        UserDefaults.standard.set(["claude": "provider-problem:1:claude"], forKey: UsageNotifier.providerProblemsKey)
         UserDefaults.standard.set(
             ["reset:claude:five_hour": Date().timeIntervalSince1970],
             forKey: UsageNotifier.firedWindowsKey
@@ -100,6 +102,7 @@ final class SettingsStoreTests: XCTestCase {
         XCTAssertEqual(s.notificationsEnabled, SettingsStore.Defaults.notificationsEnabled, message)
         XCTAssertEqual(s.threshold80, SettingsStore.Defaults.threshold80, message)
         XCTAssertEqual(s.threshold95, SettingsStore.Defaults.threshold95, message)
+        XCTAssertEqual(s.providerProblemsEnabled, SettingsStore.Defaults.providerProblemsEnabled, message)
         XCTAssertEqual(s.paceAlertsEnabled, SettingsStore.Defaults.paceAlertsEnabled, message)
         XCTAssertEqual(s.paceAlertLeadMinutes, SettingsStore.Defaults.paceAlertLeadMinutes, message)
         XCTAssertEqual(s.resetAlertsEnabled, SettingsStore.Defaults.resetAlertsEnabled, message)
@@ -138,6 +141,7 @@ final class SettingsStoreTests: XCTestCase {
         XCTAssertNil(UserDefaults.standard.string(forKey: "selectedProviderTab"), message)
         XCTAssertNil(UserDefaults.standard.dictionary(forKey: UsageNotifier.firedLevelsKey), message)
         XCTAssertNil(UserDefaults.standard.dictionary(forKey: UsageNotifier.firedWindowsKey), message)
+        XCTAssertNil(UserDefaults.standard.dictionary(forKey: UsageNotifier.providerProblemsKey), message)
         XCTAssertNil(UserDefaults.standard.string(forKey: LimitsRules.windowKey), message)
         XCTAssertNil(UserDefaults.standard.string(forKey: LimitsRules.groupingKey), message)
     }
@@ -156,6 +160,66 @@ final class SettingsStoreTests: XCTestCase {
         settings.resetToDefaults()
 
         assertAllDefaults(settings, "a setting survived resetToDefaults()")
+    }
+
+    /// Spec 2026-12-23 UX pass § U2, O32: 4.4.0 could store the first warning above the final one.
+    @MainActor
+    func testWarningsStoredCrossedArePutRightInTheStore() {
+        let settings = SettingsStore.shared
+        settings.threshold80 = 90
+        settings.threshold95 = 85
+
+        settings.healWarnings()
+
+        XCTAssertEqual(settings.threshold80, 80)
+        XCTAssertEqual(settings.threshold95, 85, "the final one stands")
+        settings.threshold95 = 91
+        XCTAssertEqual(settings.firstWarning, 80, "only the row that was pressed moves")
+
+        settings.threshold80 = 55
+        settings.healWarnings()
+        XCTAssertEqual(settings.threshold80, 55, "a pair in order is left alone")
+    }
+
+    /// `defaults write` reaches numbers no stepper or menu can store: they are read into their range at
+    /// once, and put right in the store as it is made.
+    @MainActor
+    func testNumbersStoredOutsideTheirRangeAreReadIntoItAndPutRight() {
+        let settings = SettingsStore.shared
+        for (first, final, hour, expected) in [
+            (-5, 1, -3, [50, 80, 0]), (100_000, 100_000, 30, [90, 99, 23]), (80, 1, 24, [75, 80, 23]),
+        ] {
+            settings.threshold80 = first
+            settings.threshold95 = final
+            settings.dailySummaryHour = hour
+            XCTAssertEqual([settings.firstWarning, settings.finalWarning, settings.summaryHour], expected)
+            XCTAssertEqual(settings.finalWarningPercent, Double(expected[1]))
+
+            settings.healWarnings()
+            settings.healSummaryHour()
+
+            XCTAssertEqual([settings.threshold80, settings.threshold95, settings.dailySummaryHour], expected)
+        }
+    }
+
+    @MainActor
+    func testNumbersInsideTheirRangeAreNeverRewritten() {
+        let settings = SettingsStore.shared
+        for (first, final, hour) in [(50, 80, 0), (83, 90, 7), (90, 99, 23)] {
+            settings.threshold80 = first
+            settings.threshold95 = final
+            settings.dailySummaryHour = hour
+            settings.healWarnings()
+            settings.healSummaryHour()
+            XCTAssertEqual([settings.threshold80, settings.threshold95, settings.dailySummaryHour], [first, final, hour])
+        }
+
+        // Nothing stored: a write, even of the same number, would leave the key behind.
+        let keys = ["threshold80", "threshold95", "dailySummaryHour"]
+        keys.forEach(UserDefaults.standard.removeObject)
+        settings.healWarnings()
+        settings.healSummaryHour()
+        XCTAssertEqual(keys.filter { UserDefaults.standard.object(forKey: $0) != nil }, [])
     }
 
     /// The five the reset used to walk straight past. They aren't `@AppStorage`

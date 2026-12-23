@@ -30,13 +30,38 @@ final class NotificationsSettingsCopyTests: XCTestCase {
         XCTAssertEqual(NotificationsSettingsCopy.hours, Array(0..<24))
     }
 
-    func testTheDailySummaryRowNamesItsHour() {
+    /// Spec 2026-12-23 UX pass § U2, O34: the hour is a menu on the row, so the title no longer
+    /// prints it. VoiceOver reads the menu as "Daily summary at, 09:00".
+    func testTheDailySummaryRowLeavesItsHourToTheMenu() {
+        XCTAssertEqual(NotificationsSettingsCopy.dailySummaryTitle, "Daily summary")
+        XCTAssertEqual(NotificationsSettingsCopy.dailySummaryHourLabel, "Daily summary at")
+    }
+
+    func testTheDailySummaryRowSaysWhatQuietHoursDoToItsHour() {
+        func note(_ hour: Int, enabled: Bool = true) -> SettingsCaption? {
+            NotificationsSettingsCopy.dailySummaryNote(
+                hour: hour, quietEnabled: enabled, quietStart: 23, quietEnd: 9, calendar: utc, locale: gb
+            )
+        }
+        XCTAssertNil(note(9))
+        XCTAssertEqual(note(7), SettingsCaption(text: "Quiet hours hold it until 09:00.", token: .secondary))
         XCTAssertEqual(
-            NotificationsSettingsCopy.dailySummaryTitle(hour: 9, calendar: utc, locale: gb), "Daily summary at 09:00"
+            note(23), SettingsCaption(text: "Quiet hours cover the rest of the day, so it never arrives.", token: .warning)
         )
+        XCTAssertNil(note(23, enabled: false))
+        for stored in [30, -3] {
+            XCTAssertNil(note(UsageNotifier.summaryHour(stored: stored), enabled: false), "quiet hours are off: \(stored)")
+        }
+    }
+
+    /// Spec 2026-12-23 UX pass § U2, O12.
+    @MainActor
+    func testProviderProblemsIsOnUntilItIsSwitchedOff() {
+        XCTAssertTrue(SettingsStore.Defaults.providerProblemsEnabled)
+        XCTAssertEqual(NotificationsSettingsCopy.providerProblemsTitle, "Provider problems")
         XCTAssertEqual(
-            NotificationsSettingsCopy.dailySummaryTitle(hour: 9, calendar: utc, locale: us),
-            "Daily summary at 9:00\u{202F}AM"
+            NotificationsSettingsCopy.providerProblemsCaption,
+            "Once, when a sign-in expires or a provider can't be read: its limits are not being watched."
         )
     }
 
@@ -49,17 +74,12 @@ final class NotificationsSettingsCopyTests: XCTestCase {
         ])
     }
 
-    func testTheStepperRangesAreThe2xOnes() {
-        XCTAssertEqual(NotificationsSettingsCopy.firstWarningRange, 50...90)
-        XCTAssertEqual(NotificationsSettingsCopy.firstWarningStep, 5)
-        XCTAssertEqual(NotificationsSettingsCopy.finalWarningRange, 80...99)
-        XCTAssertEqual(NotificationsSettingsCopy.finalWarningStep, 1)
-    }
-
     @MainActor
     func testTheDefaultsAreChoicesThePageOffers() {
-        XCTAssertTrue(NotificationsSettingsCopy.firstWarningRange.contains(SettingsStore.Defaults.threshold80))
-        XCTAssertTrue(NotificationsSettingsCopy.finalWarningRange.contains(SettingsStore.Defaults.threshold95))
+        let first = SettingsStore.Defaults.threshold80
+        let final = SettingsStore.Defaults.threshold95
+        XCTAssertTrue(WarningThresholds.firstRange(final: final).contains(first))
+        XCTAssertTrue(WarningThresholds.finalRange(first: first).contains(final))
         XCTAssertTrue(NotificationsSettingsCopy.leadOptions.map(\.minutes).contains(SettingsStore.Defaults.paceAlertLeadMinutes))
     }
 
@@ -93,7 +113,16 @@ final class NotificationsSettingsCopyTests: XCTestCase {
         XCTAssertTrue(NotificationsSettingsCopy.needsYouHelp.contains("ignores quiet hours by default"))
         XCTAssertTrue(NotificationsSettingsCopy.needsYouHelp.contains("fires when an agent stops"))
         XCTAssertTrue(NotificationsSettingsCopy.doneHelp.contains("fire on every reply"))
-        XCTAssertTrue(NotificationsSettingsCopy.quietHelp.contains("suppressed during quiet hours"))
+    }
+
+    /// Spec 2026-12-23 UX pass § U2: what the notifier does with each kind, in one sentence.
+    func testTheQuietHoursHelpSaysWhichAlertsWaitAndWhichAreDropped() {
+        XCTAssertEqual(
+            NotificationsSettingsCopy.quietHelp,
+            "Limit warnings, session timing, provider problems and the daily summary wait until quiet hours end "
+                + "and are sent then if they still apply; agent alerts are dropped, except \"needs you\" while "
+                + "\"Even during quiet hours\" is on."
+        )
     }
 
     /// Spec 2026-12-23 features 4.5 § F5: two more banners live under this switch.

@@ -2,6 +2,9 @@ import SwiftUI
 
 struct MenuBarLabel: View {
     let snapshot: UsageSnapshot
+    /// When the host drew this: a window Claude Code feeds turns last known an hour after its reading
+    /// or at its reset, also when no poll has changed the snapshot since.
+    let now: Date
     @ObservedObject private var settings = SettingsStore.shared
 
     private var displayServices: [ServiceSnapshot] {
@@ -24,6 +27,7 @@ struct MenuBarLabel: View {
     }
 
     var body: some View {
+        let isStale = Self.isStale(snapshot, shown: displayServices, now: now)
         HStack(spacing: 4) {
             leadingSlot
             if displayServices.isEmpty {
@@ -33,23 +37,38 @@ struct MenuBarLabel: View {
             } else {
                 ForEach(displayServices) { service in
                     if service.buckets.isEmpty, let cost = service.weekCost {
-                        MiniCostPill(service: service, weekCost: cost, isStale: snapshot.isStale)
+                        MiniCostPill(service: service, weekCost: cost, isStale: isStale)
                     } else {
-                        MiniServiceBar(service: service, isStale: snapshot.isStale,
-                                       showsNumber: showsNumber, mode: settings.percentMode)
+                        MiniServiceBar(service: service, isLastKnown: Self.isLastKnown(service, now: now),
+                                       isStale: isStale,
+                                       showsNumber: showsNumber, mode: settings.percentMode,
+                                       finalWarning: settings.finalWarningPercent)
                     }
                 }
             }
         }
         .padding(.horizontal, 2)
         .frame(height: 18)
-        .opacity(snapshot.isStale ? 0.6 : 1.0)
+        .opacity(isStale ? 0.6 : 1.0)
         .animation(.easeInOut(duration: 0.45), value: snapshot.headlinePercent)
+    }
+
+    /// Whether a pill's number is last known: by the window behind it, not by its provider. A session
+    /// Claude Code feeds is current while Claude's own fetch fails.
+    nonisolated static func isLastKnown(_ service: ServiceSnapshot, now: Date) -> Bool {
+        service.headlineLastKnownAt(now: now) != nil
+    }
+
+    /// Whether the whole label fades: every provider failed and no pill shown has a window that is
+    /// current all the same.
+    nonisolated static func isStale(_ snapshot: UsageSnapshot, shown: [ServiceSnapshot], now: Date) -> Bool {
+        snapshot.isStale && !shown.contains { $0.isRetained && !isLastKnown($0, now: now) }
     }
 
     /// The line the status item's tooltip and VoiceOver read for one pill. Pure so
     /// the retained wording is tested: 22 points of bar and two digits can't say
-    /// "these numbers are an hour old", and the dimming alone is easy to miss.
+    /// "these numbers are an hour old", and the dimming alone is easy to miss. The window
+    /// behind the number decides; a failed provider's state stands beside a live one too.
     nonisolated static func text(
         for service: ServiceSnapshot,
         mode: PercentDisplay.Mode = .used,
@@ -58,12 +77,13 @@ struct MenuBarLabel: View {
         locale: Locale = .current
     ) -> String {
         let phrase = PercentDisplay.percentPhrase(service.headlinePercent, mode: mode)
-        guard let at = service.retainedAt else {
+        let state = service.isRetained ? " — \(RetainedCopy.chipText(for: service.state))" : ""
+        guard let at = service.headlineLastKnownAt(now: now) else {
             // "Claude usage 37%" counting up; "Claude 63% left" counting down, where
             // the word already carries what "usage" used to carry.
             return mode == .remaining
-                ? "\(service.displayName) \(phrase)"
-                : "\(service.displayName) usage \(phrase)"
+                ? "\(service.displayName) \(phrase)\(state)"
+                : "\(service.displayName) usage \(phrase)\(state)"
         }
         let stamp = RelativeStamp.asOf(at, now: now, calendar: calendar, locale: locale)
         // A windowless pay-as-you-go account has no percentage: "last known 0%" would be
@@ -71,8 +91,8 @@ struct MenuBarLabel: View {
         let hasWindow = !service.buckets.isEmpty || service.extraUsage?.isEnabled == true
         let reading = hasWindow
             ? "last known \(phrase)"
-            : "last known spend \(MoneyCopy.cents(service.weekCost ?? 0))"
-        return "\(service.displayName): \(reading) (as of \(stamp)) — \(RetainedCopy.chipText(for: service.state))"
+            : "last known \(CostCopy.spendNoun(of: service)) \(MoneyCopy.cents(service.weekCost ?? 0))"
+        return "\(service.displayName): \(reading) (as of \(stamp))\(state)"
     }
 
     /// What VoiceOver reads for a pay-as-you-go pill. A retained one says it is last
@@ -85,7 +105,7 @@ struct MenuBarLabel: View {
         locale: Locale = .current
     ) -> String {
         guard service.isRetained else {
-            return "\(service.displayName) spend \(MoneyCopy.spoken(weekCost)) this week"
+            return "\(service.displayName) \(CostCopy.spendNoun(of: service)) \(MoneyCopy.spoken(weekCost)) this week"
         }
         return text(for: service, now: now, calendar: calendar, locale: locale)
     }
@@ -94,6 +114,21 @@ struct MenuBarLabel: View {
     /// figure no integer holds.
     nonisolated static func costPillFigure(_ weekCost: Double) -> String {
         MoneyCopy.pill(weekCost)
+    }
+
+    /// The figure as the pill prints it: "$15.6" for a bill, "≈$3.9" where the dollars are what the
+    /// tokens would cost through the API (`CostCopy.marksDollars`).
+    nonisolated static func costPillFigure(for service: ServiceSnapshot, weekCost: Double) -> String {
+        CostCopy.marked(costPillFigure(weekCost), of: service)
+    }
+
+    /// Whether a pill pulses: near the limit as the notifications count it, the user's final
+    /// warning. A frozen 96% is not an emergency: the provider stopped reporting, so the number
+    /// isn't climbing and the pulse would be crying wolf.
+    nonisolated static func pulses(
+        used: Double, finalWarning: Double, isRetained: Bool, reduceMotion: Bool
+    ) -> Bool {
+        LimitStatusCopy.isNearLimit(used, finalWarning: finalWarning) && !isRetained && !reduceMotion
     }
 
     /// The agents pill. A separate view, not an `@ObservedObject` on `MenuBarLabel`
@@ -111,7 +146,7 @@ private struct MiniCostPill: View {
     let isStale: Bool
 
     var body: some View {
-        Text(MenuBarLabel.costPillFigure(weekCost))
+        Text(MenuBarLabel.costPillFigure(for: service, weekCost: weekCost))
             .font(OMFont.menuNumeral)
             .monospacedDigit()
             .foregroundStyle(isStale ? Color.secondary : Color.primary)
@@ -123,9 +158,12 @@ private struct MiniCostPill: View {
 
 private struct MiniServiceBar: View {
     let service: ServiceSnapshot
+    /// Its number is last known (`MenuBarLabel.isLastKnown`): dimmed, and it does not pulse.
+    let isLastKnown: Bool
     let isStale: Bool
     let showsNumber: Bool
     let mode: PercentDisplay.Mode
+    let finalWarning: Double
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// How full the window is. Colour, criticality and the pulse all read this and
@@ -135,12 +173,13 @@ private struct MiniServiceBar: View {
     /// How much bar to draw, and what the digits say.
     private var shown: Double { PercentDisplay.shown(used, mode: mode) }
     private var barColor: Color { usageStatusColor(used) }
-    private var isCritical: Bool { used >= 95 }
-    /// A frozen 96% is not an emergency: the provider stopped reporting, so the
-    /// number isn't climbing and the pulse would be crying wolf.
-    private var shouldPulse: Bool { isCritical && !reduceMotion && !service.isRetained }
+    private var shouldPulse: Bool {
+        MenuBarLabel.pulses(
+            used: used, finalWarning: finalWarning, isRetained: isLastKnown, reduceMotion: reduceMotion
+        )
+    }
     /// Last-known numbers read at the same strength as live ones without this.
-    private var retainedDim: Double { service.isRetained ? 0.55 : 1 }
+    private var retainedDim: Double { isLastKnown ? 0.55 : 1 }
 
     var body: some View {
         // TimelineView(.animation) is a continuous redraw loop, so it only exists
