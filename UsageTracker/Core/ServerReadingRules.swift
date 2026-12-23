@@ -20,6 +20,13 @@ enum ServerReadingRules {
     /// The most dollars one week can have cost; a figure above it is no reading.
     static let maximumWeekCost: Double = 10_000_000
 
+    /// The earliest date a reading can name: 2000-01-01 00:00 UTC. A server's 0 reads as 1970,
+    /// and a reset there said "resets now" for good.
+    static let earliestDate = Date(timeIntervalSince1970: 946_684_800)
+
+    /// How far ahead of now a reset can be: a hundred years, counted as 36 525 days.
+    static let furthestReset: TimeInterval = 100 * 365.25 * 24 * 3600
+
     static func checked(_ service: ServiceSnapshot, now: Date) -> ServiceSnapshot {
         ServiceSnapshot(
             id: service.id,
@@ -47,7 +54,7 @@ enum ServerReadingRules {
             id: bucket.id,
             label: bucket.label,
             utilization: bucket.utilization,
-            resetsAt: bucket.resetsAt,
+            resetsAt: reset(bucket.resetsAt, now: now),
             kind: bucket.kind,
             windowLength: bucket.windowLength.flatMap { windowLengths.contains($0) ? $0 : nil },
             credit: bucket.credit,
@@ -55,5 +62,14 @@ enum ServerReadingRules {
             asOf: bucket.asOf,
             allowance: bucket.allowance
         )
+    }
+
+    /// `sent`, or `.distantFuture`, the app's "no reset", when no window can reset then.
+    /// `.distantFuture` itself is past the range and comes out as it went in. A reset that has
+    /// just passed stays: a kept window's always has. Not in the JSON decoder, where throwing
+    /// would lose the whole window and most providers' dates never pass.
+    private static func reset(_ sent: Date, now: Date) -> Date {
+        guard sent >= earliestDate, sent <= now.addingTimeInterval(furthestReset) else { return .distantFuture }
+        return sent
     }
 }

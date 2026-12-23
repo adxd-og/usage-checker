@@ -127,4 +127,61 @@ final class ServerReadingRulesTests: XCTestCase {
         let once = checked(broken)
         XCTAssertEqual(checked(once), once)
     }
+
+    // MARK: - B: resets
+
+    func testAResetNoWindowCanHaveIsNoReset() throws {
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = try XCTUnwrap(TimeZone(identifier: "UTC"))
+        let lastOf1999 = try XCTUnwrap(utc.date(from: DateComponents(year: 1999, month: 12, day: 31)))
+        let firstOf2000 = try XCTUnwrap(utc.date(from: DateComponents(year: 2000, month: 1, day: 1)))
+        let in100Years = try XCTUnwrap(utc.date(byAdding: .year, value: 100, to: now))
+        let in101Years = try XCTUnwrap(utc.date(byAdding: .year, value: 101, to: now))
+        let yesterday = now.addingTimeInterval(-86_400)
+
+        for kept in [firstOf2000, yesterday, now, now.addingTimeInterval(3600), in100Years, .distantFuture] {
+            XCTAssertEqual(checked(Fixture.bucket(id: "w", resetsAt: kept))?.resetsAt, kept, "\(kept)")
+        }
+        XCTAssertEqual(
+            checked(Fixture.bucket(id: "w", resetsAt: Date(timeIntervalSince1970: 0)))?.resetsAt, .distantFuture,
+            "CodexBarCore makes 1970 of a reset_at of 0"
+        )
+        for none in [lastOf1999, in101Years] {
+            XCTAssertEqual(checked(Fixture.bucket(id: "w", resetsAt: none))?.resetsAt, .distantFuture, "\(none)")
+        }
+        for seconds in [1e19, -1e19, 1e300, -1e300] {
+            let bucket = checked(Fixture.bucket(id: "w", resetsAt: Date(timeIntervalSince1970: seconds)))
+            XCTAssertEqual(bucket?.resetsAt, .distantFuture, "\(seconds)")
+        }
+    }
+
+    /// `status.json` read back as the CLI reads it. Foundation writes a date far in the past as
+    /// `-4712-01-01T12:00:00Z`, which its own decoder refuses, and every provider with it.
+    func testTheStatusFileIsReadBackWholeWhateverAResetWas() throws {
+        let claude = checked(Fixture.snapshot(
+            id: "claude",
+            buckets: [Fixture.bucket(id: "seven_day", percent: 18, resetsAt: now.addingTimeInterval(3600), kind: .weekly)],
+            at: now
+        ))
+        for seconds in [0, 1e19, -1e19, 1e300, -1e300] as [TimeInterval] {
+            let codex = checked(Fixture.snapshot(
+                id: "codex",
+                buckets: [Fixture.bucket(
+                    id: "codex_weekly", label: "Weekly", percent: 30,
+                    resetsAt: Date(timeIntervalSince1970: seconds), kind: .weekly
+                )],
+                at: now
+            ))
+            let written = try StatusFile.encoder.encode(
+                StatusFileWriter.build(services: [claude, codex], costs: [:], agents: .none, now: now)
+            )
+
+            let read = try StatusFile.decoder.decode(StatusSnapshot.self, from: written)
+
+            XCTAssertEqual(read.services.map(\.id), ["claude", "codex"], "\(seconds)")
+            XCTAssertEqual(read.services.first?.windows.first?.resetsAt, now.addingTimeInterval(3600), "\(seconds)")
+            XCTAssertEqual(read.services.last?.windows.map(\.percent), [30], "\(seconds)")
+            XCTAssertNil(read.services.last?.windows.first?.resetsAt, "\(seconds)")
+        }
+    }
 }

@@ -61,7 +61,8 @@ enum StatusLineMergeRules {
         let fed = feeding(snapshot.services[index], from: session, now: now)
         guard fed.applied else { return Result(snapshot: snapshot, applied: false) }
         var services = snapshot.services
-        services[index] = fed.service
+        // Claude Code passes on what the server told it: the same check as a poll's answer.
+        services[index] = ServerReadingRules.checked(fed.service, now: now)
         return Result(
             snapshot: UsageSnapshot(
                 services: services,
