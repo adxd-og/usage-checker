@@ -2,21 +2,27 @@ import AppKit
 import SwiftUI
 
 /// The tour's window (spec 2026-12-23 UX pass § U3, O13). Every way out — Skip, Start tracking,
-/// Esc, the red button — is the window closing, and the close alone marks the tour seen and lets
-/// the window go. Quitting Brioche with the tour open closes nothing, so the tour comes back.
+/// Esc, the red button — is the window closing, and the close alone marks the tour seen, asks for
+/// notifications where nobody has, and lets the window go. Quitting Brioche with the tour open
+/// closes nothing, so the tour comes back.
 @MainActor
 final class OnboardingWindowController: NSObject, NSWindowDelegate {
     private(set) var window: NSWindow?
     private let markSeen: @MainActor () -> Void
+    private let askForNotifications: @MainActor () -> Void
     private let makeWindow: @MainActor (_ onFinish: @escaping () -> Void) -> NSWindow
 
     init(
         markSeen: @escaping @MainActor () -> Void = { SettingsStore.shared.hasSeenOnboarding = true },
+        askForNotifications: @escaping @MainActor () -> Void = {
+            Task { await NotificationLaunch.tourEnded(client: .live) }
+        },
         makeWindow: @escaping @MainActor (_ onFinish: @escaping () -> Void) -> NSWindow = {
             OnboardingWindowController.tourWindow(onFinish: $0)
         }
     ) {
         self.markSeen = markSeen
+        self.askForNotifications = askForNotifications
         self.makeWindow = makeWindow
     }
 
@@ -37,6 +43,7 @@ final class OnboardingWindowController: NSObject, NSWindowDelegate {
     func windowWillClose(_ notification: Notification) {
         guard let closing = notification.object as? NSWindow, closing === window else { return }
         markSeen()
+        askForNotifications()
         window = nil
     }
 

@@ -52,8 +52,9 @@ struct NotificationAccessClient: Sendable {
 /// What launch does about notifications (spec 2026-12-23 UX pass § U3, O3).
 enum NotificationLaunch {
     /// While the tour has not been finished, launch requests nothing: the tour's Notifications
-    /// card asks, after saying what the alerts are. macOS answers from memory once it has been
-    /// asked, so a launch after the tour raises a dialog only if the tour's card was passed over.
+    /// card asks, after saying what the alerts are, and the tour's end asks where the card was
+    /// passed over (`tourEnded`). macOS answers from memory once it has been asked, so a launch
+    /// raises a dialog only where Brioche went away before the one at the tour's end was answered.
     static func asksAtLaunch(hasSeenOnboarding: Bool) -> Bool {
         hasSeenOnboarding
     }
@@ -68,5 +69,17 @@ enum NotificationLaunch {
         if await client.read().canDeliver {
             promptForHooks()
         }
+    }
+
+    /// The tour is over, by any way out. Nothing may be left never asked: an alert sent then is
+    /// dropped by macOS and marked as sent by Brioche.
+    static func asksAtTourEnd(_ access: NotificationAccess) -> Bool {
+        access == .notAsked
+    }
+
+    @MainActor
+    static func tourEnded(client: NotificationAccessClient) async {
+        guard asksAtTourEnd(await client.read()) else { return }
+        await client.request()
     }
 }

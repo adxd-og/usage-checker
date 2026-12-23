@@ -65,4 +65,22 @@ final class NotificationLaunchOrderTests: XCTestCase {
         let steps = await launch(Centre(.allowed), hasSeenOnboarding: false)
         XCTAssertEqual(steps, ["read", "banner"])
     }
+
+    /// Skip, Start tracking and the red button alike: an alert sent while macOS was never asked is
+    /// dropped by macOS and marked as sent by Brioche, for as long as Brioche runs.
+    @MainActor func testATourThatEndsWithNotificationsNeverAskedForAsksThen() async {
+        let centre = Centre(.notAsked)
+        await NotificationLaunch.tourEnded(client: centre.client)
+        XCTAssertEqual(centre.steps, ["read", "request"])
+    }
+
+    @MainActor func testATourThatEndsWithAnAnswerAlreadyGivenAsksNothing() async {
+        XCTAssertTrue(NotificationLaunch.asksAtTourEnd(.notAsked))
+        for access: NotificationAccess in [.denied, .quiet, .allowed] {
+            XCTAssertFalse(NotificationLaunch.asksAtTourEnd(access), "\(access)")
+            let centre = Centre(access)
+            await NotificationLaunch.tourEnded(client: centre.client)
+            XCTAssertEqual(centre.steps, ["read"], "\(access)")
+        }
+    }
 }

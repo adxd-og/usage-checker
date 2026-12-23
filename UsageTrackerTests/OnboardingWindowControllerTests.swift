@@ -14,12 +14,14 @@ final class OnboardingWindowControllerTests: XCTestCase {
 
     @MainActor private final class Tour {
         var seen = 0
+        var asked = 0
         var windows: [NSWindow] = []
         var finish: (() -> Void)?
 
         func makeController() -> OnboardingWindowController {
             OnboardingWindowController(
                 markSeen: { self.seen += 1 },
+                askForNotifications: { self.asked += 1 },
                 makeWindow: { onFinish in
                     self.finish = onFinish
                     let window = TourWindow(contentRect: .zero, styleMask: [.titled, .closable], backing: .buffered, defer: true)
@@ -38,6 +40,7 @@ final class OnboardingWindowControllerTests: XCTestCase {
         XCTAssertTrue(window.delegate === controller)
         window.close()
         XCTAssertEqual(tour.seen, 1)
+        XCTAssertEqual(tour.asked, 1, "a closed tour is over too")
         XCTAssertNil(controller.window)
     }
 
@@ -47,6 +50,7 @@ final class OnboardingWindowControllerTests: XCTestCase {
         _ = controller.currentWindow()
         tour.finish?()
         XCTAssertEqual(tour.seen, 1, "once, by the close")
+        XCTAssertEqual(tour.asked, 1)
         XCTAssertNil(controller.window)
     }
 
@@ -56,6 +60,7 @@ final class OnboardingWindowControllerTests: XCTestCase {
         let first = controller.currentWindow()
         XCTAssertTrue(controller.currentWindow() === first)
         XCTAssertEqual(tour.seen, 0, "an open tour is not a seen one")
+        XCTAssertEqual(tour.asked, 0, "the tour's own card asks while it is open")
         first.close()
         XCTAssertFalse(controller.currentWindow() === first, "a replay starts at the first page")
         XCTAssertEqual(tour.windows.count, 2)
