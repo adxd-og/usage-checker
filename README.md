@@ -319,8 +319,10 @@ the island footer or ⌘D.
 
 - **Overview**: every window of the provider as concentric rings; hovering
   or focusing a legend row magnifies its ring and puts its figure in the
-  centre. The CLI card shows today's spend by model and links to History;
-  a spend-limit provider shows both dollar amounts
+  centre. The CLI card shows today's spend by model, the last 7 days, the
+  month so far against the same days of the month before, and the last three
+  months, and links to History; a spend-limit provider shows both dollar
+  amounts
 - **Tokens today**: input, output, cache read and cache write as bars
   against their cost, with thinking called out under output
 - **History**: one controls row — provider, **Chart** or **Calendar**,

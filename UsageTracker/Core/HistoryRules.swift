@@ -71,8 +71,9 @@ extension HistoryRules {
 
     /// The first day the range covers (session ruling S1). A day range is that many
     /// calendar days ending today, cut with `ActivityCardRule`'s formula — the start of
-    /// the day N − 1 days back — so History's 7d and 30d sum the days Overview's "Last
-    /// 7 days" and "Last 30 days" sum. 24h stays rolling: the local day 24 h ago.
+    /// the day N − 1 days back — so History's 7d sums the days Overview's "Last 7 days"
+    /// sums, and its 30d the days Overview's bars draw. 24h stays rolling: the local day
+    /// 24 h ago.
     static func windowStart(range: TimeRange, now: Date, calendar: Calendar) -> Date {
         let today = calendar.startOfDay(for: now)
         guard let days = calendarDays(range) else {
