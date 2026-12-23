@@ -21,9 +21,20 @@ struct ProcessRecord: Equatable, Sendable {
     }
 
     /// `e_tdev` is NODEV (-1) for a process without a controlling terminal.
+    ///
+    /// `devname_r` into a buffer of this call's own, not `devname`: that one answers from one
+    /// buffer the whole process shares, and the app walks from detached tasks that can run at
+    /// the same time. A name read while another walk rewrote it would be another tab's.
     private static func ttyPath(_ device: dev_t) -> String? {
-        guard device != -1, device != 0, let name = devname(device, mode_t(S_IFCHR)) else { return nil }
-        return "/dev/" + String(cString: name)
+        guard device != -1, device != 0 else { return nil }
+        var buffer = [CChar](repeating: 0, count: Int(MAXPATHLEN))
+        return buffer.withUnsafeMutableBufferPointer { storage -> String? in
+            // The answer points into `storage`, so it is read before the buffer is given back.
+            guard let name = devname_r(device, mode_t(S_IFCHR), storage.baseAddress, Int32(storage.count)) else {
+                return nil
+            }
+            return "/dev/" + String(cString: name)
+        }
     }
 
     /// Not private: the hook asks it for the tmux server's own binary, which is the
