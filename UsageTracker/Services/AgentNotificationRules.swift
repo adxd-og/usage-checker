@@ -1,5 +1,12 @@
 import Foundation
 
+/// What the banner with Allow and Deny says.
+struct PermissionBanner: Equatable, Sendable {
+    let title: String
+    let subtitle: String
+    let body: String
+}
+
 /// Which agent events may page the user, what the banner is filed under, and what
 /// it says.
 ///
@@ -118,6 +125,26 @@ enum AgentNotificationRules {
         var lines = [isDescription ? AgentRowText.quoted(words) : words]
         if let opening = AgentToolSummary.openingLine(detail) { lines.append(opening) }
         return truncate(lines.joined(separator: "\n"), limit: maxPermissionBodyLength + (isDescription ? 2 : 0))
+    }
+
+    /// The whole banner of a held request. The project name and the agent's name are the
+    /// session's, not the payload's. A request whose session we somehow do not know still has to
+    /// name something, and its id carries the source ("codex:<uuid>").
+    nonisolated static func permissionBanner(
+        for pending: PendingPermission, projectName: String?, source: AgentSource?
+    ) -> PermissionBanner {
+        PermissionBanner(
+            title: permissionTitle(
+                projectName: projectName ?? "An agent",
+                source: source ?? (pending.sessionID.hasPrefix("codex:") ? .codex : .claude)
+            ),
+            subtitle: permissionSubtitle(
+                toolName: pending.toolName, attention: pending.attention, marks: pending.runMarks
+            ),
+            body: permissionBody(
+                headline: pending.toolSummary, detail: pending.detail, isDescription: pending.summaryIsDescription
+            )
+        )
     }
 
     /// "Finished" is opt-in and stays inside quiet hours like every usage alert.

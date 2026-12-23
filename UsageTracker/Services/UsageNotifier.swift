@@ -649,21 +649,14 @@ final class UsageNotifier: NSObject {
         center.removeDeliveredNotifications(withIdentifiers: [needsYouID])
         notifiedNeedsYou.remove(pending.sessionID)
 
-        // The project name and the agent's name are the session's, not the payload's.
-        // A request whose session we somehow do not know still has to name something,
-        // and its id carries the source ("codex:<uuid>").
         let session = AgentSessionStore.shared.sessions.first { $0.id == pending.sessionID }
-        let project = session?.projectName ?? "An agent"
-        let source: AgentSource = session?.source
-            ?? (pending.sessionID.hasPrefix("codex:") ? .codex : .claude)
+        let banner = AgentNotificationRules.permissionBanner(
+            for: pending, projectName: session?.projectName, source: session?.source
+        )
         fire(
-            title: AgentNotificationRules.permissionTitle(projectName: project, source: source),
-            subtitle: AgentNotificationRules.permissionSubtitle(
-                toolName: pending.toolName, attention: pending.attention, marks: pending.runMarks
-            ),
-            body: AgentNotificationRules.permissionBody(
-                headline: pending.toolSummary, detail: pending.detail, isDescription: pending.summaryIsDescription
-            ),
+            title: banner.title,
+            subtitle: banner.subtitle,
+            body: banner.body,
             identifier: AgentNotificationRules.permissionIdentifier(requestID: pending.id),
             category: Self.agentPermissionCategory,
             timeSensitive: true
