@@ -123,8 +123,9 @@ never catches you mid-task.
 - **Last known numbers.** A provider that's closed or signed out keeps its
   last good reading, dimmed and dated ("Last known 14:05" on its tile), on every
   surface (island, dashboard, menu bar, widgets). Its "Last 7 days" in
-  dollars stays current: that comes from the local logs. A **Forget last
-  known** link on that provider in Settings → Providers clears it on demand
+  dollars stays current, from the local logs; on an account without limit
+  windows the dollars are last known too. A **Forget last known** link on
+  that provider in Settings → Providers clears it on demand
 - **Pay-as-you-go mode.** Accounts without rate windows get a "$ spent"
   pill and an optional weekly budget with percentage bars and alerts
 
@@ -422,9 +423,9 @@ Next: [Notifications](#notifications).
 - **Session-timing alerts**: "burning fast" (would hit the limit before
   the window resets) and "resets soon"
 - **Provider problems**: one notification when a provider is still signed out
-  or can't be read after six minutes, because its limits are not being watched
-  then. None while the Mac has no network, and "Not running" is never one. On
-  by default
+  or can't be read after three refreshes in a row and at least six minutes,
+  because its limits are not being watched then. None while the Mac has no
+  network, and "Not running" is never one. On by default
 - **Daily summary**, at the hour you pick: "Yesterday: $4.20 across 23 turns"
 - **Agent banners**: "needs you" (ignores quiet hours by default, opt-out; a
   turn that stopped on an error sends one too, until its session goes on) and
