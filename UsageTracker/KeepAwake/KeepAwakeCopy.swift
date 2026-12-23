@@ -28,7 +28,7 @@ enum KeepAwakeCopy {
         }
 
         /// Fool-proofing (owner, 2026-10-27): the field itself stops here, so nobody types
-        /// 230 hours. The total rule still has the last word: 7 d 24 h is brought down to the ceiling.
+        /// 230 hours. The total rule still has the last word: 7d 24h is brought down to the ceiling.
         var maximum: Int {
             switch self {
             case .days: return KeepAwakeRules.maximumDays
@@ -72,23 +72,15 @@ enum KeepAwakeCopy {
         return String(min(number, unit.maximum))
     }
 
-    /// The time left: "52 min", "4 h 52 min", "3 h", "3 d 2 h", "7 d". Minutes round up, so
-    /// an armed mode with seconds left reads "1 min", never "0 min", and a fresh five-hour
-    /// mode reads "5 h"; from a day on the minutes are dropped. Never more than the longest mode
-    /// (`KeepAwakeRules.timeLeft`).
+    /// The time left: "52m", "4h 52m", "3h", "3d 2h", "7d". Minutes round up, so an armed mode
+    /// with seconds left reads "1m", never "0m", and a fresh five-hour mode reads "5h"; the words
+    /// are `DurationCopy`'s. Never more than the longest mode (`KeepAwakeRules.timeLeft`).
     static func remaining(_ seconds: TimeInterval) -> String {
-        let minutes = Int((KeepAwakeRules.timeLeft(seconds) / 60).rounded(.up))
-        let d = minutes / 1_440
-        let h = minutes % 1_440 / 60
-        let m = minutes % 60
-        if d > 0 {
-            return h == 0 ? "\(d) d" : "\(d) d \(h) h"
-        }
-        if h > 0 {
-            return m == 0 ? "\(h) h" : "\(h) h \(m) min"
-        }
-        return "\(m) min"
+        DurationCopy.compact((KeepAwakeRules.timeLeft(seconds) / 60).rounded(.up) * 60)
     }
+
+    /// "7d 23h 59m": the longest mode there is, to the minute.
+    static let longest = DurationCopy.compact(KeepAwakeRules.maximumDuration, units: 3)
 
     /// A moment as the reset times say it (`ResetCopy.absolute`): "18:40" today, "Thu 16:48"
     /// within six days, "2 Nov, 13:48" beyond, "25 Oct, 22:15" for an earlier day.
@@ -97,7 +89,7 @@ enum KeepAwakeCopy {
             ?? date.formatted(Date.FormatStyle(date: .omitted, time: .shortened, locale: locale, calendar: calendar, timeZone: calendar.timeZone))
     }
 
-    /// § UI: "Awake until 18:40 · 4 h 52 min left".
+    /// § UI: "Awake until 18:40 · 4h 52m left".
     static func armedLine(deadline: Date, now: Date, calendar: Calendar = .current, locale: Locale = .current) -> String {
         "Awake until \(Self.clock(deadline, now: now, calendar: calendar, locale: locale)) · \(Self.remaining(deadline.timeIntervalSince(now))) left"
     }
@@ -160,7 +152,7 @@ extension KeepAwakeCopy {
 
     /// § UI: a typed total over the ceiling is brought down to it, and the block says so under
     /// the fields. Zero, negatives and in-range totals get no line.
-    static let limitNotice = "Up to 7 d 23 h 59 min, for your safety. Apply sets that."
+    static let limitNotice = "Up to \(longest), for your safety. Apply sets that."
 
     /// § UI: the line under the fields while the typed total is over the ceiling. It explains
     /// what Apply will do; it blocks nothing. Negatives and zero get no line.

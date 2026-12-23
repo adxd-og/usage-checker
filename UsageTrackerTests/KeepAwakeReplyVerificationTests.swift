@@ -57,7 +57,7 @@ final class KeepAwakeReplyVerificationTests: XCTestCase {
         let locale = Locale(identifier: "en_US_POSIX")
         let line = KeepAwakeCopy.armedLine(deadline: deadline, now: t0, calendar: calendar, locale: locale)
         XCTAssertTrue(line.hasPrefix("Awake until "), line)
-        XCTAssertTrue(line.hasSuffix(" · 7 d 23 h left"), line)
+        XCTAssertTrue(line.hasSuffix(" · 7d 23h left"), line)
         let tooltip = KeepAwakeCopy.tooltipLine(model.state, now: t0, calendar: calendar, locale: locale)
         XCTAssertEqual(tooltip?.hasPrefix("Keep awake until "), true)
         XCTAssertEqual(KeepAwakeCopy.menuBarMarker(model.state, now: t0), KeepAwakeCopy.menuBarGlyph)
