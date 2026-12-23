@@ -178,6 +178,18 @@ final class PermissionBrokerTests: XCTestCase {
         }
     }
 
+    func testAHeldRequestCarriesHowItsCallRuns() {
+        let broker = makeBroker()
+        let (reply, _) = reply()
+        let event = AgentEvent(
+            source: .claude, kind: .permissionRequested, sessionID: "s1", cwd: nil, toolName: "Bash",
+            toolSummary: "make", toolRunMarks: AgentRunMarks(sandboxOff: true), isSubagent: false,
+            host: iterm, receivedAt: t0, requestID: AgentFixture.requestID
+        )
+        broker.register(event: event, reply: reply, session: nil, now: t0)
+        XCTAssertEqual(broker.pending.first?.runMarks, AgentRunMarks(sandboxOff: true))
+    }
+
     func testRegisterBeforeTheStoreKnowsTheSessionStillLandsThePendingID() {
         // Bootstrap order: register, then apply.
         let broker = makeBroker()

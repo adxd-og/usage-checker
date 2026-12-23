@@ -21,6 +21,8 @@ struct PendingPermission: Identifiable, Equatable, Sendable {
     let expiresAt: Date
     /// `toolSummary` is the agent's own description of the call, not Brioche's reading of it.
     var summaryIsDescription = false
+    /// What changes how the call runs, for the words beside Allow.
+    var runMarks = AgentRunMarks()
 }
 
 /// Why a hold ended. Passed to `PermissionBroker.onResolved` once the request has
@@ -184,7 +186,7 @@ final class PermissionBroker: ObservableObject {
             id: id, sessionID: sessionID, toolName: event.toolName, toolSummary: event.toolSummary,
             detail: event.toolDetail, attention: event.attention,
             receivedAt: now, expiresAt: now.addingTimeInterval(holdWindow),
-            summaryIsDescription: event.toolSummaryIsDescription
+            summaryIsDescription: event.toolSummaryIsDescription, runMarks: event.toolRunMarks
         )
         held[id] = Held(reply: reply, host: host, expiry: nil)
         pending.insert(request, at: 0)

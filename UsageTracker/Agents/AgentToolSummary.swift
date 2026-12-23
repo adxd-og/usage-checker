@@ -22,6 +22,8 @@ struct ToolSummary: Equatable, Sendable {
     /// from what the call does. It can say anything, so whoever shows it beside Allow has to
     /// show that it is the agent talking.
     let headlineIsDescription: Bool
+    /// Only a Bash call has any.
+    var runMarks = AgentRunMarks()
 
     init(
         headline: String, detail: String?, attention: AgentAttention?,
@@ -32,6 +34,25 @@ struct ToolSummary: Equatable, Sendable {
         self.attention = attention
         self.truncated = truncated
         self.headlineIsDescription = headlineIsDescription
+    }
+}
+
+/// What changes how a Bash call runs, besides the command (UX pass 2026-12-23 § U1, O1). Allow runs
+/// the call with these on, so every place with Allow names them.
+struct AgentRunMarks: Equatable, Sendable {
+    /// `dangerouslyDisableSandbox`: the command runs outside Claude Code's sandbox.
+    var sandboxOff = false
+    /// `run_in_background`: the command goes on after the agent's turn moves on.
+    var inBackground = false
+
+    /// nil when the call runs as usual.
+    var words: String? {
+        switch (sandboxOff, inBackground) {
+        case (true, true): return "Sandbox off, in the background"
+        case (true, false): return "Sandbox off"
+        case (false, true): return "In the background"
+        case (false, false): return nil
+        }
     }
 }
 
@@ -74,19 +95,23 @@ enum AgentToolSummary {
     /// room would hide where the cut actually fell.
     private static func markingTruncated(_ summary: ToolSummary) -> ToolSummary {
         let body = summary.detail.map { $0 + "\n" } ?? ""
-        return ToolSummary(
+        var marked = ToolSummary(
             headline: summary.headline,
             detail: body + truncationNotice,
             attention: summary.attention,
             truncated: true,
             headlineIsDescription: summary.headlineIsDescription
         )
+        marked.runMarks = summary.runMarks
+        return marked
     }
 
     private static func summarize(toolName: String, toolInput: [String: Any]) -> ToolSummary? {
         switch toolName {
         case "Bash":
-            return bash(toolInput)
+            var summary = bash(toolInput)
+            summary?.runMarks = runMarks(toolInput)
+            return summary
         case "Edit", "Write", "MultiEdit", "Read":
             return file(verb: toolName, path: toolInput["file_path"] as? String)
         case "NotebookEdit":
@@ -120,6 +145,19 @@ enum AgentToolSummary {
         // A description that is the command says nothing about it.
         guard !description.isEmpty, description != line else { return plain(headline: line, detail: command) }
         return plain(headline: description, detail: command, isDescription: true)
+    }
+
+    private static func runMarks(_ input: [String: Any]) -> AgentRunMarks {
+        AgentRunMarks(
+            sandboxOff: isOn(input["dangerouslyDisableSandbox"]), inBackground: isOn(input["run_in_background"])
+        )
+    }
+
+    /// A flag that is on, or a string that says so: a mark too many costs a glance, a missing one
+    /// hides that the sandbox is off. Any other value is no flag.
+    private static func isOn(_ value: Any?) -> Bool {
+        if let flag = value as? Bool { return flag }
+        return (value as? String)?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == "true"
     }
 
     /// "Edit WalletView.swift" — the verb is the tool, and the file is the part a

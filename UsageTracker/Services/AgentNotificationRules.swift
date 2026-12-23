@@ -94,6 +94,14 @@ enum AgentNotificationRules {
         return "Wants to run \(tool)"
     }
 
+    /// The banner's second line: the sentence, and what changes how the call runs.
+    static func permissionSubtitle(
+        toolName: String?, attention: AgentAttention? = nil, marks: AgentRunMarks
+    ) -> String {
+        let sentence = permissionSubtitle(toolName: toolName, attention: attention)
+        return marks.words.map { "\(sentence) · \($0)" } ?? sentence
+    }
+
     /// The summary, and under it the first line of the full text when that says something the
     /// summary does not. A command nobody described is its own summary: every line of it, joined
     /// into one. Whatever does not fit is marked "…", because a banner carries Allow and Allow runs

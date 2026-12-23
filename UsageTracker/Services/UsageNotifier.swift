@@ -659,7 +659,7 @@ final class UsageNotifier: NSObject {
         fire(
             title: AgentNotificationRules.permissionTitle(projectName: project, source: source),
             subtitle: AgentNotificationRules.permissionSubtitle(
-                toolName: pending.toolName, attention: pending.attention
+                toolName: pending.toolName, attention: pending.attention, marks: pending.runMarks
             ),
             body: AgentNotificationRules.permissionBody(
                 headline: pending.toolSummary, detail: pending.detail, isDescription: pending.summaryIsDescription

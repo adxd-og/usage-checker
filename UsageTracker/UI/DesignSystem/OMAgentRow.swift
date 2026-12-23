@@ -16,6 +16,8 @@ struct AgentHeldLook: Equatable, Sendable {
     let excerpt: String?
     /// What the chevron opens; nil when the excerpt is all there is.
     let fullText: String?
+    /// What changes how the call runs, right over the buttons.
+    var marks: String? = nil
 }
 
 /// Pure text rules for an agent row. They live outside the view so the wording
@@ -148,7 +150,8 @@ enum AgentRowText {
     /// "Allow Bash: npm test, in Usage tracker". A description comes last and is said to be the
     /// agent's.
     static func answerLabel(_ verb: String, held: PendingPermission?, project: String) -> String {
-        let label = "\(verb) \(heldCall(held)), in \(project)"
+        let marks = held?.runMarks.words.map { ", \($0)" } ?? ""
+        let label = "\(verb) \(heldCall(held))\(marks), in \(project)"
         guard let held, held.summaryIsDescription else { return label }
         let words = AgentToolSummary.legible(held.toolSummary?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "")
         return words.isEmpty ? label : "\(label); in its own words, \(words)"
@@ -166,8 +169,14 @@ enum AgentRowText {
     /// the command under it.
     static func quoted(_ words: String) -> String { "“\(words)”" }
 
-    /// A held request in the row's words.
+    /// A held request in the row's words, and what changes how it runs.
     static func heldLook(of request: PendingPermission) -> AgentHeldLook {
+        var look = wordsLook(of: request)
+        look.marks = request.runMarks.words
+        return look
+    }
+
+    private static func wordsLook(of request: PendingPermission) -> AgentHeldLook {
         let headline = request.toolSummary?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         let words = AgentToolSummary.legible(headline)
         let excerpt = AgentToolSummary.excerpt(request.detail)
@@ -514,6 +523,7 @@ struct OMAgentRow: View {
             } else if let excerpt = look?.excerpt {
                 excerptBlock(excerpt)
             }
+            if let marks = look?.marks { marksLine(marks) }
 
             if showsPermission {
                 permissionLine
@@ -580,6 +590,16 @@ struct OMAgentRow: View {
             .lineLimit(AgentToolSummary.excerptLines)
             .truncationMode(.tail)
             .textSelection(.enabled)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.leading, heldInset)
+    }
+
+    /// How the call runs when it is not the usual way: over the buttons, in the text colour.
+    private func marksLine(_ marks: String) -> some View {
+        Text(marks)
+            .font(.system(size: metrics.subtitleSize, weight: .semibold))
+            .foregroundStyle(.om(.text))
+            .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.leading, heldInset)
     }
