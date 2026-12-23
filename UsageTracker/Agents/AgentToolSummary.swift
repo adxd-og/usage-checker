@@ -17,12 +17,20 @@ struct ToolSummary: Equatable, Sendable {
     /// The helper shrank `tool_input` to fit it on the wire, so what we have is a
     /// prefix of what the terminal is showing. The detail says so in its last line.
     let truncated: Bool
+    /// The headline is the `description` the agent wrote for its own call, not something read
+    /// from what the call does. It can say anything, so whoever shows it beside Allow has to
+    /// show that it is the agent talking.
+    let headlineIsDescription: Bool
 
-    init(headline: String, detail: String?, attention: AgentAttention?, truncated: Bool = false) {
+    init(
+        headline: String, detail: String?, attention: AgentAttention?,
+        truncated: Bool = false, headlineIsDescription: Bool = false
+    ) {
         self.headline = headline
         self.detail = detail
         self.attention = attention
         self.truncated = truncated
+        self.headlineIsDescription = headlineIsDescription
     }
 }
 
@@ -69,7 +77,8 @@ enum AgentToolSummary {
             headline: summary.headline,
             detail: body + truncationNotice,
             attention: summary.attention,
-            truncated: true
+            truncated: true,
+            headlineIsDescription: summary.headlineIsDescription
         )
     }
 
@@ -94,7 +103,7 @@ enum AgentToolSummary {
             return applyPatchSummary(toolInput)
         default:
             if let parts = mcpParts(toolName) { return mcp(parts, toolInput) }
-            return plain(headline: collapse(toolInput["description"] as? String) ?? "", detail: nil)
+            return plain(headline: collapse(toolInput["description"] as? String) ?? "", detail: nil, isDescription: true)
         }
     }
 
@@ -105,9 +114,11 @@ enum AgentToolSummary {
     /// already the banner's subtitle and the row's label.
     private static func bash(_ input: [String: Any]) -> ToolSummary? {
         let command = input["command"] as? String ?? ""
+        let line = collapse(command) ?? ""
         let description = collapse(input["description"] as? String) ?? ""
-        let headline = description.isEmpty ? (collapse(command) ?? "") : description
-        return plain(headline: headline, detail: command)
+        // A description that is the command says nothing about it.
+        guard !description.isEmpty, description != line else { return plain(headline: line, detail: command) }
+        return plain(headline: description, detail: command, isDescription: true)
     }
 
     /// "Edit WalletView.swift" — the verb is the tool, and the file is the part a
@@ -255,13 +266,18 @@ enum AgentToolSummary {
     /// which is what keeps the row's chevron off a one-word command. A headline that
     /// *ends* with the detail repeats it too — "Edit WalletView.swift" over
     /// "WalletView.swift" is a chevron that opens onto the line above it.
-    private static func plain(headline: String, detail: String?) -> ToolSummary? {
+    ///
+    /// Not under a description: those are words about the command, and the command under them
+    /// is what Allow runs, whatever the words end with.
+    private static func plain(headline: String, detail: String?, isDescription: Bool = false) -> ToolSummary? {
         let headline = cap(headline, maxHeadlineLength)
         guard !headline.isEmpty else { return nil }
         let body = detail.map { cap($0, maxDetailLength) } ?? ""
         let trimmed = body.trimmingCharacters(in: .whitespacesAndNewlines)
-        let repeats = trimmed.isEmpty || headline.hasSuffix(trimmed)
-        return ToolSummary(headline: headline, detail: repeats ? nil : body, attention: nil)
+        let repeats = trimmed.isEmpty || (!isDescription && headline.hasSuffix(trimmed))
+        return ToolSummary(
+            headline: headline, detail: repeats ? nil : body, attention: nil, headlineIsDescription: isDescription
+        )
     }
 
     private static func cap(_ text: String, _ limit: Int) -> String {

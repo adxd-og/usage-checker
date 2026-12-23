@@ -163,6 +163,21 @@ final class PermissionBrokerTests: XCTestCase {
         XCTAssertEqual(broker.pending.first?.detail, "rm -rf build/DerivedData")
     }
 
+    func testAHeldRequestSaysWhetherItsSummaryIsTheAgentsOwnDescription() {
+        for described in [true, false] {
+            let broker = makeBroker()
+            let (reply, _) = reply()
+            let event = AgentEvent(
+                source: .claude, kind: .permissionRequested, sessionID: "s1", cwd: nil, toolName: "Bash",
+                toolSummary: "Clear the derived data", toolDetail: "rm -rf build",
+                toolSummaryIsDescription: described, isSubagent: false, host: iterm, receivedAt: t0,
+                requestID: AgentFixture.requestID
+            )
+            broker.register(event: event, reply: reply, session: nil, now: t0)
+            XCTAssertEqual(broker.pending.first?.summaryIsDescription, described)
+        }
+    }
+
     func testRegisterBeforeTheStoreKnowsTheSessionStillLandsThePendingID() {
         // Bootstrap order: register, then apply.
         let broker = makeBroker()

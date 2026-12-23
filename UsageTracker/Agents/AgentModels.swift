@@ -84,6 +84,9 @@ struct AgentEvent: Equatable, Sendable {
     /// Set when the tool call *is* the thing the user has to answer — a question or
     /// a plan. Neither can be answered from Omelette.
     let attention: AgentAttention?
+    /// `toolSummary` is the agent's own description of the call
+    /// (`ToolSummary.headlineIsDescription`).
+    let toolSummaryIsDescription: Bool
     let isSubagent: Bool             // payload has agent_id
     let host: AgentHostInfo
     let receivedAt: Date
@@ -104,6 +107,7 @@ struct AgentEvent: Equatable, Sendable {
         toolSummary: String?,
         toolDetail: String? = nil,
         attention: AgentAttention? = nil,
+        toolSummaryIsDescription: Bool = false,
         isSubagent: Bool,
         host: AgentHostInfo,
         receivedAt: Date,
@@ -118,6 +122,7 @@ struct AgentEvent: Equatable, Sendable {
         self.toolSummary = toolSummary
         self.toolDetail = toolDetail
         self.attention = attention
+        self.toolSummaryIsDescription = toolSummaryIsDescription
         self.isSubagent = isSubagent
         self.host = host
         self.receivedAt = receivedAt

@@ -337,4 +337,39 @@ final class AgentToolSummaryTests: XCTestCase {
         XCTAssertEqual(summary.attention, .question(count: 1, multiSelect: false))
         XCTAssertEqual(summary.detail, "Ship it?\n• Yes\n• No\n" + Self.notice)
     }
+
+    // MARK: - The agent's own description (UX pass 2026-12-23 § U1, O1)
+
+    func testAHeadlineTakenFromTheDescriptionIsMarkedAsOne() {
+        let described = AgentToolSummary.make(
+            toolName: "Bash", toolInput: ["command": "rm -rf build", "description": "Clear the derived data"]
+        )
+        XCTAssertEqual(described?.headlineIsDescription, true)
+        let unknown = AgentToolSummary.make(toolName: "SomethingNew", toolInput: ["description": "Warm the cache"])
+        XCTAssertEqual(unknown?.headlineIsDescription, true)
+        let shrunk = AgentToolSummary.make(
+            toolName: "Bash", toolInput: ["command": "make", "description": "Build it", "_omelette_truncated": true]
+        )
+        XCTAssertEqual(shrunk?.headlineIsDescription, true, "the truncation notice keeps the mark")
+    }
+
+    func testAHeadlineBriocheWroteItselfIsNotMarked() {
+        let inputs: [(String, [String: Any])] = [
+            ("Bash", ["command": "npm test"]),
+            ("Bash", ["command": "npm test", "description": "npm test"]),
+            ("Edit", ["file_path": "~/a.swift"]),
+            ("mcp__notion__create_page", ["title": "A", "description": "B"]),
+        ]
+        for (tool, input) in inputs {
+            XCTAssertEqual(AgentToolSummary.make(toolName: tool, toolInput: input)?.headlineIsDescription, false, tool)
+        }
+    }
+
+    /// A description can end with the command, and Allow still runs the command: it is never
+    /// dropped as a repeat of somebody's words about it.
+    func testADescribedCommandIsKeptEvenWhenTheDescriptionEndsWithIt() {
+        let summary = AgentToolSummary.make(toolName: "Bash", toolInput: ["command": "ls", "description": "Just run ls"])
+        XCTAssertEqual(summary?.headline, "Just run ls")
+        XCTAssertEqual(summary?.detail, "ls")
+    }
 }
