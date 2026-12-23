@@ -63,6 +63,8 @@ final class SettingsStore: ObservableObject {
         static let paceAlertsEnabled = true
         static let paceAlertLeadMinutes = 45
         static let resetAlertsEnabled = true
+        /// Off until asked for: nothing is wrong with a week that was not used up.
+        static let unusedWeekAlertsEnabled = false
         static let quietHoursEnabled = true
         static let quietHoursStart = 23   // 23:00
         static let quietHoursEnd = 9      // 09:00
@@ -168,12 +170,16 @@ final class SettingsStore: ObservableObject {
     var finalWarningPercent: Double { Double(finalWarning) }
     /// One notification when a provider's sign-in expires or it cannot be read (`ProviderWatch`).
     @AppStorage("providerProblemsEnabled") var providerProblemsEnabled: Bool = Defaults.providerProblemsEnabled
-    /// "At this pace you'll run out before the window resets."
+    /// "At this pace you'll run out before the window resets": a session window by its last half
+    /// hour, a weekly one by its average (`LimitAlertRules`).
     @AppStorage("paceAlertsEnabled") var paceAlertsEnabled: Bool = Defaults.paceAlertsEnabled
     /// How far ahead the pace alert warns, in minutes.
     @AppStorage("paceAlertLeadMinutes") var paceAlertLeadMinutes: Int = Defaults.paceAlertLeadMinutes
-    /// "The window you're squeezed against resets in a few minutes."
+    /// "The window you're squeezed against resets in a few minutes", and "the limit you ran out of
+    /// is back" (`LimitAlertRules`).
     @AppStorage("resetAlertsEnabled") var resetAlertsEnabled: Bool = Defaults.resetAlertsEnabled
+    /// "This week resets tomorrow, mostly unused" (`LimitAlertRules.endsMostlyUnused`).
+    @AppStorage("unusedWeekAlertsEnabled") var unusedWeekAlertsEnabled: Bool = Defaults.unusedWeekAlertsEnabled
     @AppStorage("quietHoursEnabled") var quietHoursEnabled: Bool = Defaults.quietHoursEnabled
     @AppStorage("quietHoursStart") var quietHoursStart: Int = Defaults.quietHoursStart
     @AppStorage("quietHoursEnd") var quietHoursEnd: Int = Defaults.quietHoursEnd

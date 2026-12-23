@@ -59,6 +59,8 @@ final class SettingsCoverageVerificationTests: XCTestCase {
         "paceAlertsEnabled": "NotificationsSettingsView.swift",
         "paceAlertLeadMinutes": "NotificationsSettingsView.swift",
         "resetAlertsEnabled": "NotificationsSettingsView.swift",
+        // Since spec 2026-12-23 features 4.5 § F6.
+        "unusedWeekAlertsEnabled": "NotificationsSettingsView.swift",
         "quietHoursEnabled": "NotificationsSettingsView.swift",
         "quietHoursStart": "NotificationsSettingsView.swift",
         "quietHoursEnd": "NotificationsSettingsView.swift",

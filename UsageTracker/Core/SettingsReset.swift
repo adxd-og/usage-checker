@@ -105,6 +105,9 @@ extension SettingsResetCategory {
                 SettingsResetItem("paceAlertsEnabled") { $0.paceAlertsEnabled = Defaults.paceAlertsEnabled },
                 SettingsResetItem("paceAlertLeadMinutes") { $0.paceAlertLeadMinutes = Defaults.paceAlertLeadMinutes },
                 SettingsResetItem("resetAlertsEnabled") { $0.resetAlertsEnabled = Defaults.resetAlertsEnabled },
+                SettingsResetItem("unusedWeekAlertsEnabled") {
+                    $0.unusedWeekAlertsEnabled = Defaults.unusedWeekAlertsEnabled
+                },
                 SettingsResetItem("quietHoursEnabled") { $0.quietHoursEnabled = Defaults.quietHoursEnabled },
                 SettingsResetItem("quietHoursStart") { $0.quietHoursStart = Defaults.quietHoursStart },
                 SettingsResetItem("quietHoursEnd") { $0.quietHoursEnd = Defaults.quietHoursEnd },
@@ -117,9 +120,10 @@ extension SettingsResetCategory {
                 },
                 SettingsResetItem("agentsNotifyDone") { $0.agentsNotifyDone = Defaults.agentsNotifyDone },
                 // "Already alerted at 80%" is state the old thresholds produced; after a reset the
-                // new ones should be able to speak. One call clears the three keys.
+                // new ones should be able to speak. One call clears the four keys.
                 SettingsResetItem(UsageNotifier.firedLevelsKey) { _ in UsageNotifier.shared.forgetFiredState() },
                 SettingsResetItem(UsageNotifier.firedWindowsKey) { _ in UsageNotifier.shared.forgetFiredState() },
+                SettingsResetItem(UsageNotifier.usedUpWindowsKey) { _ in UsageNotifier.shared.forgetFiredState() },
                 SettingsResetItem(UsageNotifier.providerProblemsKey) { _ in UsageNotifier.shared.forgetFiredState() },
             ]
         case .permissions:

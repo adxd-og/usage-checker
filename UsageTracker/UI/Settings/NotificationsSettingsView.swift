@@ -17,19 +17,23 @@ enum NotificationsSettingsCopy {
     static let providerProblemsCaption =
         "Once, when a sign-in expires or a provider can't be read: its limits are not being watched."
 
-    static let timingHeader = "Session timing"
-    static let paceTitle = "Warn when the session is burning fast"
+    static let timingHeader = "Timing"
+    static let paceTitle = "Warn when a limit is burning fast"
     static let paceCaption = "Only when you'd hit the limit before the window resets."
-    static let paceHelp = "Fires only when you'd hit the limit before the window resets — a pace that resets in time isn't a problem."
+    static let paceHelp = "Fires only when you'd hit the limit before the window resets — a pace that resets in time isn't a problem. A session window is judged by its last half hour, a weekly limit by its average pace, once it is a day old and half used."
     static let leadTitle = "Warn this far ahead"
+    static let leadCaption = "For a session window. A weekly limit warns once it would run out more than 12 hours before it resets."
     static let leadOptions: [LeadOption] = [
         LeadOption(minutes: 15, label: "15 min"),
         LeadOption(minutes: 30, label: "30 min"),
         LeadOption(minutes: 45, label: "45 min"),
         LeadOption(minutes: 60, label: "1 hour"),
     ]
-    static let resetTitle = "Tell me when the window is about to reset"
-    static let resetHelp = "Fires in the last 15 minutes of a window you're already pressed against."
+    static let resetTitle = "Tell me when a limit is about to reset or is back"
+    static let resetHelp = "Fires in the last 15 minutes of a session window you're already pressed against. A limit that ran out says once that it is back instead, whatever its length."
+
+    static let unusedTitle = "Tell me when a week ends mostly unused"
+    static let unusedCaption = "Once, in the last day before a weekly limit resets with more than half of it left."
 
     static let agentsHeader = "Agents"
     static let needsYouTitle = "When an agent needs you"
@@ -41,7 +45,7 @@ enum NotificationsSettingsCopy {
     static let quietHeader = "Quiet hours and summary"
     static let quietTitle = "Silence notifications at night"
     static let quietHelp =
-        "Limit warnings, session timing, provider problems and the daily summary wait until quiet hours end "
+        "Limit warnings, timing alerts, provider problems and the daily summary wait until quiet hours end "
         + "and are sent then if they still apply; agent alerts are dropped, except \"needs you\" while "
         + "\"Even during quiet hours\" is on."
     static let quietFromTitle = "From"
@@ -140,7 +144,7 @@ struct NotificationsSettingsView: View {
             }
             limits
             providerProblems
-            timing
+            if LimitAlertSettings(settings).offersTiming { timing }
             agents
             quietHours
         }
@@ -217,7 +221,7 @@ struct NotificationsSettingsView: View {
                 isOn: $settings.paceAlertsEnabled
             )
             if settings.paceAlertsEnabled {
-                SettingsRow(title: NotificationsSettingsCopy.leadTitle) {
+                SettingsRow(title: NotificationsSettingsCopy.leadTitle, caption: NotificationsSettingsCopy.leadCaption) {
                     Picker(NotificationsSettingsCopy.leadTitle, selection: $settings.paceAlertLeadMinutes) {
                         ForEach(NotificationsSettingsCopy.leadOptions, id: \.minutes) { option in
                             Text(option.label).tag(option.minutes)
@@ -232,6 +236,11 @@ struct NotificationsSettingsView: View {
                 title: NotificationsSettingsCopy.resetTitle,
                 help: NotificationsSettingsCopy.resetHelp,
                 isOn: $settings.resetAlertsEnabled
+            )
+            SettingsSwitchRow(
+                title: NotificationsSettingsCopy.unusedTitle,
+                caption: NotificationsSettingsCopy.unusedCaption,
+                isOn: $settings.unusedWeekAlertsEnabled
             )
         }
     }

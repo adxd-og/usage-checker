@@ -59,6 +59,61 @@ final class FiredAlertsTests: XCTestCase {
         XCTAssertTrue(nudged(&alerts, window: window.addingTimeInterval(5 * 3_600)), "the next window")
     }
 
+    /// Spec 2026-12-23 features 4.5 § F6: ran out, a relaunch, back. The preferences are a property list.
+    func testTheMarksOfUsedUpWindowsSurviveARelaunch() throws {
+        let seconds = now.timeIntervalSince1970
+        var alerts = FiredAlerts()
+        alerts.usedUp = [
+            "claude:seven_day": UsedUpMark(resetsAt: seconds + 7_200, seenAt: seconds),
+            "codex:codex_weekly": UsedUpMark(seenAt: seconds, belowAt: seconds + 60),
+            "grok:grok_credits": UsedUpMark(
+                resetsAt: seconds - 60, seenAt: seconds - 600, waitsWith: 3, nextResetsAt: seconds + 30 * 86_400
+            ),
+        ]
+        let file = try PropertyListSerialization.data(fromPropertyList: alerts.storedUsedUp, format: .binary, options: 0)
+        let read = try PropertyListSerialization.propertyList(from: file, format: nil) as? [String: Any]
+        let relaunched = FiredAlerts(usedUp: FiredAlerts.usedUp(stored: read, now: now))
+        XCTAssertEqual(relaunched, alerts)
+
+        let later = now.addingTimeInterval(7_260)
+        let week = Fixture.bucket(id: "seven_day", label: "All models", percent: 0, kind: .weekly)
+        let taken = LimitAlertRules.take(
+            [Fixture.snapshot(buckets: [week], at: later)], fired: relaunched, now: later,
+            isOnline: true, inQuiet: false, canDeliver: true, settings: LimitAlertSettings(limits: true, reset: true)
+        )
+        XCTAssertEqual(taken.alerts, [LimitAlert(kind: .isBack, service: "Claude", window: week)])
+    }
+
+    func testADamagedMarkIsLeftOutAndTheOthersStay() {
+        let read: [String: Any] = [
+            "claude:seven_day": ["seenAt": 1_798_034_700.0],
+            "claude:five_hour": ["resetsAt": 1_798_034_700.0],
+            "codex:codex_weekly": "full",
+            "grok:grok_credits": ["seenAt": Double.nan],
+            "mistral:mistral_vibe": ["seenAt": 1_798_034_700.0, "waitsWith": Double.infinity],
+        ]
+        XCTAssertEqual(
+            FiredAlerts.usedUp(stored: read, now: now), ["claude:seven_day": UsedUpMark(seenAt: 1_798_034_700)]
+        )
+        XCTAssertEqual(FiredAlerts.usedUp(stored: nil, now: now), [:])
+    }
+
+    /// No window resets more than forty days ahead, and no Mac watches more windows than are kept.
+    func testAMarkFromTheFarFutureIsDroppedAndTheNewestAreKept() {
+        let seconds = now.timeIntervalSince1970
+        let month = ["seenAt": seconds, "resetsAt": seconds + 40 * 86_400]
+        XCTAssertEqual(FiredAlerts.usedUp(stored: ["month": month], now: now).count, 1)
+
+        var read: [String: Any] = [
+            "reset too far": ["seenAt": seconds, "resetsAt": seconds + 40 * 86_400 + 1],
+            "seen too far": ["seenAt": 1e300],
+        ]
+        for index in 0..<70 { read["codex:\(index)"] = ["seenAt": seconds - Double(index)] }
+        XCTAssertEqual(
+            Set(FiredAlerts.usedUp(stored: read, now: now).keys), Set((0..<64).map { "codex:\($0)" })
+        )
+    }
+
     /// The banner and every surface on screen compare one figure with the setting.
     func testTheFinalWarningComesWhereTheAppSaysNearTheLimit() {
         for (percent, near) in [(94.4, false), (94.5, true), (94.6, true)] {

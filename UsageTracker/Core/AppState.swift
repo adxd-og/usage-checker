@@ -146,14 +146,7 @@ final class AppState: ObservableObject {
     /// 2026-12-23 features 4.5 § F5).
     nonisolated static func claudeLimitReset(in snapshot: UsageSnapshot, now: Date) -> Date? {
         let buckets = snapshot.services.first { $0.id == ClaudeOAuthProvider.serviceID }?.buckets ?? []
-        return LimitBackRules.back(
-            buckets.map {
-                LimitBackRules.Window(
-                    percent: $0.utilization, resetsAt: $0.resetsAt, kind: $0.kind.rawValue, isBonusPool: $0.isBonusPool
-                )
-            },
-            now: now
-        )
+        return LimitBackRules.back(buckets.map { LimitBackRules.Window($0) }, now: now)
     }
 
     /// The popover opened right after launch was empty for a second — and for a
