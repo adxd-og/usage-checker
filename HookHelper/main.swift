@@ -172,15 +172,16 @@ enum HookMain {
     static let keptPayloadKeys: Set<String> = [
         "hook_event_name", "session_id", "tool_name", "tool_input",
         "notification_type", "agent_id", "cwd", "source", "session_title",
-        "type", "thread-id", "error", "background_tasks",
+        "type", "thread-id", "error", "reason", "background_tasks",
     ]
 
     /// The longest `session_title` a shrunk payload keeps, in UTF-8 bytes. The app shows 80
     /// characters of one; a longer one is dropped, so that the event still fits on the line.
     static let maxSessionTitleBytes = 2_048
 
-    /// The longest `error` a shrunk payload keeps, in UTF-8 bytes: Claude Code's are one word.
-    static let maxErrorBytes = 64
+    /// The longest `error` or `reason` a shrunk payload keeps, in UTF-8 bytes: Claude Code's are one
+    /// word.
+    static let maxWordBytes = 64
     /// How many types of background task a shrunk payload counts, and how long a type's name may be.
     static let maxTaskTypes = 16
     static let maxTaskTypeBytes = 64
@@ -209,8 +210,8 @@ enum HookMain {
         if (kept["session_title"] as? String).map({ $0.utf8.count <= maxSessionTitleBytes }) != true {
             kept["session_title"] = nil
         }
-        if (kept["error"] as? String).map({ $0.utf8.count <= maxErrorBytes }) != true {
-            kept["error"] = nil
+        for key in ["error", "reason"] where (kept[key] as? String).map({ $0.utf8.count <= maxWordBytes }) != true {
+            kept[key] = nil
         }
         let tasks = taskCounts(kept["background_tasks"])
         kept["background_tasks"] = tasks.isEmpty ? nil : tasks
