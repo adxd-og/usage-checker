@@ -160,7 +160,7 @@ enum AgentRowText {
     /// agent's description of it, which can say anything. The tool's name goes in front only where
     /// the words do not say what is being done, and what is not read out is said to be there.
     static func heldCall(_ held: PendingPermission?) -> String {
-        let tool = AgentToolSummary.legible(held?.toolName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "")
+        let tool = AgentToolSummary.legibleName(held?.toolName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "")
         let headline = held?.toolSummary?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         let isDescribed = held?.summaryIsDescription == true
         var call = isDescribed ? "" : AgentToolSummary.legible(headline)

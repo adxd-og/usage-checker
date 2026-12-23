@@ -25,6 +25,15 @@ final class AgentLegibleNamesTests: XCTestCase {
         XCTAssertEqual(subtitle("Ba\r\nsh\tit"), "Wants to run Ba sh it · Sandbox off")
     }
 
+    func testAToolsNameIsOneLegibleLineInTheButtonsLabel() {
+        func call(_ tool: String) -> String {
+            AgentRowText.heldCall(Fixture.heldRequest(tool: tool, summary: "npm test"))
+        }
+        XCTAssertEqual(call("Ba\nsh"), "Ba sh: npm test")
+        XCTAssertEqual(call("Ba\r\nsh\tit"), "Ba sh it: npm test")
+        XCTAssertEqual(call("Bash\u{202E}"), #"Bash\u{202E}: npm test"#)
+    }
+
     func testAnMCPServersNameIsWrittenOutToo() {
         XCTAssertEqual(subtitle("mcp__no\u{202E}tion__fetch"), #"Wants to use No\u{202E}tion · Sandbox off"#)
         XCTAssertEqual(subtitle("mcp__no\ntion__fetch"), "Wants to use No tion · Sandbox off")
