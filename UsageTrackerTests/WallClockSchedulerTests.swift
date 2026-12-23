@@ -22,8 +22,12 @@ final class WallClockSchedulerTests: XCTestCase {
         scheduler = nil
     }
 
-    private func makeScheduler(onFire: @escaping @Sendable () -> Void) -> WallClockScheduler {
-        let scheduler = WallClockScheduler(label: "WallClockSchedulerTests")
+    private func makeScheduler(
+        uptimeToo: Bool = false,
+        now: @escaping @Sendable () -> Date = { Date() },
+        onFire: @escaping @Sendable () -> Void
+    ) -> WallClockScheduler {
+        let scheduler = WallClockScheduler(label: "WallClockSchedulerTests", uptimeToo: uptimeToo, now: now)
         scheduler.onFire = onFire
         self.scheduler = scheduler
         return scheduler
@@ -61,6 +65,63 @@ final class WallClockSchedulerTests: XCTestCase {
         scheduler.schedule(Date() + 1)
         scheduler.schedule(Date() + 3_600)
         letPass(1.3)
+        XCTAssertEqual(fires.count, 0)
+    }
+
+    // MARK: - The tick's second timer (backlog closure spec 2026-12-23, § P2, A4)
+
+    /// The clock went back an hour after the tick was asked for: the wall time is an hour away,
+    /// the delay it stood for is not.
+    func testAClockSetBackDoesNotHoldTheTick() {
+        let fired = expectation(description: "the uptime timer fired")
+        let wanted = Date() + 3_600
+        let scheduler = makeScheduler(uptimeToo: true, now: { wanted - 0.05 }) { fired.fulfill() }
+        scheduler.schedule(wanted)
+        wait(for: [fired], timeout: 10)
+    }
+
+    /// Uptime stops in sleep and the wall clock may be set forward: the wall time still fires.
+    func testTheWallTimeStillFiresWhenItComesFirst() {
+        let fired = expectation(description: "the wall timer fired")
+        let wanted = Date() + 0.05
+        let scheduler = makeScheduler(uptimeToo: true, now: { wanted - 30 }) { fired.fulfill() }
+        scheduler.schedule(wanted)
+        wait(for: [fired], timeout: 10)
+    }
+
+    func testTheFirstToFireCancelsTheOther() {
+        // How far off the wall time is, and the delay the uptime timer is given.
+        for (wall, uptime) in [(0.3, 0.1), (0.1, 0.3)] {
+            let fires = Fires()
+            let first = expectation(description: "one of the two fired")
+            first.assertForOverFulfill = false
+            let wanted = Date() + wall
+            let scheduler = makeScheduler(uptimeToo: true, now: { wanted - uptime }) { fires.add(); first.fulfill() }
+            scheduler.schedule(wanted)
+            wait(for: [first], timeout: 10)
+            letPass(0.6)
+            XCTAssertEqual(fires.count, 1, "wall \(wall) s, uptime \(uptime) s")
+        }
+    }
+
+    func testNilCancelsBothTimers() {
+        let fires = Fires()
+        let wanted = Date() + 1
+        let scheduler = makeScheduler(uptimeToo: true, now: { wanted - 1 }) { fires.add() }
+        scheduler.schedule(wanted)
+        scheduler.schedule(nil)
+        letPass(1.3)
+        XCTAssertEqual(fires.count, 0)
+    }
+
+    /// The idle exit's scheduler: an early fire would be lost, because `exitIfIdle` re-checks the
+    /// wall time and asks for no other.
+    func testWithoutTheUptimeTimerOnlyTheWallTimeFires() {
+        let fires = Fires()
+        let wanted = Date() + 3_600
+        let scheduler = makeScheduler(now: { wanted - 0.05 }) { fires.add() }
+        scheduler.schedule(wanted)
+        letPass(0.5)
         XCTAssertEqual(fires.count, 0)
     }
 }

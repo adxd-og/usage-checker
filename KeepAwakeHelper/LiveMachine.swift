@@ -3,9 +3,9 @@ import IOKit
 import IOKit.ps
 
 /// The machine the service drives, for real: pmset as root, IOKit for the battery and the lid,
-/// `ProcessInfo` for the thermal level, and two wall-clock timers (the tick and the idle exit).
-/// Covered by the owner's check, not by unit tests; the service it feeds is tested against a
-/// fake.
+/// `ProcessInfo` for the thermal level, and two `WallClockScheduler`s (the tick and the idle
+/// exit). Covered by the owner's check, not by unit tests; the service it feeds is tested against
+/// a fake, and the scheduler has tests of its own.
 enum LiveMachine {
     static func make(scheduler: WallClockScheduler, exitScheduler: WallClockScheduler) -> KeepAwakeMachine {
         KeepAwakeMachine(

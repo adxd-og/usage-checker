@@ -113,3 +113,13 @@ extension KeepAwakeRules {
         return now.timeIntervalSince(hotSince) >= heatHoldInterval
     }
 }
+
+extension KeepAwakeRules {
+    /// How long the tick's uptime timer runs for a tick wanted at `date` (backlog closure spec
+    /// 2026-12-23, P2 A4): what the wall clock says is left, never negative and never more than
+    /// `tickInterval`, since no tick is ever wanted later than that. So a clock set back between
+    /// the service's decision and this reading does not stretch the delay.
+    static func tickDelay(until date: Date, now: Date) -> TimeInterval {
+        min(max(0, date.timeIntervalSince(now)), tickInterval)
+    }
+}

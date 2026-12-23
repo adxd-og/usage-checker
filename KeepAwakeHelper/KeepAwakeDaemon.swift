@@ -50,8 +50,9 @@ final class KeepAwakeListener: NSObject, NSXPCListenerDelegate {
 /// (restarted by `KeepAlive`, whose start clears the flag the file claims).
 enum KeepAwakeDaemon {
     static func run() -> Never {
-        // 1. The service and its two wall-clock timers.
-        let scheduler = WallClockScheduler(label: "com.usagetracker.app.keepawake.tick")
+        // 1. The service and its two timers. The tick's runs on uptime too, so a clock set back
+        // cannot hold it; the exit's stays on the wall clock (`WallClockScheduler`).
+        let scheduler = WallClockScheduler(label: "com.usagetracker.app.keepawake.tick", uptimeToo: true)
         let exitScheduler = WallClockScheduler(label: "com.usagetracker.app.keepawake.exit")
         let service = KeepAwakeService(
             machine: LiveMachine.make(scheduler: scheduler, exitScheduler: exitScheduler),

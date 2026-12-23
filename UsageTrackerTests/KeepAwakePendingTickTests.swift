@@ -284,4 +284,17 @@ final class KeepAwakePendingTickTests: XCTestCase {
         XCTAssertEqual(scheduled(fake).last ?? t0, nil)
         XCTAssertEqual(fake.with { $0.flag }, .cleared)
     }
+
+    // MARK: - A tick the wall clock calls early
+
+    /// Spec 2026-12-23 backlog closure, P2 A4: "A tick only reads and reschedules, so an early one
+    /// is harmless." The clock went back an hour and the uptime timer delivered the tick.
+    func testATickEarlyByTheWallClockReadsAndAsksForTheNextAMinuteOn() async {
+        let fake = FakeKeepAwakeMachine()
+        let service = await armed(fake)
+        let reply = await service.tick(now: t0 - 3_540)
+        XCTAssertEqual(reply.state, stillArmed)
+        XCTAssertEqual(scheduled(fake), [t0 - 3_480])
+        XCTAssertEqual(fake.with { $0.calls }, [])
+    }
 }

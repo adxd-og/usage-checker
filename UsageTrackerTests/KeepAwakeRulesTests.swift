@@ -83,4 +83,16 @@ final class KeepAwakeRulesTests: XCTestCase {
         XCTAssertFalse(KeepAwakeRules.isActive(.idle, now: t0))
         XCTAssertFalse(KeepAwakeRules.isActive(.ended(at: t0, reason: .deadline), now: t0))
     }
+
+    /// Spec 2026-12-23 backlog closure, P2 A4: the uptime timer's delay is the wall timer's, and
+    /// no tick is ever due later than a minute, so a clock set back between the service's decision
+    /// and the timer's arming cannot stretch it.
+    func testATickIsDueWhenAskedAndNeverLaterThanAMinute() {
+        let t0 = Date(timeIntervalSince1970: 1_793_000_000)
+        XCTAssertEqual(KeepAwakeRules.tickDelay(until: t0 + 30, now: t0), 30)
+        XCTAssertEqual(KeepAwakeRules.tickDelay(until: t0 + 60, now: t0), 60)
+        XCTAssertEqual(KeepAwakeRules.tickDelay(until: t0, now: t0), 0)
+        XCTAssertEqual(KeepAwakeRules.tickDelay(until: t0 - 5, now: t0), 0, "an overdue tick comes at once")
+        XCTAssertEqual(KeepAwakeRules.tickDelay(until: t0 + 60, now: t0 - 3_600), 60, "the clock went back an hour")
+    }
 }
