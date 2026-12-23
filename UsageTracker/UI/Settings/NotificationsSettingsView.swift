@@ -34,7 +34,7 @@ enum NotificationsSettingsCopy {
 
     static let agentsHeader = "Agents"
     static let needsYouTitle = "When an agent needs you"
-    static let needsYouHelp = "\"Needs you\" fires when an agent stops for a permission decision — that one ignores quiet hours by default, because an agent that waits all night has wasted the night."
+    static let needsYouHelp = "\"Needs you\" fires when an agent stops for a permission decision — that one ignores quiet hours by default, because an agent that waits all night has wasted the night. The same switch, and the same way through quiet hours, covers a turn that stopped on an error and a usage limit that is back while Claude Code waits for Enter."
     static let bypassQuietTitle = "Even during quiet hours"
     static let doneTitle = "When an agent finishes a turn"
     static let doneHelp = "Finished-turn alerts fire on every reply, so they start off."
