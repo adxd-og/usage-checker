@@ -275,15 +275,17 @@ struct OMProviderTile: View {
     /// dimmed, so the label has to say the numbers are last known; nor the needs-you dot,
     /// so the label says an agent waits (§ 3.8).
     nonisolated static func accessibilityText(
-        for service: ServiceSnapshot, hero: UsageBucket?, mode: PercentDisplay.Mode = .used, waiting: Bool = false
+        for service: ServiceSnapshot, hero: UsageBucket?, mode: PercentDisplay.Mode = .used, waiting: Bool = false,
+        now: Date = Date(), calendar: Calendar = .current, locale: Locale = .current
     ) -> String {
         let state = RetainedCopy.chipText(for: service.state)
         let text: String
         if let hero {
             let reading = "\(hero.label) \(PercentDisplay.spoken(hero.clampedPercent, mode: mode))"
+            let usedUp = LimitStatusCopy.usedUpSpoken(for: hero, now: now, calendar: calendar, locale: locale)
             text = service.isRetained
                 ? "\(service.displayName), \(reading), last known, \(state)"
-                : "\(service.displayName), \(reading)"
+                : [service.displayName, reading, usedUp].compactMap { $0 }.joined(separator: ", ")
         } else {
             text = "\(service.displayName), \(state)"
         }
@@ -305,7 +307,8 @@ struct OMProviderTile: View {
     /// left"); a spend limit, which never resets, shows the dollars its ring measures.
     /// A retained service's numbers are old, and once its reset has passed the
     /// countdown read "resets now" — a closed Antigravity's tile said so for hours —
-    /// so it dates them instead: "Last known 12:50".
+    /// so it dates them instead: "Last known 12:50". A live window with nothing left
+    /// says when it is back ("Limit reached / back at 14:05").
     nonisolated static func heroCaption(
         for service: ServiceSnapshot,
         hero: UsageBucket,
@@ -316,7 +319,11 @@ struct OMProviderTile: View {
         if let stamp = RetainedCopy.lastKnownStamp(for: service, now: now, calendar: calendar, locale: locale) {
             return OMTileCaption(title: RetainedCopy.lastKnownTitle, value: stamp)
         }
-        let title = shortLabel(for: hero)
+        let usedUp = LimitStatusCopy.isUsedUp(hero)
+        let title = usedUp ? LimitStatusCopy.reached : shortLabel(for: hero)
+        if usedUp, let back = LimitStatusCopy.backAt(resetsAt: hero.resetsAt, now: now, calendar: calendar, locale: locale) {
+            return OMTileCaption(title: title, value: back)
+        }
         if let remaining = WindowRanking.remainingText(until: hero.resetsAt, now: now) {
             return OMTileCaption(title: title, value: remaining)
         }
