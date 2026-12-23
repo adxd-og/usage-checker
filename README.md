@@ -122,7 +122,8 @@ never catches you mid-task.
   that launched it
 - **Last known numbers.** A provider that's closed or signed out keeps its
   last good reading, dimmed and dated ("Last known 14:05" on its tile), on every
-  surface (island, dashboard, menu bar, widgets). A **Forget last
+  surface (island, dashboard, menu bar, widgets). Its "Last 7 days" in
+  dollars stays current: that comes from the local logs. A **Forget last
   known** link on that provider in Settings → Providers clears it on demand
 - **Pay-as-you-go mode.** Accounts without rate windows get a "$ spent"
   pill and an optional weekly budget with percentage bars and alerts
@@ -162,14 +163,16 @@ bar, below), which opens it as a panel under the icon.
   page is home
 - **Ears**: with the island closed, the notch and every display's pill grow an
   ear when something needs you: a waiting agent, a signed-out Claude, a limit
-  at 90%, and ☾ for keep awake while the menu bar icon is hidden. A click on
+  at your final warning (95% unless you change it in Settings →
+  Notifications), and ☾ for keep awake while the menu bar icon is hidden. A click on
   an ear does what it shows, on that display: the one waiting agent comes
   forward; otherwise the island opens there on the agents list, that provider
   or keep awake. A display in a full-screen space, or whose menu bar is set to
   hide, has no pill and no ears. Settings → Pet turns them off
 
 - **Tiles on All lead with the 5-hour session window**, the number people
-  open the island to check, with the weekly window on the line below
+  open the island to check, with the weekly window on the line below. A window
+  that is used up says when it is back
 - **The cost tile shows today's spend first**, with the 7-day total and the
   per-provider split underneath
 - **Spend-limit and extra-usage providers show both dollar amounts under the
@@ -193,10 +196,10 @@ A pixel pet stands in the island's left column, beside your limits. Cat, duck,
 dog or raccoon, three colourways each. Pick one in Settings → Pet or in the
 welcome tour.
 
-- **It reacts**: a waiting agent, a signed-out Claude, a limit at 90% or more,
-  keep awake at night, agents working. A line under it says which
+- **It reacts**: a waiting agent, a signed-out Claude, a limit at your final
+  warning, keep awake at night, agents working. A line under it says which
 - **A click** does what the line says: jump to the waiting agent, sign in, open
-  the provider at 90%, show keep awake. Otherwise it pats the pet
+  the provider near its limit, show keep awake. Otherwise it pats the pet
 - **It moves only while the island is open** and Reduce Motion is off
 - **Off or smaller**: Settings → Pet → **Show the pet**. The column is also
   dropped on a display narrower than 1420 pt
@@ -413,17 +416,24 @@ Next: [Notifications](#notifications).
 
 ## Notifications
 
-- **Threshold alerts** at 80% and 95% (configurable), with quiet-hours support
+- **Threshold alerts** at 80% and 95% used (configurable), with quiet-hours
+  support. The final warning is also where the ears, the pet and the menu bar's
+  pulse start. With "Count down remaining" on, an alert says what is left
 - **Session-timing alerts**: "burning fast" (would hit the limit before
   the window resets) and "resets soon"
-- **Daily summary**: wake up to "Yesterday: $4.20 across 23 turns"
+- **Provider problems**: one notification when a provider is still signed out
+  or can't be read after six minutes, because its limits are not being watched
+  then. None while the Mac has no network, and "Not running" is never one. On
+  by default
+- **Daily summary**, at the hour you pick: "Yesterday: $4.20 across 23 turns"
 - **Agent banners**: "needs you" (ignores quiet hours by default, opt-out; a
   turn that stopped on an error sends one too, until its session goes on) and
   "finished a turn" (opt-in; three seconds after a Claude Code turn, unless it
   goes on), each naming its source ("Claude Code" or
   "Codex")
 - **When macOS blocks them**, delivers them without a banner or was never
-  asked, Settings → Notifications says so and has the button for it
+  asked, Settings → Notifications says so and has the button for it. A limit
+  alert macOS would not show is sent once they are allowed, if it still applies
 
 Next: [Widgets and floating window](#widgets-and-floating-window).
 
@@ -449,7 +459,7 @@ Next: [Keep awake with the lid closed](#keep-awake-with-the-lid-closed).
 Keeps a MacBook working with its lid closed for a set time, so agents carry on
 in a bag or under a cat. Set it from the block above the island's footer; a ☾
 in the menu bar says it is on. While the icon is hidden it moves to the notch's
-right ear, unless the ears are off or that ear is showing a limit at 90%; the
+right ear, unless the ears are off or that ear is showing a limit; the
 island's block always says. The block and its switches in Settings show on a Mac
 with a built-in display or a battery, and on any Mac while a mode is on or a
 failure is showing.
@@ -508,7 +518,8 @@ A sidebar window with seven tabs.
   Claude Code is installed, the install link when it is not, and **Grant
   keychain access** when macOS keeps the sign-in from Brioche
 - **Notifications**: whether macOS lets them through, the two limit warnings,
-  session timing, agent alerts, quiet hours and the daily summary
+  session timing, provider problems, agent alerts, quiet hours and the daily
+  summary with its hour
 - **Integrations**: Claude Code (hooks, status line, MCP server), Codex
   (hooks, `notify`, MCP server, the trust line), the Allow/Deny switch and the
   one for its keys, Command line (PATH)
