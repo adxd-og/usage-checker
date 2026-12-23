@@ -143,7 +143,7 @@ enum ProvidersSettingsCopy {
     /// "Last fetch 7s ago"; "Nothing fetched yet" before the first reading.
     static func lastFetch(fetchedAt: Date, now: Date) -> String {
         guard fetchedAt.timeIntervalSince1970 >= 1 else { return "Nothing fetched yet" }
-        return "Last fetch \(SettingsCopy.ago(from: fetchedAt, now: now))"
+        return "Last fetch \(DurationCopy.ago(fetchedAt, now: now))"
     }
 
     /// The caption under the list. Every listed provider has a switch, Claude's since spec

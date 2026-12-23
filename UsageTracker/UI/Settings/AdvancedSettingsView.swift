@@ -157,7 +157,7 @@ enum AdvancedSettingsCopy {
     /// "4m ago", or "—" before the first event.
     static func lastEvent(_ date: Date?, now: Date) -> String {
         guard let date else { return "—" }
-        return SettingsCopy.ago(from: date, now: now)
+        return DurationCopy.ago(date, now: now)
     }
 
     /// 2.x Agents › Permissions' four counters on one line.

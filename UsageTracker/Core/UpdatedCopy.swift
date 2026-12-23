@@ -27,11 +27,8 @@ enum UpdatedCopy {
     /// no age at all.
     static func text(fetchedAt: Date, now: Date) -> String {
         guard fetchedAt.timeIntervalSince1970 >= 1 else { return "Never updated" }
-        let delta = max(0, now.timeIntervalSince(fetchedAt))
-        if delta < 5 { return "Just updated" }
-        if delta < 60 { return "Updated \(Int(delta))s ago" }
-        if delta < 3600 { return "Updated \(Int(delta / 60))m ago" }
-        return "Updated \(Int(delta / 3600))h ago"
+        let age = DurationCopy.ago(fetchedAt, now: now)
+        return age == DurationCopy.justNow ? "Just updated" : "Updated \(age)"
     }
 
     static func status(of snapshot: UsageSnapshot) -> UpdatedStatus {

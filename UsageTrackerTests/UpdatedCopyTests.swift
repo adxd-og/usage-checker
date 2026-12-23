@@ -16,13 +16,14 @@ final class UpdatedCopyTests: XCTestCase {
         XCTAssertEqual(UpdatedCopy.text(fetchedAt: fetched, now: fetched.addingTimeInterval(4.9)), "Just updated")
     }
 
-    func testTheAgeReadsInSecondsThenMinutesThenHours() {
+    /// Days from twenty-four hours since spec 2026-12-23 UX pass § U5 (S31).
+    func testTheAgeReadsInSecondsThenMinutesThenHoursThenDays() {
         XCTAssertEqual(UpdatedCopy.text(fetchedAt: fetched, now: fetched.addingTimeInterval(7)), "Updated 7s ago")
         XCTAssertEqual(UpdatedCopy.text(fetchedAt: fetched, now: fetched.addingTimeInterval(59)), "Updated 59s ago")
         XCTAssertEqual(UpdatedCopy.text(fetchedAt: fetched, now: fetched.addingTimeInterval(60)), "Updated 1m ago")
         XCTAssertEqual(UpdatedCopy.text(fetchedAt: fetched, now: fetched.addingTimeInterval(3599)), "Updated 59m ago")
         XCTAssertEqual(UpdatedCopy.text(fetchedAt: fetched, now: fetched.addingTimeInterval(3600)), "Updated 1h ago")
-        XCTAssertEqual(UpdatedCopy.text(fetchedAt: fetched, now: fetched.addingTimeInterval(26 * 3600)), "Updated 26h ago")
+        XCTAssertEqual(UpdatedCopy.text(fetchedAt: fetched, now: fetched.addingTimeInterval(26 * 3600)), "Updated 1d ago")
     }
 
     func testAClockThatRunsBehindTheReadingSaysJustUpdated() {

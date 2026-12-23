@@ -142,17 +142,6 @@ enum SettingsHelpRules {
 
 /// Words more than one Settings tab uses.
 enum SettingsCopy {
-    /// "just now", "12s ago", "4m ago", "2h ago", "3d ago". A clock that runs behind the
-    /// date counts as no age at all.
-    static func ago(from date: Date, now: Date) -> String {
-        let delta = max(0, now.timeIntervalSince(date))
-        if delta < 5 { return "just now" }
-        if delta < 60 { return "\(Int(delta))s ago" }
-        if delta < 3_600 { return "\(Int(delta / 60))m ago" }
-        if delta < 86_400 { return "\(Int(delta / 3_600))h ago" }
-        return "\(Int(delta / 86_400))d ago"
-    }
-
     /// `path` with the home directory written as "~", as the mockups print paths.
     static func tildePath(_ path: String, home: String) -> String {
         let base = home.hasSuffix("/") ? String(home.dropLast()) : home
