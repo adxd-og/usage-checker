@@ -110,7 +110,16 @@ final class NotificationsSettingsCopyTests: XCTestCase {
         XCTAssertTrue(NotificationsSettingsCopy.needsYouHelp.contains("ignores quiet hours by default"))
         XCTAssertTrue(NotificationsSettingsCopy.needsYouHelp.contains("fires when an agent stops"))
         XCTAssertTrue(NotificationsSettingsCopy.doneHelp.contains("fire on every reply"))
-        XCTAssertTrue(NotificationsSettingsCopy.quietHelp.contains("suppressed during quiet hours"))
+    }
+
+    /// Spec 2026-12-23 UX pass § U2: what the notifier does with each kind, in one sentence.
+    func testTheQuietHoursHelpSaysWhichAlertsWaitAndWhichAreDropped() {
+        XCTAssertEqual(
+            NotificationsSettingsCopy.quietHelp,
+            "Limit warnings, session timing, provider problems and the daily summary wait until quiet hours end "
+                + "and are sent then if they still apply; agent alerts are dropped, except \"needs you\" while "
+                + "\"Even during quiet hours\" is on."
+        )
     }
 
     /// Spec 2026-12-23 features 4.5 § F5: two more banners live under this switch.

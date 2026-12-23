@@ -40,7 +40,10 @@ enum NotificationsSettingsCopy {
 
     static let quietHeader = "Quiet hours and summary"
     static let quietTitle = "Silence notifications at night"
-    static let quietHelp = "Every alert — thresholds, session timing and the daily summary — is suppressed during quiet hours."
+    static let quietHelp =
+        "Limit warnings, session timing, provider problems and the daily summary wait until quiet hours end "
+        + "and are sent then if they still apply; agent alerts are dropped, except \"needs you\" while "
+        + "\"Even during quiet hours\" is on."
     static let quietFromTitle = "From"
     static let quietTo = "to"
     static let quietFromLabel = "Quiet hours from"
