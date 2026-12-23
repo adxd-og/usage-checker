@@ -200,4 +200,53 @@ final class AgentHeldLookTests: XCTestCase {
         )
         XCTAssertEqual(body.components(separatedBy: "\n").last, String(repeating: "c", count: 118) + "…")
     }
+
+    // MARK: Allow and Deny (O37, S24)
+
+    func testTheTooltipsNameTheRowsOwnAgent() {
+        XCTAssertEqual(AgentRowText.allowHelp(.claude), "Answers Claude Code with allow, once, for this tool call")
+        XCTAssertEqual(AgentRowText.allowHelp(.codex), "Answers Codex with allow, once, for this tool call")
+        XCTAssertEqual(
+            AgentRowText.denyHelp(.codex), "Answers Codex with deny for this one tool call; the session carries on"
+        )
+    }
+
+    func testVoiceOverHearsWhatEachButtonAnswersAndWhere() {
+        let bash = held("Bash", ["command": "npm test"])
+        XCTAssertEqual(AgentRowText.answerLabel("Allow", held: bash, project: "alpha"), "Allow Bash: npm test, in alpha")
+        XCTAssertEqual(AgentRowText.answerLabel("Deny", held: bash, project: "alpha"), "Deny Bash: npm test, in alpha")
+    }
+
+    func testTheCallIsNamedOnce() {
+        XCTAssertEqual(AgentRowText.heldCall(held("Edit", ["file_path": "~/a.swift"])), "Edit a.swift")
+        XCTAssertEqual(AgentRowText.heldCall(held("mcp__notion__create_page", ["title": "A"])), "Notion: create page")
+        XCTAssertEqual(
+            AgentRowText.heldCall(held("apply_patch", ["command": "*** Update File: src/main.rs"])), "Edit main.rs"
+        )
+        XCTAssertEqual(AgentRowText.heldCall(held("SomethingNew", ["x": 1])), "SomethingNew")
+        XCTAssertEqual(AgentRowText.heldCall(nil), "this tool call")
+    }
+
+    func testVoiceOverHearsTheCommandAndThenTheDescriptionAsTheAgentsWords() {
+        let bash = held("Bash", ["command": "rm -rf build\nls", "description": "Clear the derived data"])
+        XCTAssertEqual(
+            AgentRowText.answerLabel("Allow", held: bash, project: "alpha"),
+            "Allow Bash: rm -rf build, more lines follow, in alpha; in its own words, Clear the derived data"
+        )
+        let unknown = held("SomethingNew", ["description": "Warm the cache"])
+        XCTAssertEqual(
+            AgentRowText.answerLabel("Deny", held: unknown, project: "alpha"),
+            "Deny SomethingNew, in alpha; in its own words, Warm the cache"
+        )
+    }
+
+    func testACallThatIsNotReadOutWholeSaysSo() {
+        XCTAssertEqual(
+            AgentRowText.heldCall(held("Bash", ["command": "npm test\nrm -rf ~"])), "Bash: npm test, more lines follow"
+        )
+        XCTAssertEqual(
+            AgentRowText.heldCall(held("Bash", ["command": String(repeating: "x", count: 300)])),
+            "Bash: " + String(repeating: "x", count: 200) + ", the line goes on"
+        )
+    }
 }

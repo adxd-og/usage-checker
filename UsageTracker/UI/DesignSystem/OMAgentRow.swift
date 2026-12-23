@@ -113,6 +113,47 @@ enum AgentRowText {
     static let allowTitle = "Allow"
     static let denyTitle = "Deny"
 
+    static func allowHelp(_ source: AgentSource) -> String {
+        "Answers \(sourceName(source)) with allow, once, for this tool call"
+    }
+
+    static func denyHelp(_ source: AgentSource) -> String {
+        "Answers \(sourceName(source)) with deny for this one tool call; the session carries on"
+    }
+
+    /// As much of a command's first line as a button reads out.
+    static let maxSpokenCall = 200
+
+    /// The call a button answers: "Bash: npm test", "Edit a.swift", "Notion: create page". Never the
+    /// agent's description of it, which can say anything. The tool's name goes in front only where
+    /// the words do not say what is being done, and what is not read out is said to be there.
+    static func heldCall(_ held: PendingPermission?) -> String {
+        let tool = AgentToolSummary.legible(held?.toolName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "")
+        let headline = held?.toolSummary?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let isDescribed = held?.summaryIsDescription == true
+        var call = isDescribed ? "" : AgentToolSummary.legible(headline)
+        var rest = ""
+        let lines = AgentToolSummary.leadingLines(held?.detail, limit: 2)
+        if let first = lines.first, isDescribed || AgentToolSummary.headline(headline, opens: held?.detail) {
+            call = String(first.prefix(maxSpokenCall))
+            if first.count > maxSpokenCall { rest += ", the line goes on" }
+            if lines.count > 1 { rest += ", more lines follow" }
+        }
+        guard !call.isEmpty else { return tool.isEmpty ? "this tool call" : tool }
+        let saysItself = tool.isEmpty || tool == "apply_patch"
+            || AgentToolSummary.mcpParts(tool) != nil || call.hasPrefix("\(tool) ")
+        return (saysItself ? call : "\(tool): \(call)") + rest
+    }
+
+    /// "Allow Bash: npm test, in Usage tracker". A description comes last and is said to be the
+    /// agent's.
+    static func answerLabel(_ verb: String, held: PendingPermission?, project: String) -> String {
+        let label = "\(verb) \(heldCall(held)), in \(project)"
+        guard let held, held.summaryIsDescription else { return label }
+        let words = AgentToolSummary.legible(held.toolSummary?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "")
+        return words.isEmpty ? label : "\(label); in its own words, \(words)"
+    }
+
     /// What VoiceOver hears a double-tap on the row's text does.
     static let jumpHint = "Brings the window running this session to the front"
 
@@ -625,12 +666,12 @@ struct OMAgentRow: View {
         HStack(spacing: OMSpacing.s) {
             Button(AgentRowText.allowTitle, action: onAllow)
                 .buttonStyle(.omAccent(.small))
-                .accessibilityLabel("Allow \(session.projectName) to run this tool")
-                .help("Answers Claude Code with allow, once, for this tool call")
+                .accessibilityLabel(AgentRowText.answerLabel(AgentRowText.allowTitle, held: held, project: session.projectName))
+                .help(AgentRowText.allowHelp(session.source))
             Button(AgentRowText.denyTitle, action: onDeny)
                 .buttonStyle(.omCapsule(.small))
-                .accessibilityLabel("Deny \(session.projectName) this tool")
-                .help("Refuses this one tool call; the session carries on")
+                .accessibilityLabel(AgentRowText.answerLabel(AgentRowText.denyTitle, held: held, project: session.projectName))
+                .help(AgentRowText.denyHelp(session.source))
             Spacer(minLength: 0)
         }
         .padding(.leading, heldInset)
