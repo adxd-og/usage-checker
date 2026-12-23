@@ -173,7 +173,8 @@ bar, below), which opens it as a panel under the icon.
   five on a large one, the rest scrolls inside the list, so the limits, keep
   awake and the footer fit whenever the display has room for two agent rows
 - **Footer**: Dashboard, floating window, Settings and Quit. On a provider's
-  page, Dashboard opens on that provider. ⌘R refreshes; the version and the
+  page, Dashboard opens on that provider when the Dashboard has a page for
+  it. ⌘R refreshes; the version and the
   update check live in Settings → General
 - **Keep awake with the lid closed**: a block above the footer, on a Mac with a
   built-in display or a battery, see
