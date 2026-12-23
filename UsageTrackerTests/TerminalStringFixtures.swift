@@ -143,7 +143,9 @@ enum TerminalStringFixture {
                     StatusSnapshot.Session(
                         id: string("agent-id"), project: string("Agent project"),
                         state: string("needsYou"), activity: string("Activity"),
-                        cpuPercent: 12.5, memoryBytes: 123_456_789, title: string("Agent title")
+                        cpuPercent: 12.5, memoryBytes: 123_456_789, title: string("Agent title"),
+                        // No `reason` this build knows, so the agents' sentence keeps the activity.
+                        reason: string("Agent reason"), error: string("Agent error")
                     ),
                     StatusSnapshot.Session(
                         id: string("quiet-id"), project: string("Quiet project"), state: string("working")

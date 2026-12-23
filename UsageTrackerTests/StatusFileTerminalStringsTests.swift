@@ -73,6 +73,8 @@ final class StatusFileTerminalStringsTests: XCTestCase {
         }
         XCTAssertEqual(loaded.services[0].name, "[31mProvider0m Provider")
         XCTAssertEqual(loaded.agents.sessions[0].activity, "[31mActivity0m Activity")
+        XCTAssertEqual(loaded.agents.sessions[0].reason, "[31mAgent reason0m Agent reason")
+        XCTAssertEqual(loaded.agents.sessions[0].error, "[31mAgent error0m Agent error")
     }
 
     /// Design 5 in one comparison: reading changes the strings and nothing else. The
@@ -165,6 +167,8 @@ final class StatusFileTerminalStringsTests: XCTestCase {
             XCTAssertEqual(loaded.agents.sessions[0].project, expected, "a project: \(kind.name)")
             XCTAssertEqual(loaded.agents.sessions[0].activity, expected, "an activity: \(kind.name)")
             XCTAssertEqual(loaded.agents.sessions[0].title, expected, "a session's own name: \(kind.name)")
+            XCTAssertEqual(loaded.agents.sessions[0].reason, expected, "what ended a turn: \(kind.name)")
+            XCTAssertEqual(loaded.agents.sessions[0].error, expected, "an error's kind: \(kind.name)")
             XCTAssertEqual(service.state, "ok")
             XCTAssertEqual(service.windows[0].kind, "session")
 
@@ -195,6 +199,44 @@ final class StatusFileTerminalStringsTests: XCTestCase {
         XCTAssertTrue(sessions.hasPrefix("fix]52;c;aGVsbG8= Provider · fix]52;c;aGVsbG8= Title · fix]52;c;aGVsbG8= Project · today "), sessions)
         XCTAssertTrue(usage.hasPrefix("fix]52;c;aGVsbG8= Provider (fix]52;c;aGVsbG8= Plan): fix]52;c;agvsbg8= label $231 used of $250"), usage)
         XCTAssertTrue(status.hasPrefix("fix]52;c;aGVsbG8= Provider  fix]52;c;aGVsbG8= Label $231 used of $250"), status)
+    }
+
+    /// What ended a session's turn (spec 2026-12-23 features 4.5 § F5), hostile in the file: `status
+    /// --json` holds `reason` and `error` once, `get_agents` twice (its structured half and the same
+    /// data as text), and no line of words either of them.
+    func testAHostileReasonAndErrorAreCleanedDataAndNeverWords() throws {
+        try publish(TerminalStringFixture.everyString())
+
+        let outputs = TerminalStringFixture.outputs(of: statusURL)
+
+        XCTAssertEqual(outputs.filter { $0.name.hasPrefix("mcp get_agents") }.count, 1)
+        for output in outputs {
+            let copies = output.name == "status --json" ? 1 : output.name.hasPrefix("mcp get_agents") ? 2 : 0
+            for word in ["Agent reason", "Agent error"] {
+                let cleaned = TerminalStringFixture.cleanedHostile(word)
+                XCTAssertEqual(output.text.components(separatedBy: cleaned).count - 1, copies, "\(word): \(output.name)")
+                XCTAssertEqual(output.text.components(separatedBy: word).count - 1, 2 * copies, "\(word): \(output.name)")
+            }
+        }
+    }
+
+    /// The `get_agents` sentence: a reason this build does not know says nothing, so the activity
+    /// stands; one it knows is said in its own words, whatever the error's kind holds.
+    func testTheAgentsSentenceSaysWhatEndedATurnInItsOwnWordsOnly() throws {
+        func sentence(reason: String) throws -> String {
+            try publish(TerminalStringFixture.everyString {
+                $0 == "Agent reason" ? reason : TerminalStringFixture.hostile($0)
+            })
+            let loaded = try XCTUnwrap(StatusFile.load(from: statusURL))
+            return MCPSummary.agents(snapshot: loaded, now: now, calendar: calendar, locale: locale)
+        }
+
+        let unknown = try sentence(reason: TerminalStringFixture.hostile("error"))
+        XCTAssertTrue(unknown.contains(" Agent title — idle: [31mActivity0m Activity. "), unknown)
+
+        let known = try sentence(reason: "error")
+        XCTAssertTrue(known.contains(" Agent title — idle: stopped (error). "), known)
+        XCTAssertFalse(known.contains("Agent error"), known)
     }
 
     // MARK: - Nothing left to show
