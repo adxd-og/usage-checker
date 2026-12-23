@@ -36,6 +36,81 @@ final class ProviderTabRulesTests: XCTestCase {
         XCTAssertFalse(PopoverView.showsSpendGroup(service: Fixture.snapshot(id: "grok", displayName: "Grok", weekCost: 0), hasHero: false))
     }
 
+    // MARK: - The week's dollars (backlog item 10, spec 2026-12-23 UX pass § U2)
+
+    /// Mistral with a window and $10 in its last good reading, failing since.
+    private var failing: ServiceSnapshot {
+        Fixture.snapshot(
+            id: "mistral", displayName: "Mistral", plan: "Pro",
+            buckets: [Fixture.bucket(id: "mistral_vibe", label: "Vibe", percent: 40, kind: .weekly)],
+            weekCost: 10, state: .error, stateMessage: "HTTP 503", at: october4
+        )
+    }
+
+    func testThePageShowsTheWeekTheLogsHoldNow() {
+        let service = failing
+        let week = ["mistral": 3.0]
+        let row = ProviderGridRules.weekRow(for: service, week: week)
+        XCTAssertEqual(row, ProviderGridRules.WeekRow(dollars: 3, isCurrent: true))
+        XCTAssertEqual(PopoverView.weekOpacity(row, isRetained: true), 1, "current, so not dimmed with the last known windows")
+        XCTAssertEqual(row?.dollars, OMCostTile.weekCost(of: service, week: week), "the cost tile's figure")
+        XCTAssertTrue(PopoverView.showsSpendGroup(service: service, hasHero: true, week: week))
+        XCTAssertEqual(ProviderGridRules.spendCaption(for: service, week: week), CostCopy.apiEquivalent)
+    }
+
+    func testAWeekThatFellToNothingTakesItsRowAndItsNoteAway() {
+        let service = failing
+        XCTAssertNil(ProviderGridRules.weekRow(for: service, week: ["mistral": 0]))
+        XCTAssertNil(ProviderGridRules.spendCaption(for: service, week: ["mistral": 0]))
+        XCTAssertFalse(PopoverView.showsSpendGroup(service: service, hasHero: true, week: ["mistral": 0]))
+    }
+
+    /// The first poll after a relaunch fails and the logs are not summed yet.
+    func testALastKnownWeekStaysOnThePageDimmedUntilTheLogsAreRead() {
+        let service = failing
+        let row = ProviderGridRules.weekRow(for: service)
+        XCTAssertEqual(row, ProviderGridRules.WeekRow(dollars: 10, isCurrent: false))
+        XCTAssertEqual(PopoverView.weekOpacity(row, isRetained: true), 0.55)
+        XCTAssertEqual(
+            RetainedCopy.caption(for: service, now: october4, calendar: utcGB, locale: gb),
+            "Last known values from 12:00 — HTTP 503"
+        )
+        let live = Fixture.snapshot(id: "grok", displayName: "Grok", buckets: [session], weekCost: 6.41)
+        XCTAssertEqual(ProviderGridRules.weekRow(for: live), ProviderGridRules.WeekRow(dollars: 6.41, isCurrent: true))
+    }
+
+    /// There the dollars are the reading: its headline, dated and dimmed, and never the week's row.
+    func testAnAccountWithoutWindowsKeepsItsDatedLastKnownDollars() {
+        var service = Fixture.snapshot(
+            id: "claude", displayName: "Claude", plan: "Claude Enterprise", weekCost: 31.7,
+            state: .error, stateMessage: "HTTP 503", at: october4
+        )
+        service.isCarriedOver = true
+        XCTAssertNil(ProviderGridRules.weekRow(for: service, week: ["claude": 3]))
+        XCTAssertEqual(service.spendHeadline, 31.7)
+        XCTAssertTrue(PopoverView.showsSpendGroup(service: service, hasHero: false, week: ["claude": 3]))
+        XCTAssertEqual(PopoverView.weekOpacity(nil, isRetained: true), 0.55, "its note dims with it")
+        XCTAssertEqual(
+            RetainedCopy.caption(for: service, now: october4, calendar: utcGB, locale: gb),
+            "Last known values from 12:00 — HTTP 503"
+        )
+    }
+
+    /// Claude's own reading never holds dollars: its week is what the logs say, as on the cost tile.
+    func testAProviderWhoseReadingHasNoWeekShowsTheOneItsLogsHold() {
+        let week = ["claude": 41.37]
+        for state in [ServiceState.ok, .error] {
+            let claude = Fixture.snapshot(id: "claude", buckets: [session], state: state, at: october4)
+            XCTAssertEqual(
+                ProviderGridRules.weekRow(for: claude, week: week), ProviderGridRules.WeekRow(dollars: 41.37, isCurrent: true)
+            )
+            XCTAssertTrue(PopoverView.showsSpendGroup(service: claude, hasHero: true, week: week))
+            XCTAssertEqual(ProviderGridRules.spendCaption(for: claude, week: week), CostCopy.apiEquivalent)
+            XCTAssertNil(ProviderGridRules.weekRow(for: claude), "nothing until the logs are read")
+            XCTAssertNil(ProviderGridRules.weekRow(for: claude, week: ["claude": 0]))
+        }
+    }
+
     func testGroupsAreTheMockupsFourteenPointCards() {
         XCTAssertEqual(PopoverView.groupPadding, 14)
         XCTAssertEqual(PopoverView.groupSpacing, 14)

@@ -302,11 +302,19 @@ struct PopoverView: View {
     /// Whether a provider tab draws its spend card: the week's dollars (as the headline
     /// of a windowless account, or under a hero), an enabled extra-usage or spend
     /// limit, or a prepaid credit pool.
-    nonisolated static func showsSpendGroup(service: ServiceSnapshot, hasHero: Bool) -> Bool {
+    nonisolated static func showsSpendGroup(
+        service: ServiceSnapshot, hasHero: Bool, week: [String: Double] = [:]
+    ) -> Bool {
         if !hasHero, service.spendHeadline != nil { return true }
         if let extra = service.extraUsage, extra.isEnabled { return true }
         if !creditPools(service).isEmpty { return true }
-        return hasHero && (service.weekCost ?? 0) > 0
+        return hasHero && ProviderGridRules.weekRow(for: service, week: week) != nil
+    }
+
+    /// How strong a page draws the week's row and the note under the dollars: full for a figure of
+    /// now, else as the rest of what the provider said.
+    nonisolated static func weekOpacity(_ row: ProviderGridRules.WeekRow?, isRetained: Bool) -> Double {
+        row?.isCurrent == true ? 1 : readingOpacity(isLastKnown: isRetained)
     }
 
     /// The prepaid credit pools a provider tab lists in its spend card, in the
@@ -693,6 +701,7 @@ struct PopoverView: View {
                 mode: settings.percentMode,
                 finalWarning: settings.finalWarningPercent,
                 burn: dashboard.burn(for: service.id),
+                week: state.weekCosts,
                 // The offer is about Claude's settings.json, so it belongs on Claude's page
                 // and nowhere else.
                 showsHooksPrompt: hooksPromptVisible && AgentSource(rawValue: service.id) == .claude,
@@ -1124,6 +1133,8 @@ private struct ProviderDetail: View {
     /// Where the hero says "Almost at the limit" (`SettingsStore.finalWarningPercent`).
     let finalWarning: Double
     let burn: BurnRatePrediction?
+    /// The week's dollars the cost gather last read, by provider (`AppState.weekCosts`).
+    var week: [String: Double] = [:]
     var showsHooksPrompt: Bool = false
     var onEnableHooks: () -> Void = {}
     var onDismissHooksPrompt: () -> Void = {}
@@ -1150,6 +1161,8 @@ private struct ProviderDetail: View {
     private var cardWindows: [UsageBucket] { sessionRows + weeklyBuckets.filter { $0.id != hero?.id } }
     /// What the provider said about itself and not about one window: its allowance, its dollars.
     private var readingOpacity: Double { PopoverView.readingOpacity(isLastKnown: service.isRetained) }
+    private var weekRow: ProviderGridRules.WeekRow? { ProviderGridRules.weekRow(for: service, week: week) }
+    private var weekOpacity: Double { PopoverView.weekOpacity(weekRow, isRetained: service.isRetained) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: OMSpacing.m) {
@@ -1188,7 +1201,8 @@ private struct ProviderDetail: View {
     /// The hero ring, the limits card (`Popover-Claude.dc.html`: weekly limits as bars) and the
     /// spend card. What is old is dimmed, and a window is old by its own reading
     /// (`ServiceSnapshot.isLastKnown`): Claude Code's status line may feed Claude's session while
-    /// Claude's own fetch fails.
+    /// Claude's own fetch fails. The week's dollars come from the logs and are dimmed only while no
+    /// gather has read them.
     @ViewBuilder
     private var usageBlock: some View {
         VStack(alignment: .leading, spacing: OMSpacing.m) {
@@ -1222,9 +1236,8 @@ private struct ProviderDetail: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .opacity(readingOpacity)
             }
-            if PopoverView.showsSpendGroup(service: service, hasHero: hero != nil) {
+            if PopoverView.showsSpendGroup(service: service, hasHero: hero != nil, week: week) {
                 spendGroup
-                    .opacity(readingOpacity)
             }
             if service.state == .ok, nothingToShow {
                 Text("Server responded but returned no usage data.")
@@ -1283,7 +1296,8 @@ private struct ProviderDetail: View {
             if hero == nil, let cost = service.spendHeadline {
                 // Pay-as-you-go without windows: the 7-day spend is the headline — live,
                 // or last known and dimmed with the rest of this block.
-                OMKeyValueRow(label: "Last 7 days", value: MoneyCopy.cents(cost), valueStyle: .figure)
+                OMKeyValueRow(label: OverviewCopy.lastSevenDays, value: MoneyCopy.cents(cost), valueStyle: .figure)
+                    .opacity(readingOpacity)
             }
             if let extra = service.extraUsage, extra.isEnabled {
                 OMKeyValueRow(
@@ -1292,6 +1306,7 @@ private struct ProviderDetail: View {
                     barUsedPercent: extra.utilization,
                     barMode: mode
                 )
+                .opacity(readingOpacity)
             }
             // A prepaid credit pool is money the account has, not a limit: its dollars
             // sit next to extra usage and never among the weekly limits.
@@ -1303,15 +1318,18 @@ private struct ProviderDetail: View {
                     barMode: mode,
                     help: PopoverView.creditRowHelp(pool)
                 )
+                .opacity(readingOpacity)
             }
-            if hero != nil, let week = service.weekCost, week > 0 {
-                OMKeyValueRow(label: "Last 7 days", value: MoneyCopy.cents(week), valueStyle: .figure)
+            if let weekRow {
+                OMKeyValueRow(label: OverviewCopy.lastSevenDays, value: MoneyCopy.cents(weekRow.dollars), valueStyle: .figure)
+                    .opacity(weekOpacity)
             }
-            if let caption = ProviderGridRules.spendCaption(for: service) {
+            if let caption = ProviderGridRules.spendCaption(for: service, week: week) {
                 Text(caption)
                     .font(.system(size: 11))
                     .foregroundStyle(.om(.secondary))
                     .fixedSize(horizontal: false, vertical: true)
+                    .opacity(weekOpacity)
             }
         }
         .padding(PopoverView.groupPadding)

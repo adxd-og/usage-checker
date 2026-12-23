@@ -178,10 +178,31 @@ enum ProviderGridRules {
         return WeeklyRows(shown: (visible + unfolded).filter { $0.id != hero?.id }, unusedCount: unused.count)
     }
 
+    /// "Last 7 days" under a provider page's windows. `isCurrent`: the figure is of now, so it is not
+    /// dimmed with a last-known reading's windows.
+    struct WeekRow: Equatable {
+        let dollars: Double
+        let isCurrent: Bool
+    }
+
+    /// The week's dollars as the cost tile counts them (`OMCostTile.weekCost`): what the cost gather
+    /// read from the logs after the poll, which goes on while the provider fails, else the reading's
+    /// own. nil without dollars, and for an account without windows, where the week is the headline
+    /// (`spendHeadline`) and stays the reading's.
+    static func weekRow(for service: ServiceSnapshot, week: [String: Double] = [:]) -> WeekRow? {
+        guard WindowRanking.detailHero(for: service) != nil,
+              let dollars = OMCostTile.weekCost(of: service, week: week), dollars > 0
+        else { return nil }
+        return WeekRow(dollars: dollars, isCurrent: week[service.id] != nil || !service.isRetained)
+    }
+
     /// The API-equivalent line under a provider page's dollars: once, only when the week
     /// has dollars, never for a pay-as-you-go account.
-    static func spendCaption(for service: ServiceSnapshot) -> String? {
-        guard (service.weekCost ?? 0) > 0 else { return nil }
+    static func spendCaption(for service: ServiceSnapshot, week: [String: Double] = [:]) -> String? {
+        let hasDollars = WindowRanking.detailHero(for: service) == nil
+            ? (service.weekCost ?? 0) > 0
+            : weekRow(for: service, week: week) != nil
+        guard hasDollars else { return nil }
         return CostCopy.apiEquivalentCaption(isPayAsYouGo: CostCopy.isPayAsYouGo(service))
     }
 }
