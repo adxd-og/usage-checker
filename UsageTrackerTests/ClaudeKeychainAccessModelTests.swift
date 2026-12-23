@@ -77,4 +77,37 @@ final class ClaudeKeychainAccessModelTests: XCTestCase {
         XCTAssertEqual(model.phase, .idle)
         XCTAssertEqual(grants.withLock { $0 }, 0)
     }
+
+    @MainActor private final class Poll {
+        /// One entry per read of the Admin key: whether the dialog was up.
+        var readsWhileAsking: [Bool] = []
+        var published: [Set<String>] = []
+        var request: Task<Void, Never>?
+    }
+
+    /// The dialog opens while a poll waits for the price table. A second read of the Admin key
+    /// would wait, on the main thread, for the lock the dialog holds.
+    @MainActor func testAPollWhosePricesAreInFlightWhenTheDialogOpensReadsTheKeychainOnce() async {
+        let dialog = DispatchSemaphore(value: 0)
+        let model = self.model(grant: { dialog.wait() })
+        let poll = Poll()
+        let start = await AppState.pollStart(
+            switches: ProviderSwitches(claude: true, codex: false, antigravity: false, grok: false, mistral: false),
+            readAdminKey: {
+                poll.readsWhileAsking.append(model.isAsking)
+                return "sk-ant-admin01-a"
+            },
+            publish: { poll.published.append($0) },
+            refreshPrices: {
+                poll.request = Task { await model.requestAccess() }
+                while !model.isAsking { await Task.yield() }
+            }
+        )
+        XCTAssertTrue(model.isAsking, "the dialog is still up")
+        XCTAssertEqual(poll.readsWhileAsking, [false])
+        XCTAssertEqual(start, AppState.PollStart(polled: ["claude", "anthropic-admin"], adminKey: "sk-ant-admin01-a"))
+        XCTAssertEqual(poll.published, [start.polled], "said before the wait")
+        dialog.signal()
+        await poll.request?.value
+    }
 }

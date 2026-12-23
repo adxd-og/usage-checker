@@ -445,27 +445,52 @@ final class AppState: ObservableObject {
         }
     }
 
+    /// What a poll knows before it asks any provider.
+    struct PollStart: Equatable, Sendable {
+        let polled: Set<String>
+        let adminKey: String?
+    }
+
+    /// A poll's first steps, in the order that matters (spec 2026-12-23 UX pass § U3, O17): the
+    /// Admin key is read once, first. After the wait for the price table macOS's keychain dialog
+    /// may be up, and a read then would hold the main thread until it is answered.
+    static func pollStart(
+        switches: ProviderSwitches,
+        readAdminKey: @MainActor () -> String?,
+        publish: @MainActor (Set<String>) -> Void,
+        refreshPrices: @MainActor () async -> Void
+    ) async -> PollStart {
+        let adminKey = readAdminKey()
+        // The same rule the launch seed uses (`enabledServiceIDs`).
+        let polled = polledServiceIDs(switches, hasAdminKey: adminKey?.isEmpty == false)
+        // Published before anything is awaited, so every reader sees it while the poll runs.
+        publish(polled)
+        await refreshPrices()
+        return PollStart(polled: polled, adminKey: adminKey)
+    }
+
     private func performRefresh(claudeHeld: ServiceSnapshot?, startedAt: Date) async {
         isLoading = true
         defer { isLoading = false }
 
-        // What this poll asks for, published before anything is awaited, so every reader
-        // sees it while the poll runs. The same rule the launch seed uses.
-        let polled = enabledServiceIDs
-        // Only when it moved: every assignment redraws whatever observes the app.
-        let polledMoved = polledIDs != polled
-        if polledMoved { polledIDs = polled }
+        let polledBefore = polledIDs
+        let start = await Self.pollStart(
+            switches: SettingsStore.shared.providerSwitches,
+            readAdminKey: { KeychainStore.loadAdminKey() },
+            // Only when it moved: every assignment redraws whatever observes the app.
+            publish: { if polledIDs != $0 { polledIDs = $0 } },
+            // Cheap daily no-op: keeps CLI cost rates current from models.dev.
+            refreshPrices: { await ModelsDevPricing.refreshIfStale() }
+        )
+        let polled = start.polled
+        let polledMoved = polledBefore != polled
         let held = ClaudePollCadenceRules.honouredHeld(claudeHeld, polled: polled)
 
-        // Cheap daily no-op: keeps CLI cost rates current from models.dev.
-        await ModelsDevPricing.refreshIfStale()
-
-        let admin = KeychainStore.loadAdminKey()
         let beta = SettingsStore.shared.anthropicBetaHeader
         let preferAdmin = SettingsStore.shared.preferAdminWhenAvailable
         var next = await coordinator.snapshot(
             polled: polled,
-            adminKey: admin,
+            adminKey: start.adminKey,
             betaHeader: beta,
             preferAdmin: preferAdmin,
             // While Claude Code's status line feeds Claude's two windows, a held poll shows
