@@ -16,13 +16,13 @@ final class OnboardingKeychainTests: XCTestCase {
     }
 
     func testTheChipSaysGrantedWhenClaudeCodesItemReadsSilently() {
-        XCTAssertTrue(OnboardingView.keychainGranted(.found(oauth())))
+        XCTAssertTrue(ClaudeKeychainAccessModel.isReadable(.found(oauth())))
     }
 
     func testEveryOtherAnswerIsNotGrantedYet() {
-        XCTAssertFalse(OnboardingView.keychainGranted(.absent))
-        XCTAssertFalse(OnboardingView.keychainGranted(.refused))
-        XCTAssertFalse(OnboardingView.keychainGranted(.unreadable("Keychain read failed (status -25300)")))
+        XCTAssertFalse(ClaudeKeychainAccessModel.isReadable(.absent))
+        XCTAssertFalse(ClaudeKeychainAccessModel.isReadable(.refused))
+        XCTAssertFalse(ClaudeKeychainAccessModel.isReadable(.unreadable("Keychain read failed (status -25300)")))
     }
 
     func testTheCardPointsToTheButtonWhereItIsNow() {
@@ -31,5 +31,16 @@ final class OnboardingKeychainTests: XCTestCase {
         XCTAssertTrue(words.contains("in memory only"))
         XCTAssertFalse(words.contains("own copy"), "Omelette keeps no copy of the token")
         XCTAssertFalse(words.contains("Account"), "the tab is Advanced")
+    }
+
+    /// Spec 2026-12-23 UX pass § U3, O17: the first look runs after the window is up, so the card
+    /// has a word for not knowing yet.
+    func testTheCardSaysItIsCheckingUntilTheFirstLookAnswers() {
+        XCTAssertEqual(OnboardingCopy.keychainState(isReadable: nil), "Checking…")
+        XCTAssertEqual(OnboardingCopy.keychainState(isReadable: true), "Access granted")
+        XCTAssertEqual(OnboardingCopy.keychainState(isReadable: false), "Not granted yet")
+        XCTAssertEqual(OnboardingCopy.keychainButton(isReadable: nil), "Grant access")
+        XCTAssertEqual(OnboardingCopy.keychainButton(isReadable: true), "Re-check")
+        XCTAssertEqual(OnboardingCopy.keychainButton(isReadable: false), "Grant access")
     }
 }

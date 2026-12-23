@@ -38,6 +38,19 @@ enum OnboardingCopy {
         guard isTemporaryCopy, !isOn else { return nil }
         return "Off here: this copy runs from a disk image or a temporary folder. Move Brioche to Applications, then switch it on in \(SettingsPath.path(.general))."
     }
+
+    /// The keychain card's chip; nil while the first silent look has not answered.
+    static func keychainState(isReadable: Bool?) -> String {
+        switch isReadable {
+        case nil: return "Checking…"
+        case true?: return "Access granted"
+        case false?: return "Not granted yet"
+        }
+    }
+
+    static func keychainButton(isReadable: Bool?) -> String {
+        isReadable == true ? "Re-check" : "Grant access"
+    }
 }
 
 struct OnboardingView: View {
@@ -78,12 +91,11 @@ struct OnboardingView: View {
         )
     }
     @State private var notificationStatus: UNAuthorizationStatus = .notDetermined
-    /// Background polling never prompts, so the keychain dialog has to be asked for
-    /// explicitly — here on first run, or from Settings later.
-    /// Whether Brioche can read Claude Code's item now, without a dialog. Not the token copy:
-    /// since spec 2026-10-25 § Package 2 that lives in memory and is empty at every launch.
-    @State private var keychainGranted = Self.keychainGranted(ClaudeKeychainReader.readItemSilently())
-    @State private var keychainError: String?
+    /// Background polling never prompts, so the keychain dialog has to be asked for explicitly:
+    /// here on first run, or from Settings later. Whether the item reads without a dialog is looked
+    /// up after the window is up, never while the view is made. Not the token copy: since spec
+    /// 2026-10-25 § Package 2 that lives in memory and is empty at every launch.
+    @ObservedObject private var keychain = ClaudeKeychainAccessModel.shared
     @State private var agentHooks: HookInstallStatus = .notInstalled
     @State private var agentHooksError: String?
     /// Closes the tour's window; the close marks the tour seen (`OnboardingWindowController`).
@@ -152,6 +164,7 @@ struct OnboardingView: View {
             .padding(.vertical, 14)
         }
         .frame(width: 520, height: 480)
+        .task { await keychain.check() }
     }
 
     @ViewBuilder
@@ -202,19 +215,22 @@ struct OnboardingView: View {
                 )
 
                 HStack(spacing: OMSpacing.s) {
-                    OMChip(
-                        text: keychainGranted ? "Access granted" : "Not granted yet",
-                        tint: keychainGranted ? .green : .orange
-                    )
+                    OMChip(text: OnboardingCopy.keychainState(isReadable: keychain.isReadable), tint: keychainTint)
                     Spacer()
-                    Button(keychainGranted ? "Re-check" : "Grant access") {
-                        requestKeychainAccess()
+                    if keychain.isAsking {
+                        ProgressView()
+                            .controlSize(.small)
+                            .accessibilityLabel(AdvancedSettingsCopy.keychainAsking)
+                    }
+                    Button(OnboardingCopy.keychainButton(isReadable: keychain.isReadable)) {
+                        Task { await keychain.requestAccess() }
                     }
                     .glassButtonStyle()
+                    .disabled(keychain.isAsking)
                 }
 
-                if let keychainError {
-                    Text(keychainError)
+                if case .failed(let message) = keychain.phase {
+                    Text(message)
                         .font(OMFont.caption)
                         .foregroundStyle(.orange)
                         .textSelection(.enabled)
@@ -393,24 +409,14 @@ struct OnboardingView: View {
         await MainActor.run { notificationStatus = settings.authorizationStatus }
     }
 
-    /// The chip's answer for a silent read of Claude Code's item: granted only when it was read.
-    nonisolated static func keychainGranted(_ read: ClaudeSourceRead) -> Bool {
-        if case .found = read { return true }
-        return false
-    }
-
     /// The keychain card's words: what is read, what to click, and where the button lives later.
     nonisolated static let keychainDescription = "We read the sign-in Claude Code stored in your macOS Keychain. Click **Grant access** and macOS will ask you to allow it — choose **Always Allow**. Brioche then reads it without that dialog and keeps it in memory only; \(SettingsPath.path(.advanced, "**\(AdvancedSettingsCopy.keychainTitle)**")) brings the dialog back if it's ever needed again."
 
-    private func requestKeychainAccess() {
-        do {
-            try ClaudeOAuthProvider.forceKeychainRead()
-            keychainGranted = true
-            keychainError = nil
-            AppState.shared.refreshNow()
-        } catch {
-            keychainGranted = false
-            keychainError = error.localizedDescription
+    private var keychainTint: Color {
+        switch keychain.isReadable {
+        case nil: return .secondary
+        case true?: return .green
+        case false?: return .orange
         }
     }
 
