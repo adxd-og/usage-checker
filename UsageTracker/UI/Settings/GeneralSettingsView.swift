@@ -44,9 +44,9 @@ struct GeneralSettingsView: View {
     @ObservedObject private var settings = SettingsStore.shared
     /// "Last check" and the check button follow Sparkle through `Updater`'s published copies.
     @ObservedObject private var updater = Updater.shared
-    /// OS state (`SMAppService`), not a preference: read when the page is built, so a
-    /// reset on Advanced shows here the next time General opens.
-    @State private var launchAtLogin = LaunchAtLogin.isEnabled
+    /// OS state (`SMAppService`), not a preference: read back after every toggle, when the page
+    /// shows and when Brioche comes to the front (System Settings has the same switch).
+    @ObservedObject private var loginItem = LoginItemModel.shared
     /// Whether a display shows the island, a notch or a virtual one: Show in menu bar's value,
     /// whether it moves, and its caption follow it (notch-island spec 2026-10-29 § 3.7; spec
     /// 2026-11-03 § Status item). The island keeps the answer current at each of its re-place points
@@ -77,16 +77,24 @@ struct GeneralSettingsView: View {
 
     private var startup: some View {
         SettingsSection(header: GeneralSettingsCopy.startupHeader) {
-            SettingsSwitchRow(
+            SettingsRow(
                 title: GeneralSettingsCopy.launchAtLoginTitle,
-                isOn: Binding(
-                    get: { launchAtLogin },
-                    set: { newValue in
-                        launchAtLogin = newValue
-                        LaunchAtLogin.isEnabled = newValue
-                    }
+                note: LoginItemRules.note(loginItem.status).map { SettingsCaption(text: $0, token: .warning) },
+                error: loginItem.error
+            ) {
+                if LoginItemRules.note(loginItem.status) != nil {
+                    Button(LoginItemCopy.openButton, action: loginItem.openSystemSettings)
+                        .buttonStyle(.settings)
+                }
+                SettingsSwitch(
+                    label: GeneralSettingsCopy.launchAtLoginTitle,
+                    isOn: Binding(get: { loginItem.isOn }, set: { loginItem.set($0) })
                 )
-            )
+            }
+        }
+        .onAppear { loginItem.refresh() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            loginItem.refresh()
         }
     }
 
