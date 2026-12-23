@@ -50,11 +50,8 @@ enum NotificationsSettingsCopy {
         InsightsCopy.hour(hour, calendar: calendar, locale: locale)
     }
 
-    static func dailySummaryTitle(
-        hour: Int, calendar: Calendar = .current, locale: Locale = .current
-    ) -> String {
-        "Daily summary at \(self.hour(hour, calendar: calendar, locale: locale))"
-    }
+    static let dailySummaryTitle = "Daily summary"
+    static let dailySummaryHourLabel = "Daily summary at"
 
     /// What the button in that row does.
     enum AccessAction: Equatable, Sendable {
@@ -244,10 +241,12 @@ struct NotificationsSettingsView: View {
                     hourPicker(NotificationsSettingsCopy.quietToLabel, selection: $settings.quietHoursEnd)
                 }
             }
-            SettingsSwitchRow(
-                title: NotificationsSettingsCopy.dailySummaryTitle(hour: settings.dailySummaryHour),
-                isOn: $settings.dailySummaryEnabled
-            )
+            SettingsRow(title: NotificationsSettingsCopy.dailySummaryTitle) {
+                if settings.dailySummaryEnabled {
+                    hourPicker(NotificationsSettingsCopy.dailySummaryHourLabel, selection: $settings.dailySummaryHour)
+                }
+                SettingsSwitch(label: NotificationsSettingsCopy.dailySummaryTitle, isOn: $settings.dailySummaryEnabled)
+            }
         }
     }
 

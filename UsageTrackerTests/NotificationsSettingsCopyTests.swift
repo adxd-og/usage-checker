@@ -30,14 +30,11 @@ final class NotificationsSettingsCopyTests: XCTestCase {
         XCTAssertEqual(NotificationsSettingsCopy.hours, Array(0..<24))
     }
 
-    func testTheDailySummaryRowNamesItsHour() {
-        XCTAssertEqual(
-            NotificationsSettingsCopy.dailySummaryTitle(hour: 9, calendar: utc, locale: gb), "Daily summary at 09:00"
-        )
-        XCTAssertEqual(
-            NotificationsSettingsCopy.dailySummaryTitle(hour: 9, calendar: utc, locale: us),
-            "Daily summary at 9:00\u{202F}AM"
-        )
+    /// Spec 2026-12-23 UX pass § U2, O34: the hour is a menu on the row, so the title no longer
+    /// prints it. VoiceOver reads the menu as "Daily summary at, 09:00".
+    func testTheDailySummaryRowLeavesItsHourToTheMenu() {
+        XCTAssertEqual(NotificationsSettingsCopy.dailySummaryTitle, "Daily summary")
+        XCTAssertEqual(NotificationsSettingsCopy.dailySummaryHourLabel, "Daily summary at")
     }
 
     func testTheLeadTimesAreThe2xChoices() {
