@@ -69,6 +69,22 @@ final class MenuBarLabelTextTests: XCTestCase {
         XCTAssertFalse(text.contains("(as of 14:05)"), "a stamp with no day is a lie about yesterday: \(text)")
     }
 
+    /// Spec 2026-12-23 UX pass § U2, O31: the pulse is the menu bar's "near the limit". A frozen
+    /// reading isn't climbing, and Reduce Motion keeps it still.
+    func testThePulseStartsAtTheFinalWarningAndOnlyForALiveReading() {
+        func pulses(_ used: Double, finalWarning: Double = 95, isRetained: Bool = false, reduceMotion: Bool = false) -> Bool {
+            MenuBarLabel.pulses(used: used, finalWarning: finalWarning, isRetained: isRetained, reduceMotion: reduceMotion)
+        }
+        XCTAssertTrue(pulses(95))
+        XCTAssertTrue(pulses(94.6))
+        XCTAssertTrue(pulses(94.5), "the figure beside the bar says 95")
+        XCTAssertFalse(pulses(94.4))
+        XCTAssertTrue(pulses(85, finalWarning: 85))
+        XCTAssertFalse(pulses(96, finalWarning: 97))
+        XCTAssertFalse(pulses(99, isRetained: true))
+        XCTAssertFalse(pulses(99, reduceMotion: true))
+    }
+
     // MARK: - The spend pill's dollars (spec 2026-12-23 backlog closure § P3, A)
 
     func testTheSpendPillPrintsTenthsBelowAHundredAndWholeDollarsFromThere() {

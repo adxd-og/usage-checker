@@ -36,7 +36,8 @@ struct MenuBarLabel: View {
                         MiniCostPill(service: service, weekCost: cost, isStale: snapshot.isStale)
                     } else {
                         MiniServiceBar(service: service, isStale: snapshot.isStale,
-                                       showsNumber: showsNumber, mode: settings.percentMode)
+                                       showsNumber: showsNumber, mode: settings.percentMode,
+                                       finalWarning: settings.finalWarningPercent)
                     }
                 }
             }
@@ -96,6 +97,15 @@ struct MenuBarLabel: View {
         MoneyCopy.pill(weekCost)
     }
 
+    /// Whether a pill pulses: near the limit as the notifications count it, the user's final
+    /// warning. A frozen 96% is not an emergency: the provider stopped reporting, so the number
+    /// isn't climbing and the pulse would be crying wolf.
+    nonisolated static func pulses(
+        used: Double, finalWarning: Double, isRetained: Bool, reduceMotion: Bool
+    ) -> Bool {
+        LimitStatusCopy.isNearLimit(used, finalWarning: finalWarning) && !isRetained && !reduceMotion
+    }
+
     /// The agents pill. A separate view, not an `@ObservedObject` on `MenuBarLabel`
     /// itself: see `AgentsPillSlot`.
     @ViewBuilder
@@ -126,6 +136,7 @@ private struct MiniServiceBar: View {
     let isStale: Bool
     let showsNumber: Bool
     let mode: PercentDisplay.Mode
+    let finalWarning: Double
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// How full the window is. Colour, criticality and the pulse all read this and
@@ -135,10 +146,11 @@ private struct MiniServiceBar: View {
     /// How much bar to draw, and what the digits say.
     private var shown: Double { PercentDisplay.shown(used, mode: mode) }
     private var barColor: Color { usageStatusColor(used) }
-    private var isCritical: Bool { used >= 95 }
-    /// A frozen 96% is not an emergency: the provider stopped reporting, so the
-    /// number isn't climbing and the pulse would be crying wolf.
-    private var shouldPulse: Bool { isCritical && !reduceMotion && !service.isRetained }
+    private var shouldPulse: Bool {
+        MenuBarLabel.pulses(
+            used: used, finalWarning: finalWarning, isRetained: service.isRetained, reduceMotion: reduceMotion
+        )
+    }
     /// Last-known numbers read at the same strength as live ones without this.
     private var retainedDim: Double { service.isRetained ? 0.55 : 1 }
 
