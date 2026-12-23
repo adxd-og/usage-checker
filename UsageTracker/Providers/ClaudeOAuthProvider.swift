@@ -601,7 +601,9 @@ final class ClaudeOAuthProvider: UsageProvider, Sendable {
     private static func identity(
         for limit: OAuthUsageResponse.LimitDTO
     ) -> (id: String, label: String, kind: BucketKind) {
-        let scopeName = limit.scopeName.map(Self.displayScopeName)
+        let scopeName = limit.scopeName.flatMap(Self.displayScopeName)
+        // From the name as it was sent, seen or not: history, the widget and the alerts are
+        // keyed by the id.
         let scopeSlug = limit.scopeName.map(Self.slug)
         switch limit.kind {
         case "session":
@@ -609,21 +611,22 @@ final class ClaudeOAuthProvider: UsageProvider, Sendable {
         case "weekly_all":
             return ("seven_day", "All models", .weekly)
         case "weekly_scoped":
-            guard let scopeName, let scopeSlug else {
-                return ("seven_day_scoped", "Model-specific", .modelSpecific)
-            }
-            return ("seven_day_\(scopeSlug)", "\(scopeName) only", .modelSpecific)
+            return (
+                scopeSlug.map { "seven_day_\($0)" } ?? "seven_day_scoped",
+                scopeName.map { $0 + Self.onlySuffix } ?? Self.namelessScopeLabel,
+                .modelSpecific
+            )
         default:
             // A future kind still renders: id from kind (+ scope slug), label
             // from the scope name or the kind's words.
             let kindName = limit.kind ?? "limit"
             let id = scopeSlug.map { "\(kindName)_\($0)" } ?? kindName
-            let label = scopeName.map { "\($0) only" }
+            let label = scopeName.map { $0 + Self.onlySuffix }
                 ?? kindName.split(separator: "_").map { String($0).capitalized }.joined(separator: " ")
             let bucketKind: BucketKind = {
                 switch limit.group {
                 case "session": return .session
-                case "weekly": return scopeName == nil ? .weekly : .modelSpecific
+                case "weekly": return scopeSlug == nil ? .weekly : .modelSpecific
                 default: return autoKind(for: kindName)
                 }
             }()
@@ -636,10 +639,23 @@ final class ClaudeOAuthProvider: UsageProvider, Sendable {
         name.lowercased().replacingOccurrences(of: " ", with: "_")
     }
 
-    /// Keeps Anthropic's internal codenames out of the UI, mirroring autoLabel:
-    /// a scope named "omelette" is Claude Design.
-    private static func displayScopeName(_ name: String) -> String {
-        name.lowercased() == "omelette" ? "Claude Design" : name
+    /// What a model-scoped window's label ends in: "Fable only".
+    private static let onlySuffix = " only"
+
+    /// A model-scoped window whose model has no name to show.
+    private static let namelessScopeLabel = "Model-specific"
+
+    /// The scope's name as a label may show it (`TerminalString.name`), short enough that
+    /// `onlySuffix` still fits a label's 64 characters; nil when nothing of it can be seen,
+    /// since "<nothing> only" would read "only". Keeps Anthropic's internal codenames out of
+    /// the UI, mirroring autoLabel: a scope named "omelette" is Claude Design.
+    private static func displayScopeName(_ name: String) -> String? {
+        guard let shown = TerminalString.name(
+            name,
+            maxCharacters: TerminalString.maximumNameLength - onlySuffix.count,
+            maxScalars: TerminalString.maximumNameScalars - onlySuffix.unicodeScalars.count
+        ) else { return nil }
+        return shown.lowercased() == "omelette" ? "Claude Design" : shown
     }
 
     /// "seven_day_fable" → "Fable only", "seven_day_code_review" → "Code Review".
@@ -653,7 +669,9 @@ final class ClaudeOAuthProvider: UsageProvider, Sendable {
             // "omelette" is Claude Design (e.g. "seven_day_omelette_promotional").
             word == "omelette" ? "Claude Design" : String(word).capitalized
         }
-        if isWeeklySub && words.count == 1 { return "\(words[0]) only" }
+        if isWeeklySub && words.count == 1 {
+            return displayScopeName(words[0]).map { $0 + onlySuffix } ?? namelessScopeLabel
+        }
         return words.joined(separator: " ")
     }
 
