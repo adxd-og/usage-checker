@@ -177,16 +177,12 @@ struct ProviderWidgetEntryView: View {
     var body: some View {
         switch entry.content {
         case .service(let service):
-            Group {
-                switch family {
-                case .systemSmall: SmallProviderView(service: service, mode: entry.mode)
-                case .systemMedium: MediumProviderView(service: service, moment: entry.moment, mode: entry.mode)
-                case .systemLarge: LargeProviderView(service: service, moment: entry.moment, mode: entry.mode)
-                default: SmallProviderView(service: service, mode: entry.mode)
-                }
+            switch family {
+            case .systemSmall: SmallProviderView(service: service, mode: entry.mode)
+            case .systemMedium: MediumProviderView(service: service, moment: entry.moment, mode: entry.mode)
+            case .systemLarge: LargeProviderView(service: service, moment: entry.moment, mode: entry.mode)
+            default: SmallProviderView(service: service, mode: entry.mode)
             }
-            // Last known, not current — same 55% the app uses.
-            .opacity(service.isRetained ? 0.55 : 1)
         case .message(let message):
             NoDataView(provider: entry.provider, message: message)
         }
@@ -222,6 +218,7 @@ struct SmallProviderView: View {
     var body: some View {
         ZStack {
             OMRing(used: service.headlineBucket?.percent, mode: mode, size: .widget, showsLabel: false)
+                .opacity(WidgetLook.figureOpacity(dimmed: service.isRetained))
             VStack(spacing: WidgetLook.smallStackSpacing) {
                 Text(service.name)
                     .font(.system(size: WidgetText.smallName.size, weight: .medium))
@@ -229,7 +226,7 @@ struct SmallProviderView: View {
                     .lineLimit(1)
                 Text(headlineText)
                     .font(.system(size: headline.size, weight: .bold, design: .rounded))
-                    .widgetInk(headline)
+                    .widgetInk(headline, dimmed: service.isRetained)
                     .monospacedDigit()
                     .minimumScaleFactor(WidgetText.headlineScale)
                     .lineLimit(1)
@@ -265,10 +262,10 @@ struct MediumProviderView: View {
         VStack(alignment: .leading, spacing: 10) {
             ServiceHeader(service: service, moment: moment)
             ForEach(displayBuckets) { bucket in
-                WidgetBucketRow(bucket: bucket, now: moment.now, mode: mode)
+                WidgetBucketRow(bucket: bucket, now: moment.now, mode: mode, dimmed: service.isRetained)
             }
             if displayBuckets.isEmpty, let spend = service.spendLabel {
-                SpendRow(label: spend)
+                SpendRow(label: spend, dimmed: service.isRetained)
             }
         }
         .padding(14)
@@ -297,13 +294,13 @@ struct LargeProviderView: View {
             ServiceHeader(service: service, moment: nil)
             Divider()
             ForEach(service.sessionBuckets.prefix(2)) { bucket in
-                WidgetBucketRow(bucket: bucket, now: moment.now, mode: mode)
+                WidgetBucketRow(bucket: bucket, now: moment.now, mode: mode, dimmed: service.isRetained)
             }
             ForEach(service.nonSessionBuckets.prefix(5)) { bucket in
-                WidgetBucketRow(bucket: bucket, now: moment.now, mode: mode)
+                WidgetBucketRow(bucket: bucket, now: moment.now, mode: mode, dimmed: service.isRetained)
             }
             if service.buckets.isEmpty, let spend = service.spendLabel {
-                SpendRow(label: spend)
+                SpendRow(label: spend, dimmed: service.isRetained)
             }
             Spacer()
             Text(WidgetCopy.updated(moment))
@@ -346,13 +343,12 @@ struct AllProvidersWidgetView: View {
                 VStack(alignment: .leading, spacing: 6) {
                     ServiceHeader(service: service, moment: nil)
                     ForEach(WidgetEntryRules.windowRows(of: service, limit: windows)) { bucket in
-                        WidgetBucketRow(bucket: bucket, now: now, mode: snapshot.mode, compact: true)
+                        WidgetBucketRow(bucket: bucket, now: now, mode: snapshot.mode, dimmed: service.isRetained, compact: true)
                     }
                     if service.buckets.isEmpty, let spend = service.spendLabel {
-                        SpendRow(label: spend, compact: true)
+                        SpendRow(label: spend, dimmed: service.isRetained, compact: true)
                     }
                 }
-                .opacity(service.isRetained ? 0.55 : 1)
                 if service.id != shown.last?.id {
                     Divider()
                 }
@@ -371,12 +367,13 @@ struct AllProvidersWidgetView: View {
 /// Stands in for a usage bar on pay-as-you-go accounts, which have no window to fill.
 struct SpendRow: View {
     let label: String
+    let dimmed: Bool
     var compact: Bool = false
 
     var body: some View {
         Text(label)
             .font(.system(size: (compact ? WidgetText.compactSpend : WidgetText.spend).size, weight: .medium, design: .rounded))
-            .widgetInk(compact ? .compactSpend : .spend)
+            .widgetInk(compact ? .compactSpend : .spend, dimmed: dimmed)
             .monospacedDigit()
             .lineLimit(1)
     }
@@ -413,6 +410,7 @@ struct WidgetBucketRow: View {
     let bucket: WidgetBucket
     let now: Date
     let mode: PercentDisplay.Mode
+    let dimmed: Bool
     var compact: Bool = false
 
     var body: some View {
@@ -426,7 +424,7 @@ struct WidgetBucketRow: View {
                 Text(PercentDisplay.percentText(bucket.percent, mode: mode))
                     .font(.system(size: (compact ? WidgetText.compactWindowFigure : WidgetText.windowFigure).size, weight: .semibold, design: .rounded))
                     .monospacedDigit()
-                    .widgetInk(compact ? .compactWindowFigure : .windowFigure)
+                    .widgetInk(compact ? .compactWindowFigure : .windowFigure, dimmed: dimmed)
                 if let resets = bucket.resetsAt {
                     Text(WidgetTime.until(resets, now: now))
                         .font(.system(size: WidgetText.note.size))
@@ -434,6 +432,7 @@ struct WidgetBucketRow: View {
                 }
             }
             BarSegment(used: bucket.percent, mode: mode, height: compact ? 5 : 6)
+                .opacity(WidgetLook.figureOpacity(dimmed: dimmed))
         }
     }
 }

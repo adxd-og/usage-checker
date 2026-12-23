@@ -40,6 +40,22 @@ enum WidgetText: CaseIterable {
             .secondary
         }
     }
+
+    /// The lines that are numbers. Only these give way when the numbers are old, with the ring and
+    /// the bars; the words that say so stay at full strength.
+    var isFigure: Bool {
+        switch self {
+        case .smallPercent, .smallSpend, .windowFigure, .compactWindowFigure, .spend, .compactSpend:
+            true
+        case .smallName, .smallWindow, .headerName, .headerPlan, .windowLabel, .compactWindowLabel, .note,
+             .messageName, .messageBody, .messageAlone:
+            false
+        }
+    }
+
+    func opacity(dimmed: Bool) -> Double {
+        isFigure ? WidgetLook.figureOpacity(dimmed: dimmed) : 1
+    }
 }
 
 /// The widget's two text colours.
@@ -59,14 +75,25 @@ enum WidgetInk: Equatable, Sendable {
 }
 
 extension View {
-    /// A line's colour, from its rule: a view that picked its own would pass every test.
-    func widgetInk(_ text: WidgetText) -> some View {
+    /// A line's colour, and its dimming where its number is old, from their rules: a view that
+    /// picked its own would pass every test.
+    func widgetInk(_ text: WidgetText, dimmed: Bool = false) -> some View {
         foregroundStyle(text.ink.style)
+            .opacity(text.opacity(dimmed: dimmed))
     }
 }
 
 /// The widget's other measures.
 enum WidgetLook {
+    /// Last known, not current: the app's own dimming (`OMProviderTile.retainedOpacity`, which
+    /// the extension cannot see; a test holds the two together).
+    static let lastKnownOpacity: Double = 0.55
+
+    /// A figure's, a ring's or a bar's. Never a container's: the words inside would go with it.
+    static func figureOpacity(dimmed: Bool) -> Double {
+        dimmed ? lastKnownOpacity : 1
+    }
+
     /// Between the three lines inside the small widget's ring.
     static let smallStackSpacing: CGFloat = 0
     /// The widest a window's name may be inside that ring: a point clear of the stroke on each

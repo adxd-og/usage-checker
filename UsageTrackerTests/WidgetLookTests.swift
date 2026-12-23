@@ -68,6 +68,26 @@ final class WidgetLookTests: XCTestCase {
         }
     }
 
+    // MARK: - Last known
+
+    func testOnlyFiguresGiveWayWhenTheNumbersAreOld() {
+        let figures: [WidgetText] = [
+            .smallPercent, .smallSpend, .windowFigure, .compactWindowFigure, .spend, .compactSpend,
+        ]
+        for text in WidgetText.allCases {
+            XCTAssertEqual(text.opacity(dimmed: false), 1, "\(text)")
+            let old = figures.contains(text) ? WidgetLook.lastKnownOpacity : 1
+            XCTAssertEqual(text.opacity(dimmed: true), old, "\(text)")
+        }
+        // A ring, a bar.
+        XCTAssertEqual(WidgetLook.figureOpacity(dimmed: true), WidgetLook.lastKnownOpacity)
+        XCTAssertEqual(WidgetLook.figureOpacity(dimmed: false), 1)
+    }
+
+    func testTheDimmingIsTheTilesOwn() {
+        XCTAssertEqual(WidgetLook.lastKnownOpacity, OMProviderTile.retainedOpacity)
+    }
+
     // MARK: - The small widget's ring
 
     /// A line's box as SwiftUI lays it out, each half rounded up so that a test errs on the tight
