@@ -181,4 +181,27 @@ final class IntegrationsSettingsCopyTests: XCTestCase {
         }
         XCTAssertTrue(IntegrationsSettingsCopy.claudeHooksHelp.contains("All but the permission hook are async, so Claude Code does not wait for them."))
     }
+
+    /// Spec 2026-12-23 UX pass § U3, O26: until the first read lands a row claims nothing.
+    func testARowNotReadYetIsChecking() {
+        XCTAssertEqual(IntegrationsSettingsCopy.installStatus(nil), SettingsStatus(text: "Checking…", dot: .muted))
+    }
+
+    /// The state on screen is from before the press until the read after it lands.
+    func testARowWhoseActionIsBeingReadBackIsChecking() {
+        XCTAssertEqual(
+            IntegrationsSettingsCopy.installStatus(.notInstalled, isBusy: true),
+            SettingsStatus(text: "Checking…", dot: .muted)
+        )
+        XCTAssertEqual(
+            IntegrationsSettingsCopy.installStatus(.installed, isBusy: false),
+            IntegrationsSettingsCopy.installStatus(.installed)
+        )
+    }
+
+    /// Which of the two command names an installer writes is known only after the read.
+    func testThePreviewNamesNothingUntilTheFirstRead() {
+        XCTAssertEqual(IntegrationsSettingsCopy.preview(isRead: false) { "brioche mcp" }, "Checking…")
+        XCTAssertEqual(IntegrationsSettingsCopy.preview(isRead: true) { "brioche mcp" }, "brioche mcp")
+    }
 }
