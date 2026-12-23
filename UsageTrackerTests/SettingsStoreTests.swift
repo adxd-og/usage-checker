@@ -67,6 +67,7 @@ final class SettingsStoreTests: XCTestCase {
         s.petEnabled = !SettingsStore.Defaults.petEnabled
         s.earsEnabled = !SettingsStore.Defaults.earsEnabled
         s.petChoice = PetChoice(animal: "raccoon", palette: "brown")
+        s.agentsCPUScale = .wholeMac
 
         // Preferences that live outside this object but are still preferences. Written
         // by key rather than through the state objects, so the scramble doesn't kick off
@@ -75,6 +76,7 @@ final class SettingsStoreTests: XCTestCase {
         UserDefaults.standard.set("grok", forKey: "selectedProviderTab")
         UserDefaults.standard.set(BucketKind.session.rawValue, forKey: LimitsRules.windowKey)
         UserDefaults.standard.set("claude=projects", forKey: LimitsRules.groupingKey)
+        UserDefaults.standard.set("all=812/161", forKey: PopoverHeightRules.fixedHeightsKey)
         UserDefaults.standard.set(["claude:five_hour": 95], forKey: UsageNotifier.firedLevelsKey)
         UserDefaults.standard.set(
             ["reset:claude:five_hour": Date().timeIntervalSince1970],
@@ -395,5 +397,40 @@ final class SettingsStoreTests: XCTestCase {
         XCTAssertFalse(s.hasSeenOnboarding)
         XCTAssertTrue(s.launchAtLoginOffered)
         XCTAssertTrue(UserDefaults.standard.bool(forKey: SettingsStore.launchAtLoginOfferedKey))
+    }
+
+    /// Spec 2026-12-23 UX pass § U3, O15: the dialog lists `SettingsResetCategory`, and each
+    /// category owns the stored keys it stands for. A setting that is scrambled above and missing
+    /// from the table, or in the table and not put back, fails here.
+    @MainActor
+    func testTheResetChangesTheKeysItsDialogNamesAndNoOther() {
+        let s = SettingsStore.shared
+        // From the defaults, so every scrambled value is a change the object writes.
+        s.resetToDefaults()
+        scrambleEverything(s)
+        // What the dialog says stays.
+        let stays: [String: Any] = [
+            SettingsStore.launchAtLoginOfferedKey: true,
+            DashboardTab.storageKey: "limits",
+            OverviewLink.historyChartModeKey: "tokens",
+            HistoryRules.viewModeKey: "calendar",
+            "historySessionSort": "cost",
+            AgentsHistoryView.sourceKey: "codex",
+            KeepAwakeSection.dismissedEndKey: 1_793_022_480.0,
+        ]
+        for (key, value) in stays { UserDefaults.standard.set(value, forKey: key) }
+
+        let before = UserDefaults.standard.persistentDomain(forName: domainName) ?? [:]
+        s.resetToDefaults()
+        let after = UserDefaults.standard.persistentDomain(forName: domainName) ?? [:]
+
+        let changed = Set(before.keys).union(after.keys).filter {
+            (before[$0] as? NSObject) != (after[$0] as? NSObject)
+        }
+        let named = SettingsResetCategory.allCases.flatMap { $0.items.map(\.key) }
+        XCTAssertEqual(changed.subtracting(named).sorted(), [], "put back and in no category")
+        XCTAssertEqual(Set(named).subtracting(changed).sorted(), [], "in a category and not put back")
+        XCTAssertEqual(named.count, Set(named).count, "a key belongs to one category")
+        XCTAssertEqual(Set(named).intersection(stays.keys).sorted(), [])
     }
 }

@@ -329,92 +329,27 @@ final class SettingsStore: ObservableObject {
         raw.flatMap(AgentCPUScale.init(rawValue:)) ?? .perCore
     }
 
-    /// Puts every stored setting back to its default. Lives here rather than in the
-    /// Settings button so adding a setting means touching one file, not two — the
-    /// old button reset ten of them and quietly left providers, budget, menu bar
-    /// options, pace/reset alerts and onboarding as they were.
+    /// Puts back every setting in the table its dialog reads (`SettingsResetCategory.items`). A
+    /// setting added above belongs there; `SettingsStoreTests` fails until it is.
     ///
     /// Launch at login is not here and no caller adds it (spec 2026-12-23 UX pass, O15): it is OS
     /// state (`SMAppService`, `LoginItemModel`), not a preference, and a reset that took Brioche
     /// out of Login Items said nothing about it.
     func resetToDefaults() {
-        refreshIntervalSeconds = Defaults.refreshIntervalSeconds
-        anthropicBetaHeader = Defaults.anthropicBetaHeader
-        preferAdminWhenAvailable = Defaults.preferAdminWhenAvailable
-        claudeProviderEnabled = Defaults.claudeProviderEnabled
-        codexProviderEnabled = Defaults.codexProviderEnabled
-        antigravityProviderEnabled = Defaults.antigravityProviderEnabled
-        grokProviderEnabled = Defaults.grokProviderEnabled
-        mistralProviderEnabled = Defaults.mistralProviderEnabled
-        claudeWeeklyBudgetUSD = Defaults.claudeWeeklyBudgetUSD
-        notificationsEnabled = Defaults.notificationsEnabled
-        threshold80 = Defaults.threshold80
-        threshold95 = Defaults.threshold95
-        paceAlertsEnabled = Defaults.paceAlertsEnabled
-        paceAlertLeadMinutes = Defaults.paceAlertLeadMinutes
-        resetAlertsEnabled = Defaults.resetAlertsEnabled
-        quietHoursEnabled = Defaults.quietHoursEnabled
-        quietHoursStart = Defaults.quietHoursStart
-        quietHoursEnd = Defaults.quietHoursEnd
-        dailySummaryEnabled = Defaults.dailySummaryEnabled
-        dailySummaryHour = Defaults.dailySummaryHour
-        lastDailySummaryDay = Defaults.lastDailySummaryDay
-        menuBarHiddenServicesRaw = Defaults.menuBarHiddenServicesRaw
-        menuBarNumberMode = Defaults.menuBarNumberMode
-        showsRemaining = Defaults.showsRemaining
-        hasSeenOnboarding = Defaults.hasSeenOnboarding
-        hasOpenedIslandAfterUpdate = Defaults.hasOpenedIslandAfterUpdate
-        agentsNotifyNeedsYou = Defaults.agentsNotifyNeedsYou
-        agentsNeedsYouBypassQuietHours = Defaults.agentsNeedsYouBypassQuietHours
-        agentsNotifyDone = Defaults.agentsNotifyDone
-        agentsShowInMenuBar = Defaults.agentsShowInMenuBar
-        agentsAnswerPermissions = Defaults.agentsAnswerPermissions
-        agentsHooksPromptDismissed = Defaults.agentsHooksPromptDismissed
-        agentsHooksPromptNotified = Defaults.agentsHooksPromptNotified
-        showInMenuBar = Defaults.showInMenuBar
-        // The `didSet` above skips an unchanged nil, and the key can hold a value this object
-        // never saw (a restored domain, another copy of the app): remove it either way.
-        UserDefaults.standard.removeObject(forKey: Self.showInMenuBarKey)
-        virtualNotchEnabled = Defaults.virtualNotchEnabled
-        UserDefaults.standard.removeObject(forKey: Self.virtualNotchEnabledKey)
-        petEnabled = Defaults.petEnabled
-        earsEnabled = Defaults.earsEnabled
-        petChoice = Defaults.petChoice
-        // As with Show in menu bar: a key can hold what this object never saw.
-        for key in [Self.petEnabledKey, Self.earsEnabledKey, Self.petAnimalKey, Self.petPaletteKey] {
-            UserDefaults.standard.removeObject(forKey: key)
+        for category in SettingsResetCategory.allCases {
+            for item in category.items { item.reset(self) }
         }
-        agentsCPUScale = Defaults.agentsCPUScale
-        UserDefaults.standard.removeObject(forKey: Self.agentsCPUScaleKey)
-        resetKeepAwake()
-
-        // Choices that live in the views and state objects rather than in a property
-        // here. They are still preferences, so a reset that leaves them behind isn't
-        // one: the dashboard stayed on whichever provider was picked, the popover on
-        // whichever tab.
-        DashboardState.shared.resetSelection()
-        UserDefaults.standard.removeObject(forKey: Self.popoverTabKey)
-        // The Limits tab's window switch, and its Chats / Projects choice per provider.
-        UserDefaults.standard.removeObject(forKey: LimitsRules.windowKey)
-        UserDefaults.standard.removeObject(forKey: LimitsRules.groupingKey)
-        // What 3.x kept of the popover's heights per tab; 4.0 writes nothing there.
-        UserDefaults.standard.removeObject(forKey: PopoverHeightRules.fixedHeightsKey)
-        // "Already alerted at 80%" is state the old thresholds produced; after a reset
-        // the new ones should be able to speak.
-        UsageNotifier.shared.forgetFiredState()
     }
 
     /// Settings › Advanced › Reset keep awake puts these three back, and nothing else.
     func resetKeepAwake() {
-        keepAwakeFloorEnabled = Defaults.keepAwakeFloorEnabled
-        keepAwakeThermalGuardEnabled = Defaults.keepAwakeThermalGuardEnabled
-        keepAwakeDurationMinutes = Defaults.keepAwakeDurationMinutes
+        for item in SettingsResetCategory.keepAwake.items { item.reset(self) }
     }
 
     /// The tab the 3.x popover (and 4.0 before its navigation) remembered. The island keeps no
     /// page between opens (notch-island spec § 3.4), so nothing reads or writes it now; Reset
     /// still removes the copy an older build left.
-    private static let popoverTabKey = "selectedProviderTab"
+    static let popoverTabKey = "selectedProviderTab"
 
     var menuBarHiddenServices: Set<String> {
         get { Set(menuBarHiddenServicesRaw.split(separator: ",").map(String.init)) }
