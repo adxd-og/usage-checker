@@ -76,6 +76,8 @@ final class AgentSessionStore: ObservableObject {
     /// `AgentSession.id` → when the helper stamped the event that ended its last turn. Claude Code's
     /// rows only; the next prompt forgets it.
     private var turnEndedAt: [String: Date] = [:]
+    /// And when it stamped the last prompt, the start of the turn that runs.
+    private var turnStartedAt: [String: Date] = [:]
     /// Matches the passive scan's `recentWindow`: once the file has aged out of
     /// the scan there is nothing left to suppress.
     static let endedTombstoneTTL: TimeInterval = 30 * 60
@@ -165,13 +167,13 @@ final class AgentSessionStore: ObservableObject {
         // worth a row — all we would have is an id.
         if case .unknown = event.kind, existing == nil { return }
         // Hooks are async: the last tool call's event can arrive after the event that ended its
-        // turn. The session was heard from, and that is all it says.
-        if existing != nil, event.kind == .toolStarted || event.kind == .toolFinished,
-           TurnEndRules.isLate(eventAt: event.receivedAt, endedAt: turnEndedAt[id]) {
+        // turn, and that one after the next prompt. The session was heard from, and that is all a
+        // late event says.
+        if existing != nil, TurnEndRules.isLate(event, startedAt: turnStartedAt[id], endedAt: turnEndedAt[id]) {
             heardAt[id] = now
             return
         }
-        rememberTurnEnd(event, of: id)
+        rememberTurn(event, of: id)
 
         var session = existing ?? makeSession(from: event, now: now)
         let previousState: AgentState? = existing?.state
@@ -559,10 +561,12 @@ final class AgentSessionStore: ObservableObject {
         session.stateSince = now
     }
 
-    private func rememberTurnEnd(_ event: AgentEvent, of id: String) {
+    private func rememberTurn(_ event: AgentEvent, of id: String) {
         guard event.source == .claude else { return }
         switch event.kind {
-        case .promptSubmitted: turnEndedAt.removeValue(forKey: id)
+        case .promptSubmitted:
+            turnStartedAt[id] = event.receivedAt
+            turnEndedAt.removeValue(forKey: id)
         case .stop, .turnFailed, .interrupted, .turnCut: turnEndedAt[id] = event.receivedAt
         default: break
         }
@@ -604,6 +608,7 @@ final class AgentSessionStore: ObservableObject {
         let ids = Set(rows.map(\.id))
         heardAt = heardAt.filter { ids.contains($0.key) }
         turnEndedAt = turnEndedAt.filter { ids.contains($0.key) }
+        turnStartedAt = turnStartedAt.filter { ids.contains($0.key) }
         sessions = rows.map(heard).sorted(by: Self.displayOrder)
     }
 

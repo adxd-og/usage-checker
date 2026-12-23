@@ -58,6 +58,16 @@ enum TurnEndRules {
         endedAt.map { eventAt < $0 } ?? false
     }
 
+    /// The same for the other side of the turn: what ended it can arrive after the prompt of the next
+    /// one, and then it ends nothing.
+    static func isLate(_ event: AgentEvent, startedAt: Date?, endedAt: Date?) -> Bool {
+        switch event.kind {
+        case .toolStarted, .toolFinished: return isLate(eventAt: event.receivedAt, endedAt: endedAt)
+        case .stop, .turnFailed, .interrupted, .turnCut: return startedAt.map { event.receivedAt < $0 } ?? false
+        default: return false
+        }
+    }
+
     /// `Stop`'s `background_tasks` by type: Claude Code's list, or the counts the helper sends
     /// instead of it when the payload is too big (`HookMain.taskCounts`).
     static func taskCounts(_ value: Any?) -> [String: Int] {

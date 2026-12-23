@@ -72,4 +72,32 @@ final class TurnEndRulesTests: XCTestCase {
         XCTAssertEqual(TurnEndRules.taskCounts(list), ["subagent": 1, "workflow": 1, "teammate": 1])
         XCTAssertEqual(TurnEndRules.taskCounts([["type": "subagent", "status": "completed"]]), [:])
     }
+
+    /// A tool event is late for the end of its turn, an end for the prompt after it, and nothing else
+    /// is ever late.
+    func testAnEndFromBeforeTheTurnThatRunsIsLate() {
+        func event(_ kind: AgentEvent.Kind, _ seconds: TimeInterval) -> AgentEvent {
+            AgentEvent(
+                source: .claude, kind: kind, sessionID: "s1", cwd: nil, toolName: nil, toolSummary: nil,
+                isSubagent: false, host: .none, receivedAt: t0.addingTimeInterval(seconds)
+            )
+        }
+        let ends: [AgentEvent.Kind] = [.stop, .turnFailed, .interrupted, .turnCut]
+        for kind in ends {
+            XCTAssertTrue(TurnEndRules.isLate(event(kind, -0.001), startedAt: t0, endedAt: nil), "\(kind)")
+            XCTAssertFalse(TurnEndRules.isLate(event(kind, 0), startedAt: t0, endedAt: nil), "\(kind)")
+            XCTAssertFalse(TurnEndRules.isLate(event(kind, -1), startedAt: nil, endedAt: t0), "\(kind)")
+        }
+        let tools: [AgentEvent.Kind] = [.toolStarted, .toolFinished]
+        for kind in tools {
+            XCTAssertTrue(TurnEndRules.isLate(event(kind, -0.001), startedAt: nil, endedAt: t0), "\(kind)")
+            XCTAssertFalse(TurnEndRules.isLate(event(kind, -1), startedAt: t0, endedAt: nil), "\(kind)")
+        }
+        let others: [AgentEvent.Kind] = [
+            .sessionStart, .promptSubmitted, .permissionRequested, .notificationIdle, .limitResumed, .limitBack,
+        ]
+        for kind in others {
+            XCTAssertFalse(TurnEndRules.isLate(event(kind, -1), startedAt: t0, endedAt: t0), "\(kind)")
+        }
+    }
 }

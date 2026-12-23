@@ -415,4 +415,26 @@ final class TurnEndStoreTests: XCTestCase {
         send(.toolFinished, at: 7, stamped: 4, source: .codex, tool: "Bash", to: store)
         XCTAssertEqual(try row(store).state, .working)
     }
+
+    /// The prompt after a turn can overtake the turn's own end. The turn that runs is not over.
+    func testAnEndFromBeforeThePromptChangesNothingButTheLastSeenTime() throws {
+        let ends: [(AgentEvent.Kind, String?)] = [
+            (.stop, nil), (.turnFailed, "server_error"), (.interrupted, nil), (.turnCut, nil),
+        ]
+        for (kind, error) in ends {
+            let store = makeStore()
+            var finished = 0
+            store.onDone = { _ in finished += 1 }
+            send(.promptSubmitted, at: 1, to: store)
+            send(.promptSubmitted, at: 11, stamped: 10, to: store)
+            let working = try row(store)
+            send(kind, at: 12, stamped: 9, error: error, to: store)
+            XCTAssertEqual(try row(store), working, "\(kind)")
+            XCTAssertEqual(store.lastEventAt, at(12), "\(kind)")
+            XCTAssertEqual(finished, 0, "\(kind)")
+            send(.stop, at: 20, to: store)
+            XCTAssertEqual(try row(store).state, .done, "its own Stop ends it")
+            XCTAssertEqual(finished, 1, "\(kind)")
+        }
+    }
 }
