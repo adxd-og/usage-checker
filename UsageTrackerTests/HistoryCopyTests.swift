@@ -139,6 +139,14 @@ final class HistoryCopyOpenChatTests: XCTestCase {
         )
         XCTAssertEqual(HistoryCopy.agentCaption(main), "282 turns · 80.9M")
     }
+
+    func testASubAgentOfOneTurnSaysOneTurn() {
+        let agent = HistoryAgentRow(
+            id: "x", name: "planner", model: "Opus 5.5", effort: "xhigh",
+            turns: "1", tokens: "31.9K", cost: "$0.37", isMain: false
+        )
+        XCTAssertEqual(HistoryCopy.agentCaption(agent), "Opus 5.5 · xhigh · 1 turn · 31.9K")
+    }
 }
 
 /// The chart card's words and figures (`Dashboard-History-Cost`, `-Tokens`).
