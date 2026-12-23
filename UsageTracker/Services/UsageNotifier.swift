@@ -15,6 +15,7 @@ final class UsageNotifier: NSObject {
         didSet {
             if fired.levels != oldValue.levels { UserDefaults.standard.set(fired.levels, forKey: Self.firedLevelsKey) }
             if fired.windows != oldValue.windows { UserDefaults.standard.set(fired.windows, forKey: Self.firedWindowsKey) }
+            if fired.usedUp != oldValue.usedUp { UserDefaults.standard.set(fired.storedUsedUp, forKey: Self.usedUpWindowsKey) }
         }
     }
 
@@ -38,6 +39,7 @@ final class UsageNotifier: NSObject {
 
     static let firedLevelsKey = "notifierFiredLevels"
     static let firedWindowsKey = "notifierFiredWindows"
+    static let usedUpWindowsKey = "notifierUsedUpWindows"
     static let providerProblemsKey = "notifierProviderProblems"
     /// How close to a reset counts as "about to start over".
     private static let resetLead: TimeInterval = 15 * 60
@@ -57,7 +59,8 @@ final class UsageNotifier: NSObject {
     private override init() {
         fired = FiredAlerts(
             levels: UserDefaults.standard.dictionary(forKey: Self.firedLevelsKey) as? [String: Int] ?? [:],
-            windows: UserDefaults.standard.dictionary(forKey: Self.firedWindowsKey) as? [String: Double] ?? [:]
+            windows: UserDefaults.standard.dictionary(forKey: Self.firedWindowsKey) as? [String: Double] ?? [:],
+            usedUp: FiredAlerts.usedUp(stored: UserDefaults.standard.dictionary(forKey: Self.usedUpWindowsKey), now: Date())
         )
         providerWatch = ProviderWatch(
             announced: UserDefaults.standard.dictionary(forKey: Self.providerProblemsKey) as? [String: String] ?? [:]
@@ -79,6 +82,7 @@ final class UsageNotifier: NSObject {
         UserDefaults.standard.removeObject(forKey: Self.providerProblemsKey)
         UserDefaults.standard.removeObject(forKey: Self.firedLevelsKey)
         UserDefaults.standard.removeObject(forKey: Self.firedWindowsKey)
+        UserDefaults.standard.removeObject(forKey: Self.usedUpWindowsKey)
     }
 
     /// What a bucket's current reading does to its stored alert level.
@@ -141,6 +145,18 @@ final class UsageNotifier: NSObject {
                     )
                 }
             }
+        }
+
+        // Before the pacing below, which leaves a window that ran out to this step.
+        let settings = SettingsStore.shared
+        let limits = LimitAlertRules.take(
+            snapshot.services, fired: fired, now: now, isOnline: isOnline, inQuiet: inQuiet,
+            canDeliver: canDeliver, settings: LimitAlertSettings(settings)
+        )
+        fired = limits.fired
+        for alert in limits.alerts {
+            let banner = LimitAlertCopy.banner(alert, mode: settings.percentMode, now: now)
+            fire(title: banner.title, body: banner.body)
         }
 
         await evaluatePacing(snapshot: snapshot, now: now, inQuiet: inQuiet, canDeliver: canDeliver)
@@ -287,7 +303,7 @@ final class UsageNotifier: NSObject {
                     fireOncePerWindow(
                         key: "pace:\(key)",
                         window: bucket.resetsAt, now: now, canDeliver: canDeliver,
-                        title: "\(service.displayName) — \(bucket.label) burning fast",
+                        title: "\(Self.limitName(service: service.displayName, window: bucket.label)) burning fast",
                         body: Self.burningFastBody(secondsToLimit: secondsToLimit, untilReset: untilReset),
                         critical: true
                     )
@@ -317,11 +333,16 @@ final class UsageNotifier: NSObject {
     // Every percent here counts the way the user set the app to (spec 2026-12-23 UX pass § U2,
     // O7): a banner is read with no ring beside it.
 
+    /// "Claude — All models": whose limit a banner is about.
+    nonisolated static func limitName(service: String, window: String) -> String {
+        "\(service) — \(window)"
+    }
+
     /// "Claude — All models at 80% used" / "… at 20% left": the warning that was crossed.
     nonisolated static func thresholdTitle(
         service: String, window: String, level: Int, mode: PercentDisplay.Mode
     ) -> String {
-        "\(service) — \(window) at \(PercentDisplay.worded(Double(level), mode: mode))"
+        "\(limitName(service: service, window: window)) at \(PercentDisplay.worded(Double(level), mode: mode))"
     }
 
     /// "Currently 82% used. Resets in 1h 10m." A window with no reset says nothing about one.
@@ -334,7 +355,7 @@ final class UsageNotifier: NSObject {
 
     /// "Claude — Current session resets in 12m".
     nonisolated static func aboutToResetTitle(service: String, window: String, untilReset: TimeInterval) -> String {
-        "\(service) — \(window) resets in \(DurationCopy.compact(untilReset))"
+        "\(limitName(service: service, window: window)) resets in \(DurationCopy.compact(untilReset))"
     }
 
     nonisolated static func aboutToResetBody(percent: Double, mode: PercentDisplay.Mode) -> String {

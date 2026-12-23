@@ -172,7 +172,8 @@ final class SettingsStore: ObservableObject {
     @AppStorage("paceAlertsEnabled") var paceAlertsEnabled: Bool = Defaults.paceAlertsEnabled
     /// How far ahead the pace alert warns, in minutes.
     @AppStorage("paceAlertLeadMinutes") var paceAlertLeadMinutes: Int = Defaults.paceAlertLeadMinutes
-    /// "The window you're squeezed against resets in a few minutes."
+    /// "The window you're squeezed against resets in a few minutes", and "the limit you ran out of
+    /// is back" (`LimitAlertRules`).
     @AppStorage("resetAlertsEnabled") var resetAlertsEnabled: Bool = Defaults.resetAlertsEnabled
     @AppStorage("quietHoursEnabled") var quietHoursEnabled: Bool = Defaults.quietHoursEnabled
     @AppStorage("quietHoursStart") var quietHoursStart: Int = Defaults.quietHoursStart

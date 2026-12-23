@@ -82,6 +82,7 @@ final class SettingsStoreTests: XCTestCase {
         UserDefaults.standard.set("all=812/161", forKey: PopoverHeightRules.fixedHeightsKey)
         UserDefaults.standard.set(["claude:five_hour": 95], forKey: UsageNotifier.firedLevelsKey)
         UserDefaults.standard.set(["claude": "provider-problem:1:claude"], forKey: UsageNotifier.providerProblemsKey)
+        UserDefaults.standard.set(["claude:seven_day": ["seenAt": 1_798_034_700.0]], forKey: UsageNotifier.usedUpWindowsKey)
         UserDefaults.standard.set(
             ["reset:claude:five_hour": Date().timeIntervalSince1970],
             forKey: UsageNotifier.firedWindowsKey
@@ -142,6 +143,7 @@ final class SettingsStoreTests: XCTestCase {
         XCTAssertNil(UserDefaults.standard.dictionary(forKey: UsageNotifier.firedLevelsKey), message)
         XCTAssertNil(UserDefaults.standard.dictionary(forKey: UsageNotifier.firedWindowsKey), message)
         XCTAssertNil(UserDefaults.standard.dictionary(forKey: UsageNotifier.providerProblemsKey), message)
+        XCTAssertNil(UserDefaults.standard.dictionary(forKey: UsageNotifier.usedUpWindowsKey), message)
         XCTAssertNil(UserDefaults.standard.string(forKey: LimitsRules.windowKey), message)
         XCTAssertNil(UserDefaults.standard.string(forKey: LimitsRules.groupingKey), message)
     }
@@ -199,6 +201,27 @@ final class SettingsStoreTests: XCTestCase {
             settings.healSummaryHour()
 
             XCTAssertEqual([settings.threshold80, settings.threshold95, settings.dailySummaryHour], expected)
+        }
+    }
+
+    /// Spec 2026-12-23 features 4.5 § F6: each switch of the page is one field of what the step is
+    /// handed. What a field governs is `LimitAlertStepTests`' and `LimitAlertRulesTests`' question.
+    @MainActor
+    func testEachAlertSwitchMovesOnlyItsOwnFieldOfTheStep() {
+        let settings = SettingsStore.shared
+        let switches: [(stored: ReferenceWritableKeyPath<SettingsStore, Bool>, field: WritableKeyPath<LimitAlertSettings, Bool>)] = [
+            (\.notificationsEnabled, \.limits),
+            (\.resetAlertsEnabled, \.reset),
+        ]
+        for one in switches { settings[keyPath: one.stored] = false }
+        let off = LimitAlertSettings(settings)
+        for one in switches {
+            XCTAssertFalse(off[keyPath: one.field])
+            settings[keyPath: one.stored] = true
+            var expected = off
+            expected[keyPath: one.field] = true
+            XCTAssertEqual(LimitAlertSettings(settings), expected)
+            settings[keyPath: one.stored] = false
         }
     }
 

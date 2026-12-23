@@ -13,6 +13,24 @@ struct FiredAlerts: Equatable, Sendable {
     /// "provider:window" (`LimitAlertRules`).
     var usedUp: [String: UsedUpMark] = [:]
 
+    /// No window resets further ahead than a month and some days.
+    static let marksAhead: TimeInterval = 40 * 24 * 3600
+    static let marksKept = 64
+
+    /// `usedUp` as the preferences keep it.
+    var storedUsedUp: [String: [String: Double]] { usedUp.mapValues(\.stored) }
+
+    /// The marks an earlier run stored. A damaged one, or one dated further ahead than a window can
+    /// reset, is left out on its own; the newest are kept.
+    static func usedUp(stored: [String: Any]?, now: Date) -> [String: UsedUpMark] {
+        let latest = now.timeIntervalSince1970 + marksAhead
+        let marks = (stored ?? [:]).compactMapValues { value in
+            (value as? [String: Double]).flatMap { UsedUpMark(stored: $0, latest: latest) }
+        }
+        let newest = marks.sorted { ($0.value.seenAt, $0.key) > ($1.value.seenAt, $1.key) }.prefix(marksKept)
+        return Dictionary(uniqueKeysWithValues: newest.map { ($0.key, $0.value) })
+    }
+
     /// Two reset times this close are the same window. The stamp is a double that round-trips
     /// through the preferences plist and comes from a server field that nothing stops from moving
     /// by a fraction of a second between polls; an exact inequality would replay the alert on every

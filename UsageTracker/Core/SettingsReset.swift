@@ -117,9 +117,10 @@ extension SettingsResetCategory {
                 },
                 SettingsResetItem("agentsNotifyDone") { $0.agentsNotifyDone = Defaults.agentsNotifyDone },
                 // "Already alerted at 80%" is state the old thresholds produced; after a reset the
-                // new ones should be able to speak. One call clears the three keys.
+                // new ones should be able to speak. One call clears the four keys.
                 SettingsResetItem(UsageNotifier.firedLevelsKey) { _ in UsageNotifier.shared.forgetFiredState() },
                 SettingsResetItem(UsageNotifier.firedWindowsKey) { _ in UsageNotifier.shared.forgetFiredState() },
+                SettingsResetItem(UsageNotifier.usedUpWindowsKey) { _ in UsageNotifier.shared.forgetFiredState() },
                 SettingsResetItem(UsageNotifier.providerProblemsKey) { _ in UsageNotifier.shared.forgetFiredState() },
             ]
         case .permissions:

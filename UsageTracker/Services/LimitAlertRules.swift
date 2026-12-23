@@ -13,6 +13,16 @@ struct LimitAlertSettings: Equatable, Sendable {
     var isBack: Bool { offersTiming && reset }
 }
 
+extension LimitAlertSettings {
+    @MainActor
+    init(_ settings: SettingsStore) {
+        self.init(
+            limits: settings.notificationsEnabled,
+            reset: settings.resetAlertsEnabled
+        )
+    }
+}
+
 /// A limit alert to send now, and the window it is about.
 struct LimitAlert: Equatable, Sendable {
     enum Kind: Equatable, Sendable {
@@ -100,6 +110,29 @@ struct UsedUpMark: Equatable, Sendable {
 
     func isForgotten(now: Date) -> Bool {
         now.timeIntervalSince1970 > max(resetsAt ?? seenAt, seenAt) + Self.memory
+    }
+}
+
+extension UsedUpMark {
+    /// As the preferences keep it.
+    var stored: [String: Double] {
+        var values = ["seenAt": seenAt]
+        values["resetsAt"] = resetsAt
+        values["belowAt"] = belowAt
+        values["waitsWith"] = waitsWith
+        values["nextResetsAt"] = nextResetsAt
+        return values
+    }
+
+    /// nil for what no run of the app has written: a figure that is no number, a date past `latest`.
+    init?(stored: [String: Double], latest: TimeInterval) {
+        guard let seenAt = stored["seenAt"], stored.values.allSatisfy(\.isFinite) else { return nil }
+        self.init(
+            resetsAt: stored["resetsAt"], seenAt: seenAt, belowAt: stored["belowAt"],
+            waitsWith: stored["waitsWith"], nextResetsAt: stored["nextResetsAt"]
+        )
+        let dates: [TimeInterval?] = [resetsAt, seenAt, belowAt, nextResetsAt]
+        guard dates.allSatisfy({ ($0 ?? 0) <= latest }) else { return nil }
     }
 }
 
