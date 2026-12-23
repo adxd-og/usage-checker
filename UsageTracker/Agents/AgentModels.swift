@@ -198,6 +198,9 @@ struct AgentSession: Identifiable, Equatable, Sendable {
     /// A turn of this row has finished. A start that comes after it cannot vouch for the turns
     /// before. Only the store sets it.
     var hasFinishedATurn: Bool = false
+    /// The session's own name, shown after the project (`AgentNameRules`). nil when nobody has
+    /// named it. Never in a banner, which macOS shows on a locked screen. Only the store sets it.
+    var name: String? = nil
 
     static func makeID(source: AgentSource, sessionID: String) -> String {
         "\(source.rawValue):\(sessionID)"

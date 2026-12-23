@@ -63,6 +63,13 @@ final class AgentSessionStore: ObservableObject {
     /// Kept beside the rows because the broker registers a request *before* the
     /// event that creates the row is applied (see `AppState.bootstrap`).
     private var pendingPermissionIDs: [String: String] = [:]
+    /// `AgentSession.id` → the name its own hooks gave (`AgentEvent.sessionTitle`). An event
+    /// without one takes nothing away.
+    private var hookNames: [String: String] = [:]
+    /// `AgentSession.id` → what its CLI's log calls it, as of the last poll (`applyNames`). Kept
+    /// beside the rows: the passive scan makes its rows anew and a session can start after the poll
+    /// that read its name.
+    private var logNames: [String: ChatName] = [:]
     /// Matches the passive scan's `recentWindow`: once the file has aged out of
     /// the scan there is nothing left to suppress.
     static let endedTombstoneTTL: TimeInterval = 30 * 60
@@ -162,6 +169,8 @@ final class AgentSessionStore: ObservableObject {
         if event.host.pid != nil || event.host.bundleID != nil || event.host.tty != nil {
             session.host = event.host
         }
+        if let title = event.sessionTitle { hookNames[id] = title }
+        session = named(session)
         // Hooks are async: a prompt can overtake its own start, so the start may find a row that
         // an earlier event of the same session made.
         if event.vouchesForTurns(afterAFinishedTurn: session.hasFinishedATurn) {
@@ -296,12 +305,33 @@ final class AgentSessionStore: ObservableObject {
         for fresh in scanned where !known.contains(fresh.id) && endedIDs[fresh.id] == nil {
             merged.append(fresh)
         }
+        merged = merged.map(named)
 
         for row in merged { heardAt[row.id] = row.lastEventAt }
         // The poll runs every few seconds and almost always finds the same files, a few bytes
         // longer: publishing that would redraw every observer for nothing.
         guard Self.showsAChange(from: sessions, to: merged) else { return }
         publish(merged)
+    }
+
+    // MARK: - Names
+
+    /// What the logs called each chat when this poll read them, by `AgentSession.id`. The rows go
+    /// out only when one of them has another name now. A name is no news of the session: nothing is
+    /// notified and no time moves (spec 2026-12-23 features 4.5 § F4).
+    func applyNames(_ names: [String: ChatName]) {
+        logNames = names
+        let live = Set(sessions.map(\.id))
+        hookNames = hookNames.filter { live.contains($0.key) }
+        let rows = sessions.map(named)
+        guard Self.showsAChange(from: sessions, to: rows) else { return }
+        publish(rows)
+    }
+
+    private func named(_ row: AgentSession) -> AgentSession {
+        var row = row
+        row.name = AgentNameRules.name(hook: hookNames[row.id], log: logNames[row.id])
+        return row
     }
 
     /// Drops sessions that have gone quiet for `staleAfter` and whose host process is
