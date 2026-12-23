@@ -1,0 +1,62 @@
+import Foundation
+
+/// What a Claude Code event says about the end of a turn (spec 2026-12-23 features 4.5 § F5). The
+/// words are `TurnEndCopy`'s.
+enum TurnEndRules {
+    static let unknownError = "unknown"
+
+    /// The background tasks that are agents: Claude Code goes on by itself when one ends. A shell or
+    /// a monitor left running is a finished turn.
+    static let agentTaskTypes: Set<String> = ["subagent", "workflow", "teammate", "cloud session"]
+
+    /// The `status` of a task that has ended, as an agent's report writes it.
+    static let endedTaskStatus = "completed"
+
+    /// More than anyone runs, and little enough that a few of them add up to an integer.
+    private static let mostTasks = 9_999
+
+    static func reason(error: String?) -> TurnEndReason {
+        error == "rate_limit" ? .limit : .error
+    }
+
+    /// `StopFailure`'s `error` as Claude Code writes it, else `unknownError`: it goes into
+    /// `status.json`, so nothing but such a word passes.
+    static func errorKind(_ raw: String?) -> String {
+        guard let raw, (1...64).contains(raw.utf8.count),
+              raw.utf8.allSatisfy({ (0x61...0x7A).contains($0) || (0x30...0x39).contains($0) || $0 == 0x5F })
+        else { return unknownError }
+        return raw
+    }
+
+    /// Hooks are async: a tool event the helper stamped before the event that ended the turn can
+    /// still arrive after it.
+    static func isLate(eventAt: Date, endedAt: Date?) -> Bool {
+        endedAt.map { eventAt < $0 } ?? false
+    }
+
+    /// `Stop`'s `background_tasks` by type: Claude Code's list, or the counts the helper sends
+    /// instead of it when the payload is too big (`HookMain.taskCounts`).
+    static func taskCounts(_ value: Any?) -> [String: Int] {
+        var counts: [String: Int] = [:]
+        if let list = value as? [Any] {
+            for task in list {
+                guard let task = task as? [String: Any], let type = task["type"] as? String,
+                      (task["status"] as? String) != endedTaskStatus
+                else { continue }
+                counts[type, default: 0] += 1
+            }
+        } else if let sums = value as? [String: Any] {
+            for (type, sum) in sums { counts[type] = sum as? Int }
+        }
+        return counts.filter { $0.value > 0 }.mapValues { min($0, mostTasks) }
+    }
+
+    static func backgroundAgents(in tasks: [String: Int]) -> Int {
+        agentTaskTypes.reduce(0) { $0 + min(max(tasks[$1] ?? 0, 0), mostTasks) }
+    }
+
+    /// "Finished" waits for a `Stop` without them.
+    static func holdsFinished(tasks: [String: Int]) -> Bool {
+        backgroundAgents(in: tasks) > 0
+    }
+}
