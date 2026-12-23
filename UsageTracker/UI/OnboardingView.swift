@@ -25,7 +25,6 @@ enum OnboardingCopy {
 }
 
 struct OnboardingView: View {
-    @StateObject private var settings = SettingsStore.shared
     /// Whether a display shows the island, for the last page's Click tip (spec 2026-11-10 § A).
     @ObservedObject private var presence = IslandDisplayPresence.shared
     @State private var page: Int
@@ -38,6 +37,7 @@ struct OnboardingView: View {
     @State private var keychainError: String?
     @State private var agentHooks: HookInstallStatus = .notInstalled
     @State private var agentHooksError: String?
+    /// Closes the tour's window; the close marks the tour seen (`OnboardingWindowController`).
     let onFinish: () -> Void
 
     /// `page` is a parameter only so each page can be previewed on its own; the
@@ -78,7 +78,6 @@ struct OnboardingView: View {
                     .glassButtonStyle()
                 } else {
                     Button("Skip") {
-                        settings.hasSeenOnboarding = true
                         onFinish()
                     }
                     .glassButtonStyle()
@@ -95,7 +94,6 @@ struct OnboardingView: View {
                     .glassProminentButtonStyle()
                 } else {
                     Button("Start tracking") {
-                        settings.hasSeenOnboarding = true
                         onFinish()
                     }
                     .keyboardShortcut(.return)
