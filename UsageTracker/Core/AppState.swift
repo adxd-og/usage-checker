@@ -7,7 +7,9 @@ import AppKit
 final class AppState: ObservableObject {
     static let shared = AppState()
 
-    @Published private(set) var snapshot: UsageSnapshot = .empty
+    @Published private(set) var snapshot: UsageSnapshot = .empty {
+        didSet { AgentSessionStore.shared.applyLimitReset(Self.claudeLimitReset(in: snapshot, now: Date())) }
+    }
     @Published private(set) var isLoading: Bool = false
 
     private let coordinator = ProviderCoordinator()
@@ -137,6 +139,20 @@ final class AppState: ObservableObject {
         // at launch, so a mode armed before a relaunch shows at once. No XPC when the
         // helper was never registered.
         Task { await KeepAwakeModel.shared.refresh() }
+    }
+
+    /// When Claude's used-up limit is back, for the rows of the turns that stopped on it (spec
+    /// 2026-12-23 features 4.5 § F5).
+    nonisolated static func claudeLimitReset(in snapshot: UsageSnapshot, now: Date) -> Date? {
+        let buckets = snapshot.services.first { $0.id == ClaudeOAuthProvider.serviceID }?.buckets ?? []
+        return LimitBackRules.back(
+            buckets.map {
+                LimitBackRules.Window(
+                    percent: $0.utilization, resetsAt: $0.resetsAt, kind: $0.kind.rawValue, isBonusPool: $0.isBonusPool
+                )
+            },
+            now: now
+        )
     }
 
     /// The popover opened right after launch was empty for a second — and for a

@@ -177,7 +177,7 @@ struct AgentTurnEnd: Equatable, Sendable {
     var error: String? = nil
     /// For `.background`: how many agents still run.
     var agents: Int = 0
-    /// For `.limit`: when it is back, where Claude's windows say (`LimitReset`).
+    /// For `.limit`: when it is back, where Claude's windows say (`LimitBackRules`).
     var resetsAt: Date? = nil
 }
 

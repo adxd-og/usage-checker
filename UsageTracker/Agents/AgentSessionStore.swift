@@ -70,6 +70,9 @@ final class AgentSessionStore: ObservableObject {
     /// beside the rows: the passive scan makes its rows anew and a session can start after the poll
     /// that read its name.
     private var logNames: [String: ChatName] = [:]
+    /// When Claude's used-up limit is back, as of the last snapshot (`applyLimitReset`). Kept beside
+    /// the rows: a turn can stop before the poll that reads the window full, and after it.
+    private var limitResetsAt: Date?
     /// Matches the passive scan's `recentWindow`: once the file has aged out of
     /// the scan there is nothing left to suppress.
     static let endedTombstoneTTL: TimeInterval = 30 * 60
@@ -243,6 +246,8 @@ final class AgentSessionStore: ObservableObject {
             session.attention = nil
             transition(&session, to: .idle, now: now)
             Self.setTurnEnd(TurnEndRules.failed(error: event.turnError), on: &session, now: now)
+            // An hour that has passed is the last limit's: the poll that says so is still to come.
+            if let limitResetsAt, limitResetsAt > now { session = dated(session) }
         case .interrupted, .limitResumed, .limitBack:
             break // Known, and still without a state of their own (features 4.5 § F5).
         case .unknown:
@@ -344,6 +349,23 @@ final class AgentSessionStore: ObservableObject {
     private func named(_ row: AgentSession) -> AgentSession {
         var row = row
         row.name = AgentNameRules.name(hook: hookNames[row.id], log: logNames[row.id])
+        return row
+    }
+
+    /// What the snapshot says about the limit a turn stopped on. Like a name, it is no news of the
+    /// session: nothing is notified and no time moves. A snapshot with no full window takes nothing
+    /// back: the row goes on to say since when the limit is back (`TurnEndCopy`).
+    func applyLimitReset(_ resetsAt: Date?) {
+        limitResetsAt = resetsAt
+        let rows = sessions.map(dated)
+        guard Self.showsAChange(from: sessions, to: rows) else { return }
+        publish(rows)
+    }
+
+    private func dated(_ row: AgentSession) -> AgentSession {
+        guard row.turnEnd?.reason == .limit, let limitResetsAt else { return row }
+        var row = row
+        row.turnEnd?.resetsAt = limitResetsAt
         return row
     }
 

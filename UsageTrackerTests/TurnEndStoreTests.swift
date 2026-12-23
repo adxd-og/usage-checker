@@ -114,4 +114,54 @@ final class TurnEndStoreTests: XCTestCase {
         XCTAssertFalse(try row(store).startWasSeen)
         XCTAssertEqual(try row(store).turnEnd?.reason, .error, "a start alone does not clear it")
     }
+
+    // MARK: When the limit is back
+
+    /// The turn can stop before the poll that reads the window full.
+    func testALimitedRowLearnsWhenTheLimitIsBack() throws {
+        let store = makeStore()
+        var told = 0
+        store.onNeedsYou = { _ in told += 1 }
+        store.onDone = { _ in told += 1 }
+        send(.promptSubmitted, at: 1, to: store)
+        send(.turnFailed, at: 5, error: "rate_limit", to: store)
+        XCTAssertNil(try row(store).turnEnd?.resetsAt)
+        store.applyLimitReset(at(9_600))
+        XCTAssertEqual(try row(store).turnEnd, AgentTurnEnd(reason: .limit, resetsAt: at(9_600)))
+        XCTAssertEqual(try row(store).stateSince, at(5), "the same reason, known better")
+        store.applyLimitReset(at(9_900))
+        XCTAssertEqual(try row(store).turnEnd, AgentTurnEnd(reason: .limit, resetsAt: at(9_900)), "the reset moved")
+        XCTAssertEqual(told, 0)
+    }
+
+    /// Once the limit has reset no window stands at 100% any more, and the row still says since when
+    /// it is back.
+    func testTheHourStaysOnTheRowOnceTheLimitIsBack() throws {
+        let store = makeStore()
+        store.applyLimitReset(at(9_600))
+        send(.promptSubmitted, at: 1, to: store)
+        send(.turnFailed, at: 5, error: "rate_limit", to: store)
+        store.applyLimitReset(nil)
+        XCTAssertEqual(try row(store).turnEnd, AgentTurnEnd(reason: .limit, resetsAt: at(9_600)))
+    }
+
+    /// The last poll is from before the reset it names.
+    func testAResetThatHasPassedIsNotGivenToANewFailure() throws {
+        let store = makeStore()
+        store.applyLimitReset(at(9_600))
+        send(.promptSubmitted, at: 9_601, to: store)
+        send(.turnFailed, at: 9_605, error: "rate_limit", to: store)
+        XCTAssertEqual(try row(store).turnEnd, AgentTurnEnd(reason: .limit))
+    }
+
+    func testATurnThatStopsAfterThatPollKnowsAtOnceAndAnotherErrorDoesNotAsk() throws {
+        let store = makeStore()
+        store.applyLimitReset(at(9_600))
+        send(.promptSubmitted, at: 1, to: store)
+        send(.turnFailed, at: 5, error: "rate_limit", to: store)
+        XCTAssertEqual(try row(store).turnEnd?.resetsAt, at(9_600))
+        send(.promptSubmitted, at: 6, to: store)
+        send(.turnFailed, at: 7, error: "server_error", to: store)
+        XCTAssertNil(try row(store).turnEnd?.resetsAt)
+    }
 }
