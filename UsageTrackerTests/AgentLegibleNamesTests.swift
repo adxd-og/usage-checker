@@ -57,4 +57,58 @@ final class AgentLegibleNamesTests: XCTestCase {
             XCTAssertEqual(subtitle(name), "Wants to run \(name) · Sandbox off")
         }
     }
+
+    // MARK: Whatever follows the break
+
+    /// Foundation's search takes a break and the mark after it for one character.
+    func testABreakIsOneSpaceWhateverFollowsIt() {
+        for after: Unicode.Scalar in ["\u{301}", "\u{FE0F}", "\u{200C}"] {
+            for broken in ["\r\n", "\n", "\r", "\t"] {
+                let name = AgentToolSummary.legibleName("al\(broken)\(after)pha")
+                XCTAssertEqual(
+                    Array(name.unicodeScalars), Array("al \(after)pha".unicodeScalars),
+                    "\(broken.debugDescription) and U+\(String(after.value, radix: 16)): \(name.debugDescription)"
+                )
+            }
+        }
+        XCTAssertEqual(AgentToolSummary.legibleName("a\r\r\n\n\tb"), "a    b", "each break is a space of its own")
+    }
+
+    // MARK: A headline made of names
+
+    private func held(_ tool: String, _ input: [String: Any]) -> PendingPermission {
+        let summary = AgentToolSummary.make(toolName: tool, toolInput: input)
+        return Fixture.heldRequest(
+            tool: tool, summary: summary?.headline, detail: summary?.detail,
+            described: summary?.headlineIsDescription ?? false
+        )
+    }
+
+    func testTheRowsSummaryOfADescribedCallNamesItsToolOnOneLine() {
+        let look = AgentRowText.heldLook(of: held("Some\nthing\tNew", ["description": "Warm the cache"]))
+        XCTAssertEqual(look.summary, "Some thing New: “Warm the cache”")
+        XCTAssertEqual(look.spokenSummary, "Some thing New, in its own words, Warm the cache")
+    }
+
+    func testAnMCPCallsHeadlineIsOneLineInTheRowsSummaryAndInTheButtonsLabel() {
+        let request = held("mcp__no\ntion__fe\ttch", ["a": 1])
+        let look = AgentRowText.heldLook(of: request)
+        XCTAssertEqual(look.summary, "No tion: fe tch")
+        XCTAssertEqual(look.spokenSummary, "No tion: fe tch")
+        XCTAssertEqual(look.excerpt, #"{"a":1}"#)
+        XCTAssertEqual(AgentRowText.answerLabel("Allow", held: request, project: "alpha"), "Allow No tion: fe tch, in alpha")
+    }
+
+    /// The excerpt draws three lines, and this headline is all there is to run.
+    func testAHeadlineThatIsAllThereIsToRunKeepsItsLinesInTheExcerpt() {
+        let look = AgentRowText.heldLook(of: held("mcp__no\ntion__fetch", [:]))
+        XCTAssertEqual(look.excerpt, "No\ntion: fetch")
+        XCTAssertEqual(look.summary, "Wants to use No tion")
+    }
+
+    func testAnOrdinaryHeadlineReadsAsItIs() {
+        let request = held("Edit", ["file_path": "~/alpha/my  notes.md"])
+        XCTAssertEqual(AgentRowText.heldLook(of: request).summary, "Edit my  notes.md")
+        XCTAssertEqual(AgentRowText.heldCall(request), "Edit my  notes.md")
+    }
 }

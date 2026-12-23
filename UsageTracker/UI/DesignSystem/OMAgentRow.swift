@@ -163,7 +163,7 @@ enum AgentRowText {
         let tool = AgentToolSummary.legibleName(AgentToolSummary.trimmed(held?.toolName))
         let headline = AgentToolSummary.trimmed(held?.toolSummary)
         let isDescribed = held?.summaryIsDescription == true
-        var call = isDescribed ? "" : AgentToolSummary.legible(headline)
+        var call = isDescribed ? "" : AgentToolSummary.legibleName(headline)
         var rest = ""
         let lines = AgentToolSummary.leadingLines(held?.detail, limit: 2)
         if let first = lines.first, isDescribed || AgentToolSummary.headline(headline, opens: held?.detail) {
@@ -183,7 +183,7 @@ enum AgentRowText {
         let marks = held?.runMarks.words.map { ", \($0)" } ?? ""
         let label = "\(verb) \(heldCall(held))\(marks), in \(AgentToolSummary.legibleName(project))"
         guard let held, held.summaryIsDescription else { return label }
-        let words = AgentToolSummary.legible(AgentToolSummary.trimmed(held.toolSummary))
+        let words = AgentToolSummary.legibleName(AgentToolSummary.trimmed(held.toolSummary))
         return words.isEmpty ? label : "\(label); in its own words, \(words)"
     }
 
@@ -231,7 +231,7 @@ enum AgentRowText {
 
     private static func wordsLook(of request: PendingPermission) -> AgentHeldLook {
         let headline = AgentToolSummary.trimmed(request.toolSummary)
-        let words = AgentToolSummary.legible(headline)
+        let words = AgentToolSummary.legibleName(headline)
         let excerpt = AgentToolSummary.excerpt(request.detail)
         let fullText = heldFullText(request.detail, excerpt: excerpt)
         let asks = AgentToolSummary.legible(
@@ -242,7 +242,7 @@ enum AgentRowText {
         }
         if request.summaryIsDescription {
             let spoken = "in its own words, \(words)"
-            let tool = AgentToolSummary.legible(request.toolName ?? "")
+            let tool = AgentToolSummary.legibleName(AgentToolSummary.trimmed(request.toolName))
             guard excerpt == nil, !tool.isEmpty else {
                 return AgentHeldLook(summary: quoted(words), spokenSummary: spoken, excerpt: excerpt, fullText: fullText)
             }
@@ -251,8 +251,10 @@ enum AgentRowText {
             )
         }
         guard let excerpt else {
-            // The headline is all there is to run: it goes where three lines of it fit.
-            return AgentHeldLook(summary: asks, spokenSummary: asks, excerpt: words, fullText: nil)
+            // The headline is all there is to run: it goes where three lines of it fit, and keeps its own.
+            return AgentHeldLook(
+                summary: asks, spokenSummary: asks, excerpt: AgentToolSummary.legible(headline), fullText: nil
+            )
         }
         let line = AgentToolSummary.headline(headline, opens: request.detail) ? asks : words
         return AgentHeldLook(summary: line, spokenSummary: line, excerpt: excerpt, fullText: fullText)

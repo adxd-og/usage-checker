@@ -315,13 +315,21 @@ enum AgentToolSummary {
         return String(out)
     }
 
-    /// A tool's, a server's or a project's name in a sentence beside Allow: `legible`, on one line.
+    /// A tool's, a server's or a project's name beside Allow, or a headline made of them, where one
+    /// line is drawn or spoken: `legible`, with a space for each CR LF, LF, CR and tab. By scalar:
+    /// Foundation's search does not find a break that a combining mark follows.
     static func legibleName(_ name: String) -> String {
-        let line = name
-            .replacingOccurrences(of: "\r\n", with: " ")
-            .replacingOccurrences(of: "\n", with: " ")
-            .replacingOccurrences(of: "\t", with: " ")
-        return legible(line)
+        var line = String.UnicodeScalarView()
+        var followsCR = false
+        for scalar in name.unicodeScalars {
+            switch scalar {
+            case "\n" where followsCR: break // its CR left the space
+            case "\r", "\n", "\t": line.append(" ")
+            default: line.append(scalar)
+            }
+            followsCR = scalar == "\r"
+        }
+        return legible(String(line))
     }
 
     private static func isHidden(_ scalar: Unicode.Scalar) -> Bool {
