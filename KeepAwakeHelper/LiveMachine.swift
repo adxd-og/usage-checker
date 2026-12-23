@@ -3,9 +3,9 @@ import IOKit
 import IOKit.ps
 
 /// The machine the service drives, for real: pmset as root, IOKit for the battery and the lid,
-/// `ProcessInfo` for the thermal level, and two wall-clock timers (the tick and the idle exit).
-/// Covered by the owner's check, not by unit tests; the service it feeds is tested against a
-/// fake.
+/// `ProcessInfo` for the thermal level, and two `WallClockScheduler`s (the tick and the idle
+/// exit). Covered by the owner's check, not by unit tests; the service it feeds is tested against
+/// a fake, and the scheduler has tests of its own.
 enum LiveMachine {
     static func make(scheduler: WallClockScheduler, exitScheduler: WallClockScheduler) -> KeepAwakeMachine {
         KeepAwakeMachine(
@@ -20,6 +20,7 @@ enum LiveMachine {
             lid: { LiveMachine.lid() },
             power: { LiveMachine.power() },
             thermal: { KeepAwakeReadings.liveThermal() },
+            steadyClock: { KeepAwakeReadings.steadyClock() },
             schedule: { scheduler.schedule($0) },
             scheduleExit: { exitScheduler.schedule($0) },
             // Never returns: the idle exit and the stop path decide and exit in one step on
@@ -30,17 +31,17 @@ enum LiveMachine {
         )
     }
 
-    /// Both clamshell keys from the one IOPMrootDomain entry (plan D5). No entry reads as an
-    /// open lid that would not sleep.
-    static func lid() -> KeepAwakeLid {
+    /// Both clamshell keys from the one IOPMrootDomain entry (plan D5); nil when the registry did
+    /// not hand it over. An entry without the keys is a Mac without a lid, and reads as open
+    /// (`KeepAwakeReadings.lid(fromRootDomain:)`).
+    static func lid() -> KeepAwakeLid? {
         let root = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("IOPMrootDomain"))
-        guard root != 0 else { return KeepAwakeLid(closed: false, causesSleep: false) }
+        guard root != 0 else { return nil }
         defer { IOObjectRelease(root) }
         var properties: Unmanaged<CFMutableDictionary>?
-        guard IORegistryEntryCreateCFProperties(root, &properties, kCFAllocatorDefault, 0) == KERN_SUCCESS else {
-            return KeepAwakeLid(closed: false, causesSleep: false)
-        }
-        let dictionary = properties?.takeRetainedValue() as? [String: Any] ?? [:]
+        guard IORegistryEntryCreateCFProperties(root, &properties, kCFAllocatorDefault, 0) == KERN_SUCCESS,
+              let dictionary = properties?.takeRetainedValue() as? [String: Any]
+        else { return nil }
         return KeepAwakeReadings.lid(fromRootDomain: dictionary)
     }
 
@@ -53,36 +54,6 @@ enum LiveMachine {
             IOPSGetPowerSourceDescription(info, source)?.takeUnretainedValue() as? [String: Any]
         }
         return KeepAwakeReadings.power(fromDescriptions: descriptions)
-    }
-}
-
-/// A one-shot wall-clock timer: the deadline holds across clock changes and sleep. `onFire`
-/// is set once, before the first `schedule`.
-final class WallClockScheduler: @unchecked Sendable {
-    private let queue: DispatchQueue
-    private var timer: DispatchSourceTimer?
-    var onFire: (@Sendable () -> Void)?
-
-    init(label: String) {
-        queue = DispatchQueue(label: label)
-    }
-
-    /// Replaces the pending timer; nil cancels it.
-    func schedule(_ date: Date?) {
-        queue.async {
-            self.timer?.cancel()
-            self.timer = nil
-            guard let date else { return }
-            let t = date.timeIntervalSince1970
-            let seconds = t.rounded(.down)
-            let deadline = DispatchWallTime(timespec: timespec(tv_sec: Int(seconds), tv_nsec: Int((t - seconds) * 1_000_000_000)))
-            let timer = DispatchSource.makeTimerSource(queue: self.queue)
-            timer.schedule(wallDeadline: deadline)
-            let onFire = self.onFire
-            timer.setEventHandler { onFire?() }
-            timer.resume()
-            self.timer = timer
-        }
     }
 }
 

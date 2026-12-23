@@ -14,9 +14,14 @@ final class FakeKeepAwakeMachine: @unchecked Sendable {
         var sleepStatus: Int32 = 0
         /// This Mac's reading: lid open, closing it would sleep.
         var lid = KeepAwakeLid(closed: false, causesSleep: true)
+        /// False while the registry does not answer: the reading is nil, whatever `lid` holds.
+        var lidReadable = true
         var power: KeepAwakePower?
         /// What `ProcessInfo.thermalState` reads; never recorded in `calls`.
         var thermal: KeepAwakeThermalLevel = .nominal
+        /// What the clock nobody can set reads, in seconds. A test that moves `now` alone leaves
+        /// it, so only the wall deadline can end its mode; never recorded in `calls`.
+        var steady: TimeInterval = 0
         var exits: [Date?] = []
         var terminations: [Int32] = []
         var pauses: [TimeInterval] = []
@@ -40,9 +45,10 @@ final class FakeKeepAwakeMachine: @unchecked Sendable {
             },
             readSleepDisabled: { self.with { s in s.calls.append("read"); return s.flag } },
             sleepNow: { self.with { s in s.calls.append("sleepnow"); return KeepAwakeCommandResult(status: s.sleepStatus, output: "") } },
-            lid: { self.with { $0.lid } },
+            lid: { self.with { $0.lidReadable ? $0.lid : nil } },
             power: { self.with { $0.power } },
             thermal: { self.with { $0.thermal } },
+            steadyClock: { self.with { $0.steady } },
             schedule: { date in self.with { $0.scheduled.append(date) } },
             scheduleExit: { date in self.with { $0.exits.append(date) } },
             terminate: { status in self.with { $0.terminations.append(status) } },

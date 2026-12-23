@@ -83,7 +83,7 @@ final class KeepAwakeModel: ObservableObject {
         floorEnabled: @escaping @MainActor () -> Bool,
         rememberDuration: @escaping @MainActor (Int) -> Void,
         resetSettings: @escaping @MainActor () -> Void,
-        thermalGuardEnabled: @escaping @MainActor () -> Bool = { true },
+        thermalGuardEnabled: @escaping @MainActor () -> Bool = { SettingsStore.Defaults.keepAwakeThermalGuardEnabled },
         thermalLevel: @escaping @MainActor () -> KeepAwakeThermalLevel = { .nominal }
     ) {
         self.client = client
@@ -333,12 +333,13 @@ final class KeepAwakeModel: ObservableObject {
         await reconcileThermalGuard(outcome, now: now)
     }
 
-    /// One poll a second after the deadline, so the marker leaves on time even between ticks.
+    /// One poll a second after the deadline, so the marker leaves on time even between ticks. A
+    /// deadline further off than any mode polls after the longest one and is counted again.
     private func scheduleCountdown(now: Date) {
         countdown?.cancel()
         countdown = nil
         guard case .armed(let deadline, _) = state else { return }
-        let seconds = UInt64(max(0, deadline.timeIntervalSince(now)) + 1)
+        let seconds = UInt64(KeepAwakeRules.timeLeft(deadline.timeIntervalSince(now)) + 1)
         countdown = Task { [weak self] in
             try? await Task.sleep(nanoseconds: seconds * 1_000_000_000)
             guard !Task.isCancelled else { return }

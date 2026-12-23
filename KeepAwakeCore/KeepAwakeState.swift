@@ -165,12 +165,17 @@ struct KeepAwakeReply: Codable, Equatable, Sendable {
 extension KeepAwakeReply {
     /// In an extension, so the memberwise initialiser stays (`KeepAwakeReply(state:failure:)`
     /// everywhere); `encode(to:)` stays synthesized and writes the optionals only when present.
-    /// `state` and `failure` read as they always have: a state or a failure this build cannot
-    /// read still fails the reply.
+    /// A state this build cannot read fails the reply, as it always has. A failure it cannot read
+    /// (backlog closure spec 2026-12-23, P2 K1) reads as `.unreadableReply`: the state is still the
+    /// helper's word, and the app says it could not read the rest and asks again.
     init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         state = try container.decode(KeepAwakeState.self, forKey: .state)
-        failure = try container.decodeIfPresent(KeepAwakeFailure.self, forKey: .failure)
+        do {
+            failure = try container.decodeIfPresent(KeepAwakeFailure.self, forKey: .failure)
+        } catch {
+            failure = .unreadableReply
+        }
         thermal = try? container.decodeIfPresent(KeepAwakeThermalLevel.self, forKey: .thermal)
         thermalGuard = try? container.decodeIfPresent(Bool.self, forKey: .thermalGuard)
     }

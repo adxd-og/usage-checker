@@ -24,4 +24,35 @@ final class KeepAwakeFailureCopyTests: XCTestCase {
             XCTAssertEqual(KeepAwakeFailureCopy.text(failure), text)
         }
     }
+
+    /// Spec 2026-12-23 backlog closure, P2 K3: the strings inside a failure are macOS's or the
+    /// helper's, of any length; the card shows 200 characters of each.
+    func testAFailuresOwnTextStopsAtTwoHundredCharacters() {
+        let long = String(repeating: "x", count: 5_000)
+        let kept = String(repeating: "x", count: 200)
+        let expected: [(KeepAwakeFailure, String)] = [
+            (.commandFailed(command: long, status: 1), "\(kept) stopped with exit code 1."),
+            (.helperUnavailable(reason: long), "The keep-awake helper did not answer: \(kept)"),
+            (.registrationFailed(reason: long), "The keep-awake helper could not be set up: \(kept)"),
+            (.unregisterFailed(reason: long), "The keep-awake helper could not be removed: \(kept)"),
+        ]
+        for (failure, text) in expected {
+            XCTAssertEqual(KeepAwakeFailureCopy.text(failure), text)
+        }
+    }
+
+    /// And it is one line of visible text: a line break is a space, an escape or a bidi override
+    /// is gone.
+    func testAFailuresOwnTextIsOneCleanLine() {
+        let hostile = "\u{1B}lost\u{202E}\nthe\tconnection\u{7}"
+        let expected: [(KeepAwakeFailure, String)] = [
+            (.commandFailed(command: "pm\u{0}set\n", status: 1), "pmset stopped with exit code 1."),
+            (.helperUnavailable(reason: hostile), "The keep-awake helper did not answer: lost the connection"),
+            (.registrationFailed(reason: hostile), "The keep-awake helper could not be set up: lost the connection"),
+            (.unregisterFailed(reason: hostile), "The keep-awake helper could not be removed: lost the connection"),
+        ]
+        for (failure, text) in expected {
+            XCTAssertEqual(KeepAwakeFailureCopy.text(failure), text)
+        }
+    }
 }

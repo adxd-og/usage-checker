@@ -1,55 +1,5 @@
 import Foundation
 
-/// The exported object: each call hops onto the service's actor and replies with its JSON.
-/// Captures the service, never `self` (an `NSObject` is not Sendable).
-final class KeepAwakeXPCHandler: NSObject, KeepAwakeXPCProtocol {
-    let service: KeepAwakeService
-
-    init(service: KeepAwakeService) {
-        self.service = service
-    }
-
-    func arm(seconds: Double, floorEnabled: Bool, withReply reply: @escaping @Sendable (Data) -> Void) {
-        let service = self.service
-        Task {
-            let result = await service.arm(seconds: seconds, floorEnabled: floorEnabled, now: Date())
-            reply(KeepAwakeCoding.encode(result))
-        }
-    }
-
-    func disarm(withReply reply: @escaping @Sendable (Data) -> Void) {
-        let service = self.service
-        Task {
-            let result = await service.disarm(now: Date())
-            reply(KeepAwakeCoding.encode(result))
-        }
-    }
-
-    func setFloor(enabled: Bool, withReply reply: @escaping @Sendable (Data) -> Void) {
-        let service = self.service
-        Task {
-            let result = await service.setFloor(enabled: enabled, now: Date())
-            reply(KeepAwakeCoding.encode(result))
-        }
-    }
-
-    func setThermalGuard(enabled: Bool, withReply reply: @escaping @Sendable (Data) -> Void) {
-        let service = self.service
-        Task {
-            let result = await service.setThermalGuard(enabled: enabled, now: Date())
-            reply(KeepAwakeCoding.encode(result))
-        }
-    }
-
-    func state(withReply reply: @escaping @Sendable (Data) -> Void) {
-        let service = self.service
-        Task {
-            let result = await service.state(now: Date())
-            reply(KeepAwakeCoding.encode(result))
-        }
-    }
-}
-
 /// The Mach service launchd hands the daemon. XPC checks every caller's signature against the
 /// requirement before a message is delivered (plan D2); the service keeps the only count of
 /// open connections (review C2). Each connection gets a monotonic id, because its open and
@@ -100,8 +50,9 @@ final class KeepAwakeListener: NSObject, NSXPCListenerDelegate {
 /// (restarted by `KeepAlive`, whose start clears the flag the file claims).
 enum KeepAwakeDaemon {
     static func run() -> Never {
-        // 1. The service and its two wall-clock timers.
-        let scheduler = WallClockScheduler(label: "com.usagetracker.app.keepawake.tick")
+        // 1. The service and its two timers. The tick's runs on uptime too, so a clock set back
+        // cannot hold it; the exit's stays on the wall clock (`WallClockScheduler`).
+        let scheduler = WallClockScheduler(label: "com.usagetracker.app.keepawake.tick", uptimeToo: true)
         let exitScheduler = WallClockScheduler(label: "com.usagetracker.app.keepawake.exit")
         let service = KeepAwakeService(
             machine: LiveMachine.make(scheduler: scheduler, exitScheduler: exitScheduler),
