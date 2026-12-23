@@ -21,11 +21,11 @@ final class AgentRowTextVerificationTests: XCTestCase {
     }
 
     func testJumpHelpIsTheAnswerSentenceForBothAttentionCases() {
-        var question = Fixture.agentSession(projectName: "Usage tracker", state: .needsYou, activity: "Question: Ship today?")
+        var question = Fixture.agentSession(projectName: "Usage tracker", state: .needsYou, activity: "Question: Ship today?", host: AgentHostInfo(pid: 4242, bundleID: "com.googlecode.iterm2", tty: "/dev/ttys004"))
         question.attention = .question(count: 1, multiSelect: false)
         XCTAssertEqual(AgentRowText.jumpHelp(for: question), "Click to go to the terminal and answer")
 
-        var plan = Fixture.agentSession(projectName: "Usage tracker", state: .needsYou, activity: "Plan ready for review: X")
+        var plan = Fixture.agentSession(projectName: "Usage tracker", state: .needsYou, activity: "Plan ready for review: X", host: AgentHostInfo(pid: 4242, bundleID: "com.googlecode.iterm2", tty: "/dev/ttys004"))
         plan.attention = .plan
         XCTAssertEqual(AgentRowText.jumpHelp(for: plan), "Click to go to the terminal and answer")
     }
@@ -33,7 +33,7 @@ final class AgentRowTextVerificationTests: XCTestCase {
     func testJumpHelpIsTheProjectJumpForANormalPermissionHold() {
         // A held permission is needsYou too, but it has no `attention` — the row can
         // answer it directly with Allow/Deny, so clicking still jumps to the project.
-        let held = Fixture.agentSession(projectName: "Usage tracker", state: .needsYou, activity: "Clear the derived data")
+        let held = Fixture.agentSession(projectName: "Usage tracker", state: .needsYou, activity: "Clear the derived data", host: AgentHostInfo(pid: 4242, bundleID: "com.googlecode.iterm2", tty: "/dev/ttys004"))
         XCTAssertEqual(AgentRowText.jumpHelp(for: held), "Jump to Usage tracker")
     }
 

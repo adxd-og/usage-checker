@@ -188,7 +188,17 @@ enum AgentRowText {
     }
 
     /// What VoiceOver hears a double-tap on the row's text does.
-    static let jumpHint = "Brings the window running this session to the front"
+    static func jumpHint(for session: AgentSession) -> String {
+        opensTheFolder(session)
+            ? "Opens the project folder in Finder"
+            : "Brings the window running this session to the front"
+    }
+
+    /// No terminal is known for this row: one the scan found, or hooks that named none. A click can
+    /// only open its folder. tmux is taken to be there, so nothing touches the disk for a tooltip.
+    static func opensTheFolder(_ session: AgentSession) -> Bool {
+        SessionActivator.route(for: session.host, tmuxBinaryExists: { _ in true }) == .finder
+    }
 
     /// The chevron's tooltip and VoiceOver label.
     static func disclosureLabel(expanded: Bool) -> String {
@@ -274,11 +284,11 @@ enum AgentRowText {
     /// Allow only lets the agent put the question up; the answer is still typed in
     /// the terminal, and the row has to say which of the two the buttons do.
     static func jumpHelp(for session: AgentSession) -> String {
-        guard session.attention != nil else { return "Jump to \(session.projectName)" }
-        guard session.pendingPermissionID == nil else {
+        if session.attention != nil, session.pendingPermissionID != nil {
             return "Allow lets the agent ask; then answer in the terminal"
         }
-        return "Click to go to the terminal and answer"
+        if opensTheFolder(session) { return "Opens the project folder: its terminal isn't known" }
+        return session.attention == nil ? "Jump to \(session.projectName)" : "Click to go to the terminal and answer"
     }
 
     /// One sentence carrying everything the row shows visually: project,
@@ -554,7 +564,7 @@ struct OMAgentRow: View {
                 .help(AgentRowText.jumpHelp(for: session))
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(AgentRowText.accessibilityLabel(for: session, resources: resources, look: look))
-                .accessibilityHint(AgentRowText.jumpHint)
+                .accessibilityHint(AgentRowText.jumpHint(for: session))
                 .accessibilityAddTraits(.isButton)
 
                 if fullText != nil { disclosure }

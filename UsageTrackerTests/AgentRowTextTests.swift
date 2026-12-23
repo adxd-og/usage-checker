@@ -3,6 +3,7 @@ import XCTest
 
 final class AgentRowTextTests: XCTestCase {
     private let now = Date(timeIntervalSince1970: 1_700_000_000)
+    private let iTerm = AgentHostInfo(pid: 4242, bundleID: "com.googlecode.iterm2", tty: "/dev/ttys004")
     private func at(_ minutesAgo: Double) -> Date { now.addingTimeInterval(-minutesAgo * 60) }
 
     // MARK: subtitle
@@ -142,7 +143,9 @@ final class AgentRowTextTests: XCTestCase {
     func testTheRowsControlsHaveTheirWordsInOnePlace() {
         XCTAssertEqual(AgentRowText.allowTitle, "Allow")
         XCTAssertEqual(AgentRowText.denyTitle, "Deny")
-        XCTAssertEqual(AgentRowText.jumpHint, "Brings the window running this session to the front")
+        XCTAssertEqual(
+            AgentRowText.jumpHint(for: Fixture.agentSession(host: iTerm)), "Brings the window running this session to the front"
+        )
         XCTAssertEqual(AgentRowText.disclosureLabel(expanded: false), "Show the full text")
         XCTAssertEqual(AgentRowText.disclosureLabel(expanded: true), "Hide the full text")
     }
@@ -150,11 +153,11 @@ final class AgentRowTextTests: XCTestCase {
     // MARK: where the answer goes
 
     func testARowWaitingOnAQuestionSaysTheAnswerIsTypedInTheTerminal() {
-        var waiting = Fixture.agentSession(projectName: "Usage tracker", state: .needsYou, activity: "Question: Tabs or spaces?")
+        var waiting = Fixture.agentSession(projectName: "Usage tracker", state: .needsYou, activity: "Question: Tabs or spaces?", host: iTerm)
         waiting.attention = .question(count: 1, multiSelect: false)
         XCTAssertEqual(AgentRowText.jumpHelp(for: waiting), "Click to go to the terminal and answer")
 
-        var planning = Fixture.agentSession(projectName: "Usage tracker", state: .needsYou)
+        var planning = Fixture.agentSession(projectName: "Usage tracker", state: .needsYou, host: iTerm)
         planning.attention = .plan
         XCTAssertEqual(AgentRowText.jumpHelp(for: planning), "Click to go to the terminal and answer")
     }
@@ -175,11 +178,35 @@ final class AgentRowTextTests: XCTestCase {
     }
 
     func testEveryOtherRowKeepsTheJumpWording() {
-        var held = Fixture.agentSession(projectName: "Usage tracker", state: .needsYou, activity: "Clear the derived data")
+        var held = Fixture.agentSession(projectName: "Usage tracker", state: .needsYou, activity: "Clear the derived data", host: iTerm)
         held.pendingPermissionID = "req-3"
         XCTAssertEqual(AgentRowText.jumpHelp(for: held), "Jump to Usage tracker", "a plain hold is answered on the row")
 
-        let working = Fixture.agentSession(projectName: "Usage tracker", state: .working)
+        let working = Fixture.agentSession(projectName: "Usage tracker", state: .working, host: iTerm)
         XCTAssertEqual(AgentRowText.jumpHelp(for: working), "Jump to Usage tracker")
+    }
+
+    /// UX pass 2026-12-23 § U1, O25: a row read from a log file has no terminal to jump to, and
+    /// neither has a session whose hooks named none, over ssh for example.
+    func testARowWhoseTerminalIsNotKnownSaysItOpensTheFolder() {
+        let guessed = Fixture.agentSession(state: .working, isApproximate: true)
+        let overSSH = Fixture.agentSession(state: .working)
+        for row in [guessed, overSSH] {
+            XCTAssertEqual(AgentRowText.jumpHelp(for: row), "Opens the project folder: its terminal isn't known")
+            XCTAssertEqual(AgentRowText.jumpHint(for: row), "Opens the project folder in Finder")
+        }
+    }
+
+    func testAQuestionInATerminalNobodyKnowsDoesNotSendTheUserThere() {
+        var asking = Fixture.agentSession(state: .needsYou, activity: "Question: Tabs or spaces?")
+        asking.attention = .question(count: 1, multiSelect: false)
+        XCTAssertEqual(AgentRowText.jumpHelp(for: asking), "Opens the project folder: its terminal isn't known")
+    }
+
+    /// The scan can know the terminal of a session it only guesses the state of.
+    func testAGuessedRowWithAKnownTerminalStillJumps() {
+        let guessed = Fixture.agentSession(projectName: "alpha", state: .working, host: iTerm, isApproximate: true)
+        XCTAssertEqual(AgentRowText.jumpHelp(for: guessed), "Jump to alpha")
+        XCTAssertEqual(AgentRowText.jumpHint(for: guessed), "Brings the window running this session to the front")
     }
 }
