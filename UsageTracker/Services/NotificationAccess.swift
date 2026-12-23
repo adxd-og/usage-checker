@@ -3,24 +3,29 @@ import Foundation
 import UserNotifications
 
 /// What macOS lets Brioche deliver (spec 2026-12-23 UX pass § U3, O3 and O4).
-/// `UNNotificationSettings` has no initialiser of its own, so the rule takes its three fields.
+/// `UNNotificationSettings` has no initialiser of its own, so the rule takes its four fields.
 enum NotificationAccess: Equatable, Sendable {
     /// Never asked.
     case notAsked
-    /// The user said no: nothing arrives.
+    /// The user said no, or allowed them and left both banners and Notification Centre off:
+    /// nothing arrives. The lock screen alone does not count: nobody at work on the Mac sees it.
     case denied
-    /// Delivered without a banner: provisional, or allowed with banners off. Notification Centre only.
+    /// Delivered without a banner: provisional, or allowed with banners off and Notification
+    /// Centre on. Notification Centre only.
     case quiet
     case allowed
 
     static func access(
-        authorization: UNAuthorizationStatus, alerts: UNNotificationSetting, alertStyle: UNAlertStyle
+        authorization: UNAuthorizationStatus, alerts: UNNotificationSetting, alertStyle: UNAlertStyle,
+        notificationCentre: UNNotificationSetting
     ) -> NotificationAccess {
         switch authorization {
         case .notDetermined: return .notAsked
         case .denied: return .denied
         case .provisional: return .quiet
-        case .authorized, .ephemeral: return alerts == .enabled && alertStyle != .none ? .allowed : .quiet
+        case .authorized, .ephemeral:
+            if alerts == .enabled, alertStyle != .none { return .allowed }
+            return notificationCentre == .enabled ? .quiet : .denied
         @unknown default: return .notAsked
         }
     }
@@ -41,7 +46,8 @@ struct NotificationAccessClient: Sendable {
             return NotificationAccess.access(
                 authorization: settings.authorizationStatus,
                 alerts: settings.alertSetting,
-                alertStyle: settings.alertStyle
+                alertStyle: settings.alertStyle,
+                notificationCentre: settings.notificationCenterSetting
             )
         },
         request: {
