@@ -235,3 +235,14 @@ extension KeepAwakeCopy {
         return guardPendingText
     }
 }
+
+extension KeepAwakeCopy {
+    /// Spec 2026-12-23 UX pass § U3, O29.
+    static let setupText = "The first Apply asks macOS to approve a helper."
+
+    /// Under the title while nothing runs and no helper is registered yet; nil otherwise.
+    static func setupLine(_ status: Status, registration: KeepAwakeRegistration) -> String? {
+        guard case .idle = status, registration == .notRegistered else { return nil }
+        return setupText
+    }
+}

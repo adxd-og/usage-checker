@@ -318,4 +318,17 @@ final class KeepAwakeCopyTests: XCTestCase {
         XCTAssertEqual(KeepAwakeCopy.tickAnchor(deadline: now + 691_141, now: now), now)
         XCTAssertEqual(KeepAwakeCopy.tickAnchor(deadline: now + 691_110, now: now), now - 30, "inside the longest mode the grid stands")
     }
+
+    /// Spec 2026-12-23 UX pass § U3, O29: macOS's approval came as a surprise after Apply. The idle
+    /// card says it until a helper is there; after that it has nothing to say.
+    func testTheIdleCardSaysWhatTheFirstApplyAsksFor() {
+        XCTAssertEqual(
+            KeepAwakeCopy.setupLine(.idle, registration: .notRegistered),
+            "The first Apply asks macOS to approve a helper."
+        )
+        XCTAssertNil(KeepAwakeCopy.setupLine(.idle, registration: .ready))
+        XCTAssertNil(KeepAwakeCopy.setupLine(.idle, registration: .requiresApproval), "the approval line says it")
+        XCTAssertNil(KeepAwakeCopy.setupLine(.ended(at: now, reason: .cancelled), registration: .notRegistered))
+        XCTAssertNil(KeepAwakeCopy.setupLine(.armed(deadline: now), registration: .notRegistered))
+    }
 }
