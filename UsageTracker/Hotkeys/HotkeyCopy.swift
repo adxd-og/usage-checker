@@ -4,10 +4,11 @@ import Foundation
 enum HotkeyCopy {
     static let answersTitle = "Answer requests from the keyboard"
     static let answersCaption = "\(Hotkey.allow.symbols) allows and \(Hotkey.deny.symbols) denies the one request that waits. With several waiting, either key opens the island."
-    static let answersHelp = "Control-Option-Command-Return allows and Control-Option-Command-Delete denies, whatever app is in front. What will run is on the notification and in the island; a line at the top of the screen then says what was answered. While a request waits the two combinations go to Brioche and not to the app in front; the rest of the time they are other apps'. In the half second after a request comes or goes nothing is answered and Brioche says so. The keys do nothing while the screen is locked, or while this login is not the one on screen."
+    static let answersHelp = "Control-Option-Command-Return allows and Control-Option-Command-Delete denies, whatever app is in front. What will run is in the island, and on the notification when Brioche sends one; a line at the top of the screen then says what was answered. While a request waits the two combinations go to Brioche and not to the app in front; the rest of the time they are other apps'. In the half second after a request comes or goes nothing is answered and Brioche says so. The keys do nothing while the screen is locked, or while this login is not the one on screen."
 
-    /// The line under the switch. Without `requestsAreHeld` (the switch above it) the keys are never
-    /// asked for, so an old refusal would be the wrong thing to read.
+    /// The line under the switch. Without `requestsAreHeld` (the switch above it) no new request is
+    /// held, so an old refusal would be the wrong thing to read. A request held before that switch
+    /// went off keeps its keys until it is answered.
     static func answersNote(isOn: Bool, requestsAreHeld: Bool, refusals: [Hotkey: OSStatus]) -> SettingsCaption? {
         guard isOn else { return nil }
         guard requestsAreHeld else {
@@ -15,7 +16,7 @@ enum HotkeyCopy {
                 text: "No new request waits here while \(IntegrationsSettingsCopy.permissionsTitle) is off.", token: .warning
             )
         }
-        return refusal(refusals, of: Hotkey.answers, again: "Brioche asks again when the next request comes.")
+        return refusal(refusals, of: Hotkey.answers, again: "Brioche asks again when a request comes and none is waiting.")
     }
 
     static let islandTitle = "Open Brioche from the keyboard"
