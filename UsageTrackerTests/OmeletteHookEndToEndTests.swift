@@ -40,6 +40,7 @@ final class OmeletteHookEndToEndTests: XCTestCase {
 
     private struct Launched {
         let process: Process
+        let stdin: Pipe
         let stdout: Pipe
         let started: Date
     }
@@ -52,12 +53,16 @@ final class OmeletteHookEndToEndTests: XCTestCase {
     /// only because the socket override is in the temp dir. `cmux` sets the three
     /// CMUX_* variables a cmux shell exports; they are always cleared first, so a
     /// tester who happens to run the suite inside cmux still gets a clean control case.
+    /// `budgetMilliseconds` sets OMELETTE_HOOK_BUDGET_MS; nil leaves the shipped 800 ms.
+    /// `keepsStdinOpen` leaves the helper waiting for the end of its input: see `finishHeld`.
     private func launchHelper(
         stdin input: String? = nil,
         arguments: [String] = [],
         decisionTimeout: TimeInterval? = nil,
         cmux: [String: String] = [:],
-        extraEnvironment: [String: String] = [:]
+        extraEnvironment: [String: String] = [:],
+        budgetMilliseconds: Int? = nil,
+        keepsStdinOpen: Bool = false
     ) throws -> Launched {
         let process = Process()
         process.executableURL = AgentPaths.bundledHelperURL
@@ -65,6 +70,7 @@ final class OmeletteHookEndToEndTests: XCTestCase {
         var environment = ProcessInfo.processInfo.environment
         environment[AgentPaths.socketEnvironmentKey] = socketURL.path
         if let decisionTimeout { environment[AgentPaths.decisionTimeoutEnvironmentKey] = String(decisionTimeout) }
+        if let budgetMilliseconds { environment[AgentPaths.hookBudgetEnvironmentKey] = String(budgetMilliseconds) }
         for key in ["CMUX_WORKSPACE_ID", "CMUX_SURFACE_ID", "CMUX_SOCKET_PATH"] {
             environment.removeValue(forKey: key)
         }
@@ -82,8 +88,8 @@ final class OmeletteHookEndToEndTests: XCTestCase {
         let started = Date()
         try process.run()
         if let input { stdin.fileHandleForWriting.write(Data(input.utf8)) }
-        try stdin.fileHandleForWriting.close()
-        return Launched(process: process, stdout: stdout, started: started)
+        if !keepsStdinOpen { try stdin.fileHandleForWriting.close() }
+        return Launched(process: process, stdin: stdin, stdout: stdout, started: started)
     }
 
     /// Drains stdout (the helper writes at most one short line, so the pipe never
@@ -476,6 +482,45 @@ final class OmeletteHookEndToEndTests: XCTestCase {
         XCTAssertNil(host.cmuxWorkspace)
         XCTAssertNil(host.cmuxSurface)
         XCTAssertNil(host.cmuxSocket)
+    }
+
+    // MARK: - The watchdog, seen from outside (spec 2026-12-23 backlog closure § P1, hook seams)
+
+    /// For a helper started with `keepsStdinOpen` and no input: it waits for the end of its stdin,
+    /// so only its watchdog can end it. One that outlives `limit` is let go by closing the pipe:
+    /// it then reads an empty payload, sends nothing, and the test has already failed.
+    private func finishHeld(
+        _ launched: Launched, within limit: TimeInterval = 30,
+        file: StaticString = #filePath, line: UInt = #line
+    ) throws -> Run {
+        XCTAssertTrue(
+            waitOnMainUntil(timeout: limit) { !launched.process.isRunning },
+            "the watchdog ends a helper that is held", file: file, line: line
+        )
+        try launched.stdin.fileHandleForWriting.close()
+        return finish(launched)
+    }
+
+    func testAHelperHeldPastItsBudgetIsEndedByItsWatchdogWhichSaysSo() throws {
+        let run = try finishHeld(launchHelper(budgetMilliseconds: 200, keepsStdinOpen: true))
+
+        XCTAssertEqual(run.status, 75, "under a test's socket the watchdog says it was the one")
+        XCTAssertTrue(run.stdout.isEmpty)
+    }
+
+    /// No socket override, and one outside the allowed folders: the budget is ignored, so the
+    /// 800 ms watchdog ends the helper, and it still exits 0. Nothing is written to the helper, so
+    /// nothing can reach the app's real socket.
+    func testTheBudgetIsIgnoredWithoutAnHonouredSocketOverride() throws {
+        for socket in ["", "/nonexistent/om.sock"] {
+            let run = try finishHeld(launchHelper(
+                extraEnvironment: [AgentPaths.socketEnvironmentKey: socket],
+                budgetMilliseconds: 60_000, keepsStdinOpen: true
+            ))
+
+            XCTAssertEqual(run.status, 0, "socket override: \"\(socket)\"")
+            XCTAssertTrue(run.stdout.isEmpty)
+        }
     }
 
     // MARK: - Codex hooks

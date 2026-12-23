@@ -82,6 +82,9 @@ enum AgentPaths {
     /// Shortens the helper's decision wait (seconds) — tests only; honoured only
     /// together with a socket override, and never above the production 140 s.
     static let decisionTimeoutEnvironmentKey = "OMELETTE_DECISION_TIMEOUT"
+    /// Replaces the helper's 800 ms budget (milliseconds) — tests only, in a Debug helper, and
+    /// honoured only together with a socket override.
+    static let hookBudgetEnvironmentKey = "OMELETTE_HOOK_BUDGET_MS"
     /// A request id is 128 random bits as lowercase hex.
     static let requestIDLength = 32
     /// `sockaddr_un.sun_path` holds 104 bytes including the terminating NUL.
