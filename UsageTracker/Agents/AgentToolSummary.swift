@@ -4,7 +4,8 @@ import Foundation
 /// banners, and the full text behind it for the row's expanded block. Both come
 /// from `tool_input`. The headline is the session's activity line, which
 /// `StatusFileWriter` writes to `status.json`. The app writes the full text to no
-/// file, but a banner hands macOS its first line, a question's options or a plan's
+/// file, but a banner hands macOS its first line (every line of a command nobody
+/// described, up to the banner's length), a question's options or a plan's
 /// opening lines (`AgentNotificationRules.permissionBody`, `attentionBody`), and
 /// macOS keeps the notifications it delivers.
 struct ToolSummary: Equatable, Sendable {
@@ -255,6 +256,75 @@ enum AgentToolSummary {
     }
 
     // MARK: - Shared
+
+    /// How many lines of the full text a held row draws without a click.
+    static let excerptLines = 3
+
+    /// `text` as a person can check it before pressing Allow: whatever would not be drawn, or
+    /// would draw the line in another order (`TerminalString.isInvisible`), is written out as
+    /// "\u{1B}". Line breaks and tabs stay.
+    static func legible(_ text: String) -> String {
+        let text = text.replacingOccurrences(of: "\r\n", with: "\n")
+        guard text.unicodeScalars.contains(where: isHidden) else { return text }
+        var out = String.UnicodeScalarView()
+        for scalar in text.unicodeScalars {
+            if isHidden(scalar) {
+                out.append(contentsOf: "\\u{\(String(scalar.value, radix: 16, uppercase: true))}".unicodeScalars)
+            } else {
+                out.append(scalar)
+            }
+        }
+        return String(out)
+    }
+
+    private static func isHidden(_ scalar: Unicode.Scalar) -> Bool {
+        scalar != "\n" && scalar != "\t" && TerminalString.isInvisible(scalar)
+    }
+
+    /// The first `limit` lines with something on them. Blank ones are left out, so newlines
+    /// cannot push a command out of sight; the indent of the lines after the first stays.
+    static func leadingLines(_ detail: String?, limit: Int) -> [String] {
+        guard let detail else { return [] }
+        var lines: [String] = []
+        for raw in legible(detail).split(separator: "\n") {
+            let bare = raw.trimmingCharacters(in: .whitespaces)
+            guard !bare.isEmpty else { continue }
+            let indent = lines.isEmpty ? "" : String(raw.prefix(while: { $0 == " " || $0 == "\t" }))
+            lines.append(indent + bare)
+            if lines.count == limit { break }
+        }
+        return lines
+    }
+
+    /// What stands between the summary and Allow: three lines, and "…" when there are more. nil
+    /// when there is nothing to show.
+    static func excerpt(_ detail: String?) -> String? {
+        let lines = leadingLines(detail, limit: excerptLines + 1)
+        guard !lines.isEmpty else { return nil }
+        let shown = lines.prefix(excerptLines).joined(separator: "\n")
+        return lines.count > excerptLines ? shown + " …" : shown
+    }
+
+    /// The headline is only the start of the detail ("swift build --configuration rel…" over the
+    /// whole command), so showing both says it twice.
+    static func headline(_ headline: String, opens detail: String?) -> Bool {
+        let stem = headline.hasSuffix("…") ? String(headline.dropLast()) : headline
+        guard !stem.isEmpty, let line = collapse(detail) else { return false }
+        return line.hasPrefix(stem)
+    }
+
+    /// The first line with something on it, and "…" when more follow it.
+    static func openingLine(_ detail: String?) -> String? {
+        let lines = leadingLines(detail, limit: 2)
+        guard let first = lines.first else { return nil }
+        return lines.count > 1 ? first + " …" : first
+    }
+
+    /// Every line joined into one, as a headline joins them. Nothing is left out.
+    static func oneLine(_ detail: String?) -> String? {
+        guard let line = collapse(detail.map(legible)), !line.isEmpty else { return nil }
+        return line
+    }
 
     /// A headline is one line: a multi-line shell command must not break the row.
     private static func collapse(_ text: String?) -> String? {

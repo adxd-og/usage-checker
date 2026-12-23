@@ -22,6 +22,9 @@ struct AgentsLiveCard: View {
     /// switch goes through `DashboardState` (`AgentsLinkRules`).
     let onShowHistory: () -> Void
 
+    /// The held requests, for the rows that offer Allow and Deny.
+    @ObservedObject private var broker = PermissionBroker.shared
+
     /// Rows from both sources can mix here (the filter's All), so each wears its logo.
     nonisolated static let showsProviderIcon = true
 
@@ -111,6 +114,7 @@ struct AgentsLiveCard: View {
             showsProviderIcon: Self.showsProviderIcon,
             metrics: Self.rowMetrics,
             resources: Self.resourceText(for: session, figures: figures, scale: scale, cores: cores),
+            held: broker.pending(for: session.id),
             onAllow: { AgentsSection.answer(session, .allow) },
             onDeny: { AgentsSection.answer(session, .deny) },
             action: { SessionActivator.jump(to: session) }

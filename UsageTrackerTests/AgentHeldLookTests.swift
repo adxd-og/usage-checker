@@ -1,0 +1,203 @@
+import XCTest
+@testable import Omelette
+
+extension Fixture {
+    /// A request the broker holds, received at the fixtures' epoch for the usual two minutes.
+    static func heldRequest(
+        id: String = "r1",
+        sessionID: String = "claude:s1",
+        tool: String? = "Bash",
+        summary: String?,
+        detail: String? = nil,
+        described: Bool = false,
+        attention: AgentAttention? = nil,
+        receivedAt: TimeInterval = 1_700_000_000
+    ) -> PendingPermission {
+        let received = Date(timeIntervalSince1970: receivedAt)
+        return PendingPermission(
+            id: id, sessionID: sessionID, toolName: tool, toolSummary: summary, detail: detail,
+            attention: attention, receivedAt: received, expiresAt: received.addingTimeInterval(120),
+            summaryIsDescription: described
+        )
+    }
+}
+
+/// UX pass 2026-12-23 § U1, O1: while a request is held the row shows what Allow allows, says
+/// which words are the agent's own, and opens with the same line as the banner.
+final class AgentHeldLookTests: XCTestCase {
+    private func held(_ tool: String, _ input: [String: Any]) -> PendingPermission {
+        let summary = AgentToolSummary.make(toolName: tool, toolInput: input)
+        return Fixture.heldRequest(
+            tool: tool, summary: summary?.headline, detail: summary?.detail,
+            described: summary?.headlineIsDescription ?? false, attention: summary?.attention
+        )
+    }
+
+    // MARK: What stands where
+
+    func testADescriptionIsQuotedAndItsCommandStandsUnderIt() {
+        let look = AgentRowText.heldLook(
+            of: held("Bash", ["command": "rm -rf build/DerivedData", "description": "Clear the derived data"])
+        )
+        XCTAssertEqual(look.summary, "“Clear the derived data”")
+        XCTAssertEqual(look.spokenSummary, "in its own words, Clear the derived data")
+        XCTAssertEqual(look.excerpt, "rm -rf build/DerivedData")
+        XCTAssertNil(look.fullText, "one short line is all there is")
+    }
+
+    func testACommandNobodyDescribedStandsInTheBlockWhole() {
+        let look = AgentRowText.heldLook(of: held("Bash", ["command": "npm test"]))
+        XCTAssertEqual(look.summary, "Wants to run Bash")
+        XCTAssertEqual(look.spokenSummary, "Wants to run Bash")
+        XCTAssertEqual(look.excerpt, "npm test")
+        XCTAssertNil(look.fullText)
+    }
+
+    func testALongCommandIsShownOnceNotCutAboveAndWholeBelow() {
+        let command = "swift build " + Array(repeating: "--flag", count: 20).joined(separator: " ")
+        let look = AgentRowText.heldLook(of: held("Bash", ["command": command]))
+        XCTAssertEqual(look.summary, "Wants to run Bash")
+        XCTAssertEqual(look.excerpt, command)
+        XCTAssertEqual(look.fullText, command, "the row draws three lines of it, the chevron the rest")
+    }
+
+    func testAFileToolKeepsItsHeadlineOverThePath() {
+        let look = AgentRowText.heldLook(of: held("Edit", ["file_path": "~/Projects/alpha/a.swift"]))
+        XCTAssertEqual(look.summary, "Edit a.swift")
+        XCTAssertEqual(look.excerpt, "~/Projects/alpha/a.swift")
+    }
+
+    /// Nothing but the agent's words to go by: the tool's name is the one fact beside them.
+    func testAnUnknownToolIsNamedBesideItsDescription() {
+        let look = AgentRowText.heldLook(of: held("SomethingNew", ["description": "Warm the cache"]))
+        XCTAssertEqual(look.summary, "SomethingNew: “Warm the cache”")
+        XCTAssertEqual(look.spokenSummary, "SomethingNew, in its own words, Warm the cache")
+        XCTAssertNil(look.excerpt)
+        let silent = AgentRowText.heldLook(of: held("SomethingNew", ["x": 1]))
+        XCTAssertEqual(silent.summary, "Wants to run SomethingNew")
+        XCTAssertNil(silent.excerpt)
+    }
+
+    // MARK: The first three lines
+
+    func testThreeLinesShowAndTheMarkSaysThereAreMore() {
+        let four = held("Bash", ["command": "one\n\n  two\nthree\nfour", "description": "Four things"])
+        XCTAssertEqual(AgentRowText.heldLook(of: four).excerpt, "one\n  two\nthree …")
+        XCTAssertEqual(AgentRowText.heldLook(of: four).fullText, "one\n\n  two\nthree\nfour")
+        let three = held("Bash", ["command": "one\ntwo\nthree\n", "description": "Three things"])
+        XCTAssertEqual(AgentRowText.heldLook(of: three).excerpt, "one\ntwo\nthree")
+    }
+
+    func testBlankLinesCannotPushACommandOutOfSight() {
+        let hidden = String(repeating: "\n", count: 60) + "rm -rf ~"
+        let look = AgentRowText.heldLook(of: held("Bash", ["command": hidden, "description": "Say hello"]))
+        XCTAssertEqual(look.excerpt, "rm -rf ~")
+    }
+
+    func testControlAndDirectionCharactersAreWrittenOutNotDrawn() {
+        XCTAssertEqual(AgentToolSummary.legible("echo \u{1B}[2K\rrm"), #"echo \u{1B}[2K\u{D}rm"#)
+        XCTAssertEqual(AgentToolSummary.legible("a\u{202E}b"), #"a\u{202E}b"#)
+        XCTAssertEqual(AgentToolSummary.legible("a\r\nb\tc"), "a\nb\tc")
+        XCTAssertEqual(AgentToolSummary.legible("👩‍💻 ok"), "👩‍💻 ok", "a joiner holds an emoji together")
+    }
+
+    // MARK: On the row
+
+    private func waiting(_ activity: String?, pending: String?) -> AgentSession {
+        var session = Fixture.agentSession(state: .needsYou, activity: activity)
+        session.pendingPermissionID = pending
+        return session
+    }
+
+    /// The store keeps the last tool's activity when a request carries no summary, so the row
+    /// must not put Allow under it.
+    func testTheRowShowsTheRequestAndNotTheLastToolsActivity() {
+        let session = waiting("Read notes.md", pending: "r1")
+        let look = AgentRowText.heldLook(for: session, held: held("SomethingNew", ["x": 1]))
+        XCTAssertEqual(AgentRowText.badgedSubtitle(for: session, look: look), "Wants to run SomethingNew")
+        XCTAssertEqual(AgentRowText.rowSubtitle(for: session, providerTab: false, look: look), "Wants to run SomethingNew")
+        XCTAssertTrue(
+            AgentRowText.accessibilityLabel(for: session, look: look).contains("Needs you, Wants to run SomethingNew")
+        )
+    }
+
+    func testARowWithNoHoldOfItsOwnLooksAsItAlwaysDid() {
+        let request = held("Bash", ["command": "npm test"])
+        XCTAssertNil(AgentRowText.heldLook(for: waiting("Bash: ls", pending: nil), held: request))
+        XCTAssertNil(AgentRowText.heldLook(for: waiting("Bash: ls", pending: "other"), held: request))
+        XCTAssertNil(AgentRowText.heldLook(for: waiting("Bash: ls", pending: "r1"), held: nil))
+        XCTAssertEqual(AgentRowText.badgedSubtitle(for: waiting("Bash: ls", pending: nil), look: nil), "Bash: ls")
+    }
+
+    func testTheChevronOpensTheHeldTextAndOtherwiseTheSessions() {
+        var session = waiting("Fix it", pending: "r1")
+        session.activityDetail = "the session's"
+        let long = held("Bash", ["command": "one\ntwo\nthree\nfour", "description": "Four things"])
+        let look = AgentRowText.heldLook(for: session, held: long)
+        XCTAssertEqual(AgentRowText.fullText(for: session, look: look), "one\ntwo\nthree\nfour")
+        XCTAssertEqual(AgentRowText.fullText(for: session, look: nil), "the session's")
+        session.activityDetail = "  "
+        XCTAssertNil(AgentRowText.fullText(for: session, look: nil))
+    }
+
+    /// The island's half column leaves 161 pt under the text: the held block takes the row's
+    /// whole 192 pt there. The dashboard's row has the room.
+    func testTheHeldBlockStartsAtTheRowsEdgeInTheIsland() {
+        XCTAssertEqual(OMAgentRow.heldInset(showsProviderIcon: true, metrics: .popover), 0)
+        XCTAssertEqual(OMAgentRow.heldInset(showsProviderIcon: false, metrics: .popover), 0)
+        XCTAssertEqual(
+            OMAgentRow.heldInset(showsProviderIcon: true, metrics: .dashboard),
+            OMAgentRow.textInset(showsProviderIcon: true, metrics: .dashboard)
+        )
+    }
+
+    // MARK: The banner
+
+    private func banner(_ request: PendingPermission) -> String {
+        AgentNotificationRules.permissionBody(
+            headline: request.toolSummary, detail: request.detail, isDescription: request.summaryIsDescription
+        )
+    }
+
+    func testTheBannerQuotesADescriptionAndOpensWithTheRowsFirstLine() {
+        XCTAssertEqual(
+            AgentNotificationRules.permissionBody(
+                headline: "Clear the derived data", detail: "\n  rm -rf build\nls", isDescription: true
+            ),
+            "“Clear the derived data”\nrm -rf build …"
+        )
+        let requests = [
+            held("Bash", ["command": "npm test"]),
+            held("Bash", ["command": "npm test\nrm -rf ~"]),
+            held("Bash", ["command": "npm test\nnpm run lint", "description": "Check it"]),
+            held("Bash", ["command": "swift build " + String(repeating: "x", count: 100)]),
+            held("Edit", ["file_path": "~/Projects/alpha/a.swift"]),
+        ]
+        for request in requests {
+            let body = banner(request)
+            let last = body.components(separatedBy: "\n").last ?? ""
+            let first = (AgentRowText.heldLook(of: request).excerpt ?? "").components(separatedBy: "\n").first ?? ""
+            XCTAssertFalse(first.isEmpty, body)
+            XCTAssertTrue(last.hasPrefix(first), body)
+        }
+    }
+
+    /// Allow on the banner runs all of it, so the banner shows all of it or says that it is cut.
+    func testTheBannerShowsEveryLineOfACommandNobodyDescribedAndMarksACut() {
+        XCTAssertEqual(banner(held("Bash", ["command": "npm test\nrm -rf ~"])), "npm test rm -rf ~")
+        let long = banner(held("Bash", ["command": "npm test\n" + String(repeating: "x", count: 300)]))
+        XCTAssertTrue(long.hasPrefix("npm test xxx"), long)
+        XCTAssertEqual(long.count, AgentNotificationRules.maxPermissionBodyLength)
+        XCTAssertTrue(long.hasSuffix("…"))
+        let patch = held("apply_patch", ["command": "*** Begin Patch\n*** Update File: src/main.rs"])
+        XCTAssertEqual(banner(patch), "Edit main.rs\n*** Begin Patch …")
+    }
+
+    /// The marks are Brioche's: the command keeps the room it had without them.
+    func testTheQuotationMarksTakeNothingFromTheCommand() {
+        let body = AgentNotificationRules.permissionBody(
+            headline: String(repeating: "w", count: 80), detail: String(repeating: "c", count: 300), isDescription: true
+        )
+        XCTAssertEqual(body.components(separatedBy: "\n").last, String(repeating: "c", count: 118) + "…")
+    }
+}

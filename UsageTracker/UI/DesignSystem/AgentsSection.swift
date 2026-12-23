@@ -75,6 +75,8 @@ struct AgentsSection: View {
     /// 2026-11-19 agent resources § Where it shows).
     @ObservedObject private var monitor = AgentResourceMonitor.shared
     @ObservedObject private var settings = SettingsStore.shared
+    /// The held requests, for the rows that offer Allow and Deny.
+    @ObservedObject private var broker = PermissionBroker.shared
 
     var body: some View {
         VStack(alignment: .leading, spacing: OMSpacing.s) {
@@ -179,6 +181,7 @@ struct AgentsSection: View {
                 for: session, figures: monitor.bySession, scale: settings.agentsCPUScale,
                 cores: ProcessInfo.processInfo.activeProcessorCount
             ),
+            held: broker.pending(for: session.id),
             onAllow: { Self.answer(session, .allow) },
             onDeny: { Self.answer(session, .deny) },
             action: { Self.jump(to: session, onLanded: onJumpStarted?()) }

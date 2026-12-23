@@ -661,7 +661,9 @@ final class UsageNotifier: NSObject {
             subtitle: AgentNotificationRules.permissionSubtitle(
                 toolName: pending.toolName, attention: pending.attention
             ),
-            body: AgentNotificationRules.permissionBody(headline: pending.toolSummary, detail: pending.detail),
+            body: AgentNotificationRules.permissionBody(
+                headline: pending.toolSummary, detail: pending.detail, isDescription: pending.summaryIsDescription
+            ),
             identifier: AgentNotificationRules.permissionIdentifier(requestID: pending.id),
             category: Self.agentPermissionCategory,
             timeSensitive: true

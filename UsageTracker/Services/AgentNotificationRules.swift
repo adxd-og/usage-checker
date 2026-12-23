@@ -94,15 +94,21 @@ enum AgentNotificationRules {
         return "Wants to run \(tool)"
     }
 
-    /// The summary, and the first line of the full text under it when that says
-    /// something the summary does not — the description, then the command.
-    static func permissionBody(headline: String?, detail: String?) -> String {
+    /// The summary, and under it the first line of the full text when that says something the
+    /// summary does not. A command nobody described is its own summary: every line of it, joined
+    /// into one. Whatever does not fit is marked "…", because a banner carries Allow and Allow runs
+    /// all of it. A description is in quotation marks: those are the agent's words, the line under
+    /// them is what runs, and the marks take nothing from its room.
+    static func permissionBody(headline: String?, detail: String?, isDescription: Bool = false) -> String {
         let head = headline?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         guard !head.isEmpty else { return "Waiting for your approval." }
-        guard let first = firstLine(detail), first != head else {
-            return truncate(head, limit: maxPermissionBodyLength)
+        let words = AgentToolSummary.legible(head)
+        if !isDescription, AgentToolSummary.headline(head, opens: detail) {
+            return truncate(AgentToolSummary.oneLine(detail) ?? words, limit: maxPermissionBodyLength)
         }
-        return truncate(head + "\n" + first, limit: maxPermissionBodyLength)
+        var lines = [isDescription ? AgentRowText.quoted(words) : words]
+        if let opening = AgentToolSummary.openingLine(detail) { lines.append(opening) }
+        return truncate(lines.joined(separator: "\n"), limit: maxPermissionBodyLength + (isDescription ? 2 : 0))
     }
 
     /// "Finished" is opt-in and stays inside quiet hours like every usage alert.
@@ -203,16 +209,6 @@ enum AgentNotificationRules {
             return String(head.dropFirst(prefix.count))
         }
         return bare.contains(head) ? "" : head
-    }
-
-    /// The first line with anything on it, trimmed. nil when there is none.
-    private static func firstLine(_ text: String?) -> String? {
-        guard let text else { return nil }
-        for line in text.split(separator: "\n", omittingEmptySubsequences: false) {
-            let trimmed = line.trimmingCharacters(in: .whitespaces)
-            if !trimmed.isEmpty { return trimmed }
-        }
-        return nil
     }
 
     /// The tool the session is blocked on — "Bash: xcodegen generate". A needsYou
