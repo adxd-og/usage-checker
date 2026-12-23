@@ -234,7 +234,6 @@ final class OmeletteHookOversizedPayloadTests: XCTestCase {
 
     /// Spec 2026-12-23 features 4.5 § F5: a long answer must not cost the row what it waits for.
     func testAnOversizedStopKeepsTheAgentsItWaitsFor() throws {
-        XCTExpectFailure("the shortened payload has no background tasks")
         try startServer()
         let payload = CapturedTurn.plainStop(message: bulk, tasks: "[\(CapturedTurn.runningAgent)]")
 
@@ -247,5 +246,30 @@ final class OmeletteHookOversizedPayloadTests: XCTestCase {
             return store.sessions.first?.state
         }
         XCTAssertEqual(state, .working)
+    }
+
+    /// Typed from the documentation (`DocumentedTurn.failed`), with a long message.
+    func testAnOversizedFailedTurnKeepsItsError() throws {
+        try startServer()
+        let payload = DocumentedTurn.failed("server_error")
+            .replacingOccurrences(of: "API Error: Rate limit reached", with: bulk)
+
+        XCTAssertEqual(try runHelper(stdin: payload), 0)
+        let event = try onlyEvent()
+        XCTAssertEqual(event.kind, .turnFailed)
+        XCTAssertEqual(event.turnError, "server_error")
+    }
+
+    /// The list itself can be what makes the payload too big: descriptions and commands stay here.
+    func testAnOversizedTaskListArrivesAsACountPerType() throws {
+        try startServer()
+        let task = CapturedTurn.runningAgent.replacingOccurrences(of: "Run sleep 40 in background", with: bulk)
+        let ended = CapturedTurn.runningAgent
+            .replacingOccurrences(of: #""status":"running""#, with: #""status":"completed""#)
+        let shell = DocumentedTurn.shellTask.replacingOccurrences(of: "tail -f /var/log/syslog", with: bulk)
+        let tasks = [task, task, shell, ended, #"{"id":"c"}"#].joined(separator: ",")
+
+        XCTAssertEqual(try runHelper(stdin: CapturedTurn.plainStop(message: "ok", tasks: "[\(tasks)]")), 0)
+        XCTAssertEqual(try onlyEvent().backgroundTasks, ["subagent": 2, "shell": 1])
     }
 }
