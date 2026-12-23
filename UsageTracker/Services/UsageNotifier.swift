@@ -102,7 +102,7 @@ final class UsageNotifier: NSObject {
         // Threshold notifications
         if SettingsStore.shared.notificationsEnabled && !inQuiet {
             let thresholdHigh = SettingsStore.shared.threshold95
-            let thresholdMid = SettingsStore.shared.threshold80
+            let thresholdMid = SettingsStore.shared.firstWarning
 
             for service in Self.alertableServices(snapshot.services) {
                 for bucket in Self.watchableBuckets(for: service) {
@@ -204,7 +204,7 @@ final class UsageNotifier: NSObject {
         guard wantsPace || wantsReset else { return }
 
         let lead = TimeInterval(max(5, SettingsStore.shared.paceAlertLeadMinutes) * 60)
-        let highWaterMark = Double(SettingsStore.shared.threshold80)
+        let highWaterMark = Double(SettingsStore.shared.firstWarning)
         // Fetched lazily and at most once per provider: most polls have no session
         // window worth predicting, and history is per service now.
         var recent: [String: [HistoryRecord]] = [:]

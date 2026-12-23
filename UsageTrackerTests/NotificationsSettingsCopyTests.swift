@@ -49,17 +49,12 @@ final class NotificationsSettingsCopyTests: XCTestCase {
         ])
     }
 
-    func testTheStepperRangesAreThe2xOnes() {
-        XCTAssertEqual(NotificationsSettingsCopy.firstWarningRange, 50...90)
-        XCTAssertEqual(NotificationsSettingsCopy.firstWarningStep, 5)
-        XCTAssertEqual(NotificationsSettingsCopy.finalWarningRange, 80...99)
-        XCTAssertEqual(NotificationsSettingsCopy.finalWarningStep, 1)
-    }
-
     @MainActor
     func testTheDefaultsAreChoicesThePageOffers() {
-        XCTAssertTrue(NotificationsSettingsCopy.firstWarningRange.contains(SettingsStore.Defaults.threshold80))
-        XCTAssertTrue(NotificationsSettingsCopy.finalWarningRange.contains(SettingsStore.Defaults.threshold95))
+        let first = SettingsStore.Defaults.threshold80
+        let final = SettingsStore.Defaults.threshold95
+        XCTAssertTrue(WarningThresholds.firstRange(final: final).contains(first))
+        XCTAssertTrue(WarningThresholds.finalRange(first: first).contains(final))
         XCTAssertTrue(NotificationsSettingsCopy.leadOptions.map(\.minutes).contains(SettingsStore.Defaults.paceAlertLeadMinutes))
     }
 

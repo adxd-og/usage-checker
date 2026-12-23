@@ -158,6 +158,25 @@ final class SettingsStoreTests: XCTestCase {
         assertAllDefaults(settings, "a setting survived resetToDefaults()")
     }
 
+    /// Spec 2026-12-23 UX pass § U2, O32: 4.4.0 could store the first warning above the final one.
+    @MainActor
+    func testWarningsStoredCrossedArePutRightInTheStore() {
+        let settings = SettingsStore.shared
+        settings.threshold80 = 90
+        settings.threshold95 = 85
+
+        settings.healWarnings()
+
+        XCTAssertEqual(settings.threshold80, 80)
+        XCTAssertEqual(settings.threshold95, 85, "the final one stands")
+        settings.threshold95 = 91
+        XCTAssertEqual(settings.firstWarning, 80, "only the row that was pressed moves")
+
+        settings.threshold80 = 55
+        settings.healWarnings()
+        XCTAssertEqual(settings.threshold80, 55, "a pair in order is left alone")
+    }
+
     /// The five the reset used to walk straight past. They aren't `@AppStorage`
     /// properties on this object, which is exactly why they were missed.
     @MainActor

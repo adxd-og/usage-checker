@@ -12,10 +12,6 @@ enum NotificationsSettingsCopy {
     static let limitsTitle = "Notify when limits get close"
     static let firstWarningTitle = "First warning"
     static let finalWarningTitle = "Final warning"
-    static let firstWarningRange = 50...90
-    static let firstWarningStep = 5
-    static let finalWarningRange = 80...99
-    static let finalWarningStep = 1
     static let limitsFooter = "One notification per window when it crosses a threshold."
 
     static let timingHeader = "Session timing"
@@ -166,17 +162,17 @@ struct NotificationsSettingsView: View {
                 SettingsRow(title: NotificationsSettingsCopy.firstWarningTitle) {
                     SettingsStepper(
                         label: NotificationsSettingsCopy.firstWarningTitle,
-                        value: $settings.threshold80,
-                        range: NotificationsSettingsCopy.firstWarningRange,
-                        step: NotificationsSettingsCopy.firstWarningStep
+                        value: Binding(get: { settings.firstWarning }, set: { settings.threshold80 = $0 }),
+                        range: WarningThresholds.firstRange(final: settings.threshold95),
+                        step: WarningThresholds.firstStep
                     )
                 }
                 SettingsRow(title: NotificationsSettingsCopy.finalWarningTitle) {
                     SettingsStepper(
                         label: NotificationsSettingsCopy.finalWarningTitle,
                         value: $settings.threshold95,
-                        range: NotificationsSettingsCopy.finalWarningRange,
-                        step: NotificationsSettingsCopy.finalWarningStep
+                        range: WarningThresholds.finalRange(first: settings.firstWarning),
+                        step: WarningThresholds.finalStep
                     )
                 }
             }

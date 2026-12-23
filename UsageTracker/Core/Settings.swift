@@ -148,6 +148,16 @@ final class SettingsStore: ObservableObject {
     @AppStorage("notificationsEnabled") var notificationsEnabled: Bool = Defaults.notificationsEnabled
     @AppStorage("threshold80") var threshold80: Int = Defaults.threshold80
     @AppStorage("threshold95") var threshold95: Int = Defaults.threshold95
+    /// The first warning in force, always below the final one (`WarningThresholds`).
+    var firstWarning: Int { WarningThresholds.first(stored: threshold80, final: threshold95) }
+
+    /// Puts right a pair 4.4.0 stored crossed, once, as the store is made: left as stored, the first
+    /// warning would jump back up when the final one is raised.
+    func healWarnings() {
+        let first = firstWarning
+        if threshold80 != first { threshold80 = first }
+    }
+
     /// Where "near the limit" starts everywhere (spec 2026-12-23 UX pass § U2, O31): the final
     /// warning, in used percent.
     var finalWarningPercent: Double { Double(threshold95) }
@@ -421,6 +431,7 @@ final class SettingsStore: ObservableObject {
         agentsCPUScale = Self.storedCPUScale(UserDefaults.standard.string(forKey: Self.agentsCPUScaleKey))
         answerHotkeysEnabled = UserDefaults.standard.bool(forKey: Self.answerHotkeysEnabledKey)
         islandHotkeyEnabled = UserDefaults.standard.bool(forKey: Self.islandHotkeyEnabledKey)
+        healWarnings()
     }
 
     var interval: TimeInterval {
