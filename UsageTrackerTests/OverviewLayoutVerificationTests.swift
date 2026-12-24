@@ -66,7 +66,7 @@ final class OverviewLayoutVerificationTests: XCTestCase {
     func testColumnsWidthsAlwaysSumToTheSharedWidth() {
         for width: CGFloat in [884, 920, 1000, 1280, 2000] {
             guard let columns = OverviewLayout.columns(width: width) else { continue }
-            XCTAssertEqual(columns.rings + columns.cli, width - OverviewLayout.spacing,
+            XCTAssertEqual(columns.rings + columns.cli, width - DashboardCardLayout.spacing,
                             "the two cards plus the gap must exactly fill the row at width \(width)")
         }
     }

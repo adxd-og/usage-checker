@@ -29,7 +29,7 @@ struct LimitsTimelineCard: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: LimitsLayout.timelineCardSpacing) {
+        VStack(alignment: .leading, spacing: DashboardCardLayout.chartSpacing) {
             header
             if let timeline {
                 chart(timeline)
@@ -37,7 +37,7 @@ struct LimitsTimelineCard: View {
                 legend(timeline)
             }
         }
-        .padding(LimitsLayout.timelineCardPadding)
+        .padding(DashboardCardLayout.chartPadding)
         .dashboardCard(padding: 0)
         .task(id: BuildKey(card: load.cardKey, aliases: projects.aliases)) {
             await build()
@@ -58,12 +58,12 @@ struct LimitsTimelineCard: View {
     }
 
     private var header: some View {
-        HStack(alignment: .firstTextBaseline, spacing: LimitsLayout.titleSpacing) {
+        HStack(alignment: .firstTextBaseline, spacing: DashboardCardLayout.titleSpacing) {
             Text(LimitsCopy.timelineTitle)
-                .dashboardCardTitle(.system(size: LimitsLayout.cardTitleSize, weight: .semibold))
-            Spacer(minLength: LimitsLayout.titleSpacing)
+                .dashboardCardTitle(.system(size: DashboardCardLayout.titleSize, weight: .semibold))
+            Spacer(minLength: DashboardCardLayout.titleSpacing)
             Text(LimitsCopy.timelineCaption)
-                .font(.system(size: LimitsLayout.cardCaptionSize))
+                .font(.system(size: DashboardCardLayout.captionSize))
                 .foregroundStyle(.om(.secondary))
         }
     }

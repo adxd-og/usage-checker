@@ -244,7 +244,7 @@ struct AgentsSection: View {
 
     private var emptyRow: some View {
         Text(AgentListCopy.empty)
-            .font(.system(size: 12.5))
+            .font(OMFont.label)
             .foregroundStyle(.om(.secondary))
             .padding(.horizontal, OMAgentRow.horizontalPadding)
             .padding(.vertical, OMAgentRow.verticalPadding)

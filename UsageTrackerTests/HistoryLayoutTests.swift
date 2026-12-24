@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 @testable import Omelette
 
@@ -27,5 +28,12 @@ final class HistoryLayoutTests: XCTestCase {
     func testTheSwitchIsAtExactlyTheWideWidth() {
         XCTAssertTrue(HistoryLayout.isWideList(detailWidth: 802))
         XCTAssertFalse(HistoryLayout.isWideList(detailWidth: 801.5))
+    }
+
+    /// UX pass § U7: a model's name and a bubble's title are roles, the texts around them the page's
+    /// own sizes. A role that moves without its neighbours is seen here.
+    func testAModelsNameAndABubblesTitleAreAsLargeAsTheTextsAroundThem() {
+        XCTAssertEqual(OMFont.title, .system(size: HistoryLayout.panelRowSize, weight: .semibold))
+        XCTAssertEqual(OMFont.bodyStrong, .system(size: HistoryLayout.tooltipTextSize, weight: .semibold))
     }
 }

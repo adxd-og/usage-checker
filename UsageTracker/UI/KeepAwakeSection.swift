@@ -83,7 +83,7 @@ struct KeepAwakeSection: View {
                 }
                 if let failure = model.failure {
                     Text(KeepAwakeFailureCopy.text(failure))
-                        .font(.system(size: 11.5))
+                        .font(OMFont.footnote)
                         .foregroundStyle(.omWords(.critical))
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -140,7 +140,7 @@ struct KeepAwakeSection: View {
         case .idle:
             if let setup = KeepAwakeCopy.setupLine(status, registration: model.registration) {
                 Text(setup)
-                    .font(.system(size: 11.5))
+                    .font(OMFont.footnote)
                     .foregroundStyle(.om(.secondary))
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -153,13 +153,13 @@ struct KeepAwakeSection: View {
                     .fixedSize(horizontal: false, vertical: true)
                 if let heat = KeepAwakeCopy.heatLine(status, level: model.thermal) {
                     Text(heat)
-                        .font(.system(size: 11.5))
+                        .font(OMFont.footnote)
                         .foregroundStyle(.omWords(.warning))
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 if let pending = KeepAwakeCopy.guardPendingLine(status, helperGuard: model.helperThermalGuard, settingOn: thermalGuardSetting) {
                     Text(pending)
-                        .font(.system(size: 11.5))
+                        .font(OMFont.footnote)
                         .foregroundStyle(.om(.secondary))
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -167,7 +167,7 @@ struct KeepAwakeSection: View {
         case .approval:
             VStack(alignment: .leading, spacing: OMSpacing.s) {
                 Text(KeepAwakeCopy.approvalText)
-                    .font(.system(size: 11.5))
+                    .font(OMFont.footnote)
                     .foregroundStyle(.om(.secondary))
                     .fixedSize(horizontal: false, vertical: true)
                 Button(KeepAwakeCopy.openLoginItemsButton) { model.openLoginItems() }
@@ -176,13 +176,13 @@ struct KeepAwakeSection: View {
         case .ended(let at, let reason):
             HStack(alignment: .firstTextBaseline) {
                 Text(KeepAwakeCopy.endedLine(at: at, reason: reason, now: now))
-                    .font(.system(size: 11.5))
+                    .font(OMFont.footnote)
                     .foregroundStyle(.om(.secondary))
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: OMSpacing.s)
                 Button(KeepAwakeCopy.dismissButton) { dismissedEndAt = KeepAwakeCopy.dismissalMark(endedAt: at, now: Date()) }
                     .buttonStyle(.omText)
-                    .font(.system(size: 12.5))
+                    .font(OMFont.label)
                     .foregroundStyle(.om(.secondary))
             }
         }
@@ -205,7 +205,7 @@ struct KeepAwakeSection: View {
             }
             if let notice = KeepAwakeCopy.entryNotice(days: parts.days, hours: parts.hours, minutes: parts.minutes) {
                 Text(notice)
-                    .font(.system(size: 11.5))
+                    .font(OMFont.footnote)
                     .foregroundStyle(.omWords(.warning))
                     .fixedSize(horizontal: false, vertical: true)
             }

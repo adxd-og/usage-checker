@@ -51,8 +51,6 @@ struct TokensTodayCard: View {
     nonisolated static let verticalPadding: CGFloat = 24
     nonisolated static let horizontalPadding: CGFloat = 28
     nonisolated static let spacing: CGFloat = 20
-    nonisolated static let titleSize: CGFloat = 15
-    nonisolated static let headerTrailingSize: CGFloat = 12.5
     nonisolated static let headerTrailingSpacing: CGFloat = 16
     nonisolated static let barLabelWidth: CGFloat = 64
     nonisolated static let barLabelSize: CGFloat = 12
@@ -180,12 +178,12 @@ struct TokensTodayCard: View {
 
     private var titleText: some View {
         Text(Self.title)
-            .dashboardCardTitle(.system(size: Self.titleSize, weight: .semibold))
+            .dashboardCardTitle(.system(size: DashboardCardLayout.titleSize, weight: .semibold))
     }
 
     private func captionText(_ caption: String) -> some View {
         Text(caption)
-            .font(.system(size: Self.headerTrailingSize))
+            .font(.system(size: DashboardCardLayout.captionSize))
             .foregroundStyle(.om(.secondary))
             .lineLimit(1)
     }

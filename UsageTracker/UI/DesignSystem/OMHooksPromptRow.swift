@@ -33,9 +33,9 @@ struct OMHooksPromptRow: View {
                 .frame(width: 20, height: 20)
             VStack(alignment: .leading, spacing: 3) {
                 Text(Self.title)
-                    .dashboardCardTitle(.system(size: 13, weight: .semibold))
+                    .dashboardCardTitle(OMFont.title)
                 Text(Self.caption)
-                    .font(.system(size: 11.5))
+                    .font(OMFont.footnote)
                     .foregroundStyle(.om(.secondary))
                     .fixedSize(horizontal: false, vertical: true)
                 HStack(spacing: OMSpacing.s) {
@@ -44,7 +44,7 @@ struct OMHooksPromptRow: View {
                         .help(AgentListCopy.installHooksPromptHelp)
                     Button(AgentListCopy.notNow, action: onDismiss)
                         .buttonStyle(.omText)
-                        .font(.system(size: 12.5))
+                        .font(OMFont.label)
                         .foregroundStyle(.om(.secondary))
                         .help(Self.dismissHelp)
                 }

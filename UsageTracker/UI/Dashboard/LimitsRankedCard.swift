@@ -37,7 +37,7 @@ struct LimitsRankedCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             header
-                .padding(.bottom, LimitsLayout.rankedHeaderBottom)
+                .padding(.bottom, DashboardCardLayout.headerBottom)
             if let ranked {
                 rowsSection(ranked)
             }
@@ -52,7 +52,7 @@ struct LimitsRankedCard: View {
                     .padding(.vertical, LimitsLayout.rowVerticalPadding)
             }
         }
-        .padding(LimitsLayout.rankedCardPadding)
+        .padding(DashboardCardLayout.listPadding)
         .dashboardCard(padding: 0)
         .task(id: rowsKey) {
             ranked = LimitsRules.rows(
@@ -110,7 +110,7 @@ struct LimitsRankedCard: View {
     private func rowsSection(_ ranked: LimitsRankedRows) -> some View {
         if ranked.rows.isEmpty {
             Text(emptyText)
-                .font(.system(size: LimitsLayout.rowSubtitleSize))
+                .font(.system(size: DashboardCardLayout.rowSubtitleSize))
                 .foregroundStyle(.om(.secondary))
                 .padding(.vertical, LimitsLayout.rowVerticalPadding)
         } else {
@@ -147,12 +147,12 @@ struct LimitsRankedCard: View {
     /// The switch goes under the title before either is clipped.
     private var header: some View {
         ViewThatFits(in: .horizontal) {
-            HStack(alignment: .center, spacing: LimitsLayout.titleSpacing) {
+            HStack(alignment: .center, spacing: DashboardCardLayout.titleSpacing) {
                 titleBlock
-                Spacer(minLength: LimitsLayout.titleSpacing)
+                Spacer(minLength: DashboardCardLayout.titleSpacing)
                 groupingSwitch
             }
-            VStack(alignment: .leading, spacing: LimitsLayout.titleSpacing) {
+            VStack(alignment: .leading, spacing: DashboardCardLayout.titleSpacing) {
                 titleBlock
                 groupingSwitch
             }
@@ -174,12 +174,12 @@ struct LimitsRankedCard: View {
     }
 
     private var titleBlock: some View {
-        HStack(alignment: .firstTextBaseline, spacing: LimitsLayout.rankedTitleSpacing) {
+        HStack(alignment: .firstTextBaseline, spacing: DashboardCardLayout.captionSpacing) {
             Text(title)
-                .dashboardCardTitle(.system(size: LimitsLayout.cardTitleSize, weight: .semibold))
+                .dashboardCardTitle(.system(size: DashboardCardLayout.titleSize, weight: .semibold))
                 .lineLimit(1)
             Text(trailing)
-                .font(.system(size: LimitsLayout.cardCaptionSize))
+                .font(.system(size: DashboardCardLayout.captionSize))
                 .foregroundStyle(.om(.secondary))
                 .lineLimit(1)
         }
@@ -188,10 +188,10 @@ struct LimitsRankedCard: View {
     /// Name · project · share · dollars: the mockup's `minmax(0, 1fr) 280px 96px 80px`.
     /// Narrow, the project goes under the name and the figures stay on the name's line.
     private func rankedRow(_ row: LimitsRow) -> some View {
-        HStack(alignment: isWide ? .center : .firstTextBaseline, spacing: LimitsLayout.columnGap) {
+        HStack(alignment: isWide ? .center : .firstTextBaseline, spacing: DashboardCardLayout.columnGap) {
             if isWide {
                 nameText(row.title)
-                    .frame(minWidth: LimitsLayout.titleMinWidth, maxWidth: .infinity, alignment: .leading)
+                    .frame(minWidth: DashboardCardLayout.titleMinWidth, maxWidth: .infinity, alignment: .leading)
                 subtitleText(row.subtitle)
                     .frame(width: LimitsLayout.projectWidth, alignment: .leading)
             } else {
@@ -212,7 +212,7 @@ struct LimitsRankedCard: View {
     /// Earlier this month and Outside this Mac: what each stands for under its name at any
     /// width (the mockup's `minmax(0, 1fr) 96px 80px`), a hairline above.
     private func tailRow(_ row: LimitsRow) -> some View {
-        HStack(alignment: .center, spacing: LimitsLayout.columnGap) {
+        HStack(alignment: .center, spacing: DashboardCardLayout.columnGap) {
             VStack(alignment: .leading, spacing: LimitsLayout.rowLineSpacing) {
                 nameText(row.title)
                 subtitleText(row.subtitle)
@@ -249,10 +249,10 @@ struct LimitsRankedCard: View {
                 toggle(row.id)
             } label: {
                 Image(systemName: "chevron.right")
-                    .font(.system(size: LimitsLayout.chevronSize, weight: .semibold))
+                    .font(.system(size: DashboardCardLayout.chevronSize, weight: .semibold))
                     .foregroundStyle(.om(.secondary))
                     .rotationEffect(.degrees(isExpanded ? 90 : 0))
-                    .frame(width: LimitsLayout.chevronWidth, height: LimitsLayout.chevronWidth)
+                    .frame(width: DashboardCardLayout.chevronWidth, height: DashboardCardLayout.chevronWidth)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -268,7 +268,7 @@ struct LimitsRankedCard: View {
     /// One stretch under its open chat: its prompt over its hours, how it began and its
     /// cold start, then its share and dollars in the chat's columns.
     private func stretchRow(_ row: LimitsRow) -> some View {
-        HStack(alignment: .center, spacing: LimitsLayout.columnGap) {
+        HStack(alignment: .center, spacing: DashboardCardLayout.columnGap) {
             VStack(alignment: .leading, spacing: LimitsLayout.rowLineSpacing) {
                 Text(row.title)
                     .font(.system(size: LimitsLayout.stretchTitleSize, weight: .medium))
@@ -303,7 +303,7 @@ struct LimitsRankedCard: View {
 
     private func nameText(_ text: String) -> some View {
         Text(text)
-            .font(.system(size: LimitsLayout.rowTitleSize, weight: .semibold))
+            .font(.system(size: DashboardCardLayout.rowTitleSize, weight: .semibold))
             .foregroundStyle(.om(.text))
             .lineLimit(1)
             .truncationMode(.tail)
@@ -311,7 +311,7 @@ struct LimitsRankedCard: View {
 
     private func subtitleText(_ text: String) -> some View {
         Text(text)
-            .font(.system(size: LimitsLayout.rowSubtitleSize))
+            .font(.system(size: DashboardCardLayout.rowSubtitleSize))
             .foregroundStyle(.om(.secondary))
             .lineLimit(1)
             .truncationMode(.tail)

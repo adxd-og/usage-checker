@@ -26,7 +26,7 @@ struct HistoryChartCard: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: HistoryLayout.chartCardSpacing) {
+        VStack(alignment: .leading, spacing: DashboardCardLayout.chartSpacing) {
             header
             if days.isEmpty {
                 placeholder
@@ -35,22 +35,22 @@ struct HistoryChartCard: View {
                     .frame(height: HistoryLayout.chartHeight)
             }
         }
-        .padding(HistoryLayout.chartCardPadding)
+        .padding(DashboardCardLayout.chartPadding)
         .dashboardCard(padding: 0)
     }
 
     private var header: some View {
-        HStack(alignment: .center, spacing: 12) {
+        HStack(alignment: .center, spacing: DashboardCardLayout.titleSpacing) {
             Text(HistoryCopy.chartTitle(mode: mode))
-                .dashboardCardTitle(.system(size: HistoryLayout.cardTitleSize, weight: .semibold))
-            Spacer(minLength: 12)
+                .dashboardCardTitle(.system(size: DashboardCardLayout.titleSize, weight: .semibold))
+            Spacer(minLength: DashboardCardLayout.titleSpacing)
             if mode == .tokens {
                 legend
             } else {
                 Text(HistoryCopy.chartSummary(
                     HistoryRules.summary(days, range: range, now: now, calendar: calendar)
                 ))
-                .font(.system(size: HistoryLayout.cardCaptionSize))
+                .font(.system(size: DashboardCardLayout.captionSize))
                 .foregroundStyle(.om(.secondary))
             }
         }
@@ -65,7 +65,7 @@ struct HistoryChartCard: View {
                         .fill(.om(category.token))
                         .frame(width: HistoryLayout.legendDotSize, height: HistoryLayout.legendDotSize)
                     Text(category.label)
-                        .font(.system(size: HistoryLayout.rowSubtitleSize))
+                        .font(.system(size: DashboardCardLayout.rowSubtitleSize))
                         .foregroundStyle(.om(.secondary))
                 }
                 .help(category.help ?? category.label)

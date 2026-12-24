@@ -32,13 +32,6 @@ final class OverviewLayoutTests: XCTestCase {
         XCTAssertTrue(columns.map { $0.rings.isFinite && $0.cli.isFinite } ?? false)
     }
 
-    func testTheCardsAreTwentyPointsApartAndTheColumnKeepsTheMockupsPadding() {
-        XCTAssertEqual(OverviewLayout.spacing, 20)
-        // The header keeps 12 pt under itself; 8 more makes the mockup's 20.
-        XCTAssertEqual(OverviewLayout.contentTop, 8)
-        XCTAssertEqual(OverviewLayout.contentBottom, 32)
-    }
-
     func testOnlyAProviderWithACostLogGetsTheCLICard() {
         XCTAssertTrue(OverviewLayout.showsCLICard(hasBreakdown: true))
         XCTAssertFalse(OverviewLayout.showsCLICard(hasBreakdown: false))

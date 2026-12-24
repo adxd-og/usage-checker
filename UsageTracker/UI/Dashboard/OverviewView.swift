@@ -38,7 +38,7 @@ struct OverviewView: View {
                     )
                 }
 
-                VStack(alignment: .leading, spacing: OverviewLayout.spacing) {
+                VStack(alignment: .leading, spacing: DashboardCardLayout.spacing) {
                     OverviewColumns {
                         heroCard
                         if OverviewLayout.showsCLICard(hasBreakdown: dashboard.costSource.hasBreakdown) {
@@ -65,10 +65,10 @@ struct OverviewView: View {
                         )
                     }
                 }
-                .padding(.top, OverviewLayout.contentTop)
+                .padding(.top, DashboardCardLayout.headerGap)
                 .padding(.leading, DashboardShellLayout.columnLeading)
                 .padding(.trailing, DashboardShellLayout.columnTrailing)
-                .padding(.bottom, OverviewLayout.contentBottom)
+                .padding(.bottom, DashboardCardLayout.columnBottom)
             }
         }
     }

@@ -32,12 +32,12 @@ struct TokenUseCard: View {
 
     /// The title with the period on its baseline, as the session window's header has its start.
     private var header: some View {
-        HStack(alignment: .firstTextBaseline, spacing: InsightsMetrics.sessionHeaderSpacing) {
+        HStack(alignment: .firstTextBaseline, spacing: DashboardCardLayout.titleSpacing) {
             Text(TokenUseCopy.title)
-                .dashboardCardTitle(.system(size: InsightsMetrics.sessionTitleSize, weight: .semibold))
-            Spacer(minLength: InsightsMetrics.sessionHeaderSpacing)
+                .dashboardCardTitle(.system(size: DashboardCardLayout.titleSize, weight: .semibold))
+            Spacer(minLength: DashboardCardLayout.titleSpacing)
             Text(TokenUseCopy.period)
-                .font(.system(size: InsightsMetrics.sessionTrailingSize))
+                .font(.system(size: DashboardCardLayout.captionSize))
                 .foregroundStyle(.om(.secondary))
                 .lineLimit(1)
         }

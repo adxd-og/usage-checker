@@ -692,9 +692,10 @@ struct OMAgentRow: View {
     @State private var expanded = false
     @State private var detailHeight: CGFloat = 0
 
-    /// Twelve lines of an 11 pt monospaced caption. Past that the block scrolls
-    /// instead of pushing the rest of the popover off screen.
+    /// Twelve lines of `OMFont.code`. Past that the block scrolls instead of pushing the rest of
+    /// the popover off screen.
     nonisolated static let detailVisibleLines = 12
+    /// A line of `OMFont.code`, a number written by hand: the two change together.
     nonisolated static let detailLineHeight: CGFloat = 13
     nonisolated static var detailMaxHeight: CGFloat { detailLineHeight * CGFloat(detailVisibleLines) }
 
@@ -777,7 +778,7 @@ struct OMAgentRow: View {
     private func detailBlock(_ detail: String, inset: CGFloat) -> some View {
         ScrollView(.vertical) {
             Text(detail)
-                .font(.system(size: 11, design: .monospaced))
+                .font(OMFont.code)
                 .foregroundStyle(.om(.secondary))
                 .textSelection(.enabled)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -800,7 +801,7 @@ struct OMAgentRow: View {
     /// colour because it is the part to read. The chevron swaps it for the whole text.
     private func excerptBlock(_ excerpt: String) -> some View {
         Text(excerpt)
-            .font(.system(size: 11, design: .monospaced))
+            .font(OMFont.code)
             .foregroundStyle(.om(.text))
             .lineLimit(AgentToolSummary.excerptLines)
             .truncationMode(.tail)

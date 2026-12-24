@@ -119,14 +119,14 @@ struct ActivityGridView: View {
 
     /// Title, the range's one figure, and the legend on the right.
     private func header(_ c: GridCache) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 12) {
+        HStack(alignment: .firstTextBaseline, spacing: DashboardCardLayout.titleSpacing) {
             Text(HistoryCopy.calendarTitle(range: range, showsQuota: showsQuota))
-                .dashboardCardTitle(.system(size: HistoryLayout.cardTitleSize, weight: .semibold))
+                .dashboardCardTitle(.system(size: DashboardCardLayout.titleSize, weight: .semibold))
             if showsQuota {
                 if let summary = quotaSummary,
                    let text = HistoryCopy.daysAtLimit(summary.daysAtLimit, of: summary.daysObserved) {
                     Text(text)
-                        .font(.system(size: HistoryLayout.cardCaptionSize))
+                        .font(.system(size: DashboardCardLayout.captionSize))
                         .foregroundStyle(.om(.secondary))
                 }
             } else {
@@ -135,10 +135,10 @@ struct ActivityGridView: View {
                     .font(OMFont.numerals(size: HistoryLayout.calendarTotalSize, weight: .semibold))
                     .foregroundStyle(.om(.text))
                 Text(HistoryCopy.activeDays(summary.activeDays))
-                    .font(.system(size: HistoryLayout.cardCaptionSize))
+                    .font(.system(size: DashboardCardLayout.captionSize))
                     .foregroundStyle(.om(.secondary))
             }
-            Spacer(minLength: 12)
+            Spacer(minLength: DashboardCardLayout.titleSpacing)
             legend(c)
         }
     }

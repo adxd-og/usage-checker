@@ -42,16 +42,10 @@ final class InsightsLookTests: XCTestCase {
     }
 
     func testTheCardsAreTheMockups() {
-        XCTAssertEqual(InsightsMetrics.gap, 20)
-        // DashboardHeader pads 12 pt under itself; the mockup's cards start 20 pt below it.
-        XCTAssertEqual(InsightsMetrics.headerGap + 12, 20)
-        XCTAssertEqual(InsightsMetrics.columnBottom, 32)
         XCTAssertEqual(InsightsMetrics.sessionCardVerticalPadding, 22)
         XCTAssertEqual(InsightsMetrics.sessionCardHorizontalPadding, 26)
         XCTAssertEqual(InsightsMetrics.figureCardVerticalPadding, 22)
         XCTAssertEqual(InsightsMetrics.figureCardHorizontalPadding, 24)
-        XCTAssertEqual(InsightsMetrics.stripVerticalPadding, 20)
-        XCTAssertEqual(InsightsMetrics.stripHorizontalPadding, 24)
         XCTAssertEqual(InsightsMetrics.stripColumnGap, 24)
         XCTAssertEqual(InsightsMetrics.stripDividerWidth, 1)
     }
@@ -70,9 +64,6 @@ final class InsightsLookTests: XCTestCase {
 
     func testTheSessionWindowIsTheMockups() {
         XCTAssertEqual(InsightsMetrics.sessionSpacing, 14)
-        XCTAssertEqual(InsightsMetrics.sessionHeaderSpacing, 12)
-        XCTAssertEqual(InsightsMetrics.sessionTitleSize, 15)
-        XCTAssertEqual(InsightsMetrics.sessionTrailingSize, 12.5)
         XCTAssertEqual(InsightsMetrics.sessionValueSize, 40)
         XCTAssertEqual(InsightsMetrics.sessionValueTracking, -1)
         XCTAssertEqual(InsightsMetrics.sessionValueSpacing, 12)
@@ -100,7 +91,7 @@ final class InsightsLookTests: XCTestCase {
         }
         XCTAssertEqual(session, 642.667, accuracy: 0.001)
         XCTAssertEqual(cards, 311.333, accuracy: 0.001)
-        XCTAssertEqual(session + InsightsMetrics.gap + cards, 974, accuracy: 1e-9)
+        XCTAssertEqual(session + DashboardCardLayout.spacing + cards, 974, accuracy: 1e-9)
     }
 
     func testANarrowColumnStacksTheCards() {

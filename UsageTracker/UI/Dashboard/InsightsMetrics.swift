@@ -1,18 +1,10 @@
 import SwiftUI
 
 /// The Insights tab's measures and colours, from `Dashboard-Insights(-Light).dc.html`.
-/// The mockup's weight 650 is `.semibold`.
+/// What every tab shares is `DashboardCardLayout`'s. The mockup's weight 650 is `.semibold`.
 enum InsightsMetrics {
     // MARK: - Page
 
-    /// Between cards, and between the card row and the strip (`gap: 20px`).
-    static let gap: CGFloat = 20
-    /// Under the header: `DashboardHeader` pads 12 pt below itself (the literal
-    /// `.padding(.bottom, 12)` at `DashboardWindow.swift:136`), and the mockup's cards
-    /// start 20 pt under the header row.
-    static let headerGap: CGFloat = 8
-    /// The detail column's bottom padding (`24px 32px 32px 30px`).
-    static let columnBottom: CGFloat = 32
     /// The API-equivalent sentence, or a quota-only provider's reason, under the page:
     /// the figures' caption size, since the mockup has no footnote of its own.
     static let footnoteSize: CGFloat = 12
@@ -34,8 +26,6 @@ enum InsightsMetrics {
     /// mockup's.
     static let valueMinimumScale: CGFloat = 0.6
 
-    static let stripVerticalPadding: CGFloat = 20
-    static let stripHorizontalPadding: CGFloat = 24
     /// Each side of the hairline between two strip figures: the grid's `gap: 24px`, then
     /// the next column's `padding-left: 24px`.
     static let stripColumnGap: CGFloat = 24
@@ -56,9 +46,6 @@ enum InsightsMetrics {
     static let sessionCardVerticalPadding: CGFloat = 22
     static let sessionCardHorizontalPadding: CGFloat = 26
     static let sessionSpacing: CGFloat = 14
-    static let sessionHeaderSpacing: CGFloat = 12
-    static let sessionTitleSize: CGFloat = 15
-    static let sessionTrailingSize: CGFloat = 12.5
     static let sessionValueSize: CGFloat = 40
     static let sessionValueTracking: CGFloat = -1
     static let sessionValueSpacing: CGFloat = 12

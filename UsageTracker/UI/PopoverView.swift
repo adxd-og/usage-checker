@@ -951,9 +951,9 @@ struct PopoverView: View {
     private var nothingOn: some View {
         VStack(alignment: .leading, spacing: OMSpacing.xs) {
             Text(NothingOnCopy.title)
-                .dashboardCardTitle(.system(size: 12.5, weight: .semibold))
+                .dashboardCardTitle(OMFont.labelStrong)
             Text(NothingOnCopy.hint)
-                .font(.system(size: 12.5))
+                .font(OMFont.label)
                 .foregroundStyle(.om(.secondary))
             Button(NothingOnCopy.button, action: openProvidersSettings)
                 .buttonStyle(.omLink)
@@ -966,7 +966,7 @@ struct PopoverView: View {
         HStack {
             ProgressView().controlSize(.small)
             Text(PopoverCopy.loading)
-                .font(.system(size: 12.5))
+                .font(OMFont.label)
                 .foregroundStyle(.om(.secondary))
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -983,7 +983,7 @@ struct PopoverView: View {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 if let reason = PopoverCopy.staleReason(lastError: state.snapshot.lastError) {
                     Text(reason)
-                        .font(.system(size: 11.5))
+                        .font(OMFont.footnote)
                         .foregroundStyle(.om(.secondary))
                         .lineLimit(2)
                 }
@@ -1000,10 +1000,10 @@ struct PopoverView: View {
     private func noticeRow(icon: String, token: OMColorToken, text: String) -> some View {
         HStack(spacing: 6) {
             Image(systemName: icon)
-                .font(.system(size: 11.5))
+                .font(OMFont.footnote)
                 .foregroundStyle(.om(token))
             Text(text)
-                .font(.system(size: 11.5))
+                .font(OMFont.footnote)
                 .foregroundStyle(.om(.secondary))
             Spacer()
         }
@@ -1169,7 +1169,7 @@ private struct ProviderDetail: View {
                         // saying it twice, two lines apart, reads as a bug.
                         if !service.isRetained, let msg = service.stateMessage, !msg.isEmpty {
                             Text(msg)
-                                .font(.system(size: 11.5))
+                                .font(OMFont.footnote)
                                 .foregroundStyle(.om(.secondary))
                                 .lineLimit(3)
                         }
@@ -1178,7 +1178,7 @@ private struct ProviderDetail: View {
                     }
                     if let caption = RetainedCopy.caption(for: service) {
                         Text(caption)
-                            .font(.system(size: 11.5))
+                            .font(OMFont.footnote)
                             .foregroundStyle(.om(.secondary))
                             .lineLimit(2)
                             .fixedSize(horizontal: false, vertical: true)
@@ -1222,7 +1222,7 @@ private struct ProviderDetail: View {
             // § Windows): the provider's own count, in a line of words, which no state dims.
             if let allowance = AllowanceCopy.caption(for: service) {
                 Text(allowance)
-                    .font(.system(size: 11))
+                    .font(OMFont.caption)
                     .foregroundStyle(.om(.secondary))
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -1231,7 +1231,7 @@ private struct ProviderDetail: View {
             }
             if service.state == .ok, nothingToShow {
                 Text("Server responded but returned no usage data.")
-                    .font(.system(size: 11.5))
+                    .font(OMFont.footnote)
                     .foregroundStyle(.om(.secondary))
                     .lineLimit(2)
             }
@@ -1316,7 +1316,7 @@ private struct ProviderDetail: View {
             }
             if let caption = ProviderGridRules.spendCaption(for: service, week: week) {
                 Text(caption)
-                    .font(.system(size: 11))
+                    .font(OMFont.caption)
                     .foregroundStyle(.om(.secondary))
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -1352,7 +1352,7 @@ private struct ProviderDetail: View {
                         .font(.system(size: 8, weight: .bold))
                         .rotationEffect(.degrees(showUnusedWindows ? 90 : 0))
                     Text(PopoverCopy.unusedWindowsToggle(count: weeklyRows.unusedCount, unfolded: showUnusedWindows))
-                        .font(.system(size: 11.5))
+                        .font(OMFont.footnote)
                 }
                 .foregroundStyle(.om(.secondary))
                 .frame(minHeight: OMHitTarget.minimum)
@@ -1394,7 +1394,7 @@ private struct ServiceStateLabel: View {
     private func text(showsChevron: Bool) -> some View {
         HStack(spacing: 3) {
             Text(label.text)
-                .font(.system(size: 12.5, weight: .semibold))
+                .font(OMFont.labelStrong)
                 .foregroundStyle(.omWords(label.token))
             if showsChevron {
                 Image(systemName: "chevron.right")

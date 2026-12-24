@@ -11,12 +11,12 @@ struct HistoryTooltipView: View {
         VStack(alignment: .leading, spacing: HistoryLayout.tooltipRowSpacing) {
             HStack(spacing: 8) {
                 Text(tooltip.title)
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(OMFont.bodyStrong)
                     .foregroundStyle(.om(.text))
                 Spacer(minLength: 8)
                 if let headline = tooltip.headline {
                     Text(headline)
-                        .font(OMFont.numerals(size: 12, weight: .semibold))
+                        .font(OMFont.numerals(size: HistoryLayout.tooltipTextSize, weight: .semibold))
                         .foregroundStyle(.om(.text))
                 }
             }
@@ -28,12 +28,12 @@ struct HistoryTooltipView: View {
                             .frame(width: HistoryLayout.tooltipDotSize, height: HistoryLayout.tooltipDotSize)
                     }
                     Text(row.label)
-                        .font(.system(size: 12, weight: .medium))
+                        .font(.system(size: HistoryLayout.tooltipTextSize, weight: .medium))
                         .foregroundStyle(.om(.secondary))
                         .lineLimit(1)
                     Spacer(minLength: 8)
                     Text(row.value)
-                        .font(OMFont.numerals(size: 12, weight: .semibold))
+                        .font(OMFont.numerals(size: HistoryLayout.tooltipTextSize, weight: .semibold))
                         .foregroundStyle(.om(.text))
                 }
             }
