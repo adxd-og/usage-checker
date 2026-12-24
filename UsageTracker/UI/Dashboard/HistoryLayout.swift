@@ -95,6 +95,10 @@ extension HistoryLayout {
     static let moneyBarMinimum: CGFloat = 3
     static let shareBarHeight: CGFloat = 4
     static let panelRowVerticalPadding: CGFloat = 7
+    /// A table's names and figures, a model's name in `OMFont.title` among them, under column titles
+    /// in `OMFont.footnoteStrong`; then the token counts over the tables.
+    static let panelRowSize: CGFloat = 13
+    static let panelFigureSize: CGFloat = 17
 }
 
 // MARK: - Chart card
@@ -121,6 +125,8 @@ extension HistoryLayout {
     static let tooltipRadius: CGFloat = 12
     static var tooltipPadding: EdgeInsets { EdgeInsets(top: 10, leading: 14, bottom: 12, trailing: 14) }
     static let tooltipRowSpacing: CGFloat = 4
+    /// Its rows and its total, beside a title in `OMFont.bodyStrong`.
+    static let tooltipTextSize: CGFloat = 12
     /// A token row's leading dot, as in the open chat's cells.
     static let tooltipDotSize: CGFloat = 7
     /// How far under the plot's top the bubble sits (`y="40"` over a plot from 24).

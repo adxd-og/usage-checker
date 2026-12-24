@@ -481,7 +481,7 @@ private struct HistorySessionRow: View {
             }
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(tokens)
-                    .font(OMFont.numerals(size: 17, weight: .semibold))
+                    .font(OMFont.numerals(size: HistoryLayout.panelFigureSize, weight: .semibold))
                     .foregroundStyle(.om(.text))
                 if let note {
                     Text(note)
@@ -530,7 +530,7 @@ private struct HistorySessionRow: View {
                     ForEach(detail.dayRows) { columns in
                         shareRow(
                             name: Text(columns.day)
-                                .font(.system(size: 13, weight: columns.id == detail.todayDayID ? .bold : .semibold))
+                                .font(.system(size: HistoryLayout.panelRowSize, weight: columns.id == detail.todayDayID ? .bold : .semibold))
                                 .foregroundStyle(.om(.text)),
                             spokenName: [columns.day],
                             share: detail.dayShares[columns.id] ?? 0,
@@ -551,12 +551,12 @@ private struct HistorySessionRow: View {
     private func modelName(_ columns: SessionModelColumns) -> some View {
         HStack(spacing: 4) {
             Text(columns.model)
-                .font(.system(size: 13, weight: .semibold))
+                .font(OMFont.title)
                 .foregroundStyle(.om(.text))
                 .lineLimit(1)
             if let effort = columns.effort {
                 Text(effort)
-                    .font(.system(size: 13, weight: .medium))
+                    .font(.system(size: HistoryLayout.panelRowSize, weight: .medium))
                     .foregroundStyle(.om(.secondary))
                     .lineLimit(1)
             }
@@ -577,7 +577,7 @@ private struct HistorySessionRow: View {
             Text(title(titles, 3)).frame(width: HistoryLayout.panelCostWidth, alignment: .trailing)
         }
         .accessibilityHidden(true)
-        .font(.system(size: 11.5, weight: .semibold))
+        .font(OMFont.footnoteStrong)
         .foregroundStyle(.om(.secondary))
         .padding(.bottom, 8)
         .overlay(alignment: .bottom) { panelHairline }
@@ -595,15 +595,15 @@ private struct HistorySessionRow: View {
             }
             .frame(minWidth: HistoryLayout.panelNameMinWidth, maxWidth: .infinity, alignment: .leading)
             Text(turns)
-                .font(OMFont.numerals(size: 13, weight: .medium))
+                .font(OMFont.numerals(size: HistoryLayout.panelRowSize, weight: .medium))
                 .foregroundStyle(.om(.secondary))
                 .frame(width: HistoryLayout.panelTurnsWidth, alignment: .trailing)
             Text(tokens)
-                .font(OMFont.numerals(size: 13, weight: .medium))
+                .font(OMFont.numerals(size: HistoryLayout.panelRowSize, weight: .medium))
                 .foregroundStyle(.om(.secondary))
                 .frame(width: HistoryLayout.panelTokensWidth, alignment: .trailing)
             Text(cost)
-                .font(OMFont.numerals(size: 13, weight: .semibold))
+                .font(OMFont.numerals(size: HistoryLayout.panelRowSize, weight: .semibold))
                 .foregroundStyle(.om(.text))
                 .frame(width: HistoryLayout.panelCostWidth, alignment: .trailing)
         }
@@ -653,7 +653,7 @@ private struct HistorySessionRow: View {
             Text(title(titles, 5)).frame(width: HistoryLayout.agentCostWidth, alignment: .trailing)
         }
         .accessibilityHidden(true)
-        .font(.system(size: 11.5, weight: .semibold))
+        .font(OMFont.footnoteStrong)
         .foregroundStyle(.om(.secondary))
         .padding(.bottom, 8)
         .overlay(alignment: .bottom) { panelHairline }
@@ -664,7 +664,7 @@ private struct HistorySessionRow: View {
             if isWide {
                 HStack(spacing: HistoryLayout.panelColumnGap) {
                     Text(agent.name)
-                        .font(.system(size: 13, weight: agent.isMain ? .semibold : .medium))
+                        .font(.system(size: HistoryLayout.panelRowSize, weight: agent.isMain ? .semibold : .medium))
                         .foregroundStyle(.om(.text))
                         .lineLimit(1)
                         .help(agent.name)
@@ -681,15 +681,15 @@ private struct HistorySessionRow: View {
                         .lineLimit(1)
                         .frame(width: HistoryLayout.agentEffortWidth, alignment: .trailing)
                     Text(agent.turns)
-                        .font(OMFont.numerals(size: 13, weight: .medium))
+                        .font(OMFont.numerals(size: HistoryLayout.panelRowSize, weight: .medium))
                         .foregroundStyle(.om(.secondary))
                         .frame(width: HistoryLayout.agentTurnsWidth, alignment: .trailing)
                     Text(agent.tokens)
-                        .font(OMFont.numerals(size: 13, weight: .medium))
+                        .font(OMFont.numerals(size: HistoryLayout.panelRowSize, weight: .medium))
                         .foregroundStyle(.om(.secondary))
                         .frame(width: HistoryLayout.agentTokensWidth, alignment: .trailing)
                     Text(agent.cost)
-                        .font(OMFont.numerals(size: 13, weight: .semibold))
+                        .font(OMFont.numerals(size: HistoryLayout.panelRowSize, weight: .semibold))
                         .foregroundStyle(.om(.text))
                         .frame(width: HistoryLayout.agentCostWidth, alignment: .trailing)
                 }
@@ -697,13 +697,13 @@ private struct HistorySessionRow: View {
                 VStack(alignment: .leading, spacing: 1) {
                     HStack {
                         Text(agent.name)
-                            .font(.system(size: 13, weight: agent.isMain ? .semibold : .medium))
+                            .font(.system(size: HistoryLayout.panelRowSize, weight: agent.isMain ? .semibold : .medium))
                             .foregroundStyle(.om(.text))
                             .lineLimit(1)
                             .help(agent.name)
                         Spacer()
                         Text(agent.cost)
-                            .font(OMFont.numerals(size: 13, weight: .semibold))
+                            .font(OMFont.numerals(size: HistoryLayout.panelRowSize, weight: .semibold))
                             .foregroundStyle(.om(.text))
                     }
                     Text(HistoryCopy.agentCaption(agent))
