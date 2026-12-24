@@ -28,6 +28,15 @@ enum WhatsNewCopy {
             .replacingOccurrences(of: Hotkey.deny.symbols, with: "Control-Option-Command-Delete")
     }
 
+    static let hooksUpdated = "The hooks are up to date."
+    static let hooksMissing = "A row can say what ended a turn once Claude Code's hooks are installed, in \(SettingsPath.path(.integrations))."
+    static let limitAlertsNeed = "\"\(NotificationsSettingsCopy.limitsTitle)\" is off in \(SettingsPath.path(.notifications)), so this alert is not sent."
+
+    /// `title` is the warning at the top of Settings › Notifications, where the way out is.
+    static func notificationsBlocked(_ title: String) -> String {
+        "\(title): see \(SettingsPath.path(.notifications))."
+    }
+
     /// The name of the control's row in Settings, drawn beside it: a card implies no more than its
     /// switch does.
     static func controlLabel(_ control: WhatsNewControl) -> String {
