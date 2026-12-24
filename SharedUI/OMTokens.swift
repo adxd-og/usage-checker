@@ -93,7 +93,8 @@ enum OMFont {
     /// A sentence or a link of its own, where `title` would be too loud: half a point over `body`.
     static let label = Font.system(size: 12.5)
     static let labelStrong = Font.system(size: 12.5, weight: .semibold)
-    /// A command, a file or an agent's own words, character for character.
+    /// A command, a file or an agent's own words, character for character. A line of it is
+    /// `OMAgentRow.detailLineHeight` tall, a number written by hand: the two change together.
     static let code = Font.system(size: 11, design: .monospaced)
     /// The 2.x uppercase label (`.textCase(.uppercase)`, `.tracking(0.6)` at the use site).
     /// 3.0 section titles are sentence case (`OMSectionHeader`).

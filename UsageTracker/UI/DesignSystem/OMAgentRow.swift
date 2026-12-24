@@ -692,9 +692,10 @@ struct OMAgentRow: View {
     @State private var expanded = false
     @State private var detailHeight: CGFloat = 0
 
-    /// Twelve lines of an 11 pt monospaced caption. Past that the block scrolls
-    /// instead of pushing the rest of the popover off screen.
+    /// Twelve lines of `OMFont.code`. Past that the block scrolls instead of pushing the rest of
+    /// the popover off screen.
     nonisolated static let detailVisibleLines = 12
+    /// A line of `OMFont.code`, a number written by hand: the two change together.
     nonisolated static let detailLineHeight: CGFloat = 13
     nonisolated static var detailMaxHeight: CGFloat { detailLineHeight * CGFloat(detailVisibleLines) }
 

@@ -411,7 +411,7 @@ struct SettingsHelpButton: View {
     @ViewBuilder
     private func previewBlock(title: String, text: String) -> some View {
         let code = Text(text)
-            .font(.system(size: 11, design: .monospaced))
+            .font(OMFont.code)
             .foregroundStyle(.om(.secondary))
             .frame(maxWidth: .infinity, alignment: .leading)
         HStack {

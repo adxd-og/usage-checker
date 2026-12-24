@@ -42,4 +42,10 @@ final class OMFontRolesTests: XCTestCase {
         XCTAssertNotEqual(OMFont.caption, OMFont.code)
         XCTAssertNotEqual(OMFont.menuNumeral, OMFont.smallNumeral)
     }
+
+    func testARingsFigureIsARoleAtEverySize() {
+        XCTAssertEqual(OMRing.Size.hero.labelFont, OMFont.heroNumeral)
+        XCTAssertEqual(OMRing.Size.medium.labelFont, OMFont.numeral)
+        XCTAssertEqual(OMRing.Size.small.labelFont, OMFont.smallNumeral)
+    }
 }

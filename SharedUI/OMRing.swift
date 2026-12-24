@@ -39,7 +39,7 @@ struct OMRing: View {
             case .widget: OMFont.heroNumeral
             case .hero: OMFont.heroNumeral
             case .medium: OMFont.numeral
-            case .small: Font.system(size: 11, weight: .bold, design: .rounded)
+            case .small: OMFont.smallNumeral
             case .mini: nil
             }
         }
