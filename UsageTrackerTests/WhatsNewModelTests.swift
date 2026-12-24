@@ -26,6 +26,12 @@ final class WhatsNewModelTests: XCTestCase {
         /// What each read of the hooks answers; the last one for good.
         var installs = [ClaudeHooksInstall(status: .installed, tier: .base)]
         var access = NotificationAccess.allowed
+        /// Set, the hooks are read when the test says so.
+        var held: HeldReads?
+        /// The hooks as they stood at each pause between two reads.
+        var pauses: [ClaudeHooksInstall?] = []
+        /// The window's own task, which its close cancels.
+        var window: Task<Void, Never>?
 
         private func toggle(_ control: WhatsNewControl) -> WhatsNewSwitch {
             WhatsNewSwitch(
@@ -46,9 +52,30 @@ final class WhatsNewModelTests: XCTestCase {
                     self.calls.append("updateHooks")
                     if let failure = self.failure { throw failure }
                 },
-                readHooks: { self.installs.count > 1 ? self.installs.removeFirst() : self.installs[0] },
+                readHooks: {
+                    if let held = self.held { return await held.read() }
+                    return self.installs.count > 1 ? self.installs.removeFirst() : self.installs[0]
+                },
                 readAccess: { self.access }
             ))
+        }
+    }
+
+    /// Reads of the hooks that land when the test says so, in any order.
+    @MainActor private final class HeldReads {
+        private var waiting: [CheckedContinuation<ClaudeHooksInstall, Never>] = []
+
+        func read() async -> ClaudeHooksInstall {
+            await withCheckedContinuation { waiting.append($0) }
+        }
+
+        func haveBegun(_ count: Int) async {
+            while waiting.count < count { await Task.yield() }
+        }
+
+        /// `index`: in the order they began.
+        func land(_ index: Int, _ tier: ClaudeHookTier) {
+            waiting[index].resume(returning: ClaudeHooksInstall(status: .installed, tier: tier))
         }
     }
 
@@ -107,6 +134,68 @@ final class WhatsNewModelTests: XCTestCase {
         await model.press(.updateHooks)
         XCTAssertNil(model.hooksError)
         XCTAssertTrue(model.hooksWereUpdated)
+    }
+
+    /// As the hooks' row in Settings: the button waits for the read after its action.
+    @MainActor func testTheButtonIsBusyFromItsPressUntilTheNextReadLands() async {
+        let fakes = Fakes()
+        let reads = HeldReads()
+        fakes.held = reads
+        let model = fakes.makeModel()
+        func isBusy() -> Bool {
+            let facts = WhatsNewFacts(settings: .shared, model: model, allowedHooks: .unknown, refusals: [:])
+            XCTAssertEqual(facts.hooksAreUpdating, model.isUpdatingHooks, "what the card is drawn from")
+            return model.isUpdatingHooks
+        }
+        XCTAssertFalse(isBusy())
+        let press = Task { await model.press(.updateHooks) }
+        await reads.haveBegun(1)
+        XCTAssertTrue(isBusy())
+        await model.press(.updateHooks)
+        XCTAssertEqual(fakes.calls, ["updateHooks"], "a second press writes nothing")
+        reads.land(0, .full)
+        await press.value
+        XCTAssertFalse(isBusy())
+        XCTAssertEqual(model.hooks?.tier, .full)
+    }
+
+    /// It read the file before the update wrote it: taken, it would bring the button back.
+    @MainActor func testAReadThatBeganBeforeThePressIsDropped() async {
+        let fakes = Fakes()
+        let reads = HeldReads()
+        fakes.held = reads
+        let model = fakes.makeModel()
+        let refresh = Task { await model.refresh() }
+        await reads.haveBegun(1)
+        let press = Task { await model.press(.updateHooks) }
+        await reads.haveBegun(2)
+        reads.land(0, .base)
+        await refresh.value
+        XCTAssertNil(model.hooks)
+        XCTAssertTrue(model.isUpdatingHooks, "the read after the press is still out")
+        reads.land(1, .full)
+        await press.value
+        XCTAssertEqual(model.hooks?.tier, .full)
+        XCTAssertFalse(model.isUpdatingHooks)
+    }
+
+    /// Hooks updated in Settings, and notifications blocked in System Settings, while the window is up.
+    @MainActor func testTheCardsAreReadAgainUntilTheWindowCloses() async {
+        let fakes = Fakes()
+        let older = ClaudeHooksInstall(status: .installed, tier: .base)
+        let newer = ClaudeHooksInstall(status: .installed, tier: .full)
+        fakes.installs = [older, newer]
+        let model = fakes.makeModel()
+        fakes.window = Task {
+            await model.follow {
+                fakes.pauses.append(model.hooks)
+                fakes.access = .denied
+                if fakes.pauses.count == 2 { fakes.window?.cancel() }
+            }
+        }
+        await fakes.window?.value
+        XCTAssertEqual(fakes.pauses, [older, newer])
+        XCTAssertEqual(model.access, .denied)
     }
 
     /// The live switches, over the app's own store: each moves its setting and no other, and shows

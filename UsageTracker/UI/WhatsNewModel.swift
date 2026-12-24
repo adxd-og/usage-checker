@@ -56,17 +56,45 @@ final class WhatsNewModel: ObservableObject {
     @Published private(set) var hooksWereUpdated = false
     @Published private(set) var hooksError: String?
     @Published private(set) var access: NotificationAccess?
+    /// From a press until the next read of the hooks lands.
+    @Published private(set) var isUpdatingHooks = false
 
     private let effects: WhatsNewEffects
+    /// Reads of the hooks are numbered as they begin. One numbered `readsSettled` or lower is dropped
+    /// when it lands: a later one has landed, or the button was pressed since it began.
+    private var readsBegun = 0
+    private var readsSettled = 0
 
     init(effects: WhatsNewEffects) {
         self.effects = effects
     }
 
-    /// When the window opens and when Brioche comes back to the front.
+    /// While the window is up, at Settings › Integrations' cadence; the task's end ends it.
+    func follow(
+        pause: @MainActor () async -> Void = { try? await Task.sleep(for: IntegrationsHookStatus.cadence) }
+    ) async {
+        while !Task.isCancelled {
+            await refresh()
+            await pause()
+        }
+    }
+
+    /// Also when Brioche comes back to the front. Only a change is published: the window is not drawn
+    /// again for every read.
     func refresh() async {
-        hooks = await effects.readHooks()
-        access = await effects.readAccess()
+        await readHooks()
+        let answer = await effects.readAccess()
+        if answer != access { access = answer }
+    }
+
+    private func readHooks() async {
+        readsBegun += 1
+        let read = readsBegun
+        let install = await effects.readHooks()
+        guard read > readsSettled else { return }
+        readsSettled = read
+        if install != hooks { hooks = install }
+        if isUpdatingHooks { isUpdatingHooks = false }
     }
 
     /// The switch of a card that has one; nil for the button. Built at each call, as Settings builds
@@ -83,7 +111,9 @@ final class WhatsNewModel: ObservableObject {
     }
 
     func press(_ control: WhatsNewControl) async {
-        guard control == .updateHooks else { return }
+        guard control == .updateHooks, !isUpdatingHooks else { return }
+        isUpdatingHooks = true
+        readsSettled = readsBegun
         do {
             try effects.updateHooks()
             hooksWereUpdated = true
@@ -91,7 +121,7 @@ final class WhatsNewModel: ObservableObject {
         } catch {
             hooksError = IntegrationsSettingsCopy.failure(error)
         }
-        hooks = await effects.readHooks()
+        await readHooks()
     }
 }
 
@@ -105,6 +135,7 @@ extension WhatsNewFacts {
             hooks: model.hooks,
             allowedHooks: allowedHooks,
             hooksWereUpdated: model.hooksWereUpdated,
+            hooksAreUpdating: model.isUpdatingHooks,
             hooksError: model.hooksError,
             offersTiming: LimitAlertSettings(settings).offersTiming,
             limitAlerts: settings.resetAlertsEnabled,
