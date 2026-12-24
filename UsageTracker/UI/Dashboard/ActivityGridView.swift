@@ -14,6 +14,7 @@ struct ActivityGridView: View {
     @State private var cache: GridCache?
     @State private var quotaSummary: HistoryCalendarQuotaSummary?
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiates
 
     private let cellSize = HistoryLayout.calendarCellSize
     private let spacing = HistoryLayout.calendarCellSpacing
@@ -241,6 +242,7 @@ struct ActivityGridView: View {
             fill = costFill(level: HistoryCalendarRules.costLevel(intensity: intensity))
         }
         return square(fill)
+            .overlay { mark(percent: day.value, cache: cache) }
             .overlay {
                 if day.date == cache.today {
                     RoundedRectangle(
@@ -261,6 +263,23 @@ struct ActivityGridView: View {
             .frame(width: cellSize, height: cellSize)
     }
 
+    /// The square's mark, for a user who asked not to be told by colour alone.
+    @ViewBuilder
+    private func mark(percent: Double, cache: GridCache) -> some View {
+        switch HistoryCalendarRules.mark(percent: percent, isQuota: cache.usesStatusColor, differentiates: differentiates) {
+        case .dot:
+            Circle()
+                .fill(.om(HistoryCalendarRules.markToken))
+                .frame(width: HistoryLayout.calendarDotSize, height: HistoryLayout.calendarDotSize)
+        case .cross:
+            Image(systemName: "xmark")
+                .font(.system(size: HistoryLayout.calendarCrossSize, weight: .heavy))
+                .foregroundStyle(.om(HistoryCalendarRules.markToken))
+        case nil:
+            EmptyView()
+        }
+    }
+
     /// A cost square: the empty wash at step 0, then yolk at the step's strength.
     private func costFill(level: Int) -> Color {
         guard level > 0 else { return OMPalette.rgba(.calendarEmpty, scheme: colorScheme).color }
@@ -273,6 +292,7 @@ struct ActivityGridView: View {
             Text(c.legendLow)
             ForEach(HistoryCalendarRules.legendLevels, id: \.self) { level in
                 square(legendFill(level: level, cache: c))
+                    .overlay { mark(percent: Double(level) / 4 * 100, cache: c) }
             }
             Text(c.legendHigh)
         }

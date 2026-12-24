@@ -7,8 +7,28 @@ struct HistoryCalendarQuotaSummary: Equatable, Sendable {
     let daysObserved: Int
 }
 
+/// A square's mark for a user who is not to be told by colour alone (`HistoryCalendarRules.mark`).
+enum HistoryCalendarMark: Equatable, Sendable {
+    case dot, cross
+}
+
 /// History → Calendar's rules (liquid-glass spec § Screens, "History · Calendar").
 enum HistoryCalendarRules {
+    /// What a square wears under Differentiate Without Colour: a quota day in the warning tone a dot,
+    /// one in the critical tone a cross, by the thresholds that colour the square. A cost square is
+    /// one hue in four strengths and needs none.
+    static func mark(percent: Double, isQuota: Bool, differentiates: Bool) -> HistoryCalendarMark? {
+        guard isQuota, differentiates else { return nil }
+        switch OMGaugeTone.forUsed(percent) {
+        case .ok: return nil
+        case .warning: return .dot
+        case .critical: return .cross
+        }
+    }
+
+    /// The mark's ink: the dark one that labels take on the accent, on an orange or a red square.
+    static let markToken: OMColorToken = .onAccent
+
     /// Week columns from the week holding the range's first day to the week holding
     /// `now`, weeks as the Mac's calendar runs them (`GridCache.weekStart`).
     static func weeks(from windowStart: Date, now: Date, calendar: Calendar) -> Int {
