@@ -130,6 +130,11 @@ never catches you mid-task.
   that provider in Settings → Providers clears it on demand
 - **Pay-as-you-go mode.** Accounts without rate windows get a "$ spent"
   pill and an optional weekly budget with percentage bars and alerts
+- **Accessibility.** VoiceOver reads the tiles, the chats and the charts with
+  their days, and finds every page and card by its heading; the keyboard's
+  focus has a ring you can see in light and in dark. Reduce Motion stills the
+  animations, and Differentiate Without Colour gives the quota chart's lines
+  patterns and the quota calendar marks
 
 Next: [Island](#island).
 
