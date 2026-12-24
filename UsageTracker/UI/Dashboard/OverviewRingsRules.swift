@@ -105,7 +105,7 @@ enum OverviewRingsRules {
         windows.map { service.isLastKnown($0.bucket, now: now) }
     }
 
-    /// How strong a window's ring, its legend row and its figure in the middle are drawn.
+    /// How strong a window's ring, its legend figure and its figure in the middle are drawn.
     static func strength(isLastKnown: Bool) -> Double {
         OMDimming.strength(dimmed: isLastKnown)
     }

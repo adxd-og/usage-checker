@@ -265,7 +265,7 @@ struct FloatingMiniContent: View {
             }
             Spacer(minLength: 0)
         }
-        .opacity(FloatingMiniLayout.numbersOpacity(for: hero, in: content))
+        .omFigureStrength(FloatingMiniLayout.numbersOpacity(for: hero, in: content))
         .accessibilityElement(children: .combine)
         .accessibilityLabel(FloatingMiniLayout.heroAccessibilityLabel(hero, mode: mode))
     }
@@ -287,9 +287,10 @@ struct FloatingMiniContent: View {
             Text(FloatingMiniLayout.rowPercentText(bucket, mode: mode))
                 .font(OMFont.caption.weight(.semibold))
                 .monospacedDigit()
+                .opacity(FloatingMiniLayout.numbersOpacity(for: bucket, in: content))
                 .frame(width: 32, alignment: .trailing)
         }
-        .opacity(FloatingMiniLayout.numbersOpacity(for: bucket, in: content))
+        .omFigureStrength(FloatingMiniLayout.numbersOpacity(for: bucket, in: content))
         .accessibilityElement(children: .combine)
         .accessibilityLabel(FloatingMiniLayout.rowAccessibilityLabel(bucket, mode: mode))
     }
