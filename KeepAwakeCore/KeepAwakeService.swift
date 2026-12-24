@@ -37,7 +37,7 @@ struct KeepAwakeMachine: Sendable {
 }
 
 /// The daemon's core (spec 2026-10-26, § Helper): it feeds the engine, applies each decision
-/// to the machine and checks it took. Every input starts by reading the steady clock (rule 15)
+/// to the machine and checks it took. Every input but the two rule 15 names reads the steady clock
 /// and the lid, once, before the flag is applied (`beginInput`); the engine gets the lid as closed
 /// **and** causing sleep (plan D5).
 ///
@@ -325,8 +325,8 @@ actor KeepAwakeService {
         return apply(output, stateBefore: before, now: now, lidSleeps: lidSleeps, force: false)
     }
 
-    /// What every input reads before anything else: the clock nobody can set, for the engine
-    /// (rule 15), and the lid, returned as closed and causing sleep. The only place the lid is
+    /// What every input but the two rule 15 names reads before it feeds the engine: the clock
+    /// nobody can set, and the lid, returned as closed and causing sleep. The only place the lid is
     /// read (rule 16).
     private func beginInput() -> Bool {
         engine.readSteadyClock(machine.steadyClock())
