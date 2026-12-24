@@ -29,6 +29,7 @@ struct OMFigureText: View {
     var weight: Font.Weight = .semibold
     var unitWeight: Font.Weight = .semibold
     var token: OMColorToken = .text
+    @Environment(\.omFigureStrength) private var strength
 
     var body: some View {
         let parts = OMFigure.split(text)
@@ -36,6 +37,8 @@ struct OMFigureText: View {
             Text(parts.value)
                 .font(OMFont.numerals(size: size, weight: weight))
                 .foregroundStyle(.om(token))
+                // The value alone: its unit is in secondary, which dimmed cannot be read.
+                .opacity(strength)
             if let unit = parts.unit {
                 Text(unit)
                     .font(.system(size: unitSize, weight: unitWeight))

@@ -73,6 +73,16 @@ final class OMContrastTests: XCTestCase {
         }
     }
 
+    /// A view says how strong the numbers in it are; the gauges and figures read it, words do not.
+    func testFiguresAreAtFullStrengthUntilAViewSaysOtherwiseAndAnInnerValueReplacesAnOuter() {
+        var values = EnvironmentValues()
+        XCTAssertEqual(values.omFigureStrength, 1)
+        values.omFigureStrength = OMDimming.lastKnown
+        XCTAssertEqual(values.omFigureStrength, OMDimming.lastKnown)
+        values.omFigureStrength = 1
+        XCTAssertEqual(values.omFigureStrength, 1, "the inner view's own, not a share of the outer's")
+    }
+
     /// Why only a figure in the text colour is dimmed: a caption, or a warning's ink, dimmed the
     /// same way falls under the floor on a light card.
     func testACaptionOrAWarningDimmedTheSameWayWouldNotRead() {

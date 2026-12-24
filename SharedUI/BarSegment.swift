@@ -20,6 +20,7 @@ struct BarSegment: View {
     /// 0...1 fraction of the rate-limit window already elapsed. nil hides the tick.
     var pace: Double? = nil
     var style: Style = .classic
+    @Environment(\.omFigureStrength) private var strength
 
     /// Everything the bar draws. Same split, and same reason, as `OMRing.Geometry`.
     struct Geometry: Equatable {
@@ -89,6 +90,7 @@ struct BarSegment: View {
             }
             .frame(height: height)
             .omAnimation(.smooth(duration: 0.35), value: g.fillFraction)
+            .opacity(strength)
 
             if showsLabel {
                 Text(g.label)

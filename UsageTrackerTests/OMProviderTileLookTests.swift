@@ -148,6 +148,17 @@ final class OMProviderTileLookTests: XCTestCase {
         )
     }
 
+    /// Spec 2026-12-23 UX pass § U6, S4: the date is words, which say how old the figures are.
+    func testALastKnownTilesDateKeepsItsStrengthAndItsFiguresGiveWay() throws {
+        let closed = usedUpClaude(state: .error)
+        let hero = try XCTUnwrap(WindowRanking.tileHero(for: closed))
+        let dated = OMProviderTile.heroCaption(for: closed, hero: hero, now: noon, calendar: utc, locale: gb)
+        XCTAssertEqual(OMProviderTile.captionStrength(dated, figures: OMDimming.lastKnown), 1)
+        let dollars = OMTileCaption(title: "Last 7 days · as of 12:50", value: "$6.41")
+        XCTAssertEqual(OMProviderTile.captionStrength(dollars, figures: OMDimming.lastKnown), OMDimming.lastKnown)
+        XCTAssertEqual(OMProviderTile.captionStrength(dollars, figures: 1), 1)
+    }
+
     // MARK: - A window is last known by its own reading (spec 2026-12-23 UX pass § U2, S8)
 
     func testATileCountsDownAWindowClaudeCodeFeedsWhileClaudesOwnFetchFails() throws {

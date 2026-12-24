@@ -20,7 +20,7 @@ struct OMColoredText: Equatable, Sendable {
 /// they never overflow.
 ///
 /// A provider that can't report right now keeps whatever it last reported: the ring
-/// stays, muted and dimmed, the line under the name says why ("Not running"), and the
+/// stays, muted, with its figures dimmed, the line under the name says why ("Not running"), and the
 /// ring's caption dates the numbers ("Last known 12:50"). A window that is current all the
 /// same (`ServiceSnapshot.isLastKnown`) is drawn live beside that line. A provider with
 /// nothing to show is its name and its state in colour. No chips (spec § Principles 2).
@@ -43,8 +43,8 @@ struct OMProviderTile: View {
 
     private var hero: UsageBucket? { WindowRanking.tileHero(for: service) }
     private var secondary: UsageBucket? { WindowRanking.secondaryBucket(for: service) }
-    /// What the provider says of itself, its name, its state and its dollars; each window has a
-    /// strength of its own (`windowOpacity`).
+    /// How strong the provider's dollars are drawn; each window has a strength of its own
+    /// (`windowOpacity`). Its name, its state and every caption keep theirs (`omFigureStrength`).
     private var providerOpacity: Double { PopoverView.readingOpacity(isLastKnown: service.isRetained) }
 
     // MARK: - Metrics (`Main.dc.html`)
@@ -117,9 +117,6 @@ struct OMProviderTile: View {
                 }
                 .lineLimit(1)
             }
-            // A retained provider dims its name; a waiting session is live news, so the dot
-            // keeps full strength.
-            .opacity(providerOpacity)
             Spacer(minLength: 0)
             if showsWaitingDot {
                 Circle()
@@ -145,19 +142,21 @@ struct OMProviderTile: View {
                     used: hero.clampedPercent, mode: mode, size: .medium,
                     pace: hero.elapsedFraction(), style: .slim, muted: service.isLastKnown(hero)
                 )
-                captionStack(caption)
+                captionStack(caption, figures: Self.windowOpacity(hero, of: service))
                 Spacer(minLength: 0)
             }
-            .opacity(Self.windowOpacity(hero, of: service))
+            .omFigureStrength(Self.windowOpacity(hero, of: service))
         } else if let cost = service.spendHeadline {
             // Pay-as-you-go without windows: live, or last known and dimmed like any
             // retained number, dated by its title.
-            captionStack(OMTileCaption(title: Self.spendTitle(for: service), value: MoneyCopy.cents(cost)))
-                .opacity(providerOpacity)
+            captionStack(
+                OMTileCaption(title: Self.spendTitle(for: service), value: MoneyCopy.cents(cost)),
+                figures: providerOpacity
+            )
         }
     }
 
-    private func captionStack(_ caption: OMTileCaption) -> some View {
+    private func captionStack(_ caption: OMTileCaption, figures strength: Double) -> some View {
         VStack(alignment: .leading, spacing: 1) {
             Text(caption.title)
                 .font(.system(size: Self.captionTitleSize))
@@ -170,6 +169,7 @@ struct OMProviderTile: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
                     .truncationMode(.tail)
+                    .omFigureStrength(Self.captionStrength(caption, figures: strength))
             }
         }
     }
@@ -192,10 +192,11 @@ struct OMProviderTile: View {
                 Text(line.value ?? "")
                     .font(OMFont.numerals(size: Self.barLabelSize, weight: .semibold))
                     .foregroundStyle(.om(.text))
+                    .opacity(Self.windowOpacity(secondary, of: service))
                     .lineLimit(1)
                     .frame(width: Self.barValueWidth, alignment: .trailing)
             }
-            .opacity(Self.windowOpacity(secondary, of: service))
+            .omFigureStrength(Self.windowOpacity(secondary, of: service))
         }
     }
 
@@ -230,6 +231,12 @@ struct OMProviderTile: View {
         _ bucket: UsageBucket, of service: ServiceSnapshot, now: Date = Date()
     ) -> Double {
         PopoverView.readingOpacity(isLastKnown: service.isLastKnown(bucket, now: now))
+    }
+
+    /// How strong a caption's second line is drawn: a figure as the window or the dollars it belongs
+    /// to, the date of a last-known number at full strength.
+    nonisolated static func captionStrength(_ caption: OMTileCaption, figures strength: Double) -> Double {
+        caption.title == RetainedCopy.lastKnownTitle ? 1 : strength
     }
 
     /// A state's colour as text: amber when signing in would fix it, red for an error,

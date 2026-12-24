@@ -87,6 +87,7 @@ struct OMRing: View {
     var style: Style = .classic
     /// Slim only: last-known numbers — the arc in the muted token and no pace dot.
     var muted: Bool = false
+    @Environment(\.omFigureStrength) private var strength
 
     /// Everything the ring draws, decided in one place: the arc, its colour, the
     /// centre label, where the pace dot sits and what VoiceOver says.
@@ -160,10 +161,14 @@ struct OMRing: View {
         let g = Self.geometry(used: used, mode: mode, pace: pace, color: color)
         let m = Self.metrics(size: size, style: style)
         return ZStack {
-            switch style {
-            case .classic: classicRing(g, m)
-            case .slim: slimRing(g, m)
+            Group {
+                switch style {
+                case .classic: classicRing(g, m)
+                case .slim: slimRing(g, m)
+                }
             }
+            .opacity(strength)
+            figure(g, m)
         }
         .frame(width: m.diameter, height: m.diameter)
         .omAnimation(.smooth(duration: 0.35), value: g.trim)
@@ -187,10 +192,23 @@ struct OMRing: View {
                 .offset(y: -Self.arcRadius(m))
                 .rotationEffect(.degrees(pace * 360))
         }
-        if showsLabel, let font = size.labelFont {
-            Text(g.label)
-                .font(font)
-                .monospacedDigit()
+    }
+
+    /// The number in the middle: 2.x's, or a 3.0 figure, which takes its strength itself.
+    @ViewBuilder
+    private func figure(_ g: Geometry, _ m: Metrics) -> some View {
+        switch style {
+        case .classic:
+            if showsLabel, let font = size.labelFont {
+                Text(g.label)
+                    .font(font)
+                    .monospacedDigit()
+                    .opacity(strength)
+            }
+        case .slim:
+            if showsLabel, let labelSize = m.labelSize, let unitSize = m.unitSize {
+                OMFigureText(text: g.label, size: labelSize, unitSize: unitSize)
+            }
         }
     }
 
@@ -211,9 +229,6 @@ struct OMRing: View {
                 .frame(width: m.paceDot, height: m.paceDot)
                 .offset(y: -Self.arcRadius(m))
                 .rotationEffect(.degrees(pace * 360))
-        }
-        if showsLabel, let labelSize = m.labelSize, let unitSize = m.unitSize {
-            OMFigureText(text: g.label, size: labelSize, unitSize: unitSize)
         }
     }
 

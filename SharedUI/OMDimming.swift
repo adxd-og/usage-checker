@@ -1,4 +1,4 @@
-import Foundation
+import SwiftUI
 
 /// How strong a number that is no longer current is drawn, on every surface: the tile, the
 /// provider's page, the menu bar, the floating window, the Overview and the widget (spec 2026-12-23
@@ -11,5 +11,18 @@ enum OMDimming {
 
     static func strength(dimmed: Bool) -> Double {
         dimmed ? lastKnown : 1
+    }
+}
+
+extension EnvironmentValues {
+    /// How strong `OMRing`, `BarSegment` and an `OMFigureText`'s value are drawn inside a view.
+    @Entry var omFigureStrength: Double = 1
+}
+
+extension View {
+    /// Draws the rings, the bars and the figures inside this strong and leaves the words alone. Not
+    /// `.opacity`, which would take the captions with it.
+    func omFigureStrength(_ strength: Double) -> some View {
+        environment(\.omFigureStrength, strength)
     }
 }
