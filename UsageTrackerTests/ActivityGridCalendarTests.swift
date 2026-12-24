@@ -97,6 +97,24 @@ final class ActivityGridRangeTests: XCTestCase {
         XCTAssertEqual(cache.value(on: day(-6)), 1)
     }
 
+    /// Spec 2026-12-23 UX pass § U6, S11: "the calendar is one summary element with its days as
+    /// children". The date is the Mac's own format, so only what follows it is compared.
+    func testTheDaysWithSomethingOnThemAreReadOldestFirst() {
+        func figures(_ cache: GridCache) -> [String?] {
+            cache.spokenDays.map { $0.components(separatedBy: ": ").last }
+        }
+        let cost = GridCache.build(
+            from: [row(-1, cost: 2), row(-6, cost: 1), row(-3, cost: 0)], weeks: 1, now: now, calendar: calendar
+        )
+        XCTAssertEqual(figures(cost), ["$1.00", "$2.00"])
+        let quota = GridCache.build(
+            records: Fixture.quotaHistory(points: [(at: day(-2).addingTimeInterval(3_600), percents: ["session": 80])]),
+            buckets: [QuotaBucketInfo(id: "session", label: "Session", isCore: true, isLive: true)],
+            weeks: 1, now: now, calendar: calendar
+        )
+        XCTAssertEqual(figures(quota), ["peak 80% (Session)"])
+    }
+
     func testTheCacheKnowsWhichSquareIsToday() {
         XCTAssertEqual(GridCache.build(from: [], weeks: 1, now: now, calendar: calendar).today, day(0))
     }

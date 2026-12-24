@@ -323,6 +323,23 @@ final class HistoryCopyCalendarTests: XCTestCase {
         XCTAssertEqual(HistoryCopy.calendarTitle(range: .thirtyDays, showsQuota: true), "Daily peak, last 30 days")
     }
 
+    /// Spec 2026-12-23 UX pass § U6, S11: the header has said the total and the active days, or how
+    /// many days stood at the limit.
+    func testTheCalendarSaysItsHighestDayAndAQuotaOneNothingMore() {
+        let days = [12, 1_352.28].enumerated().map {
+            HistoryDay(
+                day: SessionFixture.at(daysBefore: Double(4 - $0.offset)), cost: $0.element, tokens: 0, turns: 1, breakdown: .zero
+            )
+        }
+        func spoken(showsQuota: Bool) -> String {
+            HistoryCopy.calendarSpoken(
+                days, showsQuota: showsQuota, calendar: SessionFixture.calendar, locale: SessionFixture.locale
+            )
+        }
+        XCTAssertEqual(spoken(showsQuota: false), "Highest on Thu, 3 Sep, $1,352.28")
+        XCTAssertEqual(spoken(showsQuota: true), "")
+    }
+
     func testActiveDaysCountsDaysWithDollars() {
         XCTAssertEqual(HistoryCopy.activeDays(49), "49 active days")
         XCTAssertEqual(HistoryCopy.activeDays(1), "1 active day")

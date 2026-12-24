@@ -106,13 +106,15 @@ struct ActivityGridView: View {
         quotaSummary = summary
     }
 
-    /// The same days and the same sum as the Chart card's header (`HistoryRules`).
+    /// The Chart card's days (`HistoryRules`); none for a provider without a cost log.
+    private func costDays(now: Date) -> [HistoryDay] {
+        HistoryRules.days(daily: dashboard.cliBreakdown?.daily ?? [], range: range, now: now, calendar: .current)
+    }
+
+    /// The same sum as the Chart card's header.
     private var costSummary: HistoryRangeSummary {
         let now = Date()
-        let days = HistoryRules.days(
-            daily: dashboard.cliBreakdown?.daily ?? [], range: range, now: now, calendar: .current
-        )
-        return HistoryRules.summary(days, range: range, now: now, calendar: .current)
+        return HistoryRules.summary(costDays(now: now), range: range, now: now, calendar: .current)
     }
 
     /// Title, the range's one figure, and the legend on the right.
@@ -195,6 +197,15 @@ struct ActivityGridView: View {
             .padding(.trailing, HistoryLayout.calendarGridEdgeInset)
         }
         .defaultScrollAnchor(.trailing)
+        // One stop under the header, named by its kind; its days are inside it.
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(HistoryViewMode.calendar.displayName)
+        .accessibilityValue(HistoryCopy.calendarSpoken(costDays(now: Date()), showsQuota: showsQuota))
+        .accessibilityChildren {
+            ForEach(c.spokenDays, id: \.self) { day in
+                Text(day)
+            }
+        }
     }
 
     private func monthLabels(_ c: GridCache, column: CGFloat) -> some View {
@@ -516,6 +527,12 @@ struct GridCache: Sendable {
             }
         }
         return nil
+    }
+
+    /// The days with something on them, oldest first, each in its square's tooltip: the calendar's
+    /// children for VoiceOver.
+    var spokenDays: [String] {
+        weeksMatrix.joined().filter { $0.hasReading && !$0.isBlank && !$0.tooltip.isEmpty }.map(\.tooltip)
     }
 
     // MARK: Quota

@@ -338,6 +338,13 @@ extension HistoryCopy {
         n == 1 ? "1 active day" : "\(count(n)) active days"
     }
 
+    /// What the calendar says under its header: a cost one its highest day, a quota one nothing.
+    static func calendarSpoken(
+        _ days: [HistoryDay], showsQuota: Bool, calendar: Calendar = .current, locale: Locale = .current
+    ) -> String {
+        showsQuota ? "" : highestSpoken(days, calendar: calendar, locale: locale)
+    }
+
     /// "3 of 28 days at limit"; nil before anything was recorded in the range.
     static func daysAtLimit(_ n: Int, of observed: Int) -> String? {
         guard observed > 0 else { return nil }
