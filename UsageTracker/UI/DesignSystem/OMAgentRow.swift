@@ -194,12 +194,16 @@ enum AgentRowText {
     }
 
     /// The same two, with what this session's last jump left undone.
-    static func jumpHelp(for session: AgentSession, missedTab: Bool) -> String {
-        noting(missedTab, after: jumpHelp(for: session))
+    static func jumpHelp(for session: AgentSession, missedTab: Bool, home: String = NSHomeDirectory()) -> String {
+        ProjectAliasCopy.help(
+            noting(missedTab, after: jumpHelp(for: session)), folder: session.alias?.folder, home: home
+        )
     }
 
-    static func jumpHint(for session: AgentSession, missedTab: Bool) -> String {
-        noting(missedTab, after: jumpHint(for: session))
+    static func jumpHint(for session: AgentSession, missedTab: Bool, home: String = NSHomeDirectory()) -> String {
+        ProjectAliasCopy.help(
+            noting(missedTab, after: jumpHint(for: session)), folder: session.alias?.folder, home: home
+        )
     }
 
     private static func noting(_ missedTab: Bool, after words: String) -> String {
