@@ -183,6 +183,18 @@ final class ProjectAliasStoreTests: XCTestCase {
         }
     }
 
+    /// Edited by hand under the running app, every folder written with `~`: nothing in it can be
+    /// used, so it says nothing against the names on screen.
+    func testAFileWithNothingUsableInItLeavesTheNamesTheAppHolds() async throws {
+        try write(["~/shop": "Storefront", "~/blog": "Notes"], to: fileURL)
+        let byHand = try Data(contentsOf: fileURL)
+        let saved = await makeStore()
+            .rename("/srv/shop", to: "", over: ["/srv/shop": "Storefront", "/srv/blog": "Notes"])
+        XCTAssertEqual(saved, .names(["/srv/blog": "Notes"]))
+        XCTAssertEqual(makeStore().read(), reading(["/srv/blog": "Notes"]))
+        XCTAssertEqual(try Data(contentsOf: damagedURL), byHand)
+    }
+
     func testANewerVersionsFileIsReadAndKeptAside() async throws {
         try write(["/srv/shop": "Storefront"], version: 2, to: fileURL)
         let newer = try Data(contentsOf: fileURL)

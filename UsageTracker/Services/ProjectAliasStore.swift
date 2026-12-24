@@ -19,7 +19,7 @@ enum ProjectRenameFailure: Equatable, Sendable {
 /// `~/Library/Application Support/UsageTracker/project-aliases.json`: the names you gave your
 /// projects, by the folder's absolute path (spec 2026-12-23 features 4.5 § F8). It is read again
 /// before every change, and what was written by hand is cleaned as it is read. When nothing can be
-/// read from it, a change goes on from the names the app holds.
+/// read from it, or nothing in it can be used, a change goes on from the names the app holds.
 actor ProjectAliasStore {
     static let shared = ProjectAliasStore()
 
@@ -104,7 +104,9 @@ actor ProjectAliasStore {
         case .notAFile: return .refused(.notAFile)
         case .notWhole, nil: break
         }
-        let base = reading.names ?? known
+        // A file with nothing in it that can be used says nothing against the names on screen.
+        let read = reading.problem == .notWhole && reading.names?.isEmpty == true ? nil : reading.names
+        let base = read ?? known
         var names = base
         names[folder] = ProjectAliasRules.alias(typed: typed, for: folder)
         guard names != base else { return .names(names) }
