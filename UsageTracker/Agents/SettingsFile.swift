@@ -43,8 +43,7 @@ enum SettingsFile {
         try FileManager.default.createDirectory(
             at: url.deletingLastPathComponent(), withIntermediateDirectories: true
         )
-        try backupOnce(url)
-        try writeAtomically(data, to: url)
+        try write(data, to: url)
     }
 
     /// Order-independent fingerprint of an object: re-serialising through
@@ -91,8 +90,7 @@ enum SettingsFile {
         try FileManager.default.createDirectory(
             at: url.deletingLastPathComponent(), withIntermediateDirectories: true
         )
-        try backupOnce(url)
-        try writeAtomically(Data(text.utf8), to: url)
+        try write(Data(text.utf8), to: url)
     }
 
     static func lines(of text: String) -> [String] {
@@ -107,22 +105,29 @@ enum SettingsFile {
 
     // MARK: - Shared
 
-    /// One-time safety copy next to the file. Never overwritten, so it always holds the
-    /// file as it was before Omelette first edited it. Taken from the file a link leads to: copying
-    /// the link would make a second link to the content the write is about to change.
-    private static func backupOnce(_ url: URL) throws {
-        let backup = backupURL(for: url)
+    /// The safety copy, then the write. Both go by one reading of a link: with two, a link moved in
+    /// between would leave a copy of one file and write over another.
+    private static func write(_ data: Data, to url: URL) throws {
+        let file = try writtenFile(for: url)
+        try backupOnce(file, to: backupURL(for: url))
+        try writeAtomically(data, to: file)
+    }
+
+    /// One-time safety copy next to the file, or next to the link to it. Never overwritten, so it
+    /// always holds the file as it was before Omelette first edited it. Taken from the file a link
+    /// leads to: copying the link would make a second link to the content the write is about to change.
+    private static func backupOnce(_ file: URL, to backup: URL) throws {
         let fm = FileManager.default
-        guard fm.fileExists(atPath: url.path), !fm.fileExists(atPath: backup.path) else { return }
-        try fm.copyItem(at: writtenFile(for: url), to: backup)
+        guard fm.fileExists(atPath: file.path), !fm.fileExists(atPath: backup.path) else { return }
+        try fm.copyItem(at: file, to: backup)
     }
 
     /// Foundation's `.atomic` is exactly "write a temp file in the same directory, then
     /// rename": a crash or a full disk leaves the previous config intact instead of a
     /// half-written one. A rename over a symbolic link would replace the link, so it goes over the
     /// file the link leads to.
-    private static func writeAtomically(_ data: Data, to url: URL) throws {
-        try data.write(to: writtenFile(for: url), options: [.atomic])
+    private static func writeAtomically(_ data: Data, to file: URL) throws {
+        try data.write(to: file, options: [.atomic])
     }
 
     /// The file a write to `url` belongs in: `url` itself, or where a symbolic link, or a chain of
