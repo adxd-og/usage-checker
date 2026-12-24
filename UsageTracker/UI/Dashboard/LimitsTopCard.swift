@@ -11,13 +11,13 @@ struct LimitsTopCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: LimitsLayout.topCardSpacing) {
-            HStack(alignment: .firstTextBaseline, spacing: LimitsLayout.titleSpacing) {
+            HStack(alignment: .firstTextBaseline, spacing: DashboardCardLayout.titleSpacing) {
                 Text(text.title)
-                    .dashboardCardTitle(.system(size: LimitsLayout.cardTitleSize, weight: .semibold))
+                    .dashboardCardTitle(.system(size: DashboardCardLayout.titleSize, weight: .semibold))
                     .lineLimit(1)
-                Spacer(minLength: LimitsLayout.titleSpacing)
+                Spacer(minLength: DashboardCardLayout.titleSpacing)
                 Text(text.trailing)
-                    .font(.system(size: LimitsLayout.cardCaptionSize))
+                    .font(.system(size: DashboardCardLayout.captionSize))
                     .foregroundStyle(.om(.secondary))
                     .lineLimit(1)
             }

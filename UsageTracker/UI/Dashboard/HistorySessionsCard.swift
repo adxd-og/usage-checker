@@ -85,12 +85,12 @@ struct HistorySessionsCard: View {
     /// sort once the whole list is out.
     private func header(shown: Int) -> some View {
         let total = dashboard.sessions.count
-        return HStack(alignment: .firstTextBaseline, spacing: 10) {
+        return HStack(alignment: .firstTextBaseline, spacing: DashboardCardLayout.captionSpacing) {
             Text(HistoryCopy.sessionsTitle)
-                .dashboardCardTitle(.system(size: HistoryLayout.cardTitleSize, weight: .semibold))
+                .dashboardCardTitle(.system(size: DashboardCardLayout.titleSize, weight: .semibold))
             if total > 0 {
                 Text(HistoryCopy.sessionCount(shown: shown, total: total))
-                    .font(.system(size: HistoryLayout.cardCaptionSize))
+                    .font(.system(size: DashboardCardLayout.captionSize))
                     .foregroundStyle(.om(.secondary))
             }
             Spacer(minLength: DashboardCardLayout.controlSpacing)
@@ -102,7 +102,7 @@ struct HistorySessionsCard: View {
                 .buttonStyle(.omLink)
             }
         }
-        .padding(.bottom, HistoryLayout.sessionsHeaderBottom)
+        .padding(.bottom, DashboardCardLayout.headerBottom)
     }
 
     private var sortPicker: some View {
@@ -329,7 +329,7 @@ private struct HistorySessionRow: View {
             rowToggle(titleBlock.frame(minWidth: HistoryLayout.titleMinWidth, maxWidth: .infinity, alignment: .leading))
                 .layoutPriority(0)
             Text(lastActiveText)
-                .font(.system(size: HistoryLayout.cardCaptionSize))
+                .font(.system(size: HistoryLayout.rowLastActiveSize))
                 .foregroundStyle(.om(.secondary))
                 .lineLimit(1)
                 .frame(width: HistoryLayout.lastActiveWidth, alignment: .trailing)
@@ -416,11 +416,11 @@ private struct HistorySessionRow: View {
     private func sectionTitle(_ title: String, count: String?) -> some View {
         HStack(spacing: 8) {
             Text(title)
-                .font(.system(size: HistoryLayout.cardCaptionSize, weight: .semibold))
+                .font(.system(size: HistoryLayout.panelLabelSize, weight: .semibold))
                 .foregroundStyle(.om(.text))
             if let count {
                 Text(count)
-                    .font(.system(size: HistoryLayout.cardCaptionSize, weight: .medium))
+                    .font(.system(size: HistoryLayout.panelLabelSize, weight: .medium))
                     .foregroundStyle(.om(.secondary))
             }
         }
@@ -486,7 +486,7 @@ private struct HistorySessionRow: View {
                 if let note {
                     Text(note)
                         .font(noteIsFigure
-                              ? OMFont.numerals(size: HistoryLayout.cardCaptionSize, weight: .semibold)
+                              ? OMFont.numerals(size: HistoryLayout.panelLabelSize, weight: .semibold)
                               : .system(size: HistoryLayout.rowSubtitleSize))
                         .foregroundStyle(.om(.secondary))
                 }
@@ -670,13 +670,13 @@ private struct HistorySessionRow: View {
                         .help(agent.name)
                         .frame(minWidth: HistoryLayout.panelNameMinWidth, maxWidth: .infinity, alignment: .leading)
                     Text(agent.model)
-                        .font(.system(size: HistoryLayout.cardCaptionSize))
+                        .font(.system(size: HistoryLayout.panelLabelSize))
                         .foregroundStyle(.om(.secondary))
                         .lineLimit(1)
                         .help(agent.model)
                         .frame(width: HistoryLayout.agentModelWidth, alignment: .trailing)
                     Text(agent.effort)
-                        .font(.system(size: HistoryLayout.cardCaptionSize))
+                        .font(.system(size: HistoryLayout.panelLabelSize))
                         .foregroundStyle(.om(.secondary))
                         .lineLimit(1)
                         .frame(width: HistoryLayout.agentEffortWidth, alignment: .trailing)
@@ -725,7 +725,7 @@ private struct HistorySessionRow: View {
     private func moreButton(_ title: String, action: @escaping () -> Void) -> some View {
         Button(title, action: action)
             .buttonStyle(.omText)
-            .font(.system(size: HistoryLayout.cardCaptionSize, weight: .semibold))
+            .font(.system(size: HistoryLayout.panelLabelSize, weight: .semibold))
             .foregroundStyle(.om(.accentText))
             .padding(.top, 4)
     }

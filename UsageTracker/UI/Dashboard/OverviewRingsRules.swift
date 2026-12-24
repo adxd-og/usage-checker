@@ -59,7 +59,6 @@ enum OverviewRingsRules {
     /// Inside the innermost ring's 112 pt hole, so a long name wraps rather than running
     /// over the stroke.
     static let centreWidth: CGFloat = 96
-    static let legendTitleSize: CGFloat = 15
     static let legendTitleBottomPadding: CGFloat = 4
     static let statusSize: CGFloat = 12.5
     static let rowDotDiameter: CGFloat = 10

@@ -74,16 +74,16 @@ struct AgentsLiveCard: View {
     }
 
     private var header: some View {
-        HStack(alignment: .firstTextBaseline, spacing: AgentsLayout.liveTitleCountSpacing) {
+        HStack(alignment: .firstTextBaseline, spacing: DashboardCardLayout.captionSpacing) {
             Text(AgentsCopy.liveTitle)
-                .dashboardCardTitle(.system(size: AgentsLayout.liveTitleSize, weight: .semibold))
+                .dashboardCardTitle(.system(size: DashboardCardLayout.titleSize, weight: .semibold))
             if let count = AgentsCopy.liveCount(sessions.count) {
                 Text(count)
-                    .font(.system(size: AgentsLayout.liveCountSize))
+                    .font(.system(size: DashboardCardLayout.captionSize))
                     .monospacedDigit()
                     .foregroundStyle(.om(.secondary))
             }
-            Spacer(minLength: OMSpacing.m)
+            Spacer(minLength: DashboardCardLayout.titleSpacing)
             Button(AgentsCopy.historyLink, action: onShowHistory)
                 .buttonStyle(.omLink)
         }
@@ -95,7 +95,7 @@ struct AgentsLiveCard: View {
         let rows = hold.rows(live: live, scope: scope)
         if rows.isEmpty {
             Text(AgentsCopy.liveEmpty)
-                .font(.system(size: AgentsLayout.liveCountSize))
+                .font(.system(size: AgentsLayout.liveEmptySize))
                 .foregroundStyle(.om(.secondary))
                 .padding(.horizontal, OMAgentRow.horizontalPadding)
                 .padding(.vertical, AgentsLayout.liveRowPadding)

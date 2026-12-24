@@ -19,3 +19,18 @@ extension DashboardCardLayout {
     /// Between the controls of a row (`gap: 10px`).
     static let controlSpacing: CGFloat = 10
 }
+
+// MARK: - A card's title line
+
+extension DashboardCardLayout {
+    /// "Cost per day", "Live", "What filled this week": 15 px, the mockups' weight 650.
+    static let titleSize: CGFloat = 15
+    /// The caption on the title's line: 12.5 px.
+    static let captionSize: CGFloat = 12.5
+    /// Between the title and the caption beside it (`gap: 10px`).
+    static let captionSpacing: CGFloat = 10
+    /// Between the title and what sits at the line's trailing edge (`gap: 12px`).
+    static let titleSpacing: CGFloat = 12
+    /// Under the title line of a list of chats (`padding-bottom: 12px`).
+    static let headerBottom: CGFloat = 12
+}

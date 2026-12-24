@@ -19,12 +19,6 @@ extension LimitsLayout {
 // MARK: - Cards
 
 extension LimitsLayout {
-    /// A card's title ("Price of a percent", "What filled this week": 15 px, 650) and the
-    /// caption on its baseline (12.5 px).
-    static let cardTitleSize: CGFloat = 15
-    static let cardCaptionSize: CGFloat = 12.5
-    /// Between a card's title and what sits at its trailing edge (`gap: 12px`).
-    static let titleSpacing: CGFloat = 12
     /// The line between two rows.
     static let hairlineHeight: CGFloat = 1
 }
@@ -54,12 +48,9 @@ extension LimitsLayout {
 // MARK: - The ranked list
 
 extension LimitsLayout {
-    /// `padding: 20px 24px 8px`; the header row's `padding-bottom: 12px`; the title and its
-    /// caption `gap: 10px`.
+    /// `padding: 20px 24px 8px`.
     static var rankedCardPadding: EdgeInsets { EdgeInsets(top: 20, leading: 24, bottom: 8, trailing: 24) }
     static let cardHorizontalPadding: CGFloat = 24
-    static let rankedHeaderBottom: CGFloat = 12
-    static let rankedTitleSpacing: CGFloat = 10
     /// A row `padding: 10px 0`; Outside's `11px 0`; a name over its project `gap: 2px`.
     static let rowVerticalPadding: CGFloat = 10
     static let tailRowVerticalPadding: CGFloat = 11

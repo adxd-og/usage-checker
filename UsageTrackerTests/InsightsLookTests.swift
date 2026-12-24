@@ -66,9 +66,6 @@ final class InsightsLookTests: XCTestCase {
 
     func testTheSessionWindowIsTheMockups() {
         XCTAssertEqual(InsightsMetrics.sessionSpacing, 14)
-        XCTAssertEqual(InsightsMetrics.sessionHeaderSpacing, 12)
-        XCTAssertEqual(InsightsMetrics.sessionTitleSize, 15)
-        XCTAssertEqual(InsightsMetrics.sessionTrailingSize, 12.5)
         XCTAssertEqual(InsightsMetrics.sessionValueSize, 40)
         XCTAssertEqual(InsightsMetrics.sessionValueTracking, -1)
         XCTAssertEqual(InsightsMetrics.sessionValueSpacing, 12)

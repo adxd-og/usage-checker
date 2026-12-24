@@ -9,13 +9,8 @@ enum HistoryLayout {}
 // MARK: - Cards and the chat list
 
 extension HistoryLayout {
-    /// A card's title ("Cost per day", "Chats": 15 px, weight 650) and the caption
-    /// beside it (12.5 px).
-    static let cardTitleSize: CGFloat = 15
-    static let cardCaptionSize: CGFloat = 12.5
-    /// The Sessions card: `padding: 20px 24px 8px`; its header row `padding-bottom: 12px`.
+    /// The Sessions card: `padding: 20px 24px 8px`.
     static var sessionsCardPadding: EdgeInsets { EdgeInsets(top: 20, leading: 24, bottom: 8, trailing: 24) }
-    static let sessionsHeaderBottom: CGFloat = 12
     static let cardHorizontalPadding: CGFloat = 24
     /// Column titles 12 px semibold; a row `padding: 11px 0`; the name 13.5 px, the
     /// project 12 px, the cost 14.5 px bold.
@@ -24,6 +19,8 @@ extension HistoryLayout {
     static let rowTitleSize: CGFloat = 13.5
     static let rowSubtitleSize: CGFloat = 12
     static let rowCostSize: CGFloat = 14.5
+    /// The "Last active" cell: 12.5 px.
+    static let rowLastActiveSize: CGFloat = 12.5
     // The row's grid: `22px minmax(0, 1fr) 140px 80px 96px 104px`, `column-gap: 18px`.
     static let chevronWidth: CGFloat = 22
     static let columnGap: CGFloat = 18
@@ -88,6 +85,9 @@ extension HistoryLayout {
     /// in `OMFont.footnoteStrong`; then the token counts over the tables.
     static let panelRowSize: CGFloat = 13
     static let panelFigureSize: CGFloat = 17
+    /// The sections' titles with their counts, the dollars beside a token count, a sub-agent's model
+    /// and effort, and the "Show all …" buttons: 12.5 px.
+    static let panelLabelSize: CGFloat = 12.5
 }
 
 // MARK: - Chart card

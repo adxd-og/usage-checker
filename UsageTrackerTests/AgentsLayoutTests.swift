@@ -28,12 +28,6 @@ final class AgentsLayoutTests: XCTestCase {
 
     // MARK: Live card
 
-    func testTheLiveHeaderIsA15PointTitleBesideA12Point5Count() {
-        XCTAssertEqual(AgentsLayout.liveTitleSize, 15)
-        XCTAssertEqual(AgentsLayout.liveCountSize, 12.5)
-        XCTAssertEqual(AgentsLayout.liveTitleCountSpacing, 10)
-    }
-
     func testTheLiveCardIsPaddedEightPointsAtTheBottomWithSixUnderItsHeader() {
         XCTAssertEqual(AgentsLayout.liveBottomPadding, 8)
         XCTAssertEqual(AgentsLayout.liveHeaderGap, 6)

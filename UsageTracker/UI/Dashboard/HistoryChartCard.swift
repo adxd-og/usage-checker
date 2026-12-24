@@ -40,17 +40,17 @@ struct HistoryChartCard: View {
     }
 
     private var header: some View {
-        HStack(alignment: .center, spacing: 12) {
+        HStack(alignment: .center, spacing: DashboardCardLayout.titleSpacing) {
             Text(HistoryCopy.chartTitle(mode: mode))
-                .dashboardCardTitle(.system(size: HistoryLayout.cardTitleSize, weight: .semibold))
-            Spacer(minLength: 12)
+                .dashboardCardTitle(.system(size: DashboardCardLayout.titleSize, weight: .semibold))
+            Spacer(minLength: DashboardCardLayout.titleSpacing)
             if mode == .tokens {
                 legend
             } else {
                 Text(HistoryCopy.chartSummary(
                     HistoryRules.summary(days, range: range, now: now, calendar: calendar)
                 ))
-                .font(.system(size: HistoryLayout.cardCaptionSize))
+                .font(.system(size: DashboardCardLayout.captionSize))
                 .foregroundStyle(.om(.secondary))
             }
         }

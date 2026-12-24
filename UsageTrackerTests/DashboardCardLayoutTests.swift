@@ -12,4 +12,12 @@ final class DashboardCardLayoutTests: XCTestCase {
         XCTAssertEqual(DashboardCardLayout.columnBottom, 32)
         XCTAssertEqual(DashboardCardLayout.controlSpacing, 10)
     }
+
+    func testATitleLineIsAFifteenPointTitleAndATwelveAndAHalfPointCaption() {
+        XCTAssertEqual(DashboardCardLayout.titleSize, 15)
+        XCTAssertEqual(DashboardCardLayout.captionSize, 12.5)
+        XCTAssertEqual(DashboardCardLayout.captionSpacing, 10)
+        XCTAssertEqual(DashboardCardLayout.titleSpacing, 12)
+        XCTAssertEqual(DashboardCardLayout.headerBottom, 12)
+    }
 }

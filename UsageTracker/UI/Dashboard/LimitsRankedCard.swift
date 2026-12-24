@@ -37,7 +37,7 @@ struct LimitsRankedCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             header
-                .padding(.bottom, LimitsLayout.rankedHeaderBottom)
+                .padding(.bottom, DashboardCardLayout.headerBottom)
             if let ranked {
                 rowsSection(ranked)
             }
@@ -147,12 +147,12 @@ struct LimitsRankedCard: View {
     /// The switch goes under the title before either is clipped.
     private var header: some View {
         ViewThatFits(in: .horizontal) {
-            HStack(alignment: .center, spacing: LimitsLayout.titleSpacing) {
+            HStack(alignment: .center, spacing: DashboardCardLayout.titleSpacing) {
                 titleBlock
-                Spacer(minLength: LimitsLayout.titleSpacing)
+                Spacer(minLength: DashboardCardLayout.titleSpacing)
                 groupingSwitch
             }
-            VStack(alignment: .leading, spacing: LimitsLayout.titleSpacing) {
+            VStack(alignment: .leading, spacing: DashboardCardLayout.titleSpacing) {
                 titleBlock
                 groupingSwitch
             }
@@ -174,12 +174,12 @@ struct LimitsRankedCard: View {
     }
 
     private var titleBlock: some View {
-        HStack(alignment: .firstTextBaseline, spacing: LimitsLayout.rankedTitleSpacing) {
+        HStack(alignment: .firstTextBaseline, spacing: DashboardCardLayout.captionSpacing) {
             Text(title)
-                .dashboardCardTitle(.system(size: LimitsLayout.cardTitleSize, weight: .semibold))
+                .dashboardCardTitle(.system(size: DashboardCardLayout.titleSize, weight: .semibold))
                 .lineLimit(1)
             Text(trailing)
-                .font(.system(size: LimitsLayout.cardCaptionSize))
+                .font(.system(size: DashboardCardLayout.captionSize))
                 .foregroundStyle(.om(.secondary))
                 .lineLimit(1)
         }

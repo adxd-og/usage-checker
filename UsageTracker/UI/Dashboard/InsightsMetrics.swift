@@ -48,9 +48,6 @@ enum InsightsMetrics {
     static let sessionCardVerticalPadding: CGFloat = 22
     static let sessionCardHorizontalPadding: CGFloat = 26
     static let sessionSpacing: CGFloat = 14
-    static let sessionHeaderSpacing: CGFloat = 12
-    static let sessionTitleSize: CGFloat = 15
-    static let sessionTrailingSize: CGFloat = 12.5
     static let sessionValueSize: CGFloat = 40
     static let sessionValueTracking: CGFloat = -1
     static let sessionValueSpacing: CGFloat = 12

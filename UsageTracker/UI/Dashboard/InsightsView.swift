@@ -258,7 +258,7 @@ struct InsightsView: View {
         } else {
             VStack(alignment: .leading, spacing: InsightsMetrics.sessionSpacing) {
                 Text(InsightsCopy.sessionWindowTitle)
-                    .dashboardCardTitle(.system(size: InsightsMetrics.sessionTitleSize, weight: .semibold))
+                    .dashboardCardTitle(.system(size: DashboardCardLayout.titleSize, weight: .semibold))
                 Text(LimitsCopy.loading)
                     .font(.system(size: InsightsMetrics.figureCaptionSize))
                     .foregroundStyle(.om(.secondary))
@@ -307,12 +307,12 @@ struct InsightsView: View {
 
     /// "Current session window" with "since 10:30" on its baseline.
     private func sessionHeader(_ window: WindowUsage) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: InsightsMetrics.sessionHeaderSpacing) {
+        HStack(alignment: .firstTextBaseline, spacing: DashboardCardLayout.titleSpacing) {
             Text(InsightsCopy.sessionWindowTitle)
-                .dashboardCardTitle(.system(size: InsightsMetrics.sessionTitleSize, weight: .semibold))
-            Spacer(minLength: InsightsMetrics.sessionHeaderSpacing)
+                .dashboardCardTitle(.system(size: DashboardCardLayout.titleSize, weight: .semibold))
+            Spacer(minLength: DashboardCardLayout.titleSpacing)
             Text(InsightsCopy.since(window.start))
-                .font(.system(size: InsightsMetrics.sessionTrailingSize))
+                .font(.system(size: DashboardCardLayout.captionSize))
                 .foregroundStyle(.om(.secondary))
                 .lineLimit(1)
         }
