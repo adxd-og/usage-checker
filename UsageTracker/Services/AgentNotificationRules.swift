@@ -69,7 +69,7 @@ enum AgentNotificationRules {
     /// is a whole sentence pushes the project name out of the banner, and the project
     /// is the part that says *which* agent this is.
     static func permissionTitle(projectName: String, source: AgentSource) -> String {
-        "\(AgentToolSummary.legibleName(projectName)) · \(AgentRowText.sourceName(source))"
+        "\(AgentToolSummary.shownProject(projectName)) · \(AgentRowText.sourceName(source))"
     }
 
     /// The agent's name as a banner says it. `AgentRowText.sourceName` says the same
@@ -192,11 +192,11 @@ enum AgentNotificationRules {
 
     /// "Usage tracker needs you": the state's one name. The body says what for.
     static func title(for session: AgentSession) -> String {
-        "\(session.projectName) needs you"
+        "\(AgentToolSummary.shownProject(session.projectName)) needs you"
     }
 
     static func doneTitle(for session: AgentSession) -> String {
-        "\(session.projectName) finished"
+        "\(AgentToolSummary.shownProject(session.projectName)) finished"
     }
 
     // MARK: - Questions and plans
@@ -204,7 +204,7 @@ enum AgentNotificationRules {
     /// The same shape as the permission banner, because it is the same interruption
     /// without the two buttons: this one can only be answered in the terminal.
     static func attentionTitle(for session: AgentSession) -> String {
-        "\(session.projectName) · \(AgentRowText.sourceName(session.source))"
+        "\(AgentToolSummary.shownProject(session.projectName)) · \(AgentRowText.sourceName(session.source))"
     }
 
     static func attentionSubtitle(_ attention: AgentAttention) -> String {

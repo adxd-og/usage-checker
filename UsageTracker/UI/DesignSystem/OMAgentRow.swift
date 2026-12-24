@@ -180,7 +180,7 @@ enum AgentRowText {
     /// agent's.
     static func answerLabel(_ verb: String, held: PendingPermission?, project: String) -> String {
         let marks = held?.runMarks.words.map { ", \($0)" } ?? ""
-        let label = "\(verb) \(heldCall(held))\(marks), in \(AgentToolSummary.legibleName(project))"
+        let label = "\(verb) \(heldCall(held))\(marks), in \(AgentToolSummary.shownProject(project))"
         guard let held, held.summaryIsDescription else { return label }
         let words = AgentToolSummary.legibleName(AgentToolSummary.trimmedName(held.toolSummary))
         return words.isEmpty ? label : "\(label); in its own words, \(words)"
@@ -343,14 +343,17 @@ enum AgentRowText {
         guard session.attention == nil else {
             return naming(session, before: "Click to go to the terminal and answer")
         }
-        return "Jump to \(SessionCopy.liveLabel(project: session.projectName, name: session.name))"
+        return "Jump to \(liveLabel(session))"
     }
 
     /// A tooltip that says neither the project nor the name gets both in front once the session has
     /// a name: a row can have no room for it, and two rows of one project look alike without it.
     private static func naming(_ session: AgentSession, before sentence: String) -> String {
-        guard let name = session.name else { return sentence }
-        return "\(SessionCopy.liveLabel(project: session.projectName, name: name)). \(sentence)"
+        session.name == nil ? sentence : "\(liveLabel(session)). \(sentence)"
+    }
+
+    private static func liveLabel(_ session: AgentSession) -> String {
+        SessionCopy.liveLabel(project: AgentToolSummary.shownProject(session.projectName), name: session.name)
     }
 
     /// One sentence carrying everything the row shows visually: project, the session's name,
@@ -360,8 +363,8 @@ enum AgentRowText {
         for session: AgentSession, now: Date = Date(), resources: String? = nil, look: AgentHeldLook? = nil,
         calendar: Calendar = .current, locale: Locale = .current
     ) -> String {
-        var parts = [session.projectName, session.name, sourceName(session.source), statePhrase(session.state)]
-            .compactMap { $0 }
+        let project = AgentToolSummary.shownProject(session.projectName)
+        var parts = [project, session.name, sourceName(session.source), statePhrase(session.state)].compactMap { $0 }
         let activity = session.activity?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         if let look {
             parts.append(look.spokenSummary)
@@ -392,7 +395,7 @@ enum AgentRowText {
     /// What the title says and in which order. How much of it there is room for is `titleWidths`'.
     static func title(for session: AgentSession, metrics: OMAgentRowMetrics) -> AgentRowTitle {
         AgentRowTitle(
-            project: session.projectName, name: session.name,
+            project: AgentToolSummary.shownProject(session.projectName), name: session.name,
             badge: titleBadge(session.state, metrics: metrics)
         )
     }

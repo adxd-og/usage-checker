@@ -59,6 +59,11 @@ enum ProjectAliasCopy {
     /// Where `ProjectAliasStore` keeps them.
     static let namesFolder = "~/Library/Application Support/UsageTracker"
 
+    /// In the empty field: what the project goes by without your name for it.
+    static func fieldPrompt(_ path: String) -> String {
+        AgentToolSummary.shownProject(ProjectName.display(path: path))
+    }
+
     /// Under the field: the folder that gets the name, which need not be the one the agent is in now.
     static func fieldNote(_ path: String, home: String = NSHomeDirectory()) -> String {
         "\(folder(path, home: home)). Up to \(ProjectAliasRules.maxCharacters) characters; leave it empty to use the folder's own name."

@@ -144,6 +144,28 @@ final class AgentNotificationCopyTests: XCTestCase {
         XCTAssertEqual(AgentNotificationRules.body(for: session), "Bash: xcodegen generate")
     }
 
+    /// A folder's name is anyone's text, and macOS draws the banner over every other app.
+    func testAFoldersNameIsOneLegibleLineInTheTitles() {
+        let names = [
+            (folder: "al\u{202E}pha", shown: #"al\u{202E}pha"#), ("al\npha", "al pha"), ("\u{200D}", #"\u{200D}"#),
+        ]
+        for (folder, shown) in names {
+            let session = agentSession(project: folder)
+            XCTAssertEqual(AgentNotificationRules.title(for: session), "\(shown) needs you")
+            XCTAssertEqual(AgentNotificationRules.doneTitle(for: session), "\(shown) finished")
+            XCTAssertEqual(AgentNotificationRules.attentionTitle(for: session), "\(shown) · Claude Code")
+        }
+    }
+
+    func testAnOrdinaryNameIsUnchangedInTheTitles() {
+        for name in ["Usage tracker", "résumé-site", "проект"] {
+            let session = agentSession(project: name)
+            XCTAssertEqual(AgentNotificationRules.title(for: session), "\(name) needs you")
+            XCTAssertEqual(AgentNotificationRules.doneTitle(for: session), "\(name) finished")
+            XCTAssertEqual(AgentNotificationRules.attentionTitle(for: session), "\(name) · Claude Code")
+        }
+    }
+
     func testASessionWithoutAToolSummaryStillSaysSomething() {
         // A `Notification`-sourced needsYou carries no tool_input, so the body would
         // otherwise be empty and the banner would read as broken.

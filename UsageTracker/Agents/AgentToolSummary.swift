@@ -424,6 +424,13 @@ enum AgentToolSummary {
         return legible(String(line))
     }
 
+    /// A project's name wherever the app draws or speaks it: the folder's, which is anyone's text,
+    /// or the one you gave it. `status.json`, the CLI and the MCP server clean theirs themselves
+    /// (`TerminalString`), so `AgentSession.projectName` stays raw.
+    static func shownProject(_ name: String) -> String {
+        legibleName(name)
+    }
+
     /// What is written out wherever it stands: a scalar that draws nothing, or one that no standard
     /// gives a character (`hasNoCharacter`), save the tab, and save the joiners and the variation
     /// selectors, which answer to `hasCharactersToShape`.

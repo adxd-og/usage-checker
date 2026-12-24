@@ -58,6 +58,17 @@ final class AgentLegibleNamesTests: XCTestCase {
         }
     }
 
+    /// The rule every surface that names a project goes through. An ordinary name, the folder's or
+    /// one you gave it, stays as it is.
+    func testAProjectsNameIsWrittenByOneRule() {
+        XCTAssertEqual(AgentToolSummary.shownProject("al\u{202E}pha\none"), #"al\u{202E}pha one"#)
+        XCTAssertEqual(AgentToolSummary.shownProject("\u{200D}"), #"\u{200D}"#)
+        for name in ["Usage tracker", "résumé-site", "проект", "Orion Gate / mobile"] {
+            XCTAssertEqual(ProjectAliasRules.cleaned(name), name)
+            XCTAssertEqual(AgentToolSummary.shownProject(name), name)
+        }
+    }
+
     // MARK: Whatever follows the break
 
     /// Foundation's search takes a break and the mark after it for one character. After the space
