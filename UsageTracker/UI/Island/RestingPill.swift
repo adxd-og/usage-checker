@@ -54,7 +54,7 @@ final class RestingPill {
     func show(_ ears: IslandEars) {
         switch ears.left?.mark {
         case .head: leftEarView.content = .head
-        case .neutralDot: leftEarView.content = .dot
+        case .neutralDot: leftEarView.content = .dot(ears.left?.dotToken ?? .muted)
         case nil: leftEarView.content = nil
         }
         leftEarView.label = ears.left?.label

@@ -12,7 +12,7 @@ final class RestingRootView: NSView {
 final class RestingEarView: NSView {
     enum Content: Equatable {
         case head
-        case dot
+        case dot(OMColorToken)
         case number(lines: [String])
         case moon
     }
@@ -64,9 +64,9 @@ final class RestingEarView: NSView {
                 in: IslandEarRules.headRect(in: bounds, scale: headScale), from: .zero,
                 operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil
             )
-        case .dot:
+        case .dot(let token):
             let side = IslandEarRules.neutralDotSize
-            NSColor.white.withAlphaComponent(0.6).setFill()
+            NSColor(OMPalette.rgba(token, scheme: .dark).color).setFill()
             NSBezierPath(ovalIn: CGRect(x: bounds.midX - side / 2, y: bounds.midY - side / 2, width: side, height: side)).fill()
         case .number(let lines):
             drawCentred(
