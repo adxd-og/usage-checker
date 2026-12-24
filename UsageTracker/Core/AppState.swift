@@ -110,6 +110,11 @@ final class AppState: ObservableObject {
     func bootstrap() {
         observeSystemState()
         NetworkPath.shared.start()
+        // The names you gave your projects, before the first session is listed and before the first
+        // `status.json` is written (spec 2026-12-23 features 4.5 § F8): one small read.
+        ProjectAliasModel.shared.load()
+        AgentSessionStore.shared.applyAliases(ProjectAliasModel.shared.aliases)
+        ProjectAliasModel.shared.onChange = { AgentSessionStore.shared.applyAliases($0) }
         // Package 1's AgentChannel delivers hook events on the main actor. The router
         // registers a held PermissionRequest with the broker before the session store
         // applies it (see AgentEventRouter for why the order matters).

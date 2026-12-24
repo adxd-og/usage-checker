@@ -193,7 +193,9 @@ struct AgentSession: Identifiable, Equatable, Sendable {
     let id: String                   // "\(source.rawValue):\(sessionID)"
     let sessionID: String
     let source: AgentSource
-    var projectName: String          // ProjectName(...) of cwd, or last path component (package 2 fills it)
+    /// The own name of the folder the agent is in (`ProjectName.display` of `cwd`): what the log of
+    /// finished sessions keeps.
+    var folderName: String
     var cwd: String?
     /// The folder the chat was started in, as far as Brioche knows: the first one the session
     /// reported, or the first in its log. `cwd` moves with the agent; this does not.
@@ -241,6 +243,11 @@ struct AgentSession: Identifiable, Equatable, Sendable {
     /// The session's own name, shown after the project (`AgentNameRules`). nil when nobody has
     /// named it. Never in a banner, which macOS shows on a locked screen. Only the store sets it.
     var name: String? = nil
+    /// The name you gave the project this chat was started in (`ProjectAliases.project`), nil when
+    /// you gave none. Only the store sets it; not an `init` parameter either.
+    var alias: ProjectAlias? = nil
+    /// What the project is called wherever this session is shown or published.
+    var projectName: String { alias?.name ?? folderName }
     /// Why the session is in this state when its last turn did not end in the usual way. nil for
     /// Codex. Only the store sets it.
     var turnEnd: AgentTurnEnd? = nil
@@ -270,7 +277,7 @@ struct AgentSession: Identifiable, Equatable, Sendable {
         self.id = Self.makeID(source: source, sessionID: sessionID)
         self.sessionID = sessionID
         self.source = source
-        self.projectName = projectName
+        self.folderName = projectName
         self.cwd = cwd
         self.startFolder = cwd?.isEmpty == false ? cwd : nil
         self.state = state
