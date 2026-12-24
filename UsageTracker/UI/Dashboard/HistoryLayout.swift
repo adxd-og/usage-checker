@@ -2,24 +2,13 @@ import SwiftUI
 
 /// History's measurements, from `Dashboard-History-*.dc.html` and
 /// `Dashboard-Quota-History.dc.html` (liquid-glass spec § Screens, the History rows).
-/// Numbers only, and the one width decision the chat list takes; the views read them.
+/// Numbers only, and the one width decision the chat list takes; the views read them. What
+/// every tab shares is `DashboardCardLayout`'s.
 enum HistoryLayout {}
-
-// MARK: - Page
-
-extension HistoryLayout {
-    /// The mockups' 20 pt between the title and the controls row, less the 12 pt
-    /// `DashboardHeader` leaves under itself.
-    static let controlsTopPadding: CGFloat = 8
-    /// Between the controls in the row (`gap: 10px`).
-    static let controlSpacing: CGFloat = 10
-}
 
 // MARK: - Cards and the chat list
 
 extension HistoryLayout {
-    /// Between the controls row and the cards, and between cards (`gap: 20px`).
-    static let sectionSpacing: CGFloat = 20
     /// A card's title ("Cost per day", "Chats": 15 px, weight 650) and the caption
     /// beside it (12.5 px).
     static let cardTitleSize: CGFloat = 15

@@ -1,18 +1,10 @@
 import SwiftUI
 
 /// The Insights tab's measures and colours, from `Dashboard-Insights(-Light).dc.html`.
-/// The mockup's weight 650 is `.semibold`.
+/// What every tab shares is `DashboardCardLayout`'s. The mockup's weight 650 is `.semibold`.
 enum InsightsMetrics {
     // MARK: - Page
 
-    /// Between cards, and between the card row and the strip (`gap: 20px`).
-    static let gap: CGFloat = 20
-    /// Under the header: `DashboardHeader` pads 12 pt below itself (the literal
-    /// `.padding(.bottom, 12)` at `DashboardWindow.swift:136`), and the mockup's cards
-    /// start 20 pt under the header row.
-    static let headerGap: CGFloat = 8
-    /// The detail column's bottom padding (`24px 32px 32px 30px`).
-    static let columnBottom: CGFloat = 32
     /// The API-equivalent sentence, or a quota-only provider's reason, under the page:
     /// the figures' caption size, since the mockup has no footnote of its own.
     static let footnoteSize: CGFloat = 12

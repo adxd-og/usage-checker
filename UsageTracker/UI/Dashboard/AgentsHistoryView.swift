@@ -72,7 +72,7 @@ struct AgentsHistoryView: View {
                     showsServicePicker: false
                 )
 
-                VStack(alignment: .leading, spacing: AgentsLayout.cardSpacing) {
+                VStack(alignment: .leading, spacing: DashboardCardLayout.spacing) {
                     AgentsStatsCard(tiles: AgentsStatsRules.tiles(summary))
 
                     AgentsLiveCard(
@@ -85,10 +85,10 @@ struct AgentsHistoryView: View {
                     )
                 }
                 // The mockup's column, whose side gutters the header already sits on.
-                .padding(.top, AgentsLayout.headerGap)
+                .padding(.top, DashboardCardLayout.headerGap)
                 .padding(.leading, DashboardShellLayout.columnLeading)
                 .padding(.trailing, DashboardShellLayout.columnTrailing)
-                .padding(.bottom, AgentsLayout.columnBottom)
+                .padding(.bottom, DashboardCardLayout.columnBottom)
             }
         }
         // A session ending is what appends to the log, so the live store changing is

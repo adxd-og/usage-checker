@@ -93,7 +93,7 @@ struct HistorySessionsCard: View {
                     .font(.system(size: HistoryLayout.cardCaptionSize))
                     .foregroundStyle(.om(.secondary))
             }
-            Spacer(minLength: HistoryLayout.controlSpacing)
+            Spacer(minLength: DashboardCardLayout.controlSpacing)
             if showsAllSessions { sortPicker }
             if showsAllSessions || SessionListRule.canShowAll(shown: shown, total: total) {
                 Button(SessionCopy.showAll(count: total, expanded: showsAllSessions)) {

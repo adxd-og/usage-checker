@@ -42,10 +42,6 @@ final class InsightsLookTests: XCTestCase {
     }
 
     func testTheCardsAreTheMockups() {
-        XCTAssertEqual(InsightsMetrics.gap, 20)
-        // DashboardHeader pads 12 pt under itself; the mockup's cards start 20 pt below it.
-        XCTAssertEqual(InsightsMetrics.headerGap + 12, 20)
-        XCTAssertEqual(InsightsMetrics.columnBottom, 32)
         XCTAssertEqual(InsightsMetrics.sessionCardVerticalPadding, 22)
         XCTAssertEqual(InsightsMetrics.sessionCardHorizontalPadding, 26)
         XCTAssertEqual(InsightsMetrics.figureCardVerticalPadding, 22)
@@ -100,7 +96,7 @@ final class InsightsLookTests: XCTestCase {
         }
         XCTAssertEqual(session, 642.667, accuracy: 0.001)
         XCTAssertEqual(cards, 311.333, accuracy: 0.001)
-        XCTAssertEqual(session + InsightsMetrics.gap + cards, 974, accuracy: 1e-9)
+        XCTAssertEqual(session + DashboardCardLayout.spacing + cards, 974, accuracy: 1e-9)
     }
 
     func testANarrowColumnStacksTheCards() {

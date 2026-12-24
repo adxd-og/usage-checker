@@ -2,22 +2,13 @@ import SwiftUI
 
 /// The Limits tab's measurements, from `Dashboard-Limits(-Light).dc.html` (spec
 /// `docs/superpowers/specs/2026-10-16-limit-analytics.md` § The tab). Numbers only, and
-/// the one width decision the ranked list takes; the views read them. The mockup's
-/// weight 650 is `.semibold`.
+/// the one width decision the ranked list takes; the views read them. What every tab
+/// shares is `DashboardCardLayout`'s. The mockup's weight 650 is `.semibold`.
 enum LimitsLayout {}
 
 // MARK: - Page
 
 extension LimitsLayout {
-    /// The mockup's 20 pt between the title and the controls row, less the 12 pt
-    /// `DashboardHeader` leaves under itself.
-    static let controlsTopPadding: CGFloat = 8
-    /// Between the controls in the row (`gap: 10px`).
-    static let controlSpacing: CGFloat = 10
-    /// Between the controls row and the cards, and between cards (`gap: 20px`).
-    static let sectionSpacing: CGFloat = 20
-    /// The detail column's bottom padding (`24px 32px 32px 30px`).
-    static let columnBottom: CGFloat = 32
     /// A page with no cards: its one sentence on a card, and the budget link under it
     /// where there is one.
     static let messageSize: CGFloat = 13

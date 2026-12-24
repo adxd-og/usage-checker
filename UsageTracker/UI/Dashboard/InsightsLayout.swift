@@ -20,7 +20,7 @@ enum InsightsLayout {
 
     static func topRow(contentWidth: CGFloat) -> InsightsTopRow {
         guard contentWidth >= minimumSideBySideWidth else { return .stacked }
-        let gap = InsightsMetrics.gap
+        let gap = DashboardCardLayout.spacing
         let column = (contentWidth - gap * CGFloat(columns - 1)) / CGFloat(columns)
         let session = column * CGFloat(sessionColumns) + gap * CGFloat(sessionColumns - 1)
         return .sideBySide(sessionWidth: session, cardsWidth: contentWidth - gap - session)

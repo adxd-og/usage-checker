@@ -103,7 +103,7 @@ struct SessionHistoryView: View {
         // where today ends.
         let now = Date()
         return ScrollView {
-            VStack(alignment: .leading, spacing: HistoryLayout.sectionSpacing) {
+            VStack(alignment: .leading, spacing: DashboardCardLayout.spacing) {
                 VStack(alignment: .leading, spacing: 0) {
                     DashboardHeader(
                         title: HistoryCopy.title,
@@ -111,7 +111,7 @@ struct SessionHistoryView: View {
                         showsServicePicker: false
                     )
                     controls
-                        .padding(.top, HistoryLayout.controlsTopPadding)
+                        .padding(.top, DashboardCardLayout.headerGap)
                         .padding(.leading, DashboardShellLayout.columnLeading)
                         .padding(.trailing, DashboardShellLayout.columnTrailing)
                 }
@@ -152,7 +152,7 @@ struct SessionHistoryView: View {
                 .padding(.leading, DashboardShellLayout.columnLeading)
                 .padding(.trailing, DashboardShellLayout.columnTrailing)
 
-                Spacer(minLength: DashboardShellLayout.columnTrailing)
+                Spacer(minLength: DashboardCardLayout.columnBottom)
             }
         }
         .task(id: cacheKey) {
@@ -177,16 +177,16 @@ struct SessionHistoryView: View {
     /// own switches on the right. It wraps before it clips, as the header does.
     private var controls: some View {
         ViewThatFits(in: .horizontal) {
-            HStack(spacing: HistoryLayout.controlSpacing) {
+            HStack(spacing: DashboardCardLayout.controlSpacing) {
                 ServicePicker(dashboard: dashboard)
-                Spacer(minLength: HistoryLayout.controlSpacing)
+                Spacer(minLength: DashboardCardLayout.controlSpacing)
                 pickers
             }
-            VStack(alignment: .leading, spacing: HistoryLayout.controlSpacing) {
+            VStack(alignment: .leading, spacing: DashboardCardLayout.controlSpacing) {
                 ServicePicker(dashboard: dashboard)
-                HStack(spacing: HistoryLayout.controlSpacing) { pickers }
+                HStack(spacing: DashboardCardLayout.controlSpacing) { pickers }
             }
-            VStack(alignment: .leading, spacing: HistoryLayout.controlSpacing) {
+            VStack(alignment: .leading, spacing: DashboardCardLayout.controlSpacing) {
                 ServicePicker(dashboard: dashboard)
                 pickers
             }

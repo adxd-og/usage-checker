@@ -1,20 +1,15 @@
 import SwiftUI
 
 /// The Overview's grid (`Dashboard-Overview(-Light).dc.html`): twelve columns, the rings
-/// card over seven and the CLI card over five, 20 pt apart, Tokens today under both. Which
-/// cards a provider gets is decided here too: no cost log, no CLI or Tokens card.
+/// card over seven and the CLI card over five, Tokens today under both, all of them
+/// `DashboardCardLayout.spacing` apart. Which cards a provider gets is decided here too: no
+/// cost log, no CLI or Tokens card.
 enum OverviewLayout {
-    static let spacing: CGFloat = 20
     static let ringsSpan: CGFloat = 7
     static let cliSpan: CGFloat = 5
     /// The narrowest row that still gives the rings card the 504 pt its ring and legend
     /// need (28 + 232 + 36 + 180 + 28) at seven twelfths of the row after the gap.
     static let minimumSideBySideWidth: CGFloat = 884
-    /// Under the header's own 12 pt bottom padding: the mockup's 20 pt between the header
-    /// row and the cards.
-    static let contentTop: CGFloat = 8
-    /// The detail column's bottom padding (`24px 32px 32px 30px`).
-    static let contentBottom: CGFloat = 32
 
     /// The two cards' widths when they sit side by side.
     struct Columns: Equatable {
@@ -36,7 +31,7 @@ enum OverviewLayout {
     static func columns(width: CGFloat) -> Columns? {
         let width = resolvedWidth(width)
         guard width >= minimumSideBySideWidth else { return nil }
-        let shared = width - spacing
+        let shared = width - DashboardCardLayout.spacing
         let rings = (shared * ringsSpan / (ringsSpan + cliSpan)).rounded(.down)
         return Columns(rings: rings, cli: shared - rings)
     }
@@ -63,7 +58,7 @@ struct OverviewColumns: Layout {
             return CGSize(width: width, height: rowHeight(subviews, columns))
         }
         let heights = subviews.map { $0.sizeThatFits(ProposedViewSize(width: width, height: nil)).height }
-        let gaps = OverviewLayout.spacing * CGFloat(max(0, subviews.count - 1))
+        let gaps = DashboardCardLayout.spacing * CGFloat(max(0, subviews.count - 1))
         return CGSize(width: width, height: heights.reduce(0, +) + gaps)
     }
 
@@ -75,7 +70,7 @@ struct OverviewColumns: Layout {
                 proposal: ProposedViewSize(width: columns.rings, height: height)
             )
             subviews[1].place(
-                at: CGPoint(x: bounds.minX + columns.rings + OverviewLayout.spacing, y: bounds.minY),
+                at: CGPoint(x: bounds.minX + columns.rings + DashboardCardLayout.spacing, y: bounds.minY),
                 anchor: .topLeading,
                 proposal: ProposedViewSize(width: columns.cli, height: height)
             )
@@ -88,7 +83,7 @@ struct OverviewColumns: Layout {
                 at: CGPoint(x: bounds.minX, y: y), anchor: .topLeading,
                 proposal: ProposedViewSize(width: bounds.width, height: height)
             )
-            y += height + OverviewLayout.spacing
+            y += height + DashboardCardLayout.spacing
         }
     }
 

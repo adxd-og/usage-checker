@@ -4,8 +4,9 @@ import SwiftUI
 /// `Dashboard-Insights(-Light).dc.html`): what ran in the open session window, this
 /// week against last, how many of the last seven days hit a limit, and a strip of three
 /// figures. The cards are `InsightsRules.page`'s, their words `InsightsCopy.text`'s, the
-/// first row's split `InsightsLayout.topRow`'s and every measure `InsightsMetrics`'. Under
-/// them, for Claude and Codex, where the tokens went (`TokenUseCard`).
+/// first row's split `InsightsLayout.topRow`'s and every measure `InsightsMetrics`' or
+/// `DashboardCardLayout`'s. Under them, for Claude and Codex, where the tokens went
+/// (`TokenUseCard`).
 struct InsightsView: View {
     @ObservedObject var dashboard: DashboardState
 
@@ -98,10 +99,10 @@ struct InsightsView: View {
                 VStack(alignment: .leading, spacing: 0) {
                     DashboardHeader(title: "Insights")
                     content(contentWidth: contentWidth)
-                        .padding(.top, InsightsMetrics.headerGap)
+                        .padding(.top, DashboardCardLayout.headerGap)
                         .padding(.leading, DashboardShellLayout.columnLeading)
                         .padding(.trailing, DashboardShellLayout.columnTrailing)
-                        .padding(.bottom, InsightsMetrics.columnBottom)
+                        .padding(.bottom, DashboardCardLayout.columnBottom)
                 }
             }
         }
@@ -112,7 +113,7 @@ struct InsightsView: View {
 
     private func content(contentWidth: CGFloat) -> some View {
         let page = self.page
-        return VStack(alignment: .leading, spacing: InsightsMetrics.gap) {
+        return VStack(alignment: .leading, spacing: DashboardCardLayout.spacing) {
             topRow(page: page, contentWidth: contentWidth)
             strip(page.strip)
             if let use = dashboard.tokenUse {
@@ -142,10 +143,10 @@ struct InsightsView: View {
         if page.showsSessionWindow {
             switch InsightsLayout.topRow(contentWidth: contentWidth) {
             case let .sideBySide(sessionWidth, cardsWidth):
-                HStack(alignment: .top, spacing: InsightsMetrics.gap) {
+                HStack(alignment: .top, spacing: DashboardCardLayout.spacing) {
                     sessionCard
                         .frame(width: sessionWidth)
-                    VStack(spacing: InsightsMetrics.gap) {
+                    VStack(spacing: DashboardCardLayout.spacing) {
                         ForEach(page.cards) { figure in
                             figureCard(figure)
                         }
@@ -156,7 +157,7 @@ struct InsightsView: View {
                 // window's, as the mockup's grid row stretches them.
                 .fixedSize(horizontal: false, vertical: true)
             case .stacked:
-                VStack(alignment: .leading, spacing: InsightsMetrics.gap) {
+                VStack(alignment: .leading, spacing: DashboardCardLayout.spacing) {
                     sessionCard
                     cardsRow(page.cards)
                 }
@@ -168,7 +169,7 @@ struct InsightsView: View {
 
     /// The figure cards side by side, at equal widths and one height.
     private func cardsRow(_ figures: [InsightsFigure]) -> some View {
-        HStack(alignment: .top, spacing: InsightsMetrics.gap) {
+        HStack(alignment: .top, spacing: DashboardCardLayout.spacing) {
             ForEach(figures) { figure in
                 figureCard(figure)
             }

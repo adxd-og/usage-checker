@@ -3,10 +3,11 @@ import SwiftUI
 /// Dashboard → Limits (spec `docs/superpowers/specs/2026-10-16-limit-analytics.md`
 /// § The tab, § Accounts without percent windows; `Dashboard-Limits(-Light).dc.html`):
 /// what filled the selected provider's limit, and what a percent of it costs. The page is
-/// `LimitsRules.page`'s, every word `LimitsCopy`'s and every measure `LimitsLayout`'s. The
-/// share is `DashboardState.limitShare`, which `refreshLimitShare(kind:)` loads once the
-/// provider's cost log is in, again after every ingest, and at once when the query on
-/// screen changes (a reset, a mode change, a new budget).
+/// `LimitsRules.page`'s, every word `LimitsCopy`'s and every measure `LimitsLayout`'s or
+/// `DashboardCardLayout`'s. The share is `DashboardState.limitShare`, which
+/// `refreshLimitShare(kind:)` loads once the provider's cost log is in, again after every
+/// ingest, and at once when the query on screen changes (a reset, a mode change, a new
+/// budget).
 struct LimitsView: View {
     /// The live snapshot: it decides the mode, the window and the switch's offer.
     @ObservedObject var appState: AppState
@@ -109,14 +110,14 @@ struct LimitsView: View {
                     showsServicePicker: false
                 )
                 controls(kind: kind)
-                    .padding(.top, LimitsLayout.controlsTopPadding)
+                    .padding(.top, DashboardCardLayout.headerGap)
                     .padding(.leading, DashboardShellLayout.columnLeading)
                     .padding(.trailing, DashboardShellLayout.columnTrailing)
                 content(page, isWide: isWide)
-                    .padding(.top, LimitsLayout.sectionSpacing)
+                    .padding(.top, DashboardCardLayout.spacing)
                     .padding(.leading, DashboardShellLayout.columnLeading)
                     .padding(.trailing, DashboardShellLayout.columnTrailing)
-                    .padding(.bottom, LimitsLayout.columnBottom)
+                    .padding(.bottom, DashboardCardLayout.columnBottom)
             }
         }
     }
@@ -145,15 +146,15 @@ struct LimitsView: View {
     /// wider.
     private func controls(kind: BucketKind) -> some View {
         ViewThatFits(in: .horizontal) {
-            HStack(spacing: LimitsLayout.controlSpacing) {
+            HStack(spacing: DashboardCardLayout.controlSpacing) {
                 ServicePicker(dashboard: dashboard)
-                Spacer(minLength: LimitsLayout.controlSpacing)
+                Spacer(minLength: DashboardCardLayout.controlSpacing)
                 windowSwitch(kind: kind)
                 periodPicker(kind: kind)
             }
-            VStack(alignment: .leading, spacing: LimitsLayout.controlSpacing) {
+            VStack(alignment: .leading, spacing: DashboardCardLayout.controlSpacing) {
                 ServicePicker(dashboard: dashboard)
-                HStack(spacing: LimitsLayout.controlSpacing) {
+                HStack(spacing: DashboardCardLayout.controlSpacing) {
                     windowSwitch(kind: kind)
                     periodPicker(kind: kind)
                 }
@@ -234,7 +235,7 @@ struct LimitsView: View {
     /// The mode's cards, top to bottom as the mockup stacks them, worded for the period the
     /// load answered (spec § The tab, items 1–3).
     private func cards(_ load: DashboardState.LimitShareLoad, isWide: Bool) -> some View {
-        VStack(alignment: .leading, spacing: LimitsLayout.sectionSpacing) {
+        VStack(alignment: .leading, spacing: DashboardCardLayout.spacing) {
             let windowSpan = LimitsRules.span(of: load.kind, in: service)
             let listGrouping = grouping(for: load.serviceID)
             LimitsTopCard(
