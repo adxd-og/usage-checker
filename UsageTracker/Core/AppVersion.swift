@@ -24,12 +24,17 @@ enum AppVersion {
         return "Brioche \(version)"
     }
 
+    /// "4.5.0", as the bundle has it: what What's new stores and compares (`WhatsNewRules`).
+    static var running: String? {
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String
+    }
+
     /// The running bundle's label. In the app that is Brioche.app; under XCTest the
     /// test host is the same bundle, which is what makes it readable in a test.
     static var current: String {
         let info = Bundle.main.infoDictionary
         return label(
-            version: info?["CFBundleShortVersionString"] as? String,
+            version: running,
             build: info?["CFBundleVersion"] as? String
         )
     }

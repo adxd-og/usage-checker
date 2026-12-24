@@ -38,6 +38,13 @@ final class AppVersionTests: XCTestCase {
         XCTAssertFalse(AppVersion.current.contains("("), AppVersion.current)
     }
 
+    /// Features 4.5 § F9: What's new stores the running version and compares it.
+    func testTheRunningVersionReadsAsARelease() throws {
+        let running = try XCTUnwrap(AppVersion.running)
+        XCTAssertNotNil(ReleaseVersion(running), running)
+        XCTAssertEqual(AppVersion.current, "Brioche \(running)")
+    }
+
     func testTheSettingsRowNamesTheSiteAndTheLinkOpensTheRepository() {
         XCTAssertEqual(AppVersion.githubLabel, "GitHub")
         XCTAssertEqual(AppVersion.githubURL.host, "github.com")
