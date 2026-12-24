@@ -20,7 +20,7 @@ struct UpdatedFootnote: View {
             let text = UpdatedCopy.text(fetchedAt: snapshot.fetchedAt, now: context.date)
             HStack(spacing: UpdatedFootnoteRules.spacing) {
                 Circle()
-                    .fill(Self.paint(UpdatedCopy.dot(for: status)))
+                    .fill(.om(UpdatedCopy.dot(for: status)))
                     .frame(width: UpdatedFootnoteRules.dotSize, height: UpdatedFootnoteRules.dotSize)
                 Text(text)
                     .lineLimit(1)
@@ -29,14 +29,6 @@ struct UpdatedFootnote: View {
             .foregroundStyle(.om(.secondary))
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(UpdatedCopy.accessibilityLabel(text: text, status: status))
-        }
-    }
-
-    /// A colour role through the environment's appearance, or the system orange.
-    private static func paint(_ dot: UpdatedDot) -> AnyShapeStyle {
-        switch dot {
-        case .token(let token): return AnyShapeStyle(OMColor(token))
-        case .systemOrange: return AnyShapeStyle(Color.orange)
         }
     }
 }
