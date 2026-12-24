@@ -160,7 +160,7 @@ enum SessionTitle {
     /// `limit` is cut and marked. nil when nothing is left to see, a joiner or a mark that draws
     /// nothing included (`AgentToolSummary.drawsNothing`). A name cleaned before comes back as it is
     /// (spec 2026-12-23 features 4.5 § F4).
-    static func clean(_ raw: String?) -> String? {
+    static func clean(_ raw: String?, limit: Int = SessionTitle.limit) -> String? {
         // `TerminalString.clean` writes "?" for a string that shows nothing; here that is no name.
         guard let raw, TerminalString.name(raw) != nil else { return nil }
         let words = words(raw)
