@@ -210,10 +210,11 @@ struct SettingsPage<Content: View>: View {
         }
         // Paths, versions and errors are worth copying out, as on the dashboard.
         .textSelection(.enabled)
-        // `SettingsStore` announces its own settings, whoever writes them (`StoredSetting`).
-        // This tells the page of a write in this process under any other key. The
-        // notification comes on the writing thread (Sparkle writes off the main one), so
-        // it hops to the main queue before touching the main-actor store.
+        // `SettingsStore` announces its stored settings, whoever writes them (`StoredSetting`);
+        // its `@Published` ones are read at launch and announce no write from outside. This
+        // tells the page of a write in this process under any other key. The notification
+        // comes on the writing thread (Sparkle writes off the main one), so it hops to the
+        // main queue before touching the main-actor store.
         .onReceive(
             NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification)
                 .receive(on: DispatchQueue.main)

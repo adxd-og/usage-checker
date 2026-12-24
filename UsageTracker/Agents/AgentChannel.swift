@@ -20,7 +20,7 @@ final class AgentChannel {
     }
 
     private(set) var server: AgentEventServer?
-    /// Why the last `start()` failed, for Settings → Agents diagnostics.
+    /// Why the last `start()` failed, for Settings › Integrations diagnostics.
     private(set) var startError: String?
 
     init() {}
@@ -34,7 +34,7 @@ final class AgentChannel {
             do {
                 try AgentPaths.refreshHelperSymlink()
             } catch {
-                // Hooks keep pointing at the old symlink target; Settings → Agents shows "outdated".
+                // Hooks keep pointing at the old symlink target; Settings › Integrations shows "outdated".
                 NSLog("[UT] helper symlink refresh failed: %@", String(describing: error))
             }
         }

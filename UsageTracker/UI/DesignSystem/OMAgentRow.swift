@@ -30,7 +30,7 @@ struct AgentRowFoot: Equatable, Sendable {
 /// Needs you" (spec 2026-12-23 features 4.5 § F4).
 struct AgentRowTitle: Equatable, Sendable {
     let project: String
-    /// The session's own name.
+    /// The chat's name (`AgentNameRules.name`).
     let name: String?
     /// "Needs you", in the dashboard's row only.
     let badge: String?

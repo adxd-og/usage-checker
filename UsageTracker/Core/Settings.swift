@@ -375,7 +375,7 @@ final class SettingsStore: ObservableObject, StoredSettingOwner {
 
     /// What the island and the Agents tab print a session's CPU on (spec 2026-11-19 agent
     /// resources, Decision 2); `status.json` stays per core. A plain `@Published` over an
-    /// explicit key for the reason `showsRemaining` gives: both repaint the moment it moves.
+    /// explicit key; both observe this store, and only a test listens to its own publisher.
     @Published var agentsCPUScale: AgentCPUScale = Defaults.agentsCPUScale {
         didSet {
             guard oldValue != agentsCPUScale else { return }

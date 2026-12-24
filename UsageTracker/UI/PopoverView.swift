@@ -210,7 +210,7 @@ struct PopoverView: View {
 
     /// The prompt's Enable button. On success the row goes away and precise
     /// status starts with the next hook event; on failure the offer stands and
-    /// Settings → Agents spells out what stopped it.
+    /// Settings › Integrations spells out what stopped it.
     private func enableClaudeHooks() {
         do {
             try AgentHooksPrompt.installClaudeHooks()

@@ -133,7 +133,8 @@ struct KeepAwakeMachine: Sendable {
 ///    theirs (rule 2). For the rest it is an input like the others at the apply step: a mode
 ///    past its deadline ends there, and a flag or a sleep still owed is retried (rules 2, 5).
 /// 15. Time (backlog closure spec 2026-12-23, P2 K8). Every input feeds the engine a clock nobody
-///    can set, so within one helper lifetime an armed mode ends at its wall deadline or once the
+///    can set, except a power notification without a reading and a thermal one while nothing is
+///    armed. So within one helper lifetime an armed mode ends at its wall deadline or once the
 ///    armed duration has passed, whichever comes first: a clock set back does not extend it. The
 ///    next tick is the earlier of the two (rule 7). Neither the reply nor the file carries the
 ///    reading, and a start resumes no armed mode (rule 11), so nothing outlives the helper.
