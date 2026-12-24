@@ -224,7 +224,10 @@ sessions you already have running.
   `brioche status --json` and the MCP server use it for every chat started in
   that folder, wherever the agent goes from there. A folder inside it is a
   project of its own. The folder is not touched and stays in the tooltip; an
-  empty name takes yours back
+  empty name takes yours back. Claude Code files the chats of two folders
+  together when their paths differ only in characters that are neither letters
+  nor digits (`a b` and `a-b`): a name given to one of them shows for both, and
+  two different names show for neither
 - **A name hides nothing**: the folder can still show in a row's or a banner's
   command and file path, on a locked screen too, in a chat's own title and in
   the rows of chats started in a folder inside it. In `status.json` the value of
@@ -670,8 +673,10 @@ keep their tokens.
   - `worktrees.json`: the full path of a git worktree a session ran in, with
     the same folder in its repository, kept 366 days after its last use
   - `project-aliases.json`: the full path of each folder you gave a name, and
-    the name, at most 200 (a longer list is cut). Edit it by hand while Brioche
-    is closed: it is read at launch. A damaged file is kept once, as
+    the name: at most 200 names, 1,024 bytes a path and 2 MiB the file (a
+    longer list is cut, a longer path is left out, a larger file is not read).
+    Edit it by hand while Brioche is closed: it is read at launch. A damaged
+    file is kept once, as
     `project-aliases.damaged.json`, when a name next changes. A link or a folder
     in its place is left alone, and no name is saved then
   - `agent-sessions.jsonl`: of a finished session, the agent, its id, the name
