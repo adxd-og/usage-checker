@@ -1,24 +1,21 @@
 import XCTest
 @testable import Omelette
 
-/// `SettingsStore` writes to the host app's real preferences domain, so the whole
+/// `SettingsStore` writes to the test host's own preferences, so the whole
 /// domain is captured before each test and put back afterwards — a test must not
-/// leave the user's settings reset.
+/// leave its settings to the next one.
 /// Not `@MainActor` at class level: XCTest's `setUp`/`tearDown` are nonisolated, so
 /// only the bodies that touch `SettingsStore` are hopped onto the main actor.
 final class SettingsStoreTests: XCTestCase {
     private var savedDomain: [String: Any]?
-    private var domainName: String {
-        Bundle.main.bundleIdentifier ?? "com.usagetracker.app"
-    }
 
     override func setUp() {
         super.setUp()
-        savedDomain = UserDefaults.standard.persistentDomain(forName: domainName)
+        savedDomain = AppDomainRestore.snapshot()
     }
 
     override func tearDown() {
-        AppDomainRestore.restore(savedDomain, domainName: domainName)
+        AppDomainRestore.restore(savedDomain)
         super.tearDown()
     }
 
@@ -76,15 +73,15 @@ final class SettingsStoreTests: XCTestCase {
         // Preferences that live outside this object but are still preferences. Written
         // by key rather than through the state objects, so the scramble doesn't kick off
         // a dashboard reload against the developer's real history log.
-        UserDefaults.standard.set("codex", forKey: DashboardState.selectionKey)
-        UserDefaults.standard.set("grok", forKey: "selectedProviderTab")
-        UserDefaults.standard.set(BucketKind.session.rawValue, forKey: LimitsRules.windowKey)
-        UserDefaults.standard.set("claude=projects", forKey: LimitsRules.groupingKey)
-        UserDefaults.standard.set("all=812/161", forKey: PopoverHeightRules.fixedHeightsKey)
-        UserDefaults.standard.set(["claude:five_hour": 95], forKey: UsageNotifier.firedLevelsKey)
-        UserDefaults.standard.set(["claude": "provider-problem:1:claude"], forKey: UsageNotifier.providerProblemsKey)
-        UserDefaults.standard.set(["claude:seven_day": ["seenAt": 1_798_034_700.0]], forKey: UsageNotifier.usedUpWindowsKey)
-        UserDefaults.standard.set(
+        AppDefaults.store.set("codex", forKey: DashboardState.selectionKey)
+        AppDefaults.store.set("grok", forKey: "selectedProviderTab")
+        AppDefaults.store.set(BucketKind.session.rawValue, forKey: LimitsRules.windowKey)
+        AppDefaults.store.set("claude=projects", forKey: LimitsRules.groupingKey)
+        AppDefaults.store.set("all=812/161", forKey: PopoverHeightRules.fixedHeightsKey)
+        AppDefaults.store.set(["claude:five_hour": 95], forKey: UsageNotifier.firedLevelsKey)
+        AppDefaults.store.set(["claude": "provider-problem:1:claude"], forKey: UsageNotifier.providerProblemsKey)
+        AppDefaults.store.set(["claude:seven_day": ["seenAt": 1_798_034_700.0]], forKey: UsageNotifier.usedUpWindowsKey)
+        AppDefaults.store.set(
             ["reset:claude:five_hour": Date().timeIntervalSince1970],
             forKey: UsageNotifier.firedWindowsKey
         )
@@ -131,9 +128,9 @@ final class SettingsStoreTests: XCTestCase {
         XCTAssertEqual(s.keepAwakeThermalGuardEnabled, SettingsStore.Defaults.keepAwakeThermalGuardEnabled, message)
         XCTAssertEqual(s.keepAwakeDurationMinutes, SettingsStore.Defaults.keepAwakeDurationMinutes, message)
         XCTAssertNil(s.showInMenuBar, message)
-        XCTAssertNil(UserDefaults.standard.object(forKey: SettingsStore.showInMenuBarKey), message)
+        XCTAssertNil(AppDefaults.store.object(forKey: SettingsStore.showInMenuBarKey), message)
         XCTAssertEqual(s.virtualNotchEnabled, SettingsStore.Defaults.virtualNotchEnabled, message)
-        XCTAssertNil(UserDefaults.standard.object(forKey: SettingsStore.virtualNotchEnabledKey), message)
+        XCTAssertNil(AppDefaults.store.object(forKey: SettingsStore.virtualNotchEnabledKey), message)
         XCTAssertEqual(s.petEnabled, SettingsStore.Defaults.petEnabled, message)
         XCTAssertEqual(s.earsEnabled, SettingsStore.Defaults.earsEnabled, message)
         XCTAssertEqual(s.petChoice, SettingsStore.Defaults.petChoice, message)
@@ -141,13 +138,13 @@ final class SettingsStoreTests: XCTestCase {
         XCTAssertEqual(s.islandHotkeyEnabled, SettingsStore.Defaults.islandHotkeyEnabled, message)
 
         XCTAssertEqual(DashboardState.shared.selectedService, DashboardState.defaultService, message)
-        XCTAssertNil(UserDefaults.standard.string(forKey: "selectedProviderTab"), message)
-        XCTAssertNil(UserDefaults.standard.dictionary(forKey: UsageNotifier.firedLevelsKey), message)
-        XCTAssertNil(UserDefaults.standard.dictionary(forKey: UsageNotifier.firedWindowsKey), message)
-        XCTAssertNil(UserDefaults.standard.dictionary(forKey: UsageNotifier.providerProblemsKey), message)
-        XCTAssertNil(UserDefaults.standard.dictionary(forKey: UsageNotifier.usedUpWindowsKey), message)
-        XCTAssertNil(UserDefaults.standard.string(forKey: LimitsRules.windowKey), message)
-        XCTAssertNil(UserDefaults.standard.string(forKey: LimitsRules.groupingKey), message)
+        XCTAssertNil(AppDefaults.store.string(forKey: "selectedProviderTab"), message)
+        XCTAssertNil(AppDefaults.store.dictionary(forKey: UsageNotifier.firedLevelsKey), message)
+        XCTAssertNil(AppDefaults.store.dictionary(forKey: UsageNotifier.firedWindowsKey), message)
+        XCTAssertNil(AppDefaults.store.dictionary(forKey: UsageNotifier.providerProblemsKey), message)
+        XCTAssertNil(AppDefaults.store.dictionary(forKey: UsageNotifier.usedUpWindowsKey), message)
+        XCTAssertNil(AppDefaults.store.string(forKey: LimitsRules.windowKey), message)
+        XCTAssertNil(AppDefaults.store.string(forKey: LimitsRules.groupingKey), message)
     }
 
     @MainActor
@@ -159,7 +156,7 @@ final class SettingsStoreTests: XCTestCase {
         XCTAssertNotEqual(settings.refreshIntervalSeconds, SettingsStore.Defaults.refreshIntervalSeconds)
         XCTAssertNotEqual(settings.menuBarNumberMode, SettingsStore.Defaults.menuBarNumberMode)
         XCTAssertNotEqual(settings.hasSeenOnboarding, SettingsStore.Defaults.hasSeenOnboarding)
-        XCTAssertEqual(UserDefaults.standard.string(forKey: DashboardState.selectionKey), "codex")
+        XCTAssertEqual(AppDefaults.store.string(forKey: DashboardState.selectionKey), "codex")
 
         settings.resetToDefaults()
 
@@ -246,10 +243,10 @@ final class SettingsStoreTests: XCTestCase {
 
         // Nothing stored: a write, even of the same number, would leave the key behind.
         let keys = ["threshold80", "threshold95", "dailySummaryHour"]
-        keys.forEach(UserDefaults.standard.removeObject)
+        keys.forEach(AppDefaults.store.removeObject)
         settings.healWarnings()
         settings.healSummaryHour()
-        XCTAssertEqual(keys.filter { UserDefaults.standard.object(forKey: $0) != nil }, [])
+        XCTAssertEqual(keys.filter { AppDefaults.store.object(forKey: $0) != nil }, [])
     }
 
     /// The five the reset used to walk straight past. They aren't `@AppStorage`
@@ -266,27 +263,27 @@ final class SettingsStoreTests: XCTestCase {
             "the dashboard stayed on whichever provider was picked"
         )
         XCTAssertNil(
-            UserDefaults.standard.string(forKey: "selectedProviderTab"),
+            AppDefaults.store.string(forKey: "selectedProviderTab"),
             "the popover stayed on whichever tab was picked"
         )
         XCTAssertNil(
-            UserDefaults.standard.dictionary(forKey: UsageNotifier.firedLevelsKey),
+            AppDefaults.store.dictionary(forKey: UsageNotifier.firedLevelsKey),
             "'already alerted at 95%' outlived the thresholds that produced it"
         )
-        XCTAssertNil(UserDefaults.standard.dictionary(forKey: UsageNotifier.firedWindowsKey))
+        XCTAssertNil(AppDefaults.store.dictionary(forKey: UsageNotifier.firedWindowsKey))
     }
 
     /// Limit analytics spec (2026-10-16) § The tab: the Limits tab's window switch and its
     /// Chats / Projects choice per provider are preferences too, kept by the views.
     @MainActor
     func testResetForgetsTheLimitsTabsWindowAndGrouping() {
-        UserDefaults.standard.set(BucketKind.session.rawValue, forKey: LimitsRules.windowKey)
-        UserDefaults.standard.set("claude=projects,codex=chats", forKey: LimitsRules.groupingKey)
+        AppDefaults.store.set(BucketKind.session.rawValue, forKey: LimitsRules.windowKey)
+        AppDefaults.store.set("claude=projects,codex=chats", forKey: LimitsRules.groupingKey)
 
         SettingsStore.shared.resetToDefaults()
 
-        XCTAssertNil(UserDefaults.standard.string(forKey: LimitsRules.windowKey), "the window switch stayed on Session")
-        XCTAssertNil(UserDefaults.standard.string(forKey: LimitsRules.groupingKey), "Claude stayed on Projects")
+        XCTAssertNil(AppDefaults.store.string(forKey: LimitsRules.windowKey), "the window switch stayed on Session")
+        XCTAssertNil(AppDefaults.store.string(forKey: LimitsRules.groupingKey), "Claude stayed on Projects")
     }
 
     /// Popover height budget (spec 2026-10-27, plan rulings C3 and R3): the popover's fixed
@@ -294,12 +291,12 @@ final class SettingsStoreTests: XCTestCase {
     /// view-level preference like its tab, and go with a reset.
     @MainActor
     func testResetForgetsThePopoversKeptHeights() {
-        UserDefaults.standard.set("all=812/161,claude=905/109", forKey: PopoverHeightRules.fixedHeightsKey)
+        AppDefaults.store.set("all=812/161,claude=905/109", forKey: PopoverHeightRules.fixedHeightsKey)
 
         SettingsStore.shared.resetToDefaults()
 
         XCTAssertNil(
-            UserDefaults.standard.string(forKey: PopoverHeightRules.fixedHeightsKey),
+            AppDefaults.store.string(forKey: PopoverHeightRules.fixedHeightsKey),
             "the popover kept its heights"
         )
     }
@@ -357,14 +354,14 @@ final class SettingsStoreTests: XCTestCase {
         settings.resetToDefaults()
         XCTAssertFalse(settings.answerHotkeysEnabled)
         XCTAssertFalse(settings.islandHotkeyEnabled)
-        XCTAssertNil(UserDefaults.standard.object(forKey: SettingsStore.answerHotkeysEnabledKey))
-        XCTAssertNil(UserDefaults.standard.object(forKey: SettingsStore.islandHotkeyEnabledKey))
+        XCTAssertNil(AppDefaults.store.object(forKey: SettingsStore.answerHotkeysEnabledKey))
+        XCTAssertNil(AppDefaults.store.object(forKey: SettingsStore.islandHotkeyEnabledKey))
 
         settings.answerHotkeysEnabled = true
-        XCTAssertTrue(UserDefaults.standard.bool(forKey: SettingsStore.answerHotkeysEnabledKey))
-        XCTAssertFalse(UserDefaults.standard.bool(forKey: SettingsStore.islandHotkeyEnabledKey))
+        XCTAssertTrue(AppDefaults.store.bool(forKey: SettingsStore.answerHotkeysEnabledKey))
+        XCTAssertFalse(AppDefaults.store.bool(forKey: SettingsStore.islandHotkeyEnabledKey))
         settings.islandHotkeyEnabled = true
-        XCTAssertTrue(UserDefaults.standard.bool(forKey: SettingsStore.islandHotkeyEnabledKey))
+        XCTAssertTrue(AppDefaults.store.bool(forKey: SettingsStore.islandHotkeyEnabledKey))
         settings.resetToDefaults()
     }
 
@@ -388,13 +385,13 @@ final class SettingsStoreTests: XCTestCase {
     @MainActor
     func testAResetNoLongerWritesTheRemovedGeminiSwitch() {
         let key = "geminiProviderEnabled"
-        UserDefaults.standard.removeObject(forKey: key)
+        AppDefaults.store.removeObject(forKey: key)
         SettingsStore.shared.resetToDefaults()
-        XCTAssertNil(UserDefaults.standard.object(forKey: key), "the reset wrote the removed switch back")
+        XCTAssertNil(AppDefaults.store.object(forKey: key), "the reset wrote the removed switch back")
 
-        UserDefaults.standard.set(true, forKey: key)
+        AppDefaults.store.set(true, forKey: key)
         SettingsStore.shared.resetToDefaults()
-        XCTAssertEqual(UserDefaults.standard.object(forKey: key) as? Bool, true, "a stored value is left in place")
+        XCTAssertEqual(AppDefaults.store.object(forKey: key) as? Bool, true, "a stored value is left in place")
     }
 
     /// Keep-awake spec 2026-10-26 § Behaviour: "End below 25 % on battery", default on; the
@@ -427,12 +424,12 @@ final class SettingsStoreTests: XCTestCase {
         let settings = SettingsStore.shared
         settings.resetToDefaults()
         XCTAssertNil(settings.showInMenuBar)
-        XCTAssertNil(UserDefaults.standard.object(forKey: SettingsStore.showInMenuBarKey))
+        XCTAssertNil(AppDefaults.store.object(forKey: SettingsStore.showInMenuBarKey))
 
         settings.showInMenuBar = false
-        XCTAssertEqual(UserDefaults.standard.object(forKey: SettingsStore.showInMenuBarKey) as? Bool, false)
+        XCTAssertEqual(AppDefaults.store.object(forKey: SettingsStore.showInMenuBarKey) as? Bool, false)
         settings.showInMenuBar = true
-        XCTAssertEqual(UserDefaults.standard.object(forKey: SettingsStore.showInMenuBarKey) as? Bool, true)
+        XCTAssertEqual(AppDefaults.store.object(forKey: SettingsStore.showInMenuBarKey) as? Bool, true)
     }
 
     /// Starts from a reset, so the singleton's value left by an earlier test (the domain is
@@ -442,13 +439,13 @@ final class SettingsStoreTests: XCTestCase {
         let settings = SettingsStore.shared
         settings.resetToDefaults()
         settings.showInMenuBar = true
-        XCTAssertEqual(UserDefaults.standard.object(forKey: SettingsStore.showInMenuBarKey) as? Bool, true)
+        XCTAssertEqual(AppDefaults.store.object(forKey: SettingsStore.showInMenuBarKey) as? Bool, true)
 
         settings.resetToDefaults()
 
         XCTAssertNil(settings.showInMenuBar)
         XCTAssertNil(
-            UserDefaults.standard.object(forKey: SettingsStore.showInMenuBarKey),
+            AppDefaults.store.object(forKey: SettingsStore.showInMenuBarKey),
             "the reset left the choice stored, so the default no longer follows the displays"
         )
     }
@@ -459,12 +456,12 @@ final class SettingsStoreTests: XCTestCase {
     func testResetForgetsAShowInMenuBarChoiceTheStoreDidNotSee() {
         let settings = SettingsStore.shared
         settings.resetToDefaults()
-        UserDefaults.standard.set(true, forKey: SettingsStore.showInMenuBarKey)
+        AppDefaults.store.set(true, forKey: SettingsStore.showInMenuBarKey)
 
         settings.resetToDefaults()
 
         XCTAssertNil(settings.showInMenuBar)
-        XCTAssertNil(UserDefaults.standard.object(forKey: SettingsStore.showInMenuBarKey))
+        XCTAssertNil(AppDefaults.store.object(forKey: SettingsStore.showInMenuBarKey))
     }
 
     // MARK: - The provider switches as one value (spec 2026-12-23 § P3, item 12)
@@ -512,7 +509,7 @@ final class SettingsStoreTests: XCTestCase {
 
         XCTAssertFalse(s.hasSeenOnboarding)
         XCTAssertTrue(s.launchAtLoginOffered)
-        XCTAssertTrue(UserDefaults.standard.bool(forKey: SettingsStore.launchAtLoginOfferedKey))
+        XCTAssertTrue(AppDefaults.store.bool(forKey: SettingsStore.launchAtLoginOfferedKey))
     }
 
     /// The two ways back to the tour (Settings › Advanced): Replay, and Reset all settings.
@@ -527,8 +524,8 @@ final class SettingsStoreTests: XCTestCase {
     private func forgetTheTourAndItsOffer(_ s: SettingsStore) {
         s.hasSeenOnboarding = false
         s.launchAtLoginOffered = false
-        UserDefaults.standard.removeObject(forKey: SettingsStore.hasSeenOnboardingKey)
-        UserDefaults.standard.removeObject(forKey: SettingsStore.launchAtLoginOfferedKey)
+        AppDefaults.store.removeObject(forKey: SettingsStore.hasSeenOnboardingKey)
+        AppDefaults.store.removeObject(forKey: SettingsStore.launchAtLoginOfferedKey)
     }
 
     /// The tour's last page on a Mac without the login item, as the settings stand.
@@ -549,7 +546,7 @@ final class SettingsStoreTests: XCTestCase {
             way.take(s)
 
             XCTAssertFalse(s.hasSeenOnboarding, way.name)
-            XCTAssertTrue(UserDefaults.standard.bool(forKey: SettingsStore.launchAtLoginOfferedKey), way.name)
+            XCTAssertTrue(AppDefaults.store.bool(forKey: SettingsStore.launchAtLoginOfferedKey), way.name)
             XCTAssertFalse(tourOffersLaunchAtLogin(s), way.name)
         }
     }
@@ -564,7 +561,7 @@ final class SettingsStoreTests: XCTestCase {
             way.take(s)
 
             XCTAssertFalse(s.hasSeenOnboarding, way.name)
-            XCTAssertNil(UserDefaults.standard.object(forKey: SettingsStore.launchAtLoginOfferedKey), way.name)
+            XCTAssertNil(AppDefaults.store.object(forKey: SettingsStore.launchAtLoginOfferedKey), way.name)
             XCTAssertTrue(tourOffersLaunchAtLogin(s), way.name)
         }
     }
@@ -594,11 +591,11 @@ final class SettingsStoreTests: XCTestCase {
         #endif
         let s = SettingsStore.shared
         s.whatsNewSeenVersion = nil
-        XCTAssertNil(UserDefaults.standard.object(forKey: SettingsStore.whatsNewSeenVersionKey))
+        XCTAssertNil(AppDefaults.store.object(forKey: SettingsStore.whatsNewSeenVersionKey))
         s.whatsNewSeenVersion = "4.5.0"
         s.resetToDefaults()
         XCTAssertEqual(s.whatsNewSeenVersion, "4.5.0")
-        XCTAssertEqual(UserDefaults.standard.string(forKey: SettingsStore.whatsNewSeenVersionKey), "4.5.0")
+        XCTAssertEqual(AppDefaults.store.string(forKey: SettingsStore.whatsNewSeenVersionKey), "4.5.0")
     }
 
     /// Spec 2026-12-23 UX pass § U3, O15: the dialog lists `SettingsResetCategory`, and each
@@ -611,9 +608,9 @@ final class SettingsStoreTests: XCTestCase {
         s.resetToDefaults()
         scrambleEverything(s)
         // The tour was seen and its offer never marked, as on a Mac updated from 4.4.0.
-        UserDefaults.standard.removeObject(forKey: SettingsStore.launchAtLoginOfferedKey)
+        AppDefaults.store.removeObject(forKey: SettingsStore.launchAtLoginOfferedKey)
         // What the dialog says stays. Pairs, not a dictionary literal: a literal traps on two equal
-        // keys, and a host that ends here leaves the scramble above in the real domain.
+        // keys, and takes the host with it.
         let staying: [(key: String, value: Any)] = [
             (DashboardTab.storageKey, "limits"),
             (OverviewLink.historyChartModeKey, "tokens"),
@@ -625,13 +622,13 @@ final class SettingsStoreTests: XCTestCase {
             (WhatsNewRules.markKey(isDebugBuild: false), "4.5.0"),
             (WhatsNewRules.markKey(isDebugBuild: true), "4.4.0"),
         ]
-        for (key, value) in staying { UserDefaults.standard.set(value, forKey: key) }
+        for (key, value) in staying { AppDefaults.store.set(value, forKey: key) }
         let stays = Set(staying.map(\.key))
         XCTAssertEqual(stays.count, staying.count, "two things that stay share a key")
 
-        let before = UserDefaults.standard.persistentDomain(forName: domainName) ?? [:]
+        let before = AppDomainRestore.snapshot() ?? [:]
         s.resetToDefaults()
-        let after = UserDefaults.standard.persistentDomain(forName: domainName) ?? [:]
+        let after = AppDomainRestore.snapshot() ?? [:]
 
         let changed = Set(before.keys).union(after.keys).filter {
             (before[$0] as? NSObject) != (after[$0] as? NSObject)

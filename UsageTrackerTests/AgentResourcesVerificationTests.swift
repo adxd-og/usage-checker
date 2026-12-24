@@ -55,15 +55,14 @@ final class AgentResourcesVerificationTests: XCTestCase {
     private typealias Figures = AgentResourceRules.Figures
 
     private var savedDomain: [String: Any]?
-    private var domainName: String { Bundle.main.bundleIdentifier ?? "com.usagetracker.app" }
 
     override func setUp() {
         super.setUp()
-        savedDomain = UserDefaults.standard.persistentDomain(forName: domainName)
+        savedDomain = AppDomainRestore.snapshot()
     }
 
     override func tearDown() {
-        AppDomainRestore.restore(savedDomain, domainName: domainName)
+        AppDomainRestore.restore(savedDomain)
         super.tearDown()
     }
 

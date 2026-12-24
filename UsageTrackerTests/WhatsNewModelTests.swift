@@ -4,18 +4,17 @@ import XCTest
 
 /// Spec 2026-12-23 features 4.5 § F9: "a switch bound to the setting through the same effects Settings
 /// uses, or one button". Every effect is injected: no hook is written, no helper asked, no key taken.
-/// The app's preferences domain is snapshotted and handed back through `AppDomainRestore`.
+/// The test host's preferences domain is snapshotted and handed back through `AppDomainRestore`.
 final class WhatsNewModelTests: XCTestCase {
     private var savedDomain: [String: Any]?
-    private var domainName: String { Bundle.main.bundleIdentifier ?? "com.usagetracker.app" }
 
     override func setUp() {
         super.setUp()
-        savedDomain = UserDefaults.standard.persistentDomain(forName: domainName)
+        savedDomain = AppDomainRestore.snapshot()
     }
 
     override func tearDown() {
-        AppDomainRestore.restore(savedDomain, domainName: domainName)
+        AppDomainRestore.restore(savedDomain)
         super.tearDown()
     }
 

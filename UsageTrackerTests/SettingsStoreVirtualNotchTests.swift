@@ -4,19 +4,18 @@ import XCTest
 
 /// Spec 2026-11-03 § P4: Island on displays without a notch is on until the user says otherwise
 /// (4.1's behaviour, nothing changes for an existing user), stored under its own key, published at
-/// once, and forgotten by a reset. Writes the app's real defaults domain, so the domain is
+/// once, and forgotten by a reset. Writes the test host's own preferences, so the domain is
 /// snapshotted and handed back through `AppDomainRestore`.
 final class SettingsStoreVirtualNotchTests: XCTestCase {
     private var savedDomain: [String: Any]?
-    private var domainName: String { Bundle.main.bundleIdentifier ?? "com.usagetracker.app" }
 
     override func setUp() {
         super.setUp()
-        savedDomain = UserDefaults.standard.persistentDomain(forName: domainName)
+        savedDomain = AppDomainRestore.snapshot()
     }
 
     override func tearDown() {
-        AppDomainRestore.restore(savedDomain, domainName: domainName)
+        AppDomainRestore.restore(savedDomain)
         super.tearDown()
     }
 
@@ -26,7 +25,7 @@ final class SettingsStoreVirtualNotchTests: XCTestCase {
         settings.resetToDefaults()
         XCTAssertTrue(SettingsStore.Defaults.virtualNotchEnabled)
         XCTAssertTrue(settings.virtualNotchEnabled)
-        XCTAssertNil(UserDefaults.standard.object(forKey: SettingsStore.virtualNotchEnabledKey))
+        XCTAssertNil(AppDefaults.store.object(forKey: SettingsStore.virtualNotchEnabledKey))
     }
 
     @MainActor
@@ -34,10 +33,10 @@ final class SettingsStoreVirtualNotchTests: XCTestCase {
         let settings = SettingsStore.shared
         settings.resetToDefaults()
         settings.virtualNotchEnabled = false
-        XCTAssertEqual(UserDefaults.standard.object(forKey: SettingsStore.virtualNotchEnabledKey) as? Bool, false)
-        XCTAssertNil(UserDefaults.standard.object(forKey: SettingsStore.showInMenuBarKey))
+        XCTAssertEqual(AppDefaults.store.object(forKey: SettingsStore.virtualNotchEnabledKey) as? Bool, false)
+        XCTAssertNil(AppDefaults.store.object(forKey: SettingsStore.showInMenuBarKey))
         settings.virtualNotchEnabled = true
-        XCTAssertEqual(UserDefaults.standard.object(forKey: SettingsStore.virtualNotchEnabledKey) as? Bool, true)
+        XCTAssertEqual(AppDefaults.store.object(forKey: SettingsStore.virtualNotchEnabledKey) as? Bool, true)
     }
 
     @MainActor
@@ -60,7 +59,7 @@ final class SettingsStoreVirtualNotchTests: XCTestCase {
         settings.resetToDefaults()
 
         XCTAssertTrue(settings.virtualNotchEnabled)
-        XCTAssertNil(UserDefaults.standard.object(forKey: SettingsStore.virtualNotchEnabledKey))
+        XCTAssertNil(AppDefaults.store.object(forKey: SettingsStore.virtualNotchEnabledKey))
     }
 
     /// The key can hold what the store never saw: a domain put back by `AppDomainRestore`, or another
@@ -69,11 +68,11 @@ final class SettingsStoreVirtualNotchTests: XCTestCase {
     func testResetForgetsTheSwitchEvenIfTheStoreNeverSawTheValue() {
         let settings = SettingsStore.shared
         settings.resetToDefaults()
-        UserDefaults.standard.set(false, forKey: SettingsStore.virtualNotchEnabledKey)
+        AppDefaults.store.set(false, forKey: SettingsStore.virtualNotchEnabledKey)
 
         settings.resetToDefaults()
 
         XCTAssertTrue(settings.virtualNotchEnabled)
-        XCTAssertNil(UserDefaults.standard.object(forKey: SettingsStore.virtualNotchEnabledKey))
+        XCTAssertNil(AppDefaults.store.object(forKey: SettingsStore.virtualNotchEnabledKey))
     }
 }

@@ -21,17 +21,16 @@ final class RemainingModeVerification3Tests: XCTestCase {
     // MARK: - SettingsStore.showsRemaining
 
     private var savedDomain: [String: Any]?
-    private var domainName: String { Bundle.main.bundleIdentifier ?? "com.usagetracker.app" }
     private var bag: Set<AnyCancellable> = []
 
     override func setUp() {
         super.setUp()
-        savedDomain = UserDefaults.standard.persistentDomain(forName: domainName)
+        savedDomain = AppDomainRestore.snapshot()
     }
 
     override func tearDown() {
         bag.removeAll()
-        AppDomainRestore.restore(savedDomain, domainName: domainName)
+        AppDomainRestore.restore(savedDomain)
         super.tearDown()
     }
 
@@ -48,9 +47,9 @@ final class RemainingModeVerification3Tests: XCTestCase {
     func testShowsRemainingKeyRoundTripsThroughUserDefaults() {
         let settings = SettingsStore.shared
         settings.showsRemaining = true
-        XCTAssertTrue(UserDefaults.standard.bool(forKey: SettingsStore.showsRemainingKey))
+        XCTAssertTrue(AppDefaults.store.bool(forKey: SettingsStore.showsRemainingKey))
         settings.showsRemaining = false
-        XCTAssertFalse(UserDefaults.standard.bool(forKey: SettingsStore.showsRemainingKey))
+        XCTAssertFalse(AppDefaults.store.bool(forKey: SettingsStore.showsRemainingKey))
     }
 
     @MainActor
@@ -62,7 +61,7 @@ final class RemainingModeVerification3Tests: XCTestCase {
         settings.resetToDefaults()
 
         XCTAssertFalse(settings.showsRemaining, "resetToDefaults() left the switch on")
-        XCTAssertFalse(UserDefaults.standard.bool(forKey: SettingsStore.showsRemainingKey))
+        XCTAssertFalse(AppDefaults.store.bool(forKey: SettingsStore.showsRemainingKey))
     }
 
     /// Spec: "Changing the toggle re-renders immediately (the preference is

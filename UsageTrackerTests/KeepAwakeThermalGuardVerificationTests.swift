@@ -1139,15 +1139,14 @@ final class KeepAwakeThermalGuardEngineVerificationTests: XCTestCase {
 /// every 4.3.0 install has, reads off.
 final class KeepAwakeThermalGuardDefaultVerificationTests: XCTestCase {
     private var savedDomain: [String: Any]?
-    private var domainName: String { Bundle.main.bundleIdentifier ?? "com.usagetracker.app" }
 
     override func setUp() {
         super.setUp()
-        savedDomain = UserDefaults.standard.persistentDomain(forName: domainName)
+        savedDomain = AppDomainRestore.snapshot()
     }
 
     override func tearDown() {
-        AppDomainRestore.restore(savedDomain, domainName: domainName)
+        AppDomainRestore.restore(savedDomain)
         super.tearDown()
     }
 
@@ -1158,11 +1157,11 @@ final class KeepAwakeThermalGuardDefaultVerificationTests: XCTestCase {
     /// removed under it reads as that value, not the default). What is pinned here is the
     /// constant and the key; the two declarations are read in review.
     @MainActor func testADomainWithoutTheKeyReadsTheGuardOffAndResetToDefaultsBringsItBack() {
-        UserDefaults.standard.removeObject(forKey: SettingsStore.keepAwakeThermalGuardKey)
-        XCTAssertNil(UserDefaults.standard.object(forKey: SettingsStore.keepAwakeThermalGuardKey))
+        AppDefaults.store.removeObject(forKey: SettingsStore.keepAwakeThermalGuardKey)
+        XCTAssertNil(AppDefaults.store.object(forKey: SettingsStore.keepAwakeThermalGuardKey))
         let readAtLaunch = AppStorage(
             wrappedValue: SettingsStore.Defaults.keepAwakeThermalGuardEnabled,
-            SettingsStore.keepAwakeThermalGuardKey
+            SettingsStore.keepAwakeThermalGuardKey, store: AppDefaults.store
         )
         XCTAssertFalse(readAtLaunch.wrappedValue)
         SettingsStore.shared.keepAwakeThermalGuardEnabled = true

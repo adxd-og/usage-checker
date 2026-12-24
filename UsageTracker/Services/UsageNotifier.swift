@@ -13,9 +13,9 @@ final class UsageNotifier: NSObject {
     /// replay every one the user has seen.
     private var fired: FiredAlerts {
         didSet {
-            if fired.levels != oldValue.levels { UserDefaults.standard.set(fired.levels, forKey: Self.firedLevelsKey) }
-            if fired.windows != oldValue.windows { UserDefaults.standard.set(fired.windows, forKey: Self.firedWindowsKey) }
-            if fired.usedUp != oldValue.usedUp { UserDefaults.standard.set(fired.storedUsedUp, forKey: Self.usedUpWindowsKey) }
+            if fired.levels != oldValue.levels { AppDefaults.store.set(fired.levels, forKey: Self.firedLevelsKey) }
+            if fired.windows != oldValue.windows { AppDefaults.store.set(fired.windows, forKey: Self.firedWindowsKey) }
+            if fired.usedUp != oldValue.usedUp { AppDefaults.store.set(fired.storedUsedUp, forKey: Self.usedUpWindowsKey) }
         }
     }
 
@@ -52,18 +52,18 @@ final class UsageNotifier: NSObject {
     private var providerWatch: ProviderWatch {
         didSet {
             guard providerWatch.announced != oldValue.announced else { return }
-            UserDefaults.standard.set(providerWatch.announced, forKey: Self.providerProblemsKey)
+            AppDefaults.store.set(providerWatch.announced, forKey: Self.providerProblemsKey)
         }
     }
 
     private override init() {
         fired = FiredAlerts(
-            levels: UserDefaults.standard.dictionary(forKey: Self.firedLevelsKey) as? [String: Int] ?? [:],
-            windows: UserDefaults.standard.dictionary(forKey: Self.firedWindowsKey) as? [String: Double] ?? [:],
-            usedUp: FiredAlerts.usedUp(stored: UserDefaults.standard.dictionary(forKey: Self.usedUpWindowsKey), now: Date())
+            levels: AppDefaults.store.dictionary(forKey: Self.firedLevelsKey) as? [String: Int] ?? [:],
+            windows: AppDefaults.store.dictionary(forKey: Self.firedWindowsKey) as? [String: Double] ?? [:],
+            usedUp: FiredAlerts.usedUp(stored: AppDefaults.store.dictionary(forKey: Self.usedUpWindowsKey), now: Date())
         )
         providerWatch = ProviderWatch(
-            announced: UserDefaults.standard.dictionary(forKey: Self.providerProblemsKey) as? [String: String] ?? [:]
+            announced: AppDefaults.store.dictionary(forKey: Self.providerProblemsKey) as? [String: String] ?? [:]
         )
         super.init()
     }
@@ -79,10 +79,10 @@ final class UsageNotifier: NSObject {
     func forgetFiredState() {
         fired = FiredAlerts()
         providerWatch = ProviderWatch()
-        UserDefaults.standard.removeObject(forKey: Self.providerProblemsKey)
-        UserDefaults.standard.removeObject(forKey: Self.firedLevelsKey)
-        UserDefaults.standard.removeObject(forKey: Self.firedWindowsKey)
-        UserDefaults.standard.removeObject(forKey: Self.usedUpWindowsKey)
+        AppDefaults.store.removeObject(forKey: Self.providerProblemsKey)
+        AppDefaults.store.removeObject(forKey: Self.firedLevelsKey)
+        AppDefaults.store.removeObject(forKey: Self.firedWindowsKey)
+        AppDefaults.store.removeObject(forKey: Self.usedUpWindowsKey)
     }
 
     /// What a bucket's current reading does to its stored alert level.

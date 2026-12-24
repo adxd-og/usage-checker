@@ -118,23 +118,23 @@ final class SettingsStore: ObservableObject {
         static var mistralProviderEnabled: Bool { MistralProvider.isVibeInstalled }
     }
 
-    @AppStorage("refreshIntervalSeconds") var refreshIntervalSeconds: Int = Defaults.refreshIntervalSeconds
+    @AppStorage("refreshIntervalSeconds", store: AppDefaults.store) var refreshIntervalSeconds: Int = Defaults.refreshIntervalSeconds
     // No `autoLaunch` key: launch at login is `SMAppService` state, and the Settings
     // toggle has always read and written it (`LoginItemModel`). The stored
     // preference was written by nothing and read by nothing but its own reset.
-    @AppStorage("anthropicBetaHeader") var anthropicBetaHeader: String = Defaults.anthropicBetaHeader
-    @AppStorage("preferAdminWhenAvailable") var preferAdminWhenAvailable: Bool = Defaults.preferAdminWhenAvailable
+    @AppStorage("anthropicBetaHeader", store: AppDefaults.store) var anthropicBetaHeader: String = Defaults.anthropicBetaHeader
+    @AppStorage("preferAdminWhenAvailable", store: AppDefaults.store) var preferAdminWhenAvailable: Bool = Defaults.preferAdminWhenAvailable
     // Defaults to on wherever Claude has been seen on this Mac: ~/.claude, the Claude app,
     // or a kept Claude reading (spec 2026-10-25 § Package 1).
-    @AppStorage("claudeProviderEnabled") var claudeProviderEnabled: Bool = Defaults.claudeProviderEnabled
+    @AppStorage("claudeProviderEnabled", store: AppDefaults.store) var claudeProviderEnabled: Bool = Defaults.claudeProviderEnabled
     // Defaults to on when the Codex CLI has been signed into on this machine.
-    @AppStorage("codexProviderEnabled") var codexProviderEnabled: Bool = Defaults.codexProviderEnabled
+    @AppStorage("codexProviderEnabled", store: AppDefaults.store) var codexProviderEnabled: Bool = Defaults.codexProviderEnabled
     // Defaults to on when Antigravity (app or CLI) is installed on this machine.
-    @AppStorage("antigravityProviderEnabled") var antigravityProviderEnabled: Bool = Defaults.antigravityProviderEnabled
+    @AppStorage("antigravityProviderEnabled", store: AppDefaults.store) var antigravityProviderEnabled: Bool = Defaults.antigravityProviderEnabled
     // Defaults to on once the Grok CLI has been signed into on this machine.
-    @AppStorage("grokProviderEnabled") var grokProviderEnabled: Bool = Defaults.grokProviderEnabled
+    @AppStorage("grokProviderEnabled", store: AppDefaults.store) var grokProviderEnabled: Bool = Defaults.grokProviderEnabled
     // Defaults to on where vibe has a home, ~/.vibe (spec 2026-11-10 Mistral provider § States).
-    @AppStorage("mistralProviderEnabled") var mistralProviderEnabled: Bool = Defaults.mistralProviderEnabled
+    @AppStorage("mistralProviderEnabled", store: AppDefaults.store) var mistralProviderEnabled: Bool = Defaults.mistralProviderEnabled
     /// The five switches above as they stand this moment.
     var providerSwitches: ProviderSwitches {
         ProviderSwitches(
@@ -147,10 +147,10 @@ final class SettingsStore: ObservableObject {
     }
     // Pay-as-you-go accounts: weekly $ budget the local CLI spend is measured
     // against (0 = no budget set). Only used when the account has no rate windows.
-    @AppStorage("claudeWeeklyBudgetUSD") var claudeWeeklyBudgetUSD: Double = Defaults.claudeWeeklyBudgetUSD
-    @AppStorage("notificationsEnabled") var notificationsEnabled: Bool = Defaults.notificationsEnabled
-    @AppStorage("threshold80") var threshold80: Int = Defaults.threshold80
-    @AppStorage("threshold95") var threshold95: Int = Defaults.threshold95
+    @AppStorage("claudeWeeklyBudgetUSD", store: AppDefaults.store) var claudeWeeklyBudgetUSD: Double = Defaults.claudeWeeklyBudgetUSD
+    @AppStorage("notificationsEnabled", store: AppDefaults.store) var notificationsEnabled: Bool = Defaults.notificationsEnabled
+    @AppStorage("threshold80", store: AppDefaults.store) var threshold80: Int = Defaults.threshold80
+    @AppStorage("threshold95", store: AppDefaults.store) var threshold95: Int = Defaults.threshold95
     /// The first warning in force, always below the final one (`WarningThresholds`).
     var firstWarning: Int { WarningThresholds.first(stored: threshold80, final: threshold95) }
 
@@ -169,22 +169,22 @@ final class SettingsStore: ObservableObject {
     /// warning, in used percent.
     var finalWarningPercent: Double { Double(finalWarning) }
     /// One notification when a provider's sign-in expires or it cannot be read (`ProviderWatch`).
-    @AppStorage("providerProblemsEnabled") var providerProblemsEnabled: Bool = Defaults.providerProblemsEnabled
+    @AppStorage("providerProblemsEnabled", store: AppDefaults.store) var providerProblemsEnabled: Bool = Defaults.providerProblemsEnabled
     /// "At this pace you'll run out before the window resets": a session window by its last half
     /// hour, a weekly one by its average (`LimitAlertRules`).
-    @AppStorage("paceAlertsEnabled") var paceAlertsEnabled: Bool = Defaults.paceAlertsEnabled
+    @AppStorage("paceAlertsEnabled", store: AppDefaults.store) var paceAlertsEnabled: Bool = Defaults.paceAlertsEnabled
     /// How far ahead the pace alert warns, in minutes.
-    @AppStorage("paceAlertLeadMinutes") var paceAlertLeadMinutes: Int = Defaults.paceAlertLeadMinutes
+    @AppStorage("paceAlertLeadMinutes", store: AppDefaults.store) var paceAlertLeadMinutes: Int = Defaults.paceAlertLeadMinutes
     /// "The window you're squeezed against resets in a few minutes", and "the limit you ran out of
     /// is back" (`LimitAlertRules`).
-    @AppStorage("resetAlertsEnabled") var resetAlertsEnabled: Bool = Defaults.resetAlertsEnabled
+    @AppStorage("resetAlertsEnabled", store: AppDefaults.store) var resetAlertsEnabled: Bool = Defaults.resetAlertsEnabled
     /// "This week resets tomorrow, mostly unused" (`LimitAlertRules.endsMostlyUnused`).
-    @AppStorage("unusedWeekAlertsEnabled") var unusedWeekAlertsEnabled: Bool = Defaults.unusedWeekAlertsEnabled
-    @AppStorage("quietHoursEnabled") var quietHoursEnabled: Bool = Defaults.quietHoursEnabled
-    @AppStorage("quietHoursStart") var quietHoursStart: Int = Defaults.quietHoursStart
-    @AppStorage("quietHoursEnd") var quietHoursEnd: Int = Defaults.quietHoursEnd
-    @AppStorage("dailySummaryEnabled") var dailySummaryEnabled: Bool = Defaults.dailySummaryEnabled
-    @AppStorage("dailySummaryHour") var dailySummaryHour: Int = Defaults.dailySummaryHour
+    @AppStorage("unusedWeekAlertsEnabled", store: AppDefaults.store) var unusedWeekAlertsEnabled: Bool = Defaults.unusedWeekAlertsEnabled
+    @AppStorage("quietHoursEnabled", store: AppDefaults.store) var quietHoursEnabled: Bool = Defaults.quietHoursEnabled
+    @AppStorage("quietHoursStart", store: AppDefaults.store) var quietHoursStart: Int = Defaults.quietHoursStart
+    @AppStorage("quietHoursEnd", store: AppDefaults.store) var quietHoursEnd: Int = Defaults.quietHoursEnd
+    @AppStorage("dailySummaryEnabled", store: AppDefaults.store) var dailySummaryEnabled: Bool = Defaults.dailySummaryEnabled
+    @AppStorage("dailySummaryHour", store: AppDefaults.store) var dailySummaryHour: Int = Defaults.dailySummaryHour
     /// The daily summary's hour in force, always one of the day's (`UsageNotifier.summaryHour`).
     var summaryHour: Int { UsageNotifier.summaryHour(stored: dailySummaryHour) }
 
@@ -193,11 +193,11 @@ final class SettingsStore: ObservableObject {
         let hour = summaryHour
         if dailySummaryHour != hour { dailySummaryHour = hour }
     }
-    @AppStorage("lastDailySummaryDay") var lastDailySummaryDay: String = Defaults.lastDailySummaryDay
+    @AppStorage("lastDailySummaryDay", store: AppDefaults.store) var lastDailySummaryDay: String = Defaults.lastDailySummaryDay
     /// Service ids kept out of the menu bar, comma-separated. They stay in the popover,
     /// the widget and notifications — this is purely about menu bar real estate.
-    @AppStorage("menuBarHiddenServices") var menuBarHiddenServicesRaw: String = Defaults.menuBarHiddenServicesRaw
-    @AppStorage("menuBarNumberMode") var menuBarNumberMode: MenuBarNumberMode = Defaults.menuBarNumberMode
+    @AppStorage("menuBarHiddenServices", store: AppDefaults.store) var menuBarHiddenServicesRaw: String = Defaults.menuBarHiddenServicesRaw
+    @AppStorage("menuBarNumberMode", store: AppDefaults.store) var menuBarNumberMode: MenuBarNumberMode = Defaults.menuBarNumberMode
 
     /// Defaults key for the display mode. Spelled out because it is read by name in
     /// the tests, and because the property below is not `@AppStorage`.
@@ -217,7 +217,7 @@ final class SettingsStore: ObservableObject {
     @Published var showsRemaining: Bool = Defaults.showsRemaining {
         didSet {
             guard oldValue != showsRemaining else { return }
-            UserDefaults.standard.set(showsRemaining, forKey: Self.showsRemainingKey)
+            AppDefaults.store.set(showsRemaining, forKey: Self.showsRemainingKey)
         }
     }
 
@@ -227,13 +227,13 @@ final class SettingsStore: ObservableObject {
 
     /// The tour was finished or closed. Set by `markTourSeen`, cleared by `forgetTourSeen` alone.
     nonisolated static let hasSeenOnboardingKey = "hasSeenOnboarding"
-    @AppStorage(SettingsStore.hasSeenOnboardingKey) var hasSeenOnboarding: Bool = Defaults.hasSeenOnboarding
+    @AppStorage(SettingsStore.hasSeenOnboardingKey, store: AppDefaults.store) var hasSeenOnboarding: Bool = Defaults.hasSeenOnboarding
 
     /// The tour has offered Launch at login once (spec 2026-12-23 UX pass § U3, O14). Nothing
     /// clears it: the reset's dialog says the login item stays as it is, so the tour after a
     /// reset must not switch it on.
     nonisolated static let launchAtLoginOfferedKey = "launchAtLoginOffered"
-    @AppStorage(SettingsStore.launchAtLoginOfferedKey) var launchAtLoginOffered: Bool = Defaults.launchAtLoginOffered
+    @AppStorage(SettingsStore.launchAtLoginOfferedKey, store: AppDefaults.store) var launchAtLoginOffered: Bool = Defaults.launchAtLoginOffered
 
     /// The tour's end, by any way out (`OnboardingWindowController`).
     func markTourSeen() {
@@ -245,7 +245,7 @@ final class SettingsStore: ObservableObject {
     /// had a mark (4.4.0) counts as offered, so the tour that comes back shows the login item as
     /// it is. Asks the defaults themselves: an `@AppStorage` here does not see a write made elsewhere.
     func forgetTourSeen() {
-        if UserDefaults.standard.bool(forKey: Self.hasSeenOnboardingKey) {
+        if AppDefaults.store.bool(forKey: Self.hasSeenOnboardingKey) {
             launchAtLoginOffered = true
         }
         hasSeenOnboarding = Defaults.hasSeenOnboarding
@@ -253,49 +253,49 @@ final class SettingsStore: ObservableObject {
 
     /// The one time a launch opened the island in place of a status item that went away with
     /// 4.0, or found it had no need to (`StatusItemVisibilityRules.firstLaunchAfterUpdate`).
-    @AppStorage("hasOpenedIslandAfterUpdate") var hasOpenedIslandAfterUpdate: Bool = Defaults.hasOpenedIslandAfterUpdate
+    @AppStorage("hasOpenedIslandAfterUpdate", store: AppDefaults.store) var hasOpenedIslandAfterUpdate: Bool = Defaults.hasOpenedIslandAfterUpdate
 
     /// The newest version whose What's new was shown, or had nothing to show (features 4.5 § F9);
     /// nil on a fresh install and after 4.4 or earlier. Not a setting: no reset puts it back.
     /// `WhatsNewRules.mark` says what to write.
     nonisolated static let whatsNewSeenVersionKey = WhatsNewRules.markKey(isDebugBuild: Updater.isDebugBuild)
     var whatsNewSeenVersion: String? {
-        get { UserDefaults.standard.string(forKey: Self.whatsNewSeenVersionKey) }
-        set { UserDefaults.standard.set(newValue, forKey: Self.whatsNewSeenVersionKey) }
+        get { AppDefaults.store.string(forKey: Self.whatsNewSeenVersionKey) }
+        set { AppDefaults.store.set(newValue, forKey: Self.whatsNewSeenVersionKey) }
     }
 
     /// A session stopped and is waiting for a permission decision.
-    @AppStorage("agentsNotifyNeedsYou") var agentsNotifyNeedsYou: Bool = Defaults.agentsNotifyNeedsYou
+    @AppStorage("agentsNotifyNeedsYou", store: AppDefaults.store) var agentsNotifyNeedsYou: Bool = Defaults.agentsNotifyNeedsYou
     /// "Needs you" is the one alert worth waking someone: on by default it ignores
     /// quiet hours, because an agent that waits all night has wasted the night.
-    @AppStorage("agentsNeedsYouBypassQuietHours") var agentsNeedsYouBypassQuietHours: Bool = Defaults.agentsNeedsYouBypassQuietHours
+    @AppStorage("agentsNeedsYouBypassQuietHours", store: AppDefaults.store) var agentsNeedsYouBypassQuietHours: Bool = Defaults.agentsNeedsYouBypassQuietHours
     /// A session finished its turn. Off by default — it fires on every reply.
-    @AppStorage("agentsNotifyDone") var agentsNotifyDone: Bool = Defaults.agentsNotifyDone
+    @AppStorage("agentsNotifyDone", store: AppDefaults.store) var agentsNotifyDone: Bool = Defaults.agentsNotifyDone
     /// The agents pill in the menu bar (count of live sessions).
-    @AppStorage("agentsShowInMenuBar") var agentsShowInMenuBar: Bool = Defaults.agentsShowInMenuBar
+    @AppStorage("agentsShowInMenuBar", store: AppDefaults.store) var agentsShowInMenuBar: Bool = Defaults.agentsShowInMenuBar
     /// Phase 4: hold a Claude Code permission request and offer Allow / Deny from
     /// Omelette while the hosting terminal is not in front. Read by `PermissionBroker`.
     nonisolated static let agentsAnswerPermissionsKey = "agentsAnswerPermissions"
-    @AppStorage(SettingsStore.agentsAnswerPermissionsKey) var agentsAnswerPermissions: Bool = Defaults.agentsAnswerPermissions
+    @AppStorage(SettingsStore.agentsAnswerPermissionsKey, store: AppDefaults.store) var agentsAnswerPermissions: Bool = Defaults.agentsAnswerPermissions
     /// "Not now" on the one-time hooks prompt. Hooks stay opt-in, so the answer
     /// is remembered and the row never asks again — a settings reset is the way back.
-    @AppStorage("agentsHooksPromptDismissed") var agentsHooksPromptDismissed: Bool = Defaults.agentsHooksPromptDismissed
+    @AppStorage("agentsHooksPromptDismissed", store: AppDefaults.store) var agentsHooksPromptDismissed: Bool = Defaults.agentsHooksPromptDismissed
     /// The launch notification for that prompt has been delivered. One per install,
     /// ever — separate from the row, which the popover can show until it is answered.
-    @AppStorage("agentsHooksPromptNotified") var agentsHooksPromptNotified: Bool = Defaults.agentsHooksPromptNotified
+    @AppStorage("agentsHooksPromptNotified", store: AppDefaults.store) var agentsHooksPromptNotified: Bool = Defaults.agentsHooksPromptNotified
     /// Read at every Apply, and sent to an armed helper the moment it changes
     /// (`KeepAwakeModel.floorChanged`).
-    @AppStorage("keepAwakeFloorEnabled") var keepAwakeFloorEnabled: Bool = Defaults.keepAwakeFloorEnabled
+    @AppStorage("keepAwakeFloorEnabled", store: AppDefaults.store) var keepAwakeFloorEnabled: Bool = Defaults.keepAwakeFloorEnabled
     /// Sent to an armed helper that knows the guard the moment it changes, and again whenever
     /// one of its replies says otherwise (`KeepAwakeModel.thermalGuardChanged`,
     /// `reconcileThermalGuard`).
-    @AppStorage("keepAwakeThermalGuardEnabled") var keepAwakeThermalGuardEnabled: Bool = Defaults.keepAwakeThermalGuardEnabled
+    @AppStorage("keepAwakeThermalGuardEnabled", store: AppDefaults.store) var keepAwakeThermalGuardEnabled: Bool = Defaults.keepAwakeThermalGuardEnabled
     /// The guard's key, spelled out for the keep-awake card's own `@AppStorage` (it redraws when
     /// the switch moves) and for the tests.
     nonisolated static let keepAwakeThermalGuardKey = "keepAwakeThermalGuardEnabled"
     /// The last duration Apply used, in minutes; the popover's fields start from
     /// `KeepAwakeRules.parts(totalMinutes:)` of it.
-    @AppStorage("keepAwakeDurationMinutes") var keepAwakeDurationMinutes: Int = Defaults.keepAwakeDurationMinutes
+    @AppStorage("keepAwakeDurationMinutes", store: AppDefaults.store) var keepAwakeDurationMinutes: Int = Defaults.keepAwakeDurationMinutes
 
     /// Defaults key for Show in menu bar. Spelled out because the tests read it by name.
     static let showInMenuBarKey = "showInMenuBar"
@@ -308,9 +308,9 @@ final class SettingsStore: ObservableObject {
         didSet {
             guard oldValue != showInMenuBar else { return }
             if let showInMenuBar {
-                UserDefaults.standard.set(showInMenuBar, forKey: Self.showInMenuBarKey)
+                AppDefaults.store.set(showInMenuBar, forKey: Self.showInMenuBarKey)
             } else {
-                UserDefaults.standard.removeObject(forKey: Self.showInMenuBarKey)
+                AppDefaults.store.removeObject(forKey: Self.showInMenuBarKey)
             }
         }
     }
@@ -325,7 +325,7 @@ final class SettingsStore: ObservableObject {
     @Published var virtualNotchEnabled: Bool = Defaults.virtualNotchEnabled {
         didSet {
             guard oldValue != virtualNotchEnabled else { return }
-            UserDefaults.standard.set(virtualNotchEnabled, forKey: Self.virtualNotchEnabledKey)
+            AppDefaults.store.set(virtualNotchEnabled, forKey: Self.virtualNotchEnabledKey)
         }
     }
 
@@ -340,7 +340,7 @@ final class SettingsStore: ObservableObject {
     @Published var petEnabled: Bool = Defaults.petEnabled {
         didSet {
             guard oldValue != petEnabled else { return }
-            UserDefaults.standard.set(petEnabled, forKey: Self.petEnabledKey)
+            AppDefaults.store.set(petEnabled, forKey: Self.petEnabledKey)
         }
     }
 
@@ -348,7 +348,7 @@ final class SettingsStore: ObservableObject {
     @Published var earsEnabled: Bool = Defaults.earsEnabled {
         didSet {
             guard oldValue != earsEnabled else { return }
-            UserDefaults.standard.set(earsEnabled, forKey: Self.earsEnabledKey)
+            AppDefaults.store.set(earsEnabled, forKey: Self.earsEnabledKey)
         }
     }
 
@@ -357,8 +357,8 @@ final class SettingsStore: ObservableObject {
     @Published var petChoice: PetChoice = Defaults.petChoice {
         didSet {
             guard oldValue != petChoice else { return }
-            UserDefaults.standard.set(petChoice.animal, forKey: Self.petAnimalKey)
-            UserDefaults.standard.set(petChoice.palette, forKey: Self.petPaletteKey)
+            AppDefaults.store.set(petChoice.animal, forKey: Self.petAnimalKey)
+            AppDefaults.store.set(petChoice.palette, forKey: Self.petPaletteKey)
         }
     }
 
@@ -378,7 +378,7 @@ final class SettingsStore: ObservableObject {
     @Published var agentsCPUScale: AgentCPUScale = Defaults.agentsCPUScale {
         didSet {
             guard oldValue != agentsCPUScale else { return }
-            UserDefaults.standard.set(agentsCPUScale.rawValue, forKey: Self.agentsCPUScaleKey)
+            AppDefaults.store.set(agentsCPUScale.rawValue, forKey: Self.agentsCPUScaleKey)
         }
     }
 
@@ -396,7 +396,7 @@ final class SettingsStore: ObservableObject {
     @Published var answerHotkeysEnabled: Bool = Defaults.answerHotkeysEnabled {
         didSet {
             guard oldValue != answerHotkeysEnabled else { return }
-            UserDefaults.standard.set(answerHotkeysEnabled, forKey: Self.answerHotkeysEnabledKey)
+            AppDefaults.store.set(answerHotkeysEnabled, forKey: Self.answerHotkeysEnabledKey)
         }
     }
 
@@ -404,7 +404,7 @@ final class SettingsStore: ObservableObject {
     @Published var islandHotkeyEnabled: Bool = Defaults.islandHotkeyEnabled {
         didSet {
             guard oldValue != islandHotkeyEnabled else { return }
-            UserDefaults.standard.set(islandHotkeyEnabled, forKey: Self.islandHotkeyEnabledKey)
+            AppDefaults.store.set(islandHotkeyEnabled, forKey: Self.islandHotkeyEnabledKey)
         }
     }
 
@@ -448,19 +448,19 @@ final class SettingsStore: ObservableObject {
     private init() {
         // Property observers do not fire from an initializer, which is exactly what
         // is wanted here: reading the stored value must not write it back.
-        showsRemaining = UserDefaults.standard.bool(forKey: Self.showsRemainingKey)
-        showInMenuBar = UserDefaults.standard.object(forKey: Self.showInMenuBarKey) as? Bool
-        virtualNotchEnabled = UserDefaults.standard.object(forKey: Self.virtualNotchEnabledKey) as? Bool
+        showsRemaining = AppDefaults.store.bool(forKey: Self.showsRemainingKey)
+        showInMenuBar = AppDefaults.store.object(forKey: Self.showInMenuBarKey) as? Bool
+        virtualNotchEnabled = AppDefaults.store.object(forKey: Self.virtualNotchEnabledKey) as? Bool
             ?? Defaults.virtualNotchEnabled
-        petEnabled = UserDefaults.standard.object(forKey: Self.petEnabledKey) as? Bool ?? Defaults.petEnabled
-        earsEnabled = UserDefaults.standard.object(forKey: Self.earsEnabledKey) as? Bool ?? Defaults.earsEnabled
+        petEnabled = AppDefaults.store.object(forKey: Self.petEnabledKey) as? Bool ?? Defaults.petEnabled
+        earsEnabled = AppDefaults.store.object(forKey: Self.earsEnabledKey) as? Bool ?? Defaults.earsEnabled
         petChoice = Self.storedPetChoice(
-            animal: UserDefaults.standard.string(forKey: Self.petAnimalKey),
-            palette: UserDefaults.standard.string(forKey: Self.petPaletteKey)
+            animal: AppDefaults.store.string(forKey: Self.petAnimalKey),
+            palette: AppDefaults.store.string(forKey: Self.petPaletteKey)
         )
-        agentsCPUScale = Self.storedCPUScale(UserDefaults.standard.string(forKey: Self.agentsCPUScaleKey))
-        answerHotkeysEnabled = UserDefaults.standard.bool(forKey: Self.answerHotkeysEnabledKey)
-        islandHotkeyEnabled = UserDefaults.standard.bool(forKey: Self.islandHotkeyEnabledKey)
+        agentsCPUScale = Self.storedCPUScale(AppDefaults.store.string(forKey: Self.agentsCPUScaleKey))
+        answerHotkeysEnabled = AppDefaults.store.bool(forKey: Self.answerHotkeysEnabledKey)
+        islandHotkeyEnabled = AppDefaults.store.bool(forKey: Self.islandHotkeyEnabledKey)
         healWarnings()
         healSummaryHour()
     }

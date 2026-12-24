@@ -4,19 +4,18 @@ import XCTest
 
 /// Spec 2026-11-19 agent resources, Decision 2: the CPU scale is per core until the user picks
 /// Whole Mac, stored under its own key, published at once so the island and the Agents tab
-/// repaint, and forgotten by a reset. Writes the app's real defaults domain, so the domain is
+/// repaint, and forgotten by a reset. Writes the test host's own preferences, so the domain is
 /// snapshotted and handed back through `AppDomainRestore`.
 final class SettingsStoreAgentCPUScaleTests: XCTestCase {
     private var savedDomain: [String: Any]?
-    private var domainName: String { Bundle.main.bundleIdentifier ?? "com.usagetracker.app" }
 
     override func setUp() {
         super.setUp()
-        savedDomain = UserDefaults.standard.persistentDomain(forName: domainName)
+        savedDomain = AppDomainRestore.snapshot()
     }
 
     override func tearDown() {
-        AppDomainRestore.restore(savedDomain, domainName: domainName)
+        AppDomainRestore.restore(savedDomain)
         super.tearDown()
     }
 
@@ -25,7 +24,7 @@ final class SettingsStoreAgentCPUScaleTests: XCTestCase {
         let settings = SettingsStore.shared
         settings.resetToDefaults()
         XCTAssertEqual(settings.agentsCPUScale, .perCore)
-        XCTAssertNil(UserDefaults.standard.object(forKey: SettingsStore.agentsCPUScaleKey))
+        XCTAssertNil(AppDefaults.store.object(forKey: SettingsStore.agentsCPUScaleKey))
     }
 
     @MainActor
@@ -33,9 +32,9 @@ final class SettingsStoreAgentCPUScaleTests: XCTestCase {
         let settings = SettingsStore.shared
         settings.resetToDefaults()
         settings.agentsCPUScale = .wholeMac
-        XCTAssertEqual(UserDefaults.standard.string(forKey: SettingsStore.agentsCPUScaleKey), "wholeMac")
+        XCTAssertEqual(AppDefaults.store.string(forKey: SettingsStore.agentsCPUScaleKey), "wholeMac")
         settings.agentsCPUScale = .perCore
-        XCTAssertEqual(UserDefaults.standard.string(forKey: SettingsStore.agentsCPUScaleKey), "perCore")
+        XCTAssertEqual(AppDefaults.store.string(forKey: SettingsStore.agentsCPUScaleKey), "perCore")
     }
 
     @MainActor
@@ -56,7 +55,7 @@ final class SettingsStoreAgentCPUScaleTests: XCTestCase {
         settings.agentsCPUScale = .wholeMac
         settings.resetToDefaults()
         XCTAssertEqual(settings.agentsCPUScale, .perCore)
-        XCTAssertNil(UserDefaults.standard.object(forKey: SettingsStore.agentsCPUScaleKey))
+        XCTAssertNil(AppDefaults.store.object(forKey: SettingsStore.agentsCPUScaleKey))
     }
 
     func testAStoredValueReadsBackAndAnythingElseIsPerCore() {

@@ -4,19 +4,18 @@ import XCTest
 
 /// Notch-island spec 2026-10-29 § 3.5 Roster, § 3.7: the pet and the ears are on and the cat in
 /// ginger is chosen until the user says otherwise; each is published at once, so the island and the
-/// ears follow, and a reset forgets them. Writes the app's real defaults domain, so the domain is
+/// ears follow, and a reset forgets them. Writes the test host's own preferences, so the domain is
 /// snapshotted and handed back through `AppDomainRestore`.
 final class SettingsStorePetTests: XCTestCase {
     private var savedDomain: [String: Any]?
-    private var domainName: String { Bundle.main.bundleIdentifier ?? "com.usagetracker.app" }
 
     override func setUp() {
         super.setUp()
-        savedDomain = UserDefaults.standard.persistentDomain(forName: domainName)
+        savedDomain = AppDomainRestore.snapshot()
     }
 
     override func tearDown() {
-        AppDomainRestore.restore(savedDomain, domainName: domainName)
+        AppDomainRestore.restore(savedDomain)
         super.tearDown()
     }
 
@@ -34,10 +33,10 @@ final class SettingsStorePetTests: XCTestCase {
         let settings = SettingsStore.shared
         settings.resetToDefaults()
         settings.petEnabled = false
-        XCTAssertEqual(UserDefaults.standard.object(forKey: SettingsStore.petEnabledKey) as? Bool, false)
-        XCTAssertNil(UserDefaults.standard.object(forKey: SettingsStore.earsEnabledKey))
+        XCTAssertEqual(AppDefaults.store.object(forKey: SettingsStore.petEnabledKey) as? Bool, false)
+        XCTAssertNil(AppDefaults.store.object(forKey: SettingsStore.earsEnabledKey))
         settings.earsEnabled = false
-        XCTAssertEqual(UserDefaults.standard.object(forKey: SettingsStore.earsEnabledKey) as? Bool, false)
+        XCTAssertEqual(AppDefaults.store.object(forKey: SettingsStore.earsEnabledKey) as? Bool, false)
     }
 
     @MainActor
@@ -50,8 +49,8 @@ final class SettingsStorePetTests: XCTestCase {
         settings.petChoice = duck
         watch.cancel()
         XCTAssertEqual(sent, [duck], "no half-changed pair goes out")
-        XCTAssertEqual(UserDefaults.standard.string(forKey: SettingsStore.petAnimalKey), "duck")
-        XCTAssertEqual(UserDefaults.standard.string(forKey: SettingsStore.petPaletteKey), "mallard")
+        XCTAssertEqual(AppDefaults.store.string(forKey: SettingsStore.petAnimalKey), "duck")
+        XCTAssertEqual(AppDefaults.store.string(forKey: SettingsStore.petPaletteKey), "mallard")
     }
 
     /// Plan ruling R2 rests on this: a click on the stored pair is still a word from Settings.
@@ -73,16 +72,16 @@ final class SettingsStorePetTests: XCTestCase {
         let settings = SettingsStore.shared
         settings.resetToDefaults()
         for key in [SettingsStore.petEnabledKey, SettingsStore.earsEnabledKey] {
-            UserDefaults.standard.set(false, forKey: key)
+            AppDefaults.store.set(false, forKey: key)
         }
-        UserDefaults.standard.set("duck", forKey: SettingsStore.petAnimalKey)
-        UserDefaults.standard.set("mallard", forKey: SettingsStore.petPaletteKey)
+        AppDefaults.store.set("duck", forKey: SettingsStore.petAnimalKey)
+        AppDefaults.store.set("mallard", forKey: SettingsStore.petPaletteKey)
         settings.resetToDefaults()
         for key in [
             SettingsStore.petEnabledKey, SettingsStore.earsEnabledKey,
             SettingsStore.petAnimalKey, SettingsStore.petPaletteKey,
         ] {
-            XCTAssertNil(UserDefaults.standard.object(forKey: key), key)
+            XCTAssertNil(AppDefaults.store.object(forKey: key), key)
         }
     }
 

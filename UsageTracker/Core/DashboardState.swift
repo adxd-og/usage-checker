@@ -125,7 +125,7 @@ final class DashboardState: ObservableObject {
     static let defaultService = "claude"
     static let selectionKey = "dashboardSelectedService"
 
-    @AppStorage(DashboardState.selectionKey) private var storedService: String = DashboardState.defaultService
+    @AppStorage(DashboardState.selectionKey, store: AppDefaults.store) private var storedService: String = DashboardState.defaultService
 
     /// Providers that have ever recorded a history point. Cached so the poll path can
     /// re-derive the picker's options without scanning the whole log every minute.

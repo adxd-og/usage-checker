@@ -5,21 +5,18 @@ import XCTest
 /// and the tour after Reset show the login item's present state", and the reset dialog's own
 /// promise that Launch at login stays as it is.
 ///
-/// Writes the host app's real preferences domain, so the whole domain is captured before each
+/// Writes the test host's own preferences, so the whole domain is captured before each
 /// test and put back afterwards.
 final class LaunchAtLoginResetVerificationTests: XCTestCase {
     private var savedDomain: [String: Any]?
-    private var domainName: String {
-        Bundle.main.bundleIdentifier ?? "com.usagetracker.app"
-    }
 
     override func setUp() {
         super.setUp()
-        savedDomain = UserDefaults.standard.persistentDomain(forName: domainName)
+        savedDomain = AppDomainRestore.snapshot()
     }
 
     override func tearDown() {
-        AppDomainRestore.restore(savedDomain, domainName: domainName)
+        AppDomainRestore.restore(savedDomain)
         super.tearDown()
     }
 
@@ -33,8 +30,8 @@ final class LaunchAtLoginResetVerificationTests: XCTestCase {
         // Through the property first: the store does not see a key removed behind it, and a mark
         // an earlier test left there would pass this one whatever the reset did.
         settings.launchAtLoginOffered = false
-        UserDefaults.standard.set(true, forKey: "hasSeenOnboarding")
-        UserDefaults.standard.removeObject(forKey: SettingsStore.launchAtLoginOfferedKey)
+        AppDefaults.store.set(true, forKey: "hasSeenOnboarding")
+        AppDefaults.store.removeObject(forKey: SettingsStore.launchAtLoginOfferedKey)
 
         settings.resetToDefaults()
 

@@ -6,22 +6,21 @@ import XCTest
 /// announces itself so every observing surface repaints, and that Settings' own
 /// provider rows follow it. Spec § "Setting" and § "Propagation".
 ///
-/// `SettingsStore` writes to the host app's real preferences domain, so the whole
+/// `SettingsStore` writes to the test host's own preferences, so the whole
 /// domain is captured before each test and put back afterwards — the same guard
-/// `SettingsStoreTests` uses. A test must not leave the user's settings changed.
+/// `SettingsStoreTests` uses. A test must not leave its settings to the next one.
 final class RemainingModeSettingsTests: XCTestCase {
     private var savedDomain: [String: Any]?
-    private var domainName: String { Bundle.main.bundleIdentifier ?? "com.usagetracker.app" }
     private var bag: Set<AnyCancellable> = []
 
     override func setUp() {
         super.setUp()
-        savedDomain = UserDefaults.standard.persistentDomain(forName: domainName)
+        savedDomain = AppDomainRestore.snapshot()
     }
 
     override func tearDown() {
         bag.removeAll()
-        AppDomainRestore.restore(savedDomain, domainName: domainName)
+        AppDomainRestore.restore(savedDomain)
         super.tearDown()
     }
 
@@ -45,9 +44,9 @@ final class RemainingModeSettingsTests: XCTestCase {
         let settings = SettingsStore.shared
         settings.showsRemaining = true
         // What a fresh process reads at launch.
-        XCTAssertTrue(UserDefaults.standard.bool(forKey: SettingsStore.showsRemainingKey))
+        XCTAssertTrue(AppDefaults.store.bool(forKey: SettingsStore.showsRemainingKey))
         settings.showsRemaining = false
-        XCTAssertFalse(UserDefaults.standard.bool(forKey: SettingsStore.showsRemainingKey))
+        XCTAssertFalse(AppDefaults.store.bool(forKey: SettingsStore.showsRemainingKey))
     }
 
     /// The spec asks for an immediate re-render. That only happens if the store
