@@ -14,6 +14,7 @@ struct WaitingAnnouncer {
         guard let waiting, islandOpen else { return nil }
         let new = now.filter { !waiting.contains($0.id) }
         guard let first = new.first else { return nil }
-        return new.count == 1 ? PetMoodCopy.waitingLine(project: first.projectName) : PetMoodCopy.waitingAgents(new.count)
+        // Several at once are counted with those that waited already: the sentence says who waits now.
+        return new.count == 1 ? PetMoodCopy.waitingLine(project: first.projectName) : PetMoodCopy.waitingAgents(now.count)
     }
 }

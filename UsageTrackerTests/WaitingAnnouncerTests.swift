@@ -38,6 +38,13 @@ final class WaitingAnnouncerTests: XCTestCase {
         )
     }
 
+    func testSeveralNewOnesAreCountedWithThoseThatWaitedAlready() {
+        var announcer = WaitingAnnouncer()
+        _ = announcer.line(for: [session("a", "movie", .needsYou)], islandOpen: true)
+        let three = [session("a", "movie", .needsYou), session("b", "fleet", .needsYou), session("c", "orion", .needsYou)]
+        XCTAssertEqual(announcer.line(for: three, islandOpen: true), "3 agents need you", "three wait now")
+    }
+
     func testWhatBeganWhileTheIslandWasClosedIsNotSaidAfterItOpens() {
         var announcer = WaitingAnnouncer()
         XCTAssertNil(announcer.line(for: [session("a", "movie", .needsYou)], islandOpen: true), "the first reading")
