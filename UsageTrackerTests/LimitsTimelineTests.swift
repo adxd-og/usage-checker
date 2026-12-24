@@ -133,6 +133,30 @@ final class LimitsTimelineTests: XCTestCase {
         )
     }
 
+    /// Spec 2026-12-23 UX pass § U6, S11.
+    func testTheTimelineIsReadBarByBarInItsTooltipsWords() {
+        let bins = [
+            LimitBinShare(start: at("2026-10-13T14:00:00Z"), delta: 1, chats: ["c1": 0.7, "c2": 0.3], outside: 0),
+            LimitBinShare(start: at("2026-10-14T09:30:00Z"), delta: 2, chats: ["c1": 2], outside: 0),
+        ]
+        let chats = [chat("c1", project: "movie", points: 7), chat("c2", project: "fleet", points: 3)]
+        let speech = LimitsRules.timelineSpeech(
+            LimitsRules.timeline(of: share(chats, bins: bins), serviceID: "claude", aliases: .none, projectName: named),
+            window: week, now: at("2026-10-16T12:00:00Z"), calendar: calendar, locale: locale
+        )
+        XCTAssertEqual(speech.title, "Timeline, 30-minute steps")
+        XCTAssertEqual(speech.label, "Chart", "the card's header has just said the title")
+        XCTAssertEqual(speech.summary, "The limit rose in 2 half hours, +3% in all")
+        XCTAssertEqual(speech.valueTitle, "Points")
+        XCTAssertEqual(speech.domain, week.start...week.end)
+        XCTAssertEqual(speech.series().first?.points.map(\.text), [
+            "Tue 14:00–14:30, +1%, MOVIE 0.7, FLEET 0.3",
+            "Wed 9:30–10:00, +2%, MOVIE 2.0",
+        ])
+        XCTAssertEqual(LimitsCopy.timelineSpoken(halfHours: 1, points: 0.25), "The limit rose in 1 half hour, +0.3% in all")
+        XCTAssertEqual(LimitsCopy.timelineSpoken(halfHours: 0, points: 0), "The limit did not move")
+    }
+
     func testTheAxisMarksHoursForASessionDaysForAWeekAndFiveDaysForAMonth() {
         XCTAssertEqual(LimitsRules.timelineStride(span: .session), HistoryAxisStride(component: .hour, count: 1))
         XCTAssertEqual(LimitsRules.timelineStride(span: .week), HistoryAxisStride(component: .day, count: 1))

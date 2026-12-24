@@ -258,6 +258,11 @@ extension HistoryCopy {
         return "Highest on \(tooltipTitle(highest.day, calendar: calendar, locale: locale)), \(dollars(highest.cost))"
     }
 
+    /// A chart's dollars where no header has said them: "$1,352.28, 49 active days".
+    static func costSpoken(_ summary: HistoryRangeSummary) -> String {
+        "\(dollars(summary.cost)), \(activeDays(summary.activeDays))"
+    }
+
     /// "7 days, 350.9M tokens".
     static func tokensSpoken(dayCount days: Int, tokens: Int) -> String {
         "\(dayCount(days)), \(TokenFormat.formatTokens(tokens)) tokens"

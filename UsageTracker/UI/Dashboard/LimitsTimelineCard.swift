@@ -127,6 +127,7 @@ struct LimitsTimelineCard: View {
         .chartOverlay { proxy in
             hoverLayer(proxy, timeline: timeline)
         }
+        .omChartSpeech(LimitsRules.timelineSpeech(timeline, window: load.share.window, now: Date(), calendar: calendar))
     }
 
     /// The pointer picks the bar under it; its tooltip sits beside the bar, on the side

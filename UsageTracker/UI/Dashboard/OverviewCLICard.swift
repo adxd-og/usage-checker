@@ -317,6 +317,34 @@ extension OverviewCLIRules {
         }
     }
 
+    /// The strip for VoiceOver: a point a day, in its bar's tooltip. The card's heading is about today,
+    /// so the strip is named in full.
+    static func speech(_ bars: [OverviewDayBar], calendar: Calendar, locale: Locale) -> ChartSpeech {
+        let first = bars.first?.day ?? .distantPast
+        let name = HistoryCopy.chartName(mode: .cost, range: .thirtyDays)
+        return ChartSpeech(
+            title: name,
+            label: name,
+            summary: HistoryCopy.costSpoken(HistoryRangeSummary(
+                dayCount: bars.count, cost: bars.reduce(0) { $0 + $1.cost }, activeDays: bars.filter { $0.cost > 0 }.count
+            )),
+            domain: first...(bars.last?.day ?? first),
+            valueTitle: HistoryChartMode.cost.displayName,
+            valueRange: ChartSpeech.range(upTo: bars.map(\.cost)),
+            isLine: false,
+            dateText: { SessionCopy.dayText($0, calendar: calendar, locale: locale) },
+            valueText: { HistoryCopy.dollars($0) },
+            series: {
+                [ChartSpeech.Series(name: HistoryChartMode.cost.displayName, points: bars.map {
+                    ChartSpeech.Point(
+                        x: $0.day, y: $0.cost,
+                        text: tooltip(for: $0, calendar: calendar, locale: locale).replacingOccurrences(of: " · ", with: ", ")
+                    )
+                })]
+            }
+        )
+    }
+
     /// A bar's tooltip (spec § Components, "Chart tooltip"): its day, dollars, turns and
     /// tokens, in the words History's rows use; "no usage" for an empty day.
     static func tooltip(for bar: OverviewDayBar, calendar: Calendar, locale: Locale) -> String {
@@ -331,7 +359,7 @@ extension OverviewCLIRules {
 
 /// The CLI card's strip: a bar per day for thirty days, scaled to the biggest, the week
 /// "Last 7 days" counts brighter and today in yolk. Hovering a bar names its day and
-/// figures. VoiceOver skips it: the card says today, the week and the month in words.
+/// figures, and VoiceOver reads the same words in the strip's chart details.
 struct OverviewDayBarsView: View {
     let bars: [OverviewDayBar]
 
@@ -359,7 +387,7 @@ struct OverviewDayBarsView: View {
             .font(.system(size: OverviewCLIRules.axisSize))
             .foregroundStyle(.om(.secondary))
         }
-        .accessibilityHidden(true)
+        .omChartSpeech(OverviewCLIRules.speech(bars, calendar: .current, locale: .current))
     }
 }
 

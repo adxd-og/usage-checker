@@ -732,6 +732,35 @@ extension LimitsRules {
         )
     }
 
+    /// The timeline for VoiceOver: a bar a half hour that moved, in its tooltip's words. The card's
+    /// header has said the title.
+    nonisolated static func timelineSpeech(
+        _ timeline: LimitsTimeline, window: LimitWindow, now: Date,
+        calendar: Calendar = .current, locale: Locale = .current
+    ) -> ChartSpeech {
+        ChartSpeech(
+            title: "\(LimitsCopy.timelineTitle), \(LimitsCopy.timelineCaption)",
+            label: HistoryViewMode.chart.displayName,
+            summary: LimitsCopy.timelineSpoken(
+                halfHours: timeline.bars.count, points: timeline.bars.reduce(0) { $0 + $1.total }
+            ),
+            domain: window.start...window.end,
+            valueTitle: LimitsCopy.timelineAxis,
+            valueRange: ChartSpeech.range(upTo: timeline.axis),
+            isLine: false,
+            dateText: { LimitsCopy.timeRange(from: $0, to: $0, now: now, calendar: calendar, locale: locale) },
+            valueText: { LimitsCopy.binRise($0) },
+            series: {
+                [ChartSpeech.Series(name: LimitsCopy.timelineTitle, points: timeline.bars.map {
+                    ChartSpeech.Point(
+                        x: $0.start, y: $0.total,
+                        text: timelineTooltip(for: $0, in: timeline, now: now, calendar: calendar, locale: locale).spoken
+                    )
+                })]
+            }
+        )
+    }
+
     /// Where the x axis is marked: every hour of a session, every day of a week, every
     /// fifth day of a month.
     nonisolated static func timelineStride(span: LimitsSpan) -> HistoryAxisStride {

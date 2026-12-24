@@ -84,6 +84,22 @@ final class OverviewDayBarsTests: XCTestCase {
         XCTAssertEqual(OverviewCLIRules.barHeights(bars, maxHeight: 118), Array(repeating: 0, count: 30))
     }
 
+    /// Spec 2026-12-23 UX pass § U6, S11. No heading on the card names the strip, so it says its name.
+    func testVoiceOverReadsTheStripInItsTooltipsWords() {
+        let bars = OverviewCLIRules.bars(daily: [daily(-3, cost: 412.3, turns: 3_210, tokens: 612_400_000)],
+                                         now: now, calendar: calendar)
+        let speech = OverviewCLIRules.speech(bars, calendar: calendar, locale: SessionFixture.locale)
+        XCTAssertEqual(speech.label, "Cost per day, last 30 days")
+        XCTAssertEqual(speech.title, speech.label)
+        XCTAssertEqual(speech.summary, "$412.30, 1 active day")
+        XCTAssertEqual(speech.domain, bars[0].day...bars[29].day)
+        let points = speech.series().first?.points ?? []
+        XCTAssertEqual(points.count, 30)
+        XCTAssertEqual(points.dropFirst(25).prefix(2).map(\.text), [
+            "Wed 2 Sep, no usage", "Thu 3 Sep, $412.30, 3210 turns, 612.4M tokens",
+        ])
+    }
+
     func testABarsTooltipIsTheDayAndItsFigures() {
         let bars = OverviewCLIRules.bars(daily: [daily(-3, cost: 412.3, turns: 3_210, tokens: 612_400_000)],
                                          now: now, calendar: calendar)
