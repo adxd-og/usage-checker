@@ -76,6 +76,11 @@ extension RetainedCopy {
         }
     }
 
+    /// The stamp in a spoken line: "last known 12:50".
+    static func spokenStamp(_ stamp: String) -> String {
+        "last known \(stamp)"
+    }
+
     /// A provider's message, ended where a reader can see it end.
     static func cut(_ text: String) -> String {
         guard text.count > maxMessageLength else { return text }

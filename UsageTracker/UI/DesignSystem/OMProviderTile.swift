@@ -295,6 +295,15 @@ struct OMProviderTile: View {
             text = [service.displayName, reading, standing, service.isRetained ? state : nil]
                 .compactMap { $0 }
                 .joined(separator: ", ")
+        } else if let cost = service.spendHeadline {
+            // The figure the tile shows in a window's place, old exactly when the provider is.
+            let stamp = RetainedCopy.lastKnownStamp(for: service, now: now, calendar: calendar, locale: locale)
+            text = [
+                service.displayName, CostCopy.lastSevenDays(cost),
+                stamp.map(RetainedCopy.spokenStamp), service.isRetained ? state : nil,
+            ]
+            .compactMap { $0 }
+            .joined(separator: ", ")
         } else {
             text = "\(service.displayName), \(state)"
         }

@@ -37,4 +37,29 @@ final class OMProviderTileTextTests: XCTestCase {
         let service = Fixture.snapshot(id: "codex", displayName: "Codex", buckets: [], state: .notSignedIn)
         XCTAssertEqual(OMProviderTile.accessibilityText(for: service, hero: nil), "Codex, Sign in needed")
     }
+
+    /// Spec 2026-12-23 UX pass § U6, S2: "a healthy account without windows speaks its spend headline".
+    /// It read "Claude, No data" beside "Last 7 days $12.30". A closed one's title is dated, and so is
+    /// its sentence.
+    func testAnAccountWithoutWindowsSpeaksItsSpend() {
+        let healthy = Fixture.snapshot(id: "claude", displayName: "Claude", weekCost: 12.3)
+        XCTAssertEqual(OMProviderTile.accessibilityText(for: healthy, hero: nil), "Claude, Last 7 days $12.30")
+
+        var closed = Fixture.snapshot(
+            id: "claude", displayName: "Claude", weekCost: 12.3, state: .error, at: SessionFixture.now
+        )
+        closed.isCarriedOver = true
+        XCTAssertEqual(
+            OMProviderTile.accessibilityText(
+                for: closed, hero: nil, now: SessionFixture.now.addingTimeInterval(3_600),
+                calendar: SessionFixture.calendar, locale: SessionFixture.locale
+            ),
+            "Claude, Last 7 days $12.30, last known 11:20, Error"
+        )
+    }
+
+    func testAnAccountWithNothingAtAllStillSaysItHasNoData() {
+        let empty = Fixture.snapshot(id: "mistral", displayName: "Mistral")
+        XCTAssertEqual(OMProviderTile.accessibilityText(for: empty, hero: nil), "Mistral, No data")
+    }
 }
