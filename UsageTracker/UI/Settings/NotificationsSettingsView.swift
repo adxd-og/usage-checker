@@ -30,7 +30,7 @@ enum NotificationsSettingsCopy {
         LeadOption(minutes: 60, label: "1 hour"),
     ]
     static let resetTitle = "Tell me when a limit is about to reset or is back"
-    static let resetHelp = "Fires in the last 15 minutes of a session window you're already pressed against. A limit that ran out says once that it is back instead, whatever its length."
+    static let resetHelp = "Fires in the last 15 minutes of a session window you're already pressed against. A limit that ran out says once that it is back instead; a week for one model alone is named among what still stands."
 
     static let unusedTitle = "Tell me when a week ends mostly unused"
     static let unusedCaption = "Once, in the last day before a weekly limit resets with more than half of it left."

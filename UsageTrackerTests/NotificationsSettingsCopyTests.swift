@@ -125,7 +125,7 @@ final class NotificationsSettingsCopyTests: XCTestCase {
             "A session window is judged by its last half hour, a weekly limit by its average pace, once it is a day old and half used."
         ), NotificationsSettingsCopy.paceHelp)
         XCTAssertTrue(NotificationsSettingsCopy.resetHelp.hasSuffix(
-            "A limit that ran out says once that it is back instead, whatever its length."
+            "A limit that ran out says once that it is back instead; a week for one model alone is named among what still stands."
         ), NotificationsSettingsCopy.resetHelp)
     }
 
