@@ -19,6 +19,8 @@ struct HistorySessionsCard: View {
     /// The full list's order. Persisted: it is a question the user asks repeatedly
     /// ("what has this cost me?"), not a per-visit choice.
     @AppStorage("historySessionSort") private var sessionSort: SessionListRule.Sort = .recent
+    /// The names you gave your projects.
+    @ObservedObject private var projects = ProjectAliasModel.shared
 
     /// Everything the list's contents are keyed against. `updatedAt` is the aggregator's
     /// own ingest stamp, so a poll that changed nothing re-triggers nothing.
@@ -54,6 +56,7 @@ struct HistorySessionsCard: View {
                         row: row,
                         now: Date(),
                         isWide: isWide,
+                        aliases: projects.aliases,
                         isExpanded: expandedSessionIDs.contains(row.id),
                         toggle: { toggle(row.id) }
                     )
@@ -189,10 +192,12 @@ private struct HistorySessionRow: View {
     let row: SessionRow
     let now: Date
     let isWide: Bool
+    let aliases: ProjectAliases
     let isExpanded: Bool
     let toggle: () -> Void
 
     private var session: SessionSummary { row.session }
+    private var chatTitle: String { SessionCopy.rowTitle(session, aliases: aliases) }
 
     @State private var detail = HistorySessionDetail.empty
     @State private var showsAllAgents = false
@@ -220,7 +225,7 @@ private struct HistorySessionRow: View {
         }
         // A group named after the chat; the hint is on `rowToggle`, the one control.
         .accessibilityElement(children: .contain)
-        .accessibilityLabel(SessionCopy.rowTitle(session))
+        .accessibilityLabel(chatTitle)
         .task(id: detailKey) {
             guard isExpanded else {
                 detail = .empty
@@ -271,9 +276,9 @@ private struct HistorySessionRow: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(SessionCopy.rowTitle(session))
-        .accessibilityHint(SessionCopy.rowActionName(expanded: isExpanded))
-        .help(SessionCopy.rowActionName(expanded: isExpanded))
+        .accessibilityLabel(chatTitle)
+        .accessibilityHint(SessionCopy.rowHelp(session, expanded: isExpanded, aliases: aliases))
+        .help(SessionCopy.rowHelp(session, expanded: isExpanded, aliases: aliases))
     }
 
     /// The chat's name over its project line. The name is the one thing on the row with
@@ -281,13 +286,13 @@ private struct HistorySessionRow: View {
     /// apart is how they open.
     private var titleBlock: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(SessionCopy.rowTitle(session))
+            Text(chatTitle)
                 .font(.system(size: HistoryLayout.rowTitleSize, weight: .semibold))
                 .foregroundStyle(.om(.text))
                 .lineLimit(1)
                 .truncationMode(.tail)
             Text(HistoryCopy.sessionSubtitle(
-                project: SessionCopy.projectName(providerID: session.providerID, projectSlug: session.projectSlug),
+                project: aliases.name(providerID: session.providerID, slug: session.projectSlug),
                 isTop: row.isTop,
                 origin: session.origin
             ))

@@ -506,7 +506,7 @@ final class SessionCopySummaryTests: XCTestCase {
         )
 
         XCTAssertEqual(
-            SessionCopy.rowTitle(session, calendar: calendar, locale: locale),
+            SessionCopy.rowTitle(session, aliases: .none, calendar: calendar, locale: locale),
             "Projects / alpha · 3 Sep"
         )
     }

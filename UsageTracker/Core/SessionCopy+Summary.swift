@@ -223,11 +223,12 @@ extension SessionCopy {
     }
 
     static func rowTitle(
-        _ session: SessionSummary, calendar: Calendar = .current, locale: Locale = .current
+        _ session: SessionSummary, aliases: ProjectAliases,
+        calendar: Calendar = .current, locale: Locale = .current
     ) -> String {
         rowTitle(
             title: session.title,
-            project: projectName(providerID: session.providerID, projectSlug: session.projectSlug),
+            project: aliases.name(providerID: session.providerID, slug: session.projectSlug),
             firstAt: session.firstAt,
             calendar: calendar, locale: locale
         )
@@ -240,6 +241,17 @@ extension SessionCopy {
     /// week and would otherwise read as a broken feature.
     static func emptyHint(providerID: String) -> String? {
         providerID == "codex" ? "Codex writes session logs from 0.146 on" : nil
+    }
+
+    /// The tooltip of a chat's row and VoiceOver's hint on it: what a click does, and the folder of a
+    /// project you renamed.
+    static func rowHelp(
+        _ session: SessionSummary, expanded: Bool, aliases: ProjectAliases, home: String = NSHomeDirectory()
+    ) -> String {
+        ProjectAliasCopy.help(
+            rowActionName(expanded: expanded),
+            folder: aliases.folder(providerID: session.providerID, slug: session.projectSlug), home: home
+        )
     }
 
     /// What pressing a chat row's button does: VoiceOver's hint on it and the pointer's
