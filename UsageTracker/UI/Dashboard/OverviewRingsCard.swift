@@ -134,7 +134,7 @@ struct OverviewRingsCard: View {
             }
             legend(windows, lastKnown: lastKnown, opacities: opacities, now: now)
         }
-        .animation(.easeInOut(duration: OverviewRingsRules.emphasisAnimation), value: opacities)
+        .omAnimation(.easeInOut(duration: OverviewRingsRules.emphasisAnimation), value: opacities)
         .padding(.vertical, OverviewRingsRules.cardVerticalPadding)
         .padding(.horizontal, OverviewRingsRules.cardHorizontalPadding)
         .frame(maxHeight: .infinity, alignment: .center)

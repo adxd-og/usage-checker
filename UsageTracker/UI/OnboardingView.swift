@@ -168,7 +168,7 @@ struct OnboardingView: View {
             HStack {
                 if OnboardingRules.showsBack(page: currentPage) {
                     Button("Back") {
-                        withAnimation { page -= 1 }
+                        page -= 1
                     }
                     .glassButtonStyle()
                 }
@@ -183,7 +183,7 @@ struct OnboardingView: View {
 
                 if page < totalPages - 1 {
                     Button("Continue") {
-                        withAnimation { page += 1 }
+                        page += 1
                     }
                     .keyboardShortcut(OnboardingRules.forwardShortcut)
                     .glassProminentButtonStyle()
@@ -197,6 +197,7 @@ struct OnboardingView: View {
             .padding(.vertical, 14)
         }
         .frame(width: 520, height: 480)
+        .omAnimation(.default, value: page)
         .task { await keychain.check() }
     }
 

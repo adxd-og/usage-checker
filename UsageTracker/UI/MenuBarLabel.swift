@@ -50,7 +50,7 @@ struct MenuBarLabel: View {
         .padding(.horizontal, 2)
         .frame(height: 18)
         .opacity(isStale ? 0.6 : 1.0)
-        .animation(.easeInOut(duration: 0.45), value: snapshot.headlinePercent)
+        .omAnimation(.easeInOut(duration: 0.45), value: snapshot.headlinePercent)
     }
 
     /// Whether a pill's number is last known: by the window behind it, not by its provider. A session
@@ -218,7 +218,7 @@ private struct MiniServiceBar: View {
                     .opacity(pulse * retainedDim)
             }
         }
-        .animation(.easeInOut(duration: 0.4), value: shown)
+        .omAnimation(.easeInOut(duration: 0.4), value: shown)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(MenuBarLabel.text(for: service, mode: mode))
     }

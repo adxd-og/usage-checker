@@ -166,7 +166,7 @@ struct OMRing: View {
             }
         }
         .frame(width: m.diameter, height: m.diameter)
-        .animation(.smooth(duration: 0.35), value: g.trim)
+        .omAnimation(.smooth(duration: 0.35), value: g.trim)
         .accessibilityElement(children: .ignore)
         .accessibilityValue(g.accessibilityValue)
     }

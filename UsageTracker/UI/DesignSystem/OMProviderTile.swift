@@ -40,7 +40,6 @@ struct OMProviderTile: View {
     @State private var hovering = false
     /// The tile holds keyboard focus (Tab through the grid, § 3.8).
     @FocusState private var focused: Bool
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var hero: UsageBucket? { WindowRanking.tileHero(for: service) }
     private var secondary: UsageBucket? { WindowRanking.secondaryBucket(for: service) }
@@ -94,7 +93,7 @@ struct OMProviderTile: View {
         .onHover { hovering = $0 }
         // Rises under the pointer; under Reduce Motion it switches without easing.
         .offset(y: Self.liftOffset(hovering: hovering))
-        .animation(OMButtonRules.hoverFade(reduceMotion: reduceMotion).map { .easeOut(duration: $0) }, value: hovering)
+        .omAnimation(.easeOut(duration: OMButtonRules.hoverFade), value: hovering)
         .accessibilityElement(children: .combine)
         .accessibilityLabel(Self.accessibilityText(for: service, hero: hero, mode: mode, waiting: showsWaitingDot))
         .accessibilityHint(IslandNavigationCopy.tileHint)

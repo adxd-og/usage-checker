@@ -71,6 +71,7 @@ struct OMSegmentedControl: View {
     /// Whether the user is moving through the control with the keyboard: on with Tab or
     /// an arrow key, or when a key press moved focus in; off with a click.
     @State private var keyboardNavigation = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(
         items: [OMSegmentItem],
@@ -177,7 +178,7 @@ struct OMSegmentedControl: View {
         )
         let hasIcon = item.serviceID != nil
         Button {
-            withAnimation(.smooth(duration: 0.2)) { selection = item.id }
+            OMMotion.write(.smooth(duration: 0.2), reduceMotion: reduceMotion) { selection = item.id }
         } label: {
             HStack(spacing: metrics.iconTitleSpacing) {
                 if let serviceID = item.serviceID {

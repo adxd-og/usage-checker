@@ -59,6 +59,7 @@ struct PopoverView: View {
     @Environment(\.openWindow) private var openWindow
     /// The island's nearly transparent surfaces, or the panel's: the growing tile wears them.
     @Environment(\.popoverSurfaceOnIsland) private var surfaceOnIsland
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     // MARK: - Metrics (§ 3.3 tokens)
 
@@ -214,7 +215,7 @@ struct PopoverView: View {
 
     private func dismissHooksPrompt() {
         SettingsStore.shared.agentsHooksPromptDismissed = true
-        withAnimation(.smooth(duration: 0.2)) { hooksPromptVisible = false }
+        OMMotion.write(.smooth(duration: 0.2), reduceMotion: reduceMotion) { hooksPromptVisible = false }
     }
 
     private func openAgentsSettings() {
@@ -1142,6 +1143,7 @@ private struct ProviderDetail: View {
     var antigravityInstalled: Bool = false
 
     @State private var showUnusedWindows = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var weeklyBuckets: [UsageBucket] { service.buckets.filter { $0.kind == .weekly || $0.kind == .modelSpecific } }
     /// The session window when the service has one: "can I keep working right
@@ -1351,7 +1353,7 @@ private struct ProviderDetail: View {
     private var unusedToggle: some View {
         if weeklyRows.showsToggle {
             Button {
-                withAnimation(.smooth(duration: 0.2)) { showUnusedWindows.toggle() }
+                OMMotion.write(.smooth(duration: 0.2), reduceMotion: reduceMotion) { showUnusedWindows.toggle() }
             } label: {
                 HStack(spacing: 5) {
                     Image(systemName: "chevron.right")

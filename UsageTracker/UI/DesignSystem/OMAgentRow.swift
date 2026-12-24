@@ -639,7 +639,6 @@ struct OMAgentRow: View {
     var onDisclosure: (Bool) -> Void = { _ in }
     let action: () -> Void
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     // MARK: - Metrics (`Main.dc.html`, `Popover-Claude.dc.html`)
 
@@ -733,8 +732,8 @@ struct OMAgentRow: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         // The row grows by a line when a request arrives and shrinks when it is
         // answered; without this the list jumps. Reduce Motion gets the jump.
-        .animation(reduceMotion ? nil : .smooth(duration: 0.18), value: foot)
-        .animation(reduceMotion ? nil : .smooth(duration: 0.18), value: expanded)
+        .omAnimation(.smooth(duration: 0.18), value: foot)
+        .omAnimation(.smooth(duration: 0.18), value: expanded)
     }
 
     /// Collapsed by default and per row: an expanded block is a decision about *this*

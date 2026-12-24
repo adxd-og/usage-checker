@@ -88,7 +88,7 @@ struct BarSegment: View {
                 }
             }
             .frame(height: height)
-            .animation(.smooth(duration: 0.35), value: g.fillFraction)
+            .omAnimation(.smooth(duration: 0.35), value: g.fillFraction)
 
             if showsLabel {
                 Text(g.label)

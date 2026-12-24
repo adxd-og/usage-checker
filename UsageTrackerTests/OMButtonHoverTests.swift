@@ -55,11 +55,11 @@ final class OMButtonHoverTests: XCTestCase {
     }
 
     func testTheHighlightFadesInATenthOfASecondAndABit() {
-        XCTAssertEqual(OMButtonRules.hoverFade(reduceMotion: false), 0.12)
+        XCTAssertEqual(OMButtonRules.hoverFade, 0.12)
     }
 
     func testReduceMotionSwitchesTheHighlightWithoutAFade() {
-        XCTAssertNil(OMButtonRules.hoverFade(reduceMotion: true))
+        XCTAssertNil(OMMotion.animation(.easeOut(duration: OMButtonRules.hoverFade), reduceMotion: true))
     }
 
     /// A link has no chrome of its own: its highlight is a capsule a little larger than
