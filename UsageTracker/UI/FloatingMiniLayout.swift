@@ -18,7 +18,7 @@ enum FloatingMiniLayout {
         /// header prints it after the state of a provider that stopped reporting.
         var retainedAt: Date? = nil
         /// The windows drawn whose numbers are last known, by id, each by its own reading
-        /// (`ServiceSnapshot.isLastKnown`). The view dims them to the tile's 0.55 and drops their
+        /// (`ServiceSnapshot.isLastKnown`). The view dims them (`OMDimming`) and drops their
         /// pace markers.
         var lastKnown: Set<String> = []
         /// A healthy account with no window and money spent this week: pay-as-you-go
@@ -89,15 +89,15 @@ enum FloatingMiniLayout {
         "\(bucket.label), \(PercentDisplay.spoken(bucket.clampedPercent, mode: mode))"
     }
 
-    /// The opacity of the number `Content.retainedAt` dates, the spend's: the tile's 0.55 for a
+    /// The opacity of the number `Content.retainedAt` dates, the spend's: `OMDimming`'s for a
     /// last-known one.
     static func numbersOpacity(_ content: Content) -> Double {
-        content.retainedAt == nil ? 1 : 0.55
+        OMDimming.strength(dimmed: content.retainedAt != nil)
     }
 
-    /// The opacity of one window, the ring or a bar row: the tile's 0.55 for a last-known one.
+    /// The strength of one window's ring, bar and figure: `OMDimming`'s for a last-known one.
     static func numbersOpacity(for bucket: UsageBucket, in content: Content) -> Double {
-        content.lastKnown.contains(bucket.id) ? 0.55 : 1
+        OMDimming.strength(dimmed: content.lastKnown.contains(bucket.id))
     }
 
     /// Whether the header names the provider's state instead of its plan: it stopped reporting and the

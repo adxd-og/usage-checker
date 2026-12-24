@@ -85,13 +85,10 @@ extension View {
 
 /// The widget's other measures.
 enum WidgetLook {
-    /// Last known, not current: the app's own dimming (`OMProviderTile.retainedOpacity`, which
-    /// the extension cannot see; a test holds the two together).
-    static let lastKnownOpacity: Double = 0.55
-
-    /// A figure's, a ring's or a bar's. Never a container's: the words inside would go with it.
+    /// A figure's, a ring's or a bar's: the app's own dimming. Never a container's: the words
+    /// inside would go with it.
     static func figureOpacity(dimmed: Bool) -> Double {
-        dimmed ? lastKnownOpacity : 1
+        OMDimming.strength(dimmed: dimmed)
     }
 
     /// Between the three lines inside the small widget's ring.

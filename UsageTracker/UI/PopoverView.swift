@@ -261,7 +261,7 @@ struct PopoverView: View {
     /// A window nobody has touched keeps its row, so the list stays in order, but
     /// dims — as its ring did.
     nonisolated static func limitRowOpacity(_ bucket: UsageBucket) -> Double {
-        bucket.clampedPercent == 0 ? 0.55 : 1
+        OMDimming.strength(dimmed: bucket.clampedPercent == 0)
     }
 
     /// Whether a weekly-limits row folds behind "N unused windows": only a model-specific
@@ -274,7 +274,7 @@ struct PopoverView: View {
 
     /// How strong a provider's page draws a part of itself: the tile's dimming for what is last known.
     nonisolated static func readingOpacity(isLastKnown: Bool) -> Double {
-        isLastKnown ? OMProviderTile.retainedOpacity : 1
+        OMDimming.strength(dimmed: isLastKnown)
     }
 
     /// How strong the limits card is drawn: dimmed whole while every window in it is last known, as

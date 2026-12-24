@@ -150,8 +150,8 @@ private struct MiniCostPill: View {
             .font(OMFont.menuNumeral)
             .monospacedDigit()
             .foregroundStyle(isStale ? Color.secondary : Color.primary)
-            // Last known, not current: the 55% every retained number gets.
-            .opacity(service.isRetained ? 0.55 : 1)
+            // Last known, not current: the strength every such number has.
+            .opacity(OMDimming.strength(dimmed: service.isRetained))
             .accessibilityLabel(MenuBarLabel.costPillText(for: service, weekCost: weekCost))
     }
 }
@@ -179,7 +179,7 @@ private struct MiniServiceBar: View {
         )
     }
     /// Last-known numbers read at the same strength as live ones without this.
-    private var retainedDim: Double { isLastKnown ? 0.55 : 1 }
+    private var retainedDim: Double { OMDimming.strength(dimmed: isLastKnown) }
 
     var body: some View {
         // TimelineView(.animation) is a continuous redraw loop, so it only exists

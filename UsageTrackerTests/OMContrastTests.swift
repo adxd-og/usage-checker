@@ -61,4 +61,23 @@ final class OMContrastTests: XCTestCase {
             XCTAssertGreaterThanOrEqual(ratio(.focusRing, on: ground), 3, "\(ground)")
         }
     }
+
+    // MARK: - S4
+
+    func testALastKnownNumberIsDimmedAndStillReads() {
+        XCTAssertEqual(OMDimming.strength(dimmed: false), 1)
+        XCTAssertEqual(OMDimming.strength(dimmed: true), OMDimming.lastKnown)
+        XCTAssertLessThan(OMDimming.lastKnown, 0.7, "a last-known number must not pass for a live one")
+        for ground in Ground.allCases {
+            XCTAssertGreaterThanOrEqual(ratio(.text, on: ground, strength: OMDimming.lastKnown), 4.5, "\(ground)")
+        }
+    }
+
+    /// Why only a figure in the text colour is dimmed: a caption, or a warning's ink, dimmed the
+    /// same way falls under the floor on a light card.
+    func testACaptionOrAWarningDimmedTheSameWayWouldNotRead() {
+        for ink in [OMColorToken.secondary, .warningText, .criticalText] {
+            XCTAssertLessThan(ratio(ink, on: .lightCard, strength: OMDimming.lastKnown), 4.5, "\(ink)")
+        }
+    }
 }

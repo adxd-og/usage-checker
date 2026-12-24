@@ -188,8 +188,8 @@ final class OMProviderTileLookTests: XCTestCase {
         func strengths(_ service: ServiceSnapshot) -> [Double] {
             service.buckets.map { OMProviderTile.windowOpacity($0, of: service, now: noon) }
         }
-        XCTAssertEqual(strengths(Fixture.claudeFedByTheStatusLine(minutesAgo: 1, now: noon)), [1, 0.55])
-        XCTAssertEqual(strengths(Fixture.claudeFedByTheStatusLine(minutesAgo: 61, now: noon)), [0.55, 0.55])
+        XCTAssertEqual(strengths(Fixture.claudeFedByTheStatusLine(minutesAgo: 1, now: noon)), [1, OMDimming.lastKnown])
+        XCTAssertEqual(strengths(Fixture.claudeFedByTheStatusLine(minutesAgo: 61, now: noon)), [OMDimming.lastKnown, OMDimming.lastKnown])
         XCTAssertEqual(strengths(Fixture.claudeFedByTheStatusLine(minutesAgo: 61, now: noon, state: .ok)), [1, 1])
     }
 
@@ -216,6 +216,5 @@ final class OMProviderTileLookTests: XCTestCase {
         XCTAssertEqual(OMProviderTile.nameSize, 13)
         XCTAssertEqual(OMProviderTile.subtitleSize, 11)
         XCTAssertEqual(OMProviderTile.barHeight, 4)
-        XCTAssertEqual(OMProviderTile.retainedOpacity, 0.55)
     }
 }

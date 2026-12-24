@@ -62,8 +62,6 @@ struct OMProviderTile: View {
     nonisolated static let captionUnitSize: CGFloat = 11.5
     nonisolated static let barLabelSize: CGFloat = 11.5
     nonisolated static let barHeight: CGFloat = 4
-    /// A retained tile's name line and numbers (`Main.dc.html`'s Antigravity).
-    nonisolated static let retainedOpacity: Double = 0.55
     /// The bar row (notch-island spec § 3.3): label, bar and figure, this far apart; the
     /// figure takes `barValueWidth`.
     nonisolated static let barGap: CGFloat = 8

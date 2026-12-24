@@ -36,7 +36,7 @@ final class FloatingPanelRetentionVerificationTests: XCTestCase {
 
         let content = FloatingMiniLayout.content(for: retainedService)
         XCTAssertEqual(content.retainedAt, t0)
-        XCTAssertEqual(FloatingMiniLayout.numbersOpacity(content), 0.55)
+        XCTAssertEqual(FloatingMiniLayout.numbersOpacity(content), OMDimming.lastKnown)
         XCTAssertEqual(content.hero?.utilization, 44, "the frozen number, not a reset to zero")
     }
 
@@ -81,6 +81,6 @@ final class FloatingPanelRetentionVerificationTests: XCTestCase {
         XCTAssertEqual(content.retainedAt, retainedPayAsYouGo.retainedAt)
         XCTAssertNotNil(content.retainedAt)
         XCTAssertNil(content.emptyText)
-        XCTAssertEqual(FloatingMiniLayout.numbersOpacity(content), 0.55)
+        XCTAssertEqual(FloatingMiniLayout.numbersOpacity(content), OMDimming.lastKnown)
     }
 }

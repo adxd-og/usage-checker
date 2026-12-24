@@ -52,8 +52,6 @@ enum OverviewRingsRules {
     /// A ring's track is its own colour at 16 %.
     static let trackOpacity: Double = 0.16
     static let paceDotDiameter: CGFloat = 6
-    /// Last-known numbers are dimmed, as everywhere else on the dashboard.
-    static let retainedOpacity: Double = 0.55
     static let ringLegendSpacing: CGFloat = 36
     static let centreFigureSize: CGFloat = 34
     static let centreUnitSize: CGFloat = 22
@@ -109,7 +107,7 @@ enum OverviewRingsRules {
 
     /// How strong a window's ring, its legend row and its figure in the middle are drawn.
     static func strength(isLastKnown: Bool) -> Double {
-        isLastKnown ? retainedOpacity : 1
+        OMDimming.strength(dimmed: isLastKnown)
     }
 
     // MARK: - Centre

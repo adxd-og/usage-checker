@@ -4,7 +4,8 @@ import XCTest
 /// The floating panel for a provider that stopped reporting. Spec
 /// docs/superpowers/specs/2026-09-24-2.7.0-hardening.md § Design, Retention —
 /// "Floating panel: `FloatingMiniLayout.Content` carries the retained state; the view
-/// dims ring and bars to 0.55, hides the pace marker, shows the tile's chip."
+/// dims ring and bars to 0.55, hides the pace marker, shows the tile's chip." The strength is
+/// `OMDimming.lastKnown` since the UX pass (2026-12-23 § U6, S4).
 final class FloatingMiniRetainedTests: XCTestCase {
     private let readAt = Date(timeIntervalSince1970: 1_788_000_000)
     private var now: Date { readAt.addingTimeInterval(3600) }
@@ -45,7 +46,7 @@ final class FloatingMiniRetainedTests: XCTestCase {
     }
 
     func testRetainedNumbersAreDimmedToTheTilesStrength() {
-        XCTAssertEqual(FloatingMiniLayout.numbersOpacity(FloatingMiniLayout.content(for: retained())), 0.55)
+        XCTAssertEqual(FloatingMiniLayout.numbersOpacity(FloatingMiniLayout.content(for: retained())), OMDimming.lastKnown)
         XCTAssertEqual(FloatingMiniLayout.numbersOpacity(FloatingMiniLayout.content(for: live())), 1)
     }
 
@@ -65,8 +66,8 @@ final class FloatingMiniRetainedTests: XCTestCase {
         func strengths(_ content: FloatingMiniLayout.Content) throws -> [Double] {
             ([try XCTUnwrap(content.hero)] + content.rows).map { FloatingMiniLayout.numbersOpacity(for: $0, in: content) }
         }
-        XCTAssertEqual(try strengths(fed(1)), [1, 0.55])
-        XCTAssertEqual(try strengths(fed(61)), [0.55, 0.55])
+        XCTAssertEqual(try strengths(fed(1)), [1, OMDimming.lastKnown])
+        XCTAssertEqual(try strengths(fed(61)), [OMDimming.lastKnown, OMDimming.lastKnown])
         XCTAssertEqual(try strengths(FloatingMiniLayout.content(for: live(), now: now)), [1, 1])
         XCTAssertNotNil(FloatingMiniLayout.pace(for: try XCTUnwrap(fed(1).hero), in: fed(1), now: now))
         XCTAssertNil(FloatingMiniLayout.pace(for: try XCTUnwrap(fed(1).rows.first), in: fed(1), now: now))

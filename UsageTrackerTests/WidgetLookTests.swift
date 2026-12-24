@@ -76,16 +76,16 @@ final class WidgetLookTests: XCTestCase {
         ]
         for text in WidgetText.allCases {
             XCTAssertEqual(text.opacity(dimmed: false), 1, "\(text)")
-            let old = figures.contains(text) ? WidgetLook.lastKnownOpacity : 1
+            let old = figures.contains(text) ? OMDimming.lastKnown : 1
             XCTAssertEqual(text.opacity(dimmed: true), old, "\(text)")
         }
         // A ring, a bar.
-        XCTAssertEqual(WidgetLook.figureOpacity(dimmed: true), WidgetLook.lastKnownOpacity)
+        XCTAssertEqual(WidgetLook.figureOpacity(dimmed: true), OMDimming.lastKnown)
         XCTAssertEqual(WidgetLook.figureOpacity(dimmed: false), 1)
     }
 
-    func testTheDimmingIsTheTilesOwn() {
-        XCTAssertEqual(WidgetLook.lastKnownOpacity, OMProviderTile.retainedOpacity)
+    func testTheDimmingIsTheAppsOwn() {
+        XCTAssertEqual(WidgetLook.figureOpacity(dimmed: true), PopoverView.readingOpacity(isLastKnown: true))
     }
 
     // MARK: - The small widget's ring

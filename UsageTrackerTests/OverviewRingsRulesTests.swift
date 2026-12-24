@@ -363,7 +363,7 @@ final class OverviewRingsRulesTests: XCTestCase {
         XCTAssertEqual(lastKnown(Fixture.claudeFedByTheStatusLine(minutesAgo: 1, now: now)), [false, true])
         XCTAssertEqual(lastKnown(Fixture.claudeFedByTheStatusLine(minutesAgo: 61, now: now)), [true, true])
         XCTAssertEqual(lastKnown(claude()), [false, false, false])
-        XCTAssertEqual([false, true].map(OverviewRingsRules.strength(isLastKnown:)), [1, 0.55])
+        XCTAssertEqual([false, true].map(OverviewRingsRules.strength(isLastKnown:)), [1, OMDimming.lastKnown])
     }
 
     func testOnlyACurrentWindowSaysItResetsNow() {
