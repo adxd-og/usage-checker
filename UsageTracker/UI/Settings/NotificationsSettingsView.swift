@@ -108,7 +108,7 @@ enum NotificationsSettingsCopy {
         case .denied:
             return AccessWarning(
                 title: "macOS blocks Brioche's notifications",
-                caption: "Nothing on this page arrives until they are allowed.",
+                caption: "Nothing on this page is shown until macOS lets Brioche show it.",
                 action: .openSystemSettings
             )
         case .quiet:
