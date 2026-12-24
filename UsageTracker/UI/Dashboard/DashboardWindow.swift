@@ -181,7 +181,7 @@ struct DashboardHeader: View {
             }
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
-                    .font(OMFont.dashboardTitle)
+                    .dashboardCardTitle(OMFont.dashboardTitle)
                     .lineLimit(1)
                     .fixedSize(horizontal: true, vertical: false)
                 if let subtitle {

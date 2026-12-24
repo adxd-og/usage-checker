@@ -219,8 +219,7 @@ struct InsightsView: View {
         } ?? InsightsCopy.loadingText(for: figure)
         return VStack(alignment: .leading, spacing: InsightsMetrics.figureSpacing) {
             Text(text.title)
-                .font(.system(size: InsightsMetrics.figureTitleSize, weight: .semibold))
-                .foregroundStyle(.om(.secondary))
+                .dashboardCardTitle(.system(size: InsightsMetrics.figureTitleSize, weight: .semibold), token: .secondary)
                 .lineLimit(1)
             HStack(alignment: .firstTextBaseline, spacing: InsightsMetrics.deltaSpacing) {
                 Text(text.value)
@@ -258,9 +257,7 @@ struct InsightsView: View {
         } else {
             VStack(alignment: .leading, spacing: InsightsMetrics.sessionSpacing) {
                 Text(InsightsCopy.sessionWindowTitle)
-                    .font(.system(size: InsightsMetrics.sessionTitleSize, weight: .semibold))
-                    .foregroundStyle(.om(.text))
-                    .accessibilityAddTraits(.isHeader)
+                    .dashboardCardTitle(.system(size: InsightsMetrics.sessionTitleSize, weight: .semibold))
                 Text(LimitsCopy.loading)
                     .font(.system(size: InsightsMetrics.figureCaptionSize))
                     .foregroundStyle(.om(.secondary))
@@ -311,9 +308,7 @@ struct InsightsView: View {
     private func sessionHeader(_ window: WindowUsage) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: InsightsMetrics.sessionHeaderSpacing) {
             Text(InsightsCopy.sessionWindowTitle)
-                .font(.system(size: InsightsMetrics.sessionTitleSize, weight: .semibold))
-                .foregroundStyle(.om(.text))
-                .accessibilityAddTraits(.isHeader)
+                .dashboardCardTitle(.system(size: InsightsMetrics.sessionTitleSize, weight: .semibold))
             Spacer(minLength: InsightsMetrics.sessionHeaderSpacing)
             Text(InsightsCopy.since(window.start))
                 .font(.system(size: InsightsMetrics.sessionTrailingSize))

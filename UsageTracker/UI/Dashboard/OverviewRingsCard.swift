@@ -147,8 +147,7 @@ struct OverviewRingsCard: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(OverviewCopy.legendTitle)
-                    .font(.system(size: OverviewRingsRules.legendTitleSize, weight: .semibold))
-                    .foregroundStyle(.om(.text))
+                    .dashboardCardTitle(.system(size: OverviewRingsRules.legendTitleSize, weight: .semibold))
                 Spacer(minLength: 0)
                 if let status = OverviewRingsRules.status(for: service, finalWarning: finalWarning, now: now) {
                     Text(status.text)

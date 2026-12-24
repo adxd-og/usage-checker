@@ -198,10 +198,8 @@ struct SettingsPage<Content: View>: View {
         ScrollView {
             VStack(alignment: .leading, spacing: SettingsWindowLayout.sectionSpacing) {
                 Text(tab.rawValue)
-                    .font(.system(size: SettingsWindowLayout.titleSize, weight: .bold))
                     .tracking(SettingsWindowLayout.titleTracking)
-                    .foregroundStyle(.om(.text))
-                    .accessibilityAddTraits(.isHeader)
+                    .dashboardCardTitle(.system(size: SettingsWindowLayout.titleSize, weight: .bold))
                 content()
             }
             .padding(.top, SettingsWindowLayout.columnTop)
@@ -239,10 +237,8 @@ struct SettingsSection<Content: View>: View {
         VStack(alignment: .leading, spacing: SettingsRowRules.sectionSpacing) {
             if let header {
                 Text(header)
-                    .font(.system(size: SettingsRowRules.headerSize, weight: .semibold))
-                    .foregroundStyle(.om(.text))
+                    .dashboardCardTitle(.system(size: SettingsRowRules.headerSize, weight: .semibold))
                     .padding(.horizontal, SettingsRowRules.headerInset)
-                    .accessibilityAddTraits(.isHeader)
             }
             VStack(spacing: 0) {
                 Group(subviews: content()) { rows in

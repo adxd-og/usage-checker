@@ -60,9 +60,7 @@ struct LimitsTimelineCard: View {
     private var header: some View {
         HStack(alignment: .firstTextBaseline, spacing: LimitsLayout.titleSpacing) {
             Text(LimitsCopy.timelineTitle)
-                .font(.system(size: LimitsLayout.cardTitleSize, weight: .semibold))
-                .foregroundStyle(.om(.text))
-                .accessibilityAddTraits(.isHeader)
+                .dashboardCardTitle(.system(size: LimitsLayout.cardTitleSize, weight: .semibold))
             Spacer(minLength: LimitsLayout.titleSpacing)
             Text(LimitsCopy.timelineCaption)
                 .font(.system(size: LimitsLayout.cardCaptionSize))

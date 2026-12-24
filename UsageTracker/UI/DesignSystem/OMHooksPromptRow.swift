@@ -33,8 +33,7 @@ struct OMHooksPromptRow: View {
                 .frame(width: 20, height: 20)
             VStack(alignment: .leading, spacing: 3) {
                 Text(Self.title)
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(.om(.text))
+                    .dashboardCardTitle(.system(size: 13, weight: .semibold))
                 Text(Self.caption)
                     .font(.system(size: 11.5))
                     .foregroundStyle(.om(.secondary))

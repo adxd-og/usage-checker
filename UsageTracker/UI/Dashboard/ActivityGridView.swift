@@ -119,8 +119,7 @@ struct ActivityGridView: View {
     private func header(_ c: GridCache) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
             Text(HistoryCopy.calendarTitle(range: range, showsQuota: showsQuota))
-                .font(.system(size: HistoryLayout.cardTitleSize, weight: .semibold))
-                .foregroundStyle(.om(.text))
+                .dashboardCardTitle(.system(size: HistoryLayout.cardTitleSize, weight: .semibold))
             if showsQuota {
                 if let summary = quotaSummary,
                    let text = HistoryCopy.daysAtLimit(summary.daysAtLimit, of: summary.daysObserved) {

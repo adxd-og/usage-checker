@@ -227,7 +227,7 @@ struct OnboardingView: View {
                 OMRing(used: 37, mode: .used, size: .hero)
             }
             Text("Welcome to Brioche")
-                .font(OMFont.screenTitle)
+                .dashboardCardTitle(OMFont.screenTitle)
             Text(OnboardingCopy.welcome)
                 .multilineTextAlignment(.center)
                 .foregroundStyle(.secondary)
@@ -239,7 +239,7 @@ struct OnboardingView: View {
     private var permissionsPage: some View {
         VStack(alignment: .leading, spacing: OMSpacing.l) {
             Text("Two permissions")
-                .font(OMFont.screenTitle)
+                .dashboardCardTitle(OMFont.screenTitle)
 
             card {
                 permissionRow(
@@ -299,7 +299,7 @@ struct OnboardingView: View {
     private var agentsPage: some View {
         VStack(alignment: .leading, spacing: OMSpacing.l) {
             Text("Your agents, at a glance")
-                .font(OMFont.screenTitle)
+                .dashboardCardTitle(OMFont.screenTitle)
 
             card {
                 permissionRow(
@@ -343,7 +343,7 @@ struct OnboardingView: View {
     private var petPage: some View {
         VStack(alignment: .leading, spacing: OMSpacing.m) {
             Text(PetSettingsCopy.onboardingTitle)
-                .font(OMFont.screenTitle)
+                .dashboardCardTitle(OMFont.screenTitle)
             Text(PetSettingsCopy.onboardingCaption)
                 .font(OMFont.caption)
                 .foregroundStyle(.secondary)
@@ -435,7 +435,7 @@ struct OnboardingView: View {
                 .font(.system(size: 48))
                 .foregroundStyle(.om(.ok))
             Text("You're all set!")
-                .font(OMFont.screenTitle)
+                .dashboardCardTitle(OMFont.screenTitle)
             card {
                 tip("Click", OnboardingCopy.openTip(islandDisplayAttached: presence.islandDisplayAttached))
                 tip("From the island", "open Dashboard or Settings; ⌘R refreshes")

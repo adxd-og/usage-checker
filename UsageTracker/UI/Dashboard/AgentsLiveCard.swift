@@ -76,9 +76,7 @@ struct AgentsLiveCard: View {
     private var header: some View {
         HStack(alignment: .firstTextBaseline, spacing: AgentsLayout.liveTitleCountSpacing) {
             Text(AgentsCopy.liveTitle)
-                .font(.system(size: AgentsLayout.liveTitleSize, weight: .semibold))
-                .foregroundStyle(.om(.text))
-                .accessibilityAddTraits(.isHeader)
+                .dashboardCardTitle(.system(size: AgentsLayout.liveTitleSize, weight: .semibold))
             if let count = AgentsCopy.liveCount(sessions.count) {
                 Text(count)
                     .font(.system(size: AgentsLayout.liveCountSize))

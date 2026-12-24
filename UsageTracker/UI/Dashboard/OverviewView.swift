@@ -108,8 +108,7 @@ struct OverviewView: View {
         return HStack(alignment: .center, spacing: 14) {
             VStack(alignment: .leading, spacing: 6) {
                 Text(Self.burnTitle(bucket))
-                    .font(OMFont.body)
-                    .foregroundStyle(.secondary)
+                    .dashboardCardTitle(OMFont.body, token: .secondary)
                 Text(Self.burnValue(dashboard.sessionBurn, retained: service?.isRetained ?? false))
                     .font(OMFont.bodyStrong)
                 // Standing in for the rings of a provider with no current window: History

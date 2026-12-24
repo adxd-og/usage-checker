@@ -87,8 +87,7 @@ struct HistorySessionsCard: View {
         let total = dashboard.sessions.count
         return HStack(alignment: .firstTextBaseline, spacing: 10) {
             Text(HistoryCopy.sessionsTitle)
-                .font(.system(size: HistoryLayout.cardTitleSize, weight: .semibold))
-                .foregroundStyle(.om(.text))
+                .dashboardCardTitle(.system(size: HistoryLayout.cardTitleSize, weight: .semibold))
             if total > 0 {
                 Text(HistoryCopy.sessionCount(shown: shown, total: total))
                     .font(.system(size: HistoryLayout.cardCaptionSize))

@@ -941,8 +941,7 @@ struct PopoverView: View {
     private var nothingOn: some View {
         VStack(alignment: .leading, spacing: OMSpacing.xs) {
             Text(NothingOnCopy.title)
-                .font(.system(size: 12.5, weight: .semibold))
-                .foregroundStyle(.om(.text))
+                .dashboardCardTitle(.system(size: 12.5, weight: .semibold))
             Text(NothingOnCopy.hint)
                 .font(.system(size: 12.5))
                 .foregroundStyle(.om(.secondary))

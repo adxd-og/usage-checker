@@ -81,8 +81,7 @@ struct OverviewCLICard: View {
             VStack(alignment: .leading, spacing: OverviewCLIRules.headSpacing) {
                 HStack(alignment: .firstTextBaseline) {
                     Text(title)
-                        .font(.system(size: OverviewCLIRules.titleSize, weight: .semibold))
-                        .foregroundStyle(.om(.secondary))
+                        .dashboardCardTitle(.system(size: OverviewCLIRules.titleSize, weight: .semibold), token: .secondary)
                         .lineLimit(1)
                     Spacer(minLength: 8)
                     Button(OverviewLink.history.title, action: onHistory)
