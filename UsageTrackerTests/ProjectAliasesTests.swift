@@ -89,8 +89,8 @@ final class ProjectAliasesTests: XCTestCase {
         }
     }
 
-    /// Nobody here has seen Claude Code cut the name of a project folder; if it does, the live row
-    /// still finds its folder.
+    /// Claude Code cuts a key longer than 200 characters to its first 200, "-" and a hash: the live
+    /// row still finds its folder.
     func testAVeryLongPathsCutKeyIsTheKeyOfTheFolderTheChatStartedIn() {
         let deep = "/srv/" + Array(repeating: "storefront", count: 25).joined(separator: "/")
         let whole = ProjectWorktrees.claudeSlug(deep)
@@ -103,6 +103,19 @@ final class ProjectAliasesTests: XCTestCase {
         XCTAssertNil(
             ProjectAliases([deep + "/scripts": "Scripts"])
                 .project(source: .claude, logSlug: whole, startFolder: deep + "/scripts")
+        )
+    }
+
+    /// A key of 200 characters is whole: it names its own folder, whichever folder the row met
+    /// first, here one beside it whose key opens with the same 199 characters.
+    func testAKeyOfTwoHundredCharactersIsWholeAndNeverAnotherFoldersCutOne() {
+        let own = "/" + String(repeating: "a", count: 198) + "b"
+        let beside = "/" + String(repeating: "a", count: 198) + "c"
+        let log = ProjectWorktrees.claudeSlug(own)
+        XCTAssertEqual(log.count, 200)
+        XCTAssertNil(ProjectAliases([beside: "Beside"]).project(source: .claude, logSlug: log, startFolder: beside))
+        XCTAssertEqual(
+            ProjectAliases([own: "Own"]).project(source: .claude, logSlug: log, startFolder: beside)?.name, "Own"
         )
     }
 

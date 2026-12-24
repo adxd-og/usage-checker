@@ -30,14 +30,14 @@ enum ProjectAliasRules {
         slug.removingPercentEncoding.flatMap(key)
     }
 
-    /// Above it a log's key may be a cut one: twice the paths people work in, and no cut name has
-    /// been seen.
-    private static let cutKeyLength = 100
+    /// Claude Code cuts the key of a longer path to this many characters, then "-" and a hash (its
+    /// own rule, read in the Agent SDK 0.3.358): a key up to this long is whole.
+    private static let cutKeyLength = 200
 
     /// The key of a live Claude Code chat: the name of the folder its log lies in, the one History,
     /// Insights and Limits file it under. Until the log is known, the key of the folder the chat
-    /// started in; and that one too when the log's is long and opens like it, for then it may be a
-    /// cut form of it. The key of a folder above is no cut one.
+    /// started in; and that one too when the log's is a cut one and opens like it. The key of a
+    /// folder above is no cut one.
     static func claudeKey(logSlug: String?, startFolder: String?) -> String? {
         let own = startFolder.flatMap(key).map(ProjectWorktrees.claudeSlug)
         guard let logSlug, !logSlug.isEmpty else { return own }
