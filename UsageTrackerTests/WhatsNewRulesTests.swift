@@ -106,6 +106,25 @@ final class WhatsNewRulesTests: XCTestCase {
         XCTAssertEqual(launch(stored: nil, seen: false, island: false, cards), .markOnly)
     }
 
+    /// The row in Settings opens the window on an older copy too, and must not bring the newer
+    /// release's cards back for the next update.
+    func testTheMarkIsTheRunningVersionAndIsNeverLowered() {
+        XCTAssertEqual(WhatsNewRules.mark(stored: nil, current: "4.5.0"), "4.5.0")
+        XCTAssertEqual(WhatsNewRules.mark(stored: "4.4.0", current: "4.5.0"), "4.5.0")
+        XCTAssertEqual(WhatsNewRules.mark(stored: "four", current: "4.5.0"), "4.5.0")
+        XCTAssertNil(WhatsNewRules.mark(stored: "4.5", current: "4.5.0"), "already there")
+        XCTAssertNil(WhatsNewRules.mark(stored: "4.10.0", current: "4.9.0"), "a downgrade")
+        XCTAssertNil(WhatsNewRules.mark(stored: nil, current: nil))
+        XCTAssertNil(WhatsNewRules.mark(stored: nil, current: "4.6-beta"))
+    }
+
+    /// A Debug copy shares the installed copy's preferences: with one mark between them, looking at
+    /// the window in the one would use up the cards of the other.
+    func testADebugBuildKeepsAMarkOfItsOwn() {
+        XCTAssertEqual(WhatsNewRules.markKey(isDebugBuild: false), "whatsNewSeenVersion")
+        XCTAssertEqual(WhatsNewRules.markKey(isDebugBuild: true), "whatsNewSeenVersionDebug")
+    }
+
     /// The window says "Find this again in Settings › General": the row has the launch's cards, or more.
     func testTheRowHasEveryCardALaunchShowed() {
         let table = [release("4.5", cards: 4), release("4.4", cards: 1)]

@@ -63,6 +63,20 @@ enum WhatsNewRules {
         return answer
     }
 
+    /// What to store once the window was shown, or there was nothing to show; nil where the stored
+    /// mark stays: it is this version's already, or a newer one's.
+    static func mark(stored: String?, current: String?) -> String? {
+        guard let current, let running = ReleaseVersion(current) else { return nil }
+        if let stored = stored.flatMap({ ReleaseVersion($0) }), stored >= running { return nil }
+        return current
+    }
+
+    /// Where the mark is stored. A Debug copy has a mark of its own in the preferences it shares with
+    /// the installed one, so that neither uses up the other's cards.
+    static func markKey(isDebugBuild: Bool) -> String {
+        isDebugBuild ? "whatsNewSeenVersionDebug" : "whatsNewSeenVersion"
+    }
+
     /// The table for this Mac: without the heat guard's card where Settings does not offer keep
     /// awake. Comes before the five are counted.
     static func offered(_ releases: [WhatsNewRelease], keepAwakeIsOffered: Bool) -> [WhatsNewRelease] {

@@ -255,6 +255,15 @@ final class SettingsStore: ObservableObject {
     /// 4.0, or found it had no need to (`StatusItemVisibilityRules.firstLaunchAfterUpdate`).
     @AppStorage("hasOpenedIslandAfterUpdate") var hasOpenedIslandAfterUpdate: Bool = Defaults.hasOpenedIslandAfterUpdate
 
+    /// The newest version whose What's new was shown, or had nothing to show (features 4.5 § F9);
+    /// nil on a fresh install and after 4.4 or earlier. Not a setting: no reset puts it back.
+    /// `WhatsNewRules.mark` says what to write.
+    nonisolated static let whatsNewSeenVersionKey = WhatsNewRules.markKey(isDebugBuild: Updater.isDebugBuild)
+    var whatsNewSeenVersion: String? {
+        get { UserDefaults.standard.string(forKey: Self.whatsNewSeenVersionKey) }
+        set { UserDefaults.standard.set(newValue, forKey: Self.whatsNewSeenVersionKey) }
+    }
+
     /// A session stopped and is waiting for a permission decision.
     @AppStorage("agentsNotifyNeedsYou") var agentsNotifyNeedsYou: Bool = Defaults.agentsNotifyNeedsYou
     /// "Needs you" is the one alert worth waking someone: on by default it ignores

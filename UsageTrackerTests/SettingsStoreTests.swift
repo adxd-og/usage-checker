@@ -585,6 +585,22 @@ final class SettingsStoreTests: XCTestCase {
         }
     }
 
+    /// Features 4.5 § F9: the mark is no setting. Cleared, it would show old news again after the
+    /// tour a reset brings back.
+    @MainActor
+    func testAResetLeavesTheVersionWhoseNewsWasSeen() {
+        #if DEBUG
+        XCTAssertEqual(SettingsStore.whatsNewSeenVersionKey, WhatsNewRules.markKey(isDebugBuild: true))
+        #endif
+        let s = SettingsStore.shared
+        s.whatsNewSeenVersion = nil
+        XCTAssertNil(UserDefaults.standard.object(forKey: SettingsStore.whatsNewSeenVersionKey))
+        s.whatsNewSeenVersion = "4.5.0"
+        s.resetToDefaults()
+        XCTAssertEqual(s.whatsNewSeenVersion, "4.5.0")
+        XCTAssertEqual(UserDefaults.standard.string(forKey: SettingsStore.whatsNewSeenVersionKey), "4.5.0")
+    }
+
     /// Spec 2026-12-23 UX pass § U3, O15: the dialog lists `SettingsResetCategory`, and each
     /// category owns the stored keys it stands for. A setting that is scrambled above and missing
     /// from the table, or in the table and not put back, fails here.
@@ -605,6 +621,8 @@ final class SettingsStoreTests: XCTestCase {
             AgentsHistoryView.sourceKey: "codex",
             KeepAwakeSection.dismissedEndKey: 1_793_022_480.0,
             FloatingWindowRules.openKey: true,
+            WhatsNewRules.markKey(isDebugBuild: false): "4.5.0",
+            WhatsNewRules.markKey(isDebugBuild: true): "4.4.0",
         ]
         for (key, value) in stays { UserDefaults.standard.set(value, forKey: key) }
 
