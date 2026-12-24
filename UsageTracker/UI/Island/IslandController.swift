@@ -42,6 +42,9 @@ final class IslandController: NSObject {
     private var restingArtObservers = Set<AnyCancellable>()
     /// Island on displays without a notch, flipped (spec 2026-11-03 § P4): a re-place point.
     private var virtualNotchObserver: AnyCancellable?
+    /// Says aloud who begins to wait while the island is open.
+    private var waitingObserver: AnyCancellable?
+    private var waitingAnnouncer = WaitingAnnouncer()
     /// The displays as the last re-place point read them (`placePills`): the reading the pills stand
     /// on. The ears, a pill's hint and its head read this, never the window list, so between re-place
     /// points the set of pills does not change (4.1.0 release review F2, F3).
@@ -189,6 +192,10 @@ final class IslandController: NSObject {
         // and at the display re-place points does the set of pills change.
         virtualNotchObserver = Self.virtualNotchSwitchSignal(SettingsStore.shared.$virtualNotchEnabled)
             .sink { [weak self] in self?.virtualNotchSwitched() }
+        waitingObserver = AgentSessionStore.shared.$sessions.sink { [weak self] sessions in
+            guard let self, let line = self.waitingAnnouncer.line(for: sessions, islandOpen: self.isOpen) else { return }
+            AgentRowTraces.speak(line)
+        }
     }
 
     deinit {
