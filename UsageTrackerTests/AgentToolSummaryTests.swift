@@ -210,6 +210,57 @@ final class AgentToolSummaryTests: XCTestCase {
         XCTAssertNil(summary?.detail)
     }
 
+    // MARK: a command of a tool we do not know (UX pass 2026-12-23 § U1, O1)
+
+    /// Claude Code's Monitor runs a shell command and describes it, as Bash does.
+    func testAnUnknownToolsCommandIsReadAsBashReadsIts() {
+        let inputs: [[String: Any]] = [
+            ["command": "tail -f server.log | grep ERROR", "description": "Watch the log"],
+            ["command": "tail -f server.log | grep ERROR"],
+            ["command": "ls", "description": "Just run ls"],
+            ["command": "ls", "description": "ls"],
+            ["command": "while true; do\n  date\ndone", "description": "Tell the time"],
+            ["command": "echo \u{202E}ok\nrm -rf ~"],
+            ["command": String(repeating: "x", count: 5000)],
+            ["command": "\r", "description": "Do nothing"],
+        ]
+        for input in inputs {
+            let summary = AgentToolSummary.make(toolName: "Monitor", toolInput: input)
+            XCTAssertNotNil(summary)
+            XCTAssertEqual(summary, AgentToolSummary.make(toolName: "Bash", toolInput: input), "\(input)")
+        }
+        let watch = AgentToolSummary.make(toolName: "Monitor", toolInput: inputs[0])
+        XCTAssertEqual(watch?.headline, "Watch the log")
+        XCTAssertEqual(watch?.headlineIsDescription, true)
+        XCTAssertEqual(watch?.detail, "tail -f server.log | grep ERROR")
+        let bare = AgentToolSummary.make(toolName: "Monitor", toolInput: inputs[1])
+        XCTAssertEqual(bare?.headline, "tail -f server.log | grep ERROR")
+        XCTAssertEqual(bare?.headlineIsDescription, false)
+    }
+
+    /// A blank command, a number and a list are no command: the description is all there is.
+    func testAnUnknownToolWithoutACommandToReadKeepsItsDescriptionAlone() {
+        let described = AgentToolSummary.make(toolName: "Monitor", toolInput: ["description": "Watch the log"])
+        XCTAssertEqual(described?.headline, "Watch the log")
+        let blanks = String(repeating: " ", count: AgentToolSummary.maxDetailLength + 1)
+        let commands: [Any] = ["", " \n\t", blanks, 42, ["tail", "-f"], ["run": "ls"]]
+        for command in commands {
+            let input = ["command": command, "description": "Watch the log", "run_in_background": true]
+            XCTAssertEqual(AgentToolSummary.make(toolName: "Monitor", toolInput: input), described, "\(command)")
+            XCTAssertNil(AgentToolSummary.make(toolName: "Monitor", toolInput: ["command": command]), "\(command)")
+        }
+    }
+
+    func testAnUnknownToolsCutCommandCarriesTheNotice() {
+        let summary = AgentToolSummary.make(
+            toolName: "Monitor",
+            toolInput: ["command": "tail -f a.log", "description": "Watch the log", "_omelette_truncated": true]
+        )
+        XCTAssertEqual(summary?.truncated, true)
+        XCTAssertEqual(summary?.headline, "Watch the log")
+        XCTAssertEqual(summary?.detail, "tail -f a.log\n" + Self.notice)
+    }
+
     // MARK: caps
 
     func testAHeadlineIsCutAt80CharactersWithAnEllipsis() throws {

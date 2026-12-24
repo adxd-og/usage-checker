@@ -27,10 +27,12 @@ extension Fixture {
 final class AgentHeldLookTests: XCTestCase {
     private func held(_ tool: String, _ input: [String: Any]) -> PendingPermission {
         let summary = AgentToolSummary.make(toolName: tool, toolInput: input)
-        return Fixture.heldRequest(
+        var request = Fixture.heldRequest(
             tool: tool, summary: summary?.headline, detail: summary?.detail,
             described: summary?.headlineIsDescription ?? false, attention: summary?.attention
         )
+        request.runMarks = summary?.runMarks ?? AgentRunMarks()
+        return request
     }
 
     // MARK: What stands where
@@ -76,6 +78,78 @@ final class AgentHeldLookTests: XCTestCase {
         let silent = AgentRowText.heldLook(of: held("SomethingNew", ["x": 1]))
         XCTAssertEqual(silent.summary, "Wants to run SomethingNew")
         XCTAssertNil(silent.excerpt)
+    }
+
+    // MARK: A command of a tool we do not know
+
+    private func bannerOf(_ request: PendingPermission) -> PermissionBanner {
+        AgentNotificationRules.permissionBanner(for: request, projectName: "alpha", source: .claude)
+    }
+
+    /// Bash's row does not name Bash over its command; a tool nobody knows is named, as it is
+    /// without one.
+    func testAnUnknownToolsCommandStandsUnderItsNameAndItsDescription() {
+        let request = held("Monitor", ["command": "tail -f server.log", "description": "Watch the log"])
+        let look = AgentRowText.heldLook(of: request)
+        XCTAssertEqual(look.summary, "Monitor: “Watch the log”")
+        XCTAssertEqual(look.spokenSummary, "Monitor, in its own words, Watch the log")
+        XCTAssertEqual(look.excerpt, "tail -f server.log")
+        XCTAssertNil(look.fullText, "one short line is all there is")
+        XCTAssertNil(look.marks)
+        XCTAssertEqual(
+            AgentRowText.answerLabel("Allow", held: request, project: "alpha"),
+            "Allow Monitor: tail -f server.log, in alpha; in its own words, Watch the log"
+        )
+        XCTAssertEqual(bannerOf(request).subtitle, "Wants to run Monitor")
+        XCTAssertEqual(bannerOf(request).body, "“Watch the log”\ntail -f server.log")
+    }
+
+    func testAnUnknownToolsCommandNobodyDescribedStandsInTheBlockWhole() {
+        let request = held("Monitor", ["command": "tail -f server.log"])
+        let look = AgentRowText.heldLook(of: request)
+        XCTAssertEqual(look.summary, "Wants to run Monitor")
+        XCTAssertEqual(look.excerpt, "tail -f server.log")
+        XCTAssertEqual(AgentRowText.answerLabel("Deny", held: request, project: "alpha"), "Deny Monitor: tail -f server.log, in alpha")
+        XCTAssertEqual(bannerOf(request).body, "tail -f server.log")
+    }
+
+    func testAnUnknownToolsLinesAreCountedAndWrittenOutLikeBashs() {
+        let three = held("Monitor", ["command": "while true; do\n  date   -u\ndone", "description": "Tell the time"])
+        XCTAssertEqual(AgentRowText.heldLook(of: three).excerpt, "while true; do\n  date -u\ndone")
+        XCTAssertEqual(AgentRowText.heldLook(of: three).fullText, "while true; do\n  date   -u\ndone")
+        XCTAssertEqual(AgentRowText.heldCall(three), "Monitor: while true; do, more lines follow")
+        let hidden = held("Monitor", ["command": "echo \u{202E}ok\nrm -rf ~", "description": "Say ok"])
+        XCTAssertEqual(AgentRowText.heldLook(of: hidden).excerpt, "echo \\u{202E}ok\nrm -rf ~")
+        XCTAssertEqual(AgentRowText.heldLook(of: hidden).fullText, "echo \\u{202E}ok\nrm -rf ~")
+        XCTAssertEqual(bannerOf(hidden).body, "“Say ok”\necho \\u{202E}ok …")
+    }
+
+    func testAnUnknownToolsCutCommandSaysThatItWasCut() {
+        let command = "tail -f a.log\ngrep ERROR"
+        let request = held("Monitor", ["command": command, "description": "Watch", "_omelette_truncated": true])
+        let look = AgentRowText.heldLook(of: request)
+        XCTAssertEqual(look.excerpt, "\(command)\n\(AgentToolSummary.truncationNotice)")
+        XCTAssertEqual(look.fullText, "\(command)\n\(AgentToolSummary.truncationNotice)")
+    }
+
+    /// The names of the two flags say what they do, whichever tool carries them.
+    func testAnUnknownToolsCommandIsMarkedWhenItRunsOutsideTheSandboxOrInTheBackground() {
+        let request = held(
+            "Monitor", ["command": "tail -f a.log", "dangerouslyDisableSandbox": true, "run_in_background": true]
+        )
+        XCTAssertEqual(AgentRowText.heldLook(of: request).marks, "Sandbox off, in the background")
+        XCTAssertEqual(bannerOf(request).subtitle, "Wants to run Monitor · Sandbox off, in the background")
+    }
+
+    /// Without a command the row is what it was, the cut call's too.
+    func testAnUnknownToolWithoutACommandLooksAsItDid() {
+        let blank = held("Monitor", ["command": " ", "description": "Watch the log", "run_in_background": true])
+        XCTAssertEqual(
+            AgentRowText.heldLook(of: blank), AgentRowText.heldLook(of: held("Monitor", ["description": "Watch the log"]))
+        )
+        let cut = AgentRowText.heldLook(of: held("Monitor", ["description": "Watch", "_omelette_truncated": true]))
+        XCTAssertEqual(cut.summary, "“Watch”")
+        XCTAssertEqual(cut.excerpt, AgentToolSummary.truncationNotice)
     }
 
     // MARK: A call the helper had to cut (release 4.5 fix list, 9)
