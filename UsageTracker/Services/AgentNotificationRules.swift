@@ -223,6 +223,10 @@ enum AgentNotificationRules {
     /// The subtitle above has already said "Plan ready for review" / "Has a question
     /// for you", so the headline's own version of those words comes off first — a
     /// banner is three short lines and none of them can afford to say it twice.
+    ///
+    /// The words are the agent's: which lines stand here is decided on them as they came, and each
+    /// is then written as on the banner with Allow, the lead as its headline is (`attentionLead`)
+    /// and a line of the text as its text is (`legibleLine`).
     static func attentionBody(headline: String?, detail: String?, attention: AgentAttention) -> String {
         let head = attentionLead(headline: headline, attention: attention)
         let lines = (detail ?? "").split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
@@ -238,15 +242,23 @@ enum AgentNotificationRules {
                     .prefix(2)
             )
         }
-        let body = ([head] + extra).filter { !$0.isEmpty }.joined(separator: "\n")
+        let body = ([head] + extra.map(legibleLine)).filter { !$0.isEmpty }.joined(separator: "\n")
         guard !body.isEmpty else { return "Waiting for your answer in the terminal." }
         return truncate(body, limit: maxPermissionBodyLength)
+    }
+
+    /// `AgentToolSummary.legible`, but for a line of spaces and nothing else, which stays as it is:
+    /// beside Allow it is written out because it could run, and nothing under this banner runs.
+    private static func legibleLine(_ line: String) -> String {
+        let isBlank = line.unicodeScalars.allSatisfy { $0.properties.generalCategory == .spaceSeparator }
+        return isBlank ? line : AgentToolSummary.legible(line)
     }
 
     /// The headline with the words the subtitle already said taken off: "Plan ready
     /// for review: Rework the ring" → "Rework the ring", "3 questions: Tabs or
     /// spaces?" → "Tabs or spaces?". A headline that was *only* those words leaves
-    /// nothing, and the body starts with the lines under it instead.
+    /// nothing, and the body starts with the lines under it instead. What is left is one legible
+    /// line (`AgentToolSummary.legibleName`).
     static func attentionLead(headline: String?, attention: AgentAttention) -> String {
         let head = AgentToolSummary.trimmedName(headline)
         guard !head.isEmpty else { return "" }
@@ -261,17 +273,18 @@ enum AgentNotificationRules {
             bare = ["Question for you", "\(count) questions for you"]
         }
         for prefix in prefixes where head.hasPrefix(prefix) {
-            return String(head.dropFirst(prefix.count))
+            return AgentToolSummary.legibleName(String(head.dropFirst(prefix.count)))
         }
-        return bare.contains(head) ? "" : head
+        return bare.contains(head) ? "" : AgentToolSummary.legibleName(head)
     }
 
     /// The tool the session is blocked on — "Bash: xcodegen generate". A needsYou
     /// that arrived as a `Notification` hook rather than `PermissionRequest` has no
     /// tool input, hence the fallback sentence. A limit that is back is blocked on nothing but Enter.
+    /// The words are the tool's or the agent's, so they are one legible line, here and in `doneBody`.
     static func body(for session: AgentSession) -> String {
         if session.turnEnd?.reason == .limitBack { return TurnEndCopy.limitBack }
-        return truncate(session.activity ?? "Waiting for your approval.")
+        return truncate(session.activity.map(AgentToolSummary.legibleName) ?? "Waiting for your approval.")
     }
 
     /// What the turn did and how many turns the session took. The number stands only when the
@@ -282,7 +295,7 @@ enum AgentNotificationRules {
     static func doneBody(for session: AgentSession) -> String {
         let counted = session.startWasSeen ? session.turns : 0
         let turns: String? = counted < 1 ? nil : counted == 1 ? "1 turn" : "\(counted) turns"
-        switch (session.activity, turns) {
+        switch (session.activity.map(AgentToolSummary.legibleName), turns) {
         case let (activity?, turns?): return truncate("\(activity) · \(turns)")
         case let (activity?, nil): return truncate(activity)
         case let (nil, turns?): return turns

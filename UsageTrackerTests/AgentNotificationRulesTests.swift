@@ -188,6 +188,20 @@ final class AgentNotificationCopyTests: XCTestCase {
         XCTAssertEqual(body, "Edit: MenuBarLabel.swift")
     }
 
+    /// The activity is the tool's words or the agent's own (release 4.5 fix list, 7).
+    func testTheActivityIsOneLegibleLineInTheBodies() {
+        let session = agentSession(
+            state: .done, activity: "Edit no\u{202E}tes\r\n.md\u{200B}", turns: 2, startWasSeen: true
+        )
+        XCTAssertEqual(AgentNotificationRules.body(for: session), #"Edit no\u{202E}tes .md\u{200B}"#)
+        XCTAssertEqual(AgentNotificationRules.doneBody(for: session), #"Edit no\u{202E}tes .md\u{200B} · 2 turns"#)
+        let uncounted = agentSession(state: .done, activity: "Edit no\u{202E}tes.md", turns: 2)
+        XCTAssertEqual(AgentNotificationRules.doneBody(for: uncounted), #"Edit no\u{202E}tes.md"#)
+        let plain = agentSession(state: .done, activity: "Нажать ⏎  или Esc", turns: 2)
+        XCTAssertEqual(AgentNotificationRules.body(for: plain), "Нажать ⏎  или Esc")
+        XCTAssertEqual(AgentNotificationRules.doneBody(for: plain), "Нажать ⏎  или Esc")
+    }
+
     func testTheDoneBodyCountsTurns() {
         XCTAssertEqual(
             AgentNotificationRules.doneTitle(for: agentSession(project: "Orion", state: .done)),
@@ -436,6 +450,60 @@ final class AgentAttentionNotificationCopyTests: XCTestCase {
             headline: "Plan ready for review", detail: "# Rework the ring\n\nStep one.", attention: .plan
         )
         XCTAssertEqual(untitled, "Step one.", "nothing of the headline is left, so the plan's own lines lead")
+    }
+
+    // MARK: The agent's words without Allow (release 4.5 fix list, 7)
+
+    /// The question is a headline, where a carriage return is a space; an option is a line of the
+    /// text, where it is written out, as on the banner with Allow.
+    func testAQuestionsWordsAreWrittenAsBesideAllow() {
+        let body = AgentNotificationRules.attentionBody(
+            headline: "Question: Ship\u{202E} it\rnow?",
+            detail: "Ship\u{202E} it\rnow?\n• Y\u{202E}es\n• N\ro\n• \u{200B}",
+            attention: .question(count: 1, multiSelect: false)
+        )
+        XCTAssertEqual(body, """
+            Ship\\u{202E} it now?
+            • Y\\u{202E}es
+            • N\\u{D}o
+            • \\u{200B}
+            """)
+    }
+
+    /// What is no option before the cleaning is none after it.
+    func testALineThatOnlyLooksLikeAnOptionIsStillLeftOut() {
+        let body = AgentNotificationRules.attentionBody(
+            headline: "Question: Ship it?", detail: "Ship it?\n\u{202E}• Yes\n•\tNo\n• Later",
+            attention: .question(count: 1, multiSelect: false)
+        )
+        XCTAssertEqual(body, "Ship it?\n• Later")
+    }
+
+    func testAPlansLinesAreWrittenAsBesideAllow() {
+        let body = AgentNotificationRules.attentionBody(
+            headline: "Plan ready for review: Rework\u{2066} the ring",
+            detail: "# Rework the ring\n\u{200B}\u{200B}\u{200B}\nStep\u{1B} one.\nStep two.",
+            attention: .plan
+        )
+        XCTAssertEqual(body, """
+            Rework\\u{2066} the ring
+            \\u{200B}\\u{200B}\\u{200B}
+            Step\\u{1B} one.
+            """)
+    }
+
+    /// Tabs, spaces in a row, the return sign and other scripts are nobody's trick here: no command
+    /// stands under these words.
+    func testPlainWordsOfAQuestionAndAPlanAreUnchanged() {
+        let question = AgentNotificationRules.attentionBody(
+            headline: "Question: Нажать ⏎  или Esc?", detail: "Нажать ⏎  или Esc?\n• ⏎  👩‍💻\n• Esc\tkey",
+            attention: .question(count: 1, multiSelect: false)
+        )
+        XCTAssertEqual(question, "Нажать ⏎  или Esc?\n• ⏎  👩‍💻\n• Esc\tkey")
+        let plan = AgentNotificationRules.attentionBody(
+            headline: "Plan ready for review: Ring", detail: "Ring\na\tb  c\nd\u{A0}e", attention: .plan
+        )
+        XCTAssertEqual(plan, "Ring\na\tb  c\nd\u{A0}e")
     }
 
     func testTheAttentionBodyIsCutAtTwoHundred() {
