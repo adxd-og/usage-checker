@@ -258,10 +258,14 @@ struct PopoverView: View {
     nonisolated static let groupPadding: CGFloat = 14
     nonisolated static let groupSpacing: CGFloat = 14
 
-    /// A window nobody has touched keeps its row, so the list stays in order, but
-    /// dims — as its ring did.
-    nonisolated static func limitRowOpacity(_ bucket: UsageBucket) -> Double {
-        OMDimming.strength(dimmed: bucket.clampedPercent == 0)
+    /// How strong a limit's bar and figure are drawn. A last-known window gives way by its own
+    /// reading: one that Claude Code's status line feeds stands live beside one that nobody does. So
+    /// does a window nobody has touched, which keeps its row so that the list stays in order. Its
+    /// name and its caption keep their strength.
+    nonisolated static func limitRowOpacity(
+        _ bucket: UsageBucket, of service: ServiceSnapshot, now: Date = Date()
+    ) -> Double {
+        OMDimming.strength(dimmed: bucket.clampedPercent == 0 || service.isLastKnown(bucket, now: now))
     }
 
     /// Whether a weekly-limits row folds behind "N unused windows": only a model-specific
@@ -272,26 +276,10 @@ struct PopoverView: View {
         bucket.kind == .modelSpecific && bucket.clampedPercent < 0.05
     }
 
-    /// How strong a provider's page draws a part of itself: the tile's dimming for what is last known.
+    /// How strong a provider's page draws a gauge or a figure: the tile's dimming for what is last
+    /// known. Handed on through `omFigureStrength`, never to a line of words.
     nonisolated static func readingOpacity(isLastKnown: Bool) -> Double {
         OMDimming.strength(dimmed: isLastKnown)
-    }
-
-    /// How strong the limits card is drawn: dimmed whole while every window in it is last known, as
-    /// the rest of a closed provider's page.
-    nonisolated static func limitsOpacity(
-        _ windows: [UsageBucket], of service: ServiceSnapshot, now: Date = Date()
-    ) -> Double {
-        readingOpacity(isLastKnown: service.isRetained && windows.allSatisfy { service.isLastKnown($0, now: now) })
-    }
-
-    /// One row's own dimming in that card: a last-known window beside one that Claude Code's status
-    /// line feeds. None in a card that is dimmed whole.
-    nonisolated static func rowOpacity(
-        _ bucket: UsageBucket, in windows: [UsageBucket], of service: ServiceSnapshot, now: Date = Date()
-    ) -> Double {
-        guard limitsOpacity(windows, of: service, now: now) == 1 else { return 1 }
-        return readingOpacity(isLastKnown: service.isLastKnown(bucket, now: now))
     }
 
     /// Where a window's pace mark goes on a provider's page; nil for none. A last-known window has no
@@ -312,8 +300,8 @@ struct PopoverView: View {
         return hasHero && ProviderGridRules.weekRow(for: service, week: week) != nil
     }
 
-    /// How strong a page draws the week's row and the note under the dollars: full for a figure of
-    /// now, else as the rest of what the provider said.
+    /// How strong a page draws the week's dollars: full for a figure of now, else as the rest of
+    /// what the provider said.
     nonisolated static func weekOpacity(_ row: ProviderGridRules.WeekRow?, isRetained: Bool) -> Double {
         row?.isCurrent == true ? 1 : readingOpacity(isLastKnown: isRetained)
     }
@@ -1158,9 +1146,7 @@ private struct ProviderDetail: View {
         ProviderGridRules.weeklyRows(for: service, hero: hero, showsUnused: showUnusedWindows)
     }
     private var nothingToShow: Bool { PopoverView.nothingToShow(service) }
-    /// Every window of the limits card, the folded ones with them: what its dimming asks.
-    private var cardWindows: [UsageBucket] { sessionRows + weeklyBuckets.filter { $0.id != hero?.id } }
-    /// What the provider said about itself and not about one window: its allowance, its dollars.
+    /// What the provider said about itself and not about one window: its dollars.
     private var readingOpacity: Double { PopoverView.readingOpacity(isLastKnown: service.isRetained) }
     private var weekRow: ProviderGridRules.WeekRow? { ProviderGridRules.weekRow(for: service, week: week) }
     private var weekOpacity: Double { PopoverView.weekOpacity(weekRow, isRetained: service.isRetained) }
@@ -1200,7 +1186,7 @@ private struct ProviderDetail: View {
     }
 
     /// The hero ring, the limits card (`Popover-Claude.dc.html`: weekly limits as bars) and the
-    /// spend card. What is old is dimmed, and a window is old by its own reading
+    /// spend card. The figures and gauges of what is old are dimmed, and a window is old by its own reading
     /// (`ServiceSnapshot.isLastKnown`): Claude Code's status line may feed Claude's session while
     /// Claude's own fetch fails. The week's dollars come from the logs and are dimmed only while no
     /// gather has read them.
@@ -1218,20 +1204,18 @@ private struct ProviderDetail: View {
                     muted: isLastKnown,
                     verdict: BurnVerdict.make(burn: burn, for: service)
                 )
-                .opacity(PopoverView.readingOpacity(isLastKnown: isLastKnown))
+                .omFigureStrength(PopoverView.readingOpacity(isLastKnown: isLastKnown))
             }
             if !sessionRows.isEmpty || !weeklyRows.shown.isEmpty || weeklyRows.showsToggle {
                 limitsGroup
-                    .opacity(PopoverView.limitsOpacity(cardWindows, of: service))
             }
             // A window counted in dollars says how many (spec 2026-11-10 Mistral provider
-            // § Windows): the provider's own count, dimmed with the rest when retained.
+            // § Windows): the provider's own count, in a line of words, which no state dims.
             if let allowance = AllowanceCopy.caption(for: service) {
                 Text(allowance)
                     .font(.system(size: 11))
                     .foregroundStyle(.om(.secondary))
                     .fixedSize(horizontal: false, vertical: true)
-                    .opacity(readingOpacity)
             }
             if PopoverView.showsSpendGroup(service: service, hasHero: hero != nil, week: week) {
                 spendGroup
@@ -1258,7 +1242,7 @@ private struct ProviderDetail: View {
                     pace: PopoverView.pace(for: bucket, isLastKnown: service.isLastKnown(bucket)),
                     help: Self.resetTooltip(bucket)
                 )
-                .opacity(PopoverView.rowOpacity(bucket, in: cardWindows, of: service))
+                .omFigureStrength(PopoverView.limitRowOpacity(bucket, of: service))
             }
             if !weeklyRows.shown.isEmpty {
                 OMSectionHeader(title: PopoverCopy.limitsHeader(for: weeklyRows.shown), trailing: weeklyReset)
@@ -1275,7 +1259,7 @@ private struct ProviderDetail: View {
                         valueStyle: .figure,
                         accessibilityText: OMRingRow.accessibilityLabel(for: bucket, mode: mode)
                     )
-                    .opacity(PopoverView.limitRowOpacity(bucket) * PopoverView.rowOpacity(bucket, in: cardWindows, of: service))
+                    .omFigureStrength(PopoverView.limitRowOpacity(bucket, of: service))
                 }
             }
             unusedToggle
@@ -1294,7 +1278,7 @@ private struct ProviderDetail: View {
                 // Pay-as-you-go without windows: the 7-day spend is the headline — live,
                 // or last known and dimmed with the rest of this block.
                 OMKeyValueRow(label: OverviewCopy.lastSevenDays, value: MoneyCopy.cents(cost), valueStyle: .figure)
-                    .opacity(readingOpacity)
+                    .omFigureStrength(readingOpacity)
             }
             if let extra = service.extraUsage, extra.isEnabled {
                 OMKeyValueRow(
@@ -1303,7 +1287,7 @@ private struct ProviderDetail: View {
                     barUsedPercent: extra.utilization,
                     barMode: mode
                 )
-                .opacity(readingOpacity)
+                .omFigureStrength(readingOpacity)
             }
             // A prepaid credit pool is money the account has, not a limit: its dollars
             // sit next to extra usage and never among the weekly limits.
@@ -1315,18 +1299,17 @@ private struct ProviderDetail: View {
                     barMode: mode,
                     help: PopoverView.creditRowHelp(pool)
                 )
-                .opacity(readingOpacity)
+                .omFigureStrength(readingOpacity)
             }
             if let weekRow {
                 OMKeyValueRow(label: OverviewCopy.lastSevenDays, value: MoneyCopy.cents(weekRow.dollars), valueStyle: .figure)
-                    .opacity(weekOpacity)
+                    .omFigureStrength(weekOpacity)
             }
             if let caption = ProviderGridRules.spendCaption(for: service, week: week) {
                 Text(caption)
                     .font(.system(size: 11))
                     .foregroundStyle(.om(.secondary))
                     .fixedSize(horizontal: false, vertical: true)
-                    .opacity(weekOpacity)
             }
         }
         .padding(PopoverView.groupPadding)

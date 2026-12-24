@@ -90,4 +90,18 @@ final class OMContrastTests: XCTestCase {
             XCTAssertLessThan(ratio(ink, on: .lightCard, strength: OMDimming.lastKnown), 4.5, "\(ink)")
         }
     }
+
+    /// A figure a row sets in the secondary ink ("$12.40 / $50" on a provider's page): dimmed, that
+    /// ink is 2.6:1 on a light card, so a last-known one is the text ink at the others' strength.
+    func testAFigureInTheSecondaryInkIsDimmedInTheTextInk() {
+        let live = OMDimming.secondaryFigure(strength: 1)
+        let old = OMDimming.secondaryFigure(strength: OMDimming.lastKnown)
+        XCTAssertEqual(live, OMFigureInk(token: .secondary, strength: 1))
+        XCTAssertEqual(old, OMFigureInk(token: .text, strength: OMDimming.lastKnown))
+        for ground in Ground.allCases {
+            for ink in [live, old] {
+                XCTAssertGreaterThanOrEqual(ratio(ink.token, on: ground, strength: ink.strength), 4.5, "\(ink) on \(ground)")
+            }
+        }
+    }
 }

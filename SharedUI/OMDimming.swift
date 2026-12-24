@@ -14,6 +14,21 @@ enum OMDimming {
     }
 }
 
+/// How one figure is drawn: its colour, and how strong.
+struct OMFigureInk: Equatable, Sendable {
+    let token: OMColorToken
+    let strength: Double
+}
+
+extension OMDimming {
+    /// A figure that is set in the secondary ink ("$12.40 / $50" on a provider's page, the widget's
+    /// pay-as-you-go dollars). Under a strength that ink cannot be read, 2.6:1 on a light card, so a
+    /// dimmed one is the text ink at the strength, 5.2:1.
+    static func secondaryFigure(strength: Double) -> OMFigureInk {
+        strength < 1 ? OMFigureInk(token: .text, strength: strength) : OMFigureInk(token: .secondary, strength: 1)
+    }
+}
+
 extension EnvironmentValues {
     /// How strong `OMRing`, `BarSegment` and an `OMFigureText`'s value are drawn inside a view.
     @Entry var omFigureStrength: Double = 1

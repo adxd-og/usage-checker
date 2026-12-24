@@ -48,3 +48,22 @@ struct OMFigureText: View {
         .lineLimit(1)
     }
 }
+
+extension View {
+    /// For a figure a row sets in the secondary ink: that ink while it is live, the text ink at
+    /// `omFigureStrength` once it is dimmed (`OMDimming.secondaryFigure`).
+    func omSecondaryFigure() -> some View {
+        modifier(OMSecondaryFigure())
+    }
+}
+
+private struct OMSecondaryFigure: ViewModifier {
+    @Environment(\.omFigureStrength) private var strength
+
+    func body(content: Content) -> some View {
+        let ink = OMDimming.secondaryFigure(strength: strength)
+        content
+            .foregroundStyle(.om(ink.token))
+            .opacity(ink.strength)
+    }
+}

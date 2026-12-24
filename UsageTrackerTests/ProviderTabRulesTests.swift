@@ -13,9 +13,12 @@ final class ProviderTabRulesTests: XCTestCase {
         XCTAssertEqual(PopoverCopy.limitRowLabel("Cowork"), "Cowork")
     }
 
-    func testAnUntouchedWindowKeepsItsRowButDims() {
-        XCTAssertEqual(PopoverView.limitRowOpacity(Fixture.bucket(id: "seven_day_sonnet", label: "Sonnet only", percent: 0, kind: .modelSpecific)), OMDimming.lastKnown)
-        XCTAssertEqual(PopoverView.limitRowOpacity(Fixture.bucket(id: "seven_day", label: "All models", percent: 41, kind: .weekly)), 1)
+    func testAnUntouchedWindowKeepsItsRowButItsFigureDims() {
+        let sonnet = Fixture.bucket(id: "seven_day_sonnet", label: "Sonnet only", percent: 0, kind: .modelSpecific)
+        let all = Fixture.bucket(id: "seven_day", label: "All models", percent: 41, kind: .weekly)
+        let live = Fixture.snapshot(id: "claude", buckets: [session, all, sonnet], at: october4)
+        XCTAssertEqual(PopoverView.limitRowOpacity(sonnet, of: live, now: october4), OMDimming.lastKnown)
+        XCTAssertEqual(PopoverView.limitRowOpacity(all, of: live, now: october4), 1)
     }
 
     func testTheSpendGroupShowsTheWeeksDollarsOrAnEnabledSpendLimit() {
@@ -161,8 +164,6 @@ final class ProviderTabRulesTests: XCTestCase {
         )
         XCTAssertEqual(PopoverView.readingOpacity(isLastKnown: true), OMDimming.lastKnown)
         XCTAssertEqual(PopoverView.readingOpacity(isLastKnown: false), 1)
-        XCTAssertEqual(PopoverView.limitsOpacity(closed.buckets, of: closed, now: october4), OMDimming.lastKnown)
-        XCTAssertEqual(PopoverView.limitsOpacity([], of: closed, now: october4), OMDimming.lastKnown, "nothing but the fold in it")
     }
 
     func testALastKnownWindowHasNoPace() throws {
@@ -173,7 +174,7 @@ final class ProviderTabRulesTests: XCTestCase {
 
     /// Claude's own fetch has failed since 12:00; Claude Code's status line fed the named windows at
     /// 13:28. It is 13:30.
-    private func failingClaude(fed: Set<String>) -> ServiceSnapshot {
+    private func failingClaude(fed: Set<String>, opus: Double = 30) -> ServiceSnapshot {
         func window(_ id: String, _ label: String, _ percent: Double, _ kind: BucketKind) -> UsageBucket {
             Fixture.bucket(
                 id: id, label: label, percent: percent, resetsAt: october4.addingTimeInterval(2 * 3_600), kind: kind,
@@ -186,7 +187,7 @@ final class ProviderTabRulesTests: XCTestCase {
             buckets: [
                 window("five_hour", "Current session", 92, .session),
                 window("seven_day", "All models", 61, .weekly),
-                window("seven_day_opus", "Opus only", 30, .modelSpecific),
+                window("seven_day_opus", "Opus only", opus, .modelSpecific),
             ],
             state: .error, stateMessage: "Rate limited by usage API", at: october4
         )
@@ -208,16 +209,17 @@ final class ProviderTabRulesTests: XCTestCase {
         XCTAssertTrue(claude.isLastKnown(session, now: halfPastOne.addingTimeInterval(3_600)), "fed an hour ago, and not since")
     }
 
-    /// The weekly nobody feeds is dimmed; the card around it only when nothing in it is current.
-    func testTheLimitsCardIsDimmedWholeOnlyWhileEveryWindowInItIsLastKnown() {
-        func strengths(fed: Set<String>) -> [Double] {
-            let claude = failingClaude(fed: fed)
-            let rows = claude.buckets.filter { $0.kind != .session }
-            return [PopoverView.limitsOpacity(rows, of: claude, now: halfPastOne)]
-                + rows.map { PopoverView.rowOpacity($0, in: rows, of: claude, now: halfPastOne) }
+    /// Each limit's bar and figure go by the window's own reading, and an untouched window that is
+    /// last known too is dimmed once (spec 2026-12-23 UX pass § U6, S4).
+    func testEachLimitIsDimmedOnceByItsOwnReading() {
+        func strengths(fed: Set<String>, opus: Double = 30) -> [Double] {
+            let claude = failingClaude(fed: fed, opus: opus)
+            return claude.buckets.filter { $0.kind != .session }
+                .map { PopoverView.limitRowOpacity($0, of: claude, now: halfPastOne) }
         }
-        XCTAssertEqual(strengths(fed: ["five_hour"]), [OMDimming.lastKnown, 1, 1], "the card dims its rows")
-        XCTAssertEqual(strengths(fed: ["five_hour", "seven_day"]), [1, 1, OMDimming.lastKnown])
+        XCTAssertEqual(strengths(fed: ["five_hour"]), [OMDimming.lastKnown, OMDimming.lastKnown])
+        XCTAssertEqual(strengths(fed: ["five_hour", "seven_day"]), [1, OMDimming.lastKnown])
+        XCTAssertEqual(strengths(fed: ["five_hour", "seven_day"], opus: 0), [1, OMDimming.lastKnown])
     }
 
     func testACreditRowsTooltipSaysWhenTheCreditsExpire() {

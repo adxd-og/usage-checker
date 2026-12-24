@@ -3,8 +3,8 @@ import SwiftUI
 /// "Extra usage   $12.40 / $50" or "All models   41%", with an optional level bar under
 /// it (`Popover-Claude.dc.html`'s weekly rows).
 struct OMKeyValueRow: View {
-    /// How the value is set: a caption ("resets in 2h (13:00)", "$12.40 / $50") or a
-    /// figure ("41%") in rounded numerals with its unit small.
+    /// How the value is set: small and grey ("42% · resets in 2h (13:00)", "$12.40 / $50") or
+    /// ("41%") in rounded numerals with its unit small. A figure in both: `omFigureStrength` dims it.
     enum ValueStyle: Sendable {
         case caption, figure
     }
@@ -53,7 +53,7 @@ struct OMKeyValueRow: View {
                     Text(value)
                         .font(.system(size: Self.captionSize))
                         .monospacedDigit()
-                        .foregroundStyle(.om(.secondary))
+                        .omSecondaryFigure()
                         // The reset text grew a "(13:00)". One line is what guarantees
                         // every row stays exactly the height it was.
                         .lineLimit(1)
