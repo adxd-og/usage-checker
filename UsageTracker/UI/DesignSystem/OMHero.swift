@@ -11,11 +11,16 @@ struct OMHero: View {
     /// A last-known number (`ServiceSnapshot.isLastKnown`): a muted ring, no status phrase, "last
     /// known" for VoiceOver. No default: a page says which it draws.
     let muted: Bool
+    /// When the provider can be used again, where the window is used up
+    /// (`ServiceSnapshot.backAt(_:now:)`). No default: another window may keep it waiting longer.
+    let back: Date
     var verdict: BurnVerdict? = nil
 
     /// The status phrase under the reset; nil for a last-known number, which says nothing about now.
+    /// Without a `back` the window speaks for itself alone.
     nonisolated static func statusText(
         for hero: UsageBucket,
+        back: Date? = nil,
         finalWarning: Double,
         muted: Bool,
         now: Date = Date(),
@@ -24,7 +29,8 @@ struct OMHero: View {
     ) -> String? {
         guard !muted else { return nil }
         return LimitStatusCopy.phrase(
-            for: hero, finalWarning: finalWarning, now: now, calendar: calendar, locale: locale
+            for: hero, back: back ?? hero.resetsAt, finalWarning: finalWarning, now: now,
+            calendar: calendar, locale: locale
         )
     }
 
@@ -33,6 +39,7 @@ struct OMHero: View {
     /// warning whichever way the number counts.
     nonisolated static func accessibilityText(
         for hero: UsageBucket,
+        back: Date? = nil,
         mode: PercentDisplay.Mode,
         finalWarning: Double,
         muted: Bool,
@@ -41,14 +48,17 @@ struct OMHero: View {
         calendar: Calendar = .current,
         locale: Locale = .current
     ) -> String {
+        let back = back ?? hero.resetsAt
         let usedUp = muted
             ? nil
-            : LimitStatusCopy.usedUpSpoken(for: hero, now: now, calendar: calendar, locale: locale)
+            : LimitStatusCopy.usedUpSpoken(for: hero, back: back, now: now, calendar: calendar, locale: locale)
         let status = usedUp ?? statusText(
-            for: hero, finalWarning: finalWarning, muted: muted, now: now, calendar: calendar, locale: locale
+            for: hero, back: back, finalWarning: finalWarning, muted: muted, now: now,
+            calendar: calendar, locale: locale
         ) ?? "last known"
         // "back at 13:00" has just named the moment; "resets in 1h 40m (13:00)" would say it again.
-        let saysReturn = usedUp != nil && hero.resetsAt > now
+        // Another window's later return leaves this one's reset, drawn beside the ring, to be read.
+        let saysReturn = usedUp != nil && hero.resetsAt > now && back == hero.resetsAt
         let reset = saysReturn ? nil : ResetCopy.both(
             resetsAt: hero.resetsAt, now: now, isRetained: muted, calendar: calendar, locale: locale
         )
@@ -98,7 +108,7 @@ struct OMHero: View {
                         .lineLimit(1)
                         .help(ResetCopy.absolute(resetsAt: hero.resetsAt, now: now).map { "Resets \($0)" } ?? "")
                 }
-                if let status = Self.statusText(for: hero, finalWarning: finalWarning, muted: muted, now: now) {
+                if let status = Self.statusText(for: hero, back: back, finalWarning: finalWarning, muted: muted, now: now) {
                     Text(status)
                         .font(.system(size: Self.captionSize, weight: .semibold))
                         .foregroundStyle(.om(Self.statusToken(hero.clampedPercent)))
@@ -122,7 +132,7 @@ struct OMHero: View {
         .padding(.bottom, Self.bottomInset)
         .accessibilityElement(children: .combine)
         .accessibilityLabel(Self.accessibilityText(
-            for: hero, mode: mode, finalWarning: finalWarning, muted: muted, verdict: verdict, now: now
+            for: hero, back: back, mode: mode, finalWarning: finalWarning, muted: muted, verdict: verdict, now: now
         ))
     }
 }
@@ -130,7 +140,7 @@ struct OMHero: View {
 #Preview("Hero") {
     let session = UsageBucket(id: "five_hour", label: "Current session", utilization: 53, resetsAt: Date().addingTimeInterval(900), kind: .session)
     return OMHero(
-        hero: session, mode: .used, finalWarning: 95, muted: false,
+        hero: session, mode: .used, finalWarning: 95, muted: false, back: session.resetsAt,
         verdict: BurnVerdict(willHit: true, text: "At this pace, limit in ~1h 40m")
     )
         .padding().frame(width: 360)

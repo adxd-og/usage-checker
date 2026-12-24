@@ -1211,6 +1211,7 @@ private struct ProviderDetail: View {
                     mode: mode,
                     finalWarning: finalWarning,
                     muted: isLastKnown,
+                    back: service.backAt(hero, now: Date()),
                     verdict: BurnVerdict.make(burn: burn, for: service)
                 )
                 .omFigureStrength(PopoverView.readingOpacity(isLastKnown: isLastKnown))

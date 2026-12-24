@@ -7,6 +7,16 @@ struct PetAlert: Equatable, Sendable {
     /// The provider's name as its tile shows it ("Claude").
     let serviceName: String
     let bucket: UsageBucket
+    /// When the provider can be used again, where the window is used up
+    /// (`ServiceSnapshot.backAt(_:now:)`); the window's own reset unless another one is back later.
+    let back: Date
+
+    init(serviceID: String, serviceName: String, bucket: UsageBucket, back: Date? = nil) {
+        self.serviceID = serviceID
+        self.serviceName = serviceName
+        self.bucket = bucket
+        self.back = back ?? bucket.resetsAt
+    }
 
     /// The used percent, 0…100: what the ear and the mood line print through `PercentDisplay`.
     var usedPercent: Double { bucket.clampedPercent }
@@ -48,7 +58,11 @@ enum PetAlertSelector {
                     index: index
                 )
                 if best.map({ rank.beats($0.rank) }) ?? true {
-                    best = (PetAlert(serviceID: service.id, serviceName: service.displayName, bucket: bucket), rank)
+                    let alert = PetAlert(
+                        serviceID: service.id, serviceName: service.displayName, bucket: bucket,
+                        back: service.backAt(bucket, now: now)
+                    )
+                    best = (alert, rank)
                 }
             }
         }

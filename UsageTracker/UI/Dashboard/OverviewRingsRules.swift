@@ -181,7 +181,8 @@ enum OverviewRingsRules {
         else { return nil }
         return OverviewLine(
             text: LimitStatusCopy.phrase(
-                for: worst, finalWarning: finalWarning, now: now, calendar: calendar, locale: locale
+                for: worst, back: service.backAt(worst, now: now), finalWarning: finalWarning, now: now,
+                calendar: calendar, locale: locale
             ),
             token: OMHero.statusToken(worst.clampedPercent)
         )

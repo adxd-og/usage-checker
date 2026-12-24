@@ -32,7 +32,7 @@ enum IslandEarCopy {
     ) -> String {
         let reading = PercentDisplay.spoken(alert.usedPercent, mode: mode)
         let usedUp = LimitStatusCopy.usedUpSpoken(
-            alert.usedPercent, resetsAt: alert.bucket.resetsAt, now: now, calendar: calendar, locale: locale
+            alert.usedPercent, resetsAt: alert.back, now: now, calendar: calendar, locale: locale
         )
         return [
             "\(alert.serviceName) \(PetMoodCopy.windowWord(alert.bucket)) \(reading)", usedUp, "open \(alert.serviceName)",

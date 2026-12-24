@@ -42,9 +42,11 @@ enum LimitStatusCopy {
         return "\(reached) · \(back)"
     }
 
-    /// The phrase for a provider's window; a bonus pool never says "Limit reached".
+    /// The phrase for a provider's window; a bonus pool never says "Limit reached". `back` is when
+    /// the provider can be used again (`ServiceSnapshot.backAt(_:now:)`), read at a used-up window only.
     static func phrase(
         for bucket: UsageBucket,
+        back: Date,
         finalWarning: Double,
         now: Date,
         calendar: Calendar = .current,
@@ -52,7 +54,7 @@ enum LimitStatusCopy {
     ) -> String {
         guard !bucket.isBonusPool else { return unspent(bucket.clampedPercent, finalWarning: finalWarning) }
         return phrase(
-            bucket.clampedPercent, finalWarning: finalWarning, resetsAt: bucket.resetsAt, now: now,
+            bucket.clampedPercent, finalWarning: finalWarning, resetsAt: back, now: now,
             calendar: calendar, locale: locale
         )
     }
@@ -83,13 +85,28 @@ enum LimitStatusCopy {
         return ["limit reached", back].compactMap { $0 }.joined(separator: ", ")
     }
 
-    /// The same for a provider's window; nil for a bonus pool.
+    /// The same for a provider's window; nil for a bonus pool. `back` as in `phrase(for:back:…)`.
     static func usedUpSpoken(
-        for bucket: UsageBucket, now: Date, calendar: Calendar = .current, locale: Locale = .current
+        for bucket: UsageBucket, back: Date, now: Date, calendar: Calendar = .current, locale: Locale = .current
     ) -> String? {
         guard !bucket.isBonusPool else { return nil }
         return usedUpSpoken(
-            bucket.clampedPercent, resetsAt: bucket.resetsAt, now: now, calendar: calendar, locale: locale
+            bucket.clampedPercent, resetsAt: back, now: now, calendar: calendar, locale: locale
         )
+    }
+}
+
+extension ServiceSnapshot {
+    /// The moment a surface names after "back at" for one of the provider's windows: its own reset,
+    /// or, where it is used up and another used-up window keeps the provider waiting longer, that
+    /// one's, by the rule the chat rows ask and of the same windows (`AppState.claudeLimitReset`):
+    /// a last-known one that stood at its limit holds until its reset.
+    func backAt(_ window: UsageBucket, now: Date) -> Date {
+        guard LimitStatusCopy.isUsedUp(window),
+              let latest = LimitBackRules.back(buckets.map { LimitBackRules.Window($0) }, now: now)
+        else { return window.resetsAt }
+        // The rule answers to the minute, so the window is compared as the rule reads it.
+        let own = LimitBackRules.standing(LimitBackRules.Window(window), now: now)?.back ?? window.resetsAt
+        return latest > own ? latest : window.resetsAt
     }
 }
