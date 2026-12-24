@@ -15,6 +15,7 @@ struct HistoryQuotaCard: View {
     let providerName: String
 
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiates
     private let calendar = Calendar.current
     /// What the pointer is over, while it is over the plot.
     @State private var hover: HistoryQuotaHover?
@@ -41,9 +42,7 @@ struct HistoryQuotaCard: View {
         ) {
             ForEach(Array(series.enumerated()), id: \.element.id) { index, item in
                 HStack(spacing: 7) {
-                    Circle()
-                        .fill(.om(HistoryRules.quotaSeriesToken(index: index)))
-                        .frame(width: HistoryLayout.legendDotSize, height: HistoryLayout.legendDotSize)
+                    key(index)
                     Text(item.bucket.label)
                         .font(.system(size: HistoryLayout.rowSubtitleSize))
                         .foregroundStyle(.om(.secondary))
@@ -51,6 +50,32 @@ struct HistoryQuotaCard: View {
                 }
             }
         }
+    }
+
+    /// The legend's mark: a dot in the line's colour, or a piece of the line where its pattern counts.
+    @ViewBuilder
+    private func key(_ index: Int) -> some View {
+        let token = HistoryRules.quotaSeriesToken(index: index)
+        if differentiates, series.count > 1 {
+            let inset = HistoryLayout.quotaLineWidth / 2
+            Path { line in
+                line.move(to: CGPoint(x: inset, y: HistoryLayout.legendDotSize / 2))
+                line.addLine(to: CGPoint(x: HistoryLayout.quotaKeyWidth - inset, y: HistoryLayout.legendDotSize / 2))
+            }
+            .stroke(.om(token), style: stroke(index))
+            .frame(width: HistoryLayout.quotaKeyWidth, height: HistoryLayout.legendDotSize)
+        } else {
+            Circle()
+                .fill(.om(token))
+                .frame(width: HistoryLayout.legendDotSize, height: HistoryLayout.legendDotSize)
+        }
+    }
+
+    private func stroke(_ index: Int) -> StrokeStyle {
+        StrokeStyle(
+            lineWidth: HistoryLayout.quotaLineWidth, lineCap: .round, lineJoin: .round,
+            dash: HistoryRules.quotaDash(index: index, count: series.count, differentiates: differentiates)
+        )
     }
 
     private var chart: some View {
@@ -64,7 +89,7 @@ struct HistoryQuotaCard: View {
                         series: .value("Window", item.id)
                     )
                     .foregroundStyle(color(HistoryRules.quotaSeriesToken(index: index)))
-                    .lineStyle(StrokeStyle(lineWidth: HistoryLayout.quotaLineWidth, lineCap: .round, lineJoin: .round))
+                    .lineStyle(stroke(index))
                 }
             }
             // The reading the tooltip leads with, ringed in the bubble's colour.

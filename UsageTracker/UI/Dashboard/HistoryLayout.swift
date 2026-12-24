@@ -136,6 +136,8 @@ extension HistoryLayout {
     static let quotaCardSpacing: CGFloat = 12
     static let quotaLegendItemWidth: CGFloat = 150
     static let quotaLineWidth: CGFloat = 2
+    /// The legend's sample of a line under Differentiate Without Colour: the longest pattern whole.
+    static let quotaKeyWidth: CGFloat = 28
 }
 
 // MARK: - Notes

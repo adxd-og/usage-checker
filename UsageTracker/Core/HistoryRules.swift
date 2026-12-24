@@ -202,6 +202,21 @@ extension HistoryRules {
         return quotaSeriesTokens[((index % count) + count) % count]
     }
 
+    /// The lines' patterns under Differentiate Without Colour, for a 2 pt line with round ends, where
+    /// a length near nothing draws a dot: solid, dashes, dots, dash and dot, long dashes, dash and
+    /// two dots.
+    static let quotaDashes: [[CGFloat]] = [
+        [], [8, 5], [0.1, 5], [8, 5, 0.1, 5], [16, 5], [8, 5, 0.1, 5, 0.1, 5],
+    ]
+
+    /// A line's pattern; empty is solid, which is every line with the setting off and a line that is
+    /// alone. Each time the colours start again the patterns move on by one, so no two of the first
+    /// thirty-six windows share both.
+    static func quotaDash(index: Int, count: Int, differentiates: Bool) -> [CGFloat] {
+        guard differentiates, count > 1, index >= 0 else { return [] }
+        return quotaDashes[(index + index / quotaSeriesTokens.count) % quotaDashes.count]
+    }
+
     /// A fixed 0–100 % axis in quarters: half the point is the headroom left, which a
     /// fitted axis hides.
     static let quotaAxisValues: [Double] = [0, 25, 50, 75, 100]
