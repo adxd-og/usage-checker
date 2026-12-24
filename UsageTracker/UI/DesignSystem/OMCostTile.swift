@@ -62,7 +62,8 @@ struct OMCostTile: View {
     }
 
     /// VoiceOver reads the tile as one element, so the label has to carry the
-    /// headline, what it is measuring and, on a subscription, what the dollars are.
+    /// headline, what it is measuring, the week with each provider's share under it and, on a
+    /// subscription, what the dollars are. Without a today the week is the headline.
     nonisolated static func accessibilityText(
         services: [ServiceSnapshot],
         today: [String: Double],
@@ -71,8 +72,11 @@ struct OMCostTile: View {
         let todayTotal = todayTotal(services, today: today)
         let headline = todayTotal ?? total(services, week: week)
         let label = "\(title(todayKnown: todayTotal != nil)) \(MoneyCopy.cents(headline))"
-        guard let note = caption(services: services, today: today, week: week) else { return label }
-        return "\(label). \(note)"
+        let weekLine = todayTotal == nil ? nil : secondary(services: services, today: today, week: week)
+            .replacingOccurrences(of: " · ", with: ", ")
+        return [label, weekLine, caption(services: services, today: today, week: week)]
+            .compactMap { $0 }
+            .joined(separator: ". ")
     }
 
     /// What the hero numeral is counting.

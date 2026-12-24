@@ -123,11 +123,19 @@ final class OMCostTileTests: XCTestCase {
     func testVoiceOverHearsTheCaptionToo() {
         XCTAssertEqual(
             OMCostTile.accessibilityText(services: [subscription], today: ["claude": 12.5]),
-            "Today $12.50. API-equivalent cost of your CLI usage — not what your subscription bills."
+            "Today $12.50. Last 7 days $408.03, Claude $408.03. API-equivalent cost of your CLI usage — not what your subscription bills."
         )
         XCTAssertEqual(
             OMCostTile.accessibilityText(services: services, today: ["claude": 12.5]),
-            "Today $12.50"
+            "Today $12.50. Last 7 days $409.67, Claude $408.03, Codex $1.64"
+        )
+    }
+
+    /// Spec 2026-12-23 UX pass § U6, S25: "the cost tile adds the week line".
+    func testVoiceOverHearsAnEmptyWeekToo() {
+        let quiet = Fixture.snapshot(id: "grok", displayName: "Grok", weekCost: 0)
+        XCTAssertEqual(
+            OMCostTile.accessibilityText(services: [quiet], today: ["grok": 0]), "Today $0.00. Last 7 days $0.00"
         )
     }
 

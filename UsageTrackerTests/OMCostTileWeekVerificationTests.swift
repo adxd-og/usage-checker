@@ -146,7 +146,7 @@ final class OMCostTileWeekVerificationTests: XCTestCase {
         let claude = subscription("claude", name: "Claude")
         XCTAssertEqual(
             OMCostTile.accessibilityText(services: [claude], today: ["claude": 0], week: ["claude": 40]),
-            "Today $0.00. \(CostCopy.apiEquivalent)"
+            "Today $0.00. Last 7 days $40.00, Claude $40.00. \(CostCopy.apiEquivalent)"
         )
     }
 
