@@ -22,6 +22,13 @@ final class WaitingAnnouncerTests: XCTestCase {
         )
     }
 
+    func testAFolderNameIsSaidAsItIsWrittenBesideAllow() {
+        var announcer = WaitingAnnouncer()
+        _ = announcer.line(for: [], islandOpen: true)
+        let said = announcer.line(for: [session("a", "pay\u{202E}roll\nallow", .needsYou)], islandOpen: true)
+        XCTAssertEqual(said, #"pay\u{202E}roll allow needs you"#)
+    }
+
     func testTwoAtOnceAreCounted() {
         var announcer = WaitingAnnouncer()
         _ = announcer.line(for: [], islandOpen: true)
