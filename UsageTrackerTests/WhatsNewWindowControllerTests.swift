@@ -67,6 +67,12 @@ final class WhatsNewWindowControllerTests: XCTestCase {
         XCTAssertEqual(WhatsNewOpener.settings.closingKeys, [.defaultAction, .cancelAction])
     }
 
+    /// With Keyboard navigation on, a Space meant for the app in front would press the control.
+    func testNoControlHasTheKeyboardInTheWindowThatOpenedByItself() {
+        XCTAssertFalse(WhatsNewOpener.launch.givesAControlTheKeyboard)
+        XCTAssertTrue(WhatsNewOpener.settings.givesAControlTheKeyboard)
+    }
+
     @MainActor func testTheFirstLaunchAfterAnUpdateShowsTheCardsOnceAndMarksThemThen() async {
         let mac = Mac()
         let controller = mac.makeController()

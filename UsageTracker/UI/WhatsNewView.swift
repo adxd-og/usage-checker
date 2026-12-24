@@ -200,7 +200,9 @@ private struct WhatsNewCardView: View {
 @MainActor
 final class WhatsNewWindow: NSObject, WhatsNewWindowing, NSWindowDelegate {
     private let window: NSWindow
+    private let openedBy: WhatsNewOpener
     private let onClose: @MainActor () -> Void
+    private var hasComeUp = false
 
     init(releases: [WhatsNewRelease], openedBy: WhatsNewOpener, onClose: @escaping @MainActor () -> Void) {
         let cards = releases.flatMap(\.cards)
@@ -224,6 +226,7 @@ final class WhatsNewWindow: NSObject, WhatsNewWindowing, NSWindowDelegate {
         )
         window.center()
         self.window = window
+        self.openedBy = openedBy
         self.onClose = onClose
         super.init()
         window.delegate = self
@@ -232,6 +235,10 @@ final class WhatsNewWindow: NSObject, WhatsNewWindowing, NSWindowDelegate {
     func bringForward() {
         NSApp.activate(ignoringOtherApps: true)
         window.makeKeyAndOrderFront(nil)
+        // The first time up, the keyboard goes to a control; the window takes it back
+        // (`WhatsNewOpener.givesAControlTheKeyboard`). Tab still reaches every control.
+        if !hasComeUp, !openedBy.givesAControlTheKeyboard { window.makeFirstResponder(nil) }
+        hasComeUp = true
     }
 
     /// The controller lets go of this object here.

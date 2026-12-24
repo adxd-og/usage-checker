@@ -16,6 +16,16 @@ enum WhatsNewOpener: Sendable {
         case .settings: return [.defaultAction, .cancelAction]
         }
     }
+
+    /// Whether a control has the keyboard as the window comes up. None in a window that opened by
+    /// itself: with Keyboard navigation on, macOS hands the keyboard to a control, and a Space meant
+    /// for the app in front would press it.
+    var givesAControlTheKeyboard: Bool {
+        switch self {
+        case .launch: return false
+        case .settings: return true
+        }
+    }
 }
 
 /// The window as its controller uses it, so that a test can hand it a plain object.
