@@ -20,34 +20,30 @@ final class DashboardTabRouteVerificationTests: XCTestCase {
     /// the running app. P2 sidesteps this by storing the raw `String` itself
     /// (`storedTab`) and routing by hand, so this test drives a real `UserDefaults` suite
     /// through the exact same property-wrapper declaration the production code uses.
-    private var suiteName = ""
-    private var defaults: UserDefaults!
+    ///
+    /// The suite is the test host's own (`AppDefaults`): one under a new name for each test left a
+    /// file in Preferences each time.
+    private var saved: [String: Any]?
+    private var defaults: UserDefaults { AppDefaults.store }
 
     override func setUpWithError() throws {
-        suiteName = "DashboardTabRouteVerificationTests-\(UUID().uuidString)"
-        defaults = UserDefaults(suiteName: suiteName)
+        saved = AppDomainRestore.snapshot()
+        defaults.removeObject(forKey: DashboardTab.storageKey)
     }
 
     override func tearDownWithError() throws {
-        UserDefaults().removePersistentDomain(forName: suiteName)
-        defaults = nil
+        AppDomainRestore.restore(saved)
     }
 
-    /// Mirrors `DashboardWindow`'s own declaration exactly: a `String`-typed
-    /// `@AppStorage(DashboardTab.storageKey)`, not an enum-typed one.
+    /// `DashboardWindow`'s own declaration: a `String`-typed `@AppStorage`, not an enum-typed one.
     private struct StoredTabProbe {
-        @AppStorage(DashboardTab.storageKey) var storedTab: String = DashboardTab.overview.rawValue
-
-        init(store: UserDefaults) {
-            _storedTab = AppStorage(wrappedValue: DashboardTab.overview.rawValue,
-                                     DashboardTab.storageKey, store: store)
-        }
+        @AppStorage(DashboardTab.storageKey, store: AppDefaults.store) var storedTab: String = DashboardTab.overview.rawValue
     }
 
     func testAStoredActivityStringSurvivesAppStorageAndReachesRoute() {
         defaults.set("Activity", forKey: DashboardTab.storageKey)
 
-        let probe = StoredTabProbe(store: defaults)
+        let probe = StoredTabProbe()
 
         // If this were the old enum-typed AppStorage, SwiftUI's own RawRepresentable
         // decode would already have swallowed "Activity" and handed back "Overview".
@@ -58,17 +54,17 @@ final class DashboardTabRouteVerificationTests: XCTestCase {
 
     func testAStoredHistoryStringRoundTripsToItself() {
         defaults.set("History", forKey: DashboardTab.storageKey)
-        let probe = StoredTabProbe(store: defaults)
+        let probe = StoredTabProbe()
         XCTAssertEqual(DashboardTab.route(storedValue: probe.storedTab), .history)
     }
 
     func testWritingThroughAppStoragePersistsTheRawValueForTheNextLaunch() {
-        var probe = StoredTabProbe(store: defaults)
+        var probe = StoredTabProbe()
         probe.storedTab = DashboardTab.insights.rawValue
 
         // A fresh probe over the same suite stands in for the next launch reading the
         // same UserDefaults domain.
-        let relaunched = StoredTabProbe(store: defaults)
+        let relaunched = StoredTabProbe()
         XCTAssertEqual(relaunched.storedTab, "Insights")
         XCTAssertEqual(DashboardTab.route(storedValue: relaunched.storedTab), .insights)
     }
@@ -76,7 +72,7 @@ final class DashboardTabRouteVerificationTests: XCTestCase {
     func testNothingStoredYetDefaultsToOverviewThroughAppStorageItself() {
         // No key written at all: AppStorage's own initial value applies before route()
         // ever runs.
-        let probe = StoredTabProbe(store: defaults)
+        let probe = StoredTabProbe()
         XCTAssertEqual(probe.storedTab, DashboardTab.overview.rawValue)
         XCTAssertEqual(DashboardTab.route(storedValue: probe.storedTab), .overview)
     }
