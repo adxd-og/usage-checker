@@ -13,6 +13,8 @@ struct InsightsView: View {
     // reduces over every daily summary and the full history array, far too heavy to
     // re-run on each body evaluation (same pattern as ActivityGridView's GridCache).
     @State private var build: InsightsBuild?
+    /// The names you gave your projects.
+    @ObservedObject private var projects = ProjectAliasModel.shared
 
     private var inputsLoaded: Bool {
         InsightsRules.inputsLoaded(
@@ -290,7 +292,9 @@ struct InsightsView: View {
                     modelSplitBar(shares)
                     modelLegend(shares)
                 }
-                let rows = InsightsRules.projectRows(window.projects)
+                let rows = InsightsRules.projectRows(
+                    window.projects, providerID: dashboard.selectedService, aliases: projects.aliases
+                )
                 if !rows.isEmpty {
                     projectList(rows)
                 }
@@ -445,8 +449,9 @@ struct InsightsView: View {
                 .frame(width: InsightsMetrics.projectTurnsWidth, alignment: .trailing)
         }
         .padding(.vertical, InsightsMetrics.projectRowVerticalPadding)
-        .help(row.id)
+        .help(row.help)
         .accessibilityElement(children: .combine)
+        .accessibilityHint(ProjectAliasCopy.hint(folder: row.folder))
     }
 }
 
