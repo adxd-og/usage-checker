@@ -219,6 +219,30 @@ struct StatusSnapshot: Codable, Equatable, Sendable {
     }
 }
 
+extension StatusSnapshot.Service {
+    /// Whether one window's number is last known, as the app decides it (`ServiceSnapshot.isLastKnown`):
+    /// a window Claude Code's status line fed is as old as its own reading (`FedReadingRules`),
+    /// whatever became of the provider's own fetch; any other window of a retained provider is last
+    /// known.
+    func isLastKnown(_ window: StatusSnapshot.Window, now: Date) -> Bool {
+        guard retained else { return false }
+        guard window.source == ReadingSource.statusLine.rawValue, let readAt = window.asOf else { return true }
+        return !FedReadingRules.isCurrent(readAt: readAt, resetsAt: window.resetsAt, now: now)
+    }
+
+    /// Whether any of its windows is current: a live provider that reports one, or a retained one
+    /// whose session or week Claude Code's status line keeps current.
+    func hasCurrentWindow(now: Date) -> Bool {
+        windows.contains { !isLastKnown($0, now: now) }
+    }
+
+    /// When a retained provider's window was read: by its own date where it has one, else by the
+    /// provider's. nil for a live provider, whose windows the file's `updatedAt` dates.
+    func readAt(_ window: StatusSnapshot.Window) -> Date? {
+        retained ? window.asOf ?? retainedAt : nil
+    }
+}
+
 /// Reading a file an older build wrote. A property default is not a *decoding*
 /// default — the synthesized `init(from:)` would throw `keyNotFound` on a 2.4.1
 /// file — and the CLI answers any decode failure with "Omelette is not running",

@@ -86,10 +86,14 @@ final class LimitStatusCopyTests: XCTestCase {
         for pool in [credits, promo] {
             XCTAssertFalse(LimitStatusCopy.isUsedUp(pool), pool.id)
             XCTAssertEqual(
-                LimitStatusCopy.phrase(for: pool, finalWarning: 95, now: now, calendar: calendar, locale: locale),
+                LimitStatusCopy.phrase(
+                    for: pool, back: expires, finalWarning: 95, now: now, calendar: calendar, locale: locale
+                ),
                 "Almost at the limit", pool.id
             )
-            XCTAssertNil(LimitStatusCopy.usedUpSpoken(for: pool, now: now, calendar: calendar, locale: locale), pool.id)
+            XCTAssertNil(LimitStatusCopy.usedUpSpoken(
+                for: pool, back: expires, now: now, calendar: calendar, locale: locale
+            ), pool.id)
         }
     }
 }

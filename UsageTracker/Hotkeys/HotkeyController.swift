@@ -49,7 +49,9 @@ final class HotkeyController {
     private let status: HotkeyStatus
     private let ports: Ports
     private var pending: [PendingPermission] = []
-    /// When the waiting requests last became others.
+    /// The agents that need you, with a held request or without.
+    private var waiting: Set<String> = []
+    /// When the waiting requests or the waiting agents last became others.
     private var changedAt: TimeInterval = 0
     private var answersAreOn = false
     private var islandIsOn = false
@@ -80,6 +82,12 @@ final class HotkeyController {
         island.sink { [weak self] in self?.islandSwitched($0) }.store(in: &observers)
     }
 
+    /// The agent store's sessions, for who else needs you. At once too, and for the same reason. They
+    /// take no key: only a held request does.
+    func watch(agents: some Publisher<[AgentSession], Never>) {
+        agents.sink { [weak self] in self?.agentsChanged($0) }.store(in: &observers)
+    }
+
     /// Answers through the broker, and returns the line it left for the request's row: what became of
     /// it, whatever the key asked for. nil when that line is about another request, or there is none.
     static func answer(
@@ -97,6 +105,14 @@ final class HotkeyController {
         if Set(requests.map(\.id)) != Set(pending.map(\.id)) { changedAt = ports.uptime() }
         pending = requests
         update()
+    }
+
+    /// Most of these are a tool call of a working agent, which changes nothing here.
+    private func agentsChanged(_ sessions: [AgentSession]) {
+        let now = DecisionHotkeyRules.waiting(in: sessions)
+        guard now != waiting else { return }
+        changedAt = ports.uptime()
+        waiting = now
     }
 
     private func answersSwitched(_ isOn: Bool) {
@@ -146,7 +162,7 @@ final class HotkeyController {
 
     private func answerKeyPressed(_ decision: PermissionDecision, at time: TimeInterval) {
         let action = DecisionHotkeyRules.action(
-            pending: pending, isLocked: ports.isLocked(),
+            pending: pending, waiting: waiting, isLocked: ports.isLocked(),
             sinceChange: DecisionHotkeyRules.sinceChange(pressedAt: time, changedAt: changedAt, uptime: ports.uptime()),
             decision: decision, now: ports.now()
         )

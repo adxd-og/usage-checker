@@ -268,14 +268,14 @@ sessions you already have running.
   and the banner's own buttons are not covered)
 - **Allow / Deny from the keyboard**: Settings → Integrations → **Answer
   requests from the keyboard**, off by default. **⌃⌥⌘↩** allows and **⌃⌥⌘⌫**
-  denies the one request that waits, from any app; a line under the notch says
-  what was answered. With several waiting, either key opens the island and
-  answers nothing. In the half second after a request comes, or one of several
-  goes, nothing is answered and Brioche says so; while the screen is locked the
-  keys do nothing. macOS asks for no permission. The keys are Brioche's only
-  while a request waits: another app that uses one of the combinations does not
-  get it meanwhile. One that has reserved it for itself keeps it, and Settings
-  says so beside the switch
+  denies the one request that waits, from any app but the agent's own terminal;
+  a line under the notch says what was answered. With several waiting, either
+  key opens the island and answers nothing. In the half second after an agent
+  begins to wait, or one of several stops, nothing is answered and Brioche says
+  so; while the screen is locked the keys do nothing. macOS asks for no
+  permission. The keys are Brioche's only while it holds a request: another app
+  that uses one of the combinations does not get it meanwhile. One that has
+  reserved it for itself keeps it, and Settings says so beside the switch
 - **Hooks for both CLIs**: Claude Code hooks in `~/.claude/settings.json` (for
   eight events, nine from Claude Code 2.1.78 on, ten from 2.1.335 on), hooks for
   seven Codex events in `~/.codex/hooks.json`,

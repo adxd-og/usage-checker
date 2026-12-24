@@ -31,7 +31,7 @@ final class WhatsNewCopyTests: XCTestCase {
         let keys = try XCTUnwrap(WhatsNewContent.releases.flatMap(\.cards).first { $0.control == .answerKeys })
         XCTAssertEqual(
             WhatsNewCopy.spoken(keys, note: nil, error: nil),
-            "Control-Option-Command-Return allows and Control-Option-Command-Delete denies the one request that waits, whatever app is in front."
+            "Control-Option-Command-Return allows and Control-Option-Command-Delete denies the one request that waits, from any app but the agent's own terminal."
         )
         let refused = HotkeyCopy.answersNote(
             isOn: true, requestsAreHeld: true,

@@ -4,7 +4,7 @@ import Foundation
 enum HotkeyCopy {
     static let answersTitle = "Answer requests from the keyboard"
     static let answersCaption = "\(Hotkey.allow.symbols) allows and \(Hotkey.deny.symbols) denies the one request that waits. With several waiting, either key opens the island."
-    static let answersHelp = "Control-Option-Command-Return allows and Control-Option-Command-Delete denies, whatever app is in front. What will run is in the island, and on the notification when Brioche sends one; a line at the top of the screen then says what was answered. While a request waits the two combinations go to Brioche and not to the app in front; the rest of the time they are other apps'. In the half second after a request comes, or one of several goes, nothing is answered and Brioche says so. The keys do nothing while the screen is locked, or while this login is not the one on screen."
+    static let answersHelp = "Control-Option-Command-Return allows and Control-Option-Command-Delete denies, from any other app: while the agent's own terminal is in front, its prompt is answered there. What will run is in the island, and on the notification when Brioche sends one; a line at the top of the screen then says what was answered. While Brioche holds a request the two combinations go to it and not to the app in front; the rest of the time they are other apps'. In the half second after an agent begins to wait, or one of several stops, nothing is answered and Brioche says so. The keys do nothing while the screen is locked, or while this login is not the one on screen."
 
     /// The line under the switch. Without `requestsAreHeld` (the switch above it) no new request is
     /// held, so an old refusal would be the wrong thing to read. A request held before that switch

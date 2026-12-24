@@ -21,7 +21,7 @@ enum WhatsNewContent {
             ),
             WhatsNewCard(
                 title: "Answer from the keyboard",
-                text: "\(Hotkey.allow.symbols) allows and \(Hotkey.deny.symbols) denies the one request that waits, whatever app is in front.",
+                text: "\(Hotkey.allow.symbols) allows and \(Hotkey.deny.symbols) denies the one request that waits, from any app but the agent's own terminal.",
                 control: .answerKeys
             ),
             WhatsNewCard(

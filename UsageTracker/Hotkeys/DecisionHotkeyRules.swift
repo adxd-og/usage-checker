@@ -7,7 +7,7 @@ enum DecisionHotkeyRules {
     /// Why a press answers nothing.
     enum Reason: Equatable, Sendable {
         case locked, nothingWaits
-        /// In the half second after the waiting requests changed, or made before they did.
+        /// In the half second after the waiting requests or agents changed, or made before they did.
         case early
         /// The one request is past its end and still listed.
         case expired
@@ -19,18 +19,25 @@ enum DecisionHotkeyRules {
         case openIsland
     }
 
-    /// `pending` as the broker lists it. `sinceChange`: how long that list had stood when the key went
-    /// down; below zero for a press made before it changed. Two or more open the island, also when one
-    /// is past its end: which one was meant is not known.
+    /// `pending` as the broker lists it, `waiting` the agents that need you (`waiting(in:)`).
+    /// `sinceChange`: how long both had stood when the key went down; below zero for a press made before
+    /// one of them changed. Two requests or more open the island, also when one is past its end, and so
+    /// does another agent that needs you with none held (its terminal is in front, its hold ran out, it
+    /// asks a question): which one was meant is not known.
     static func action(
-        pending: [PendingPermission], isLocked: Bool, sinceChange: TimeInterval,
+        pending: [PendingPermission], waiting: Set<String>, isLocked: Bool, sinceChange: TimeInterval,
         decision: PermissionDecision, now: Date = Date()
     ) -> Action {
         if isLocked { return .nothing(.locked) }
         guard let request = pending.first else { return .nothing(.nothingWaits) }
         guard sinceChange >= AgentArmingRules.delay else { return .nothing(.early) }
-        guard pending.count == 1 else { return .openIsland }
+        guard pending.count == 1, waiting.isSubset(of: [request.sessionID]) else { return .openIsland }
         return request.expiresAt > now ? .answer(id: request.id, decision: decision) : .nothing(.expired)
+    }
+
+    /// The agents that need you, by session, as the agents list and `WaitingAnnouncer` count them.
+    static func waiting(in sessions: [AgentSession]) -> Set<String> {
+        Set(sessions.filter { $0.state == .needsYou }.map(\.id))
     }
 
     /// `presence`: the lock and the sleep the app has heard of. `session`: this login's own state

@@ -24,7 +24,7 @@ struct ToolSummary: Equatable, Sendable {
     /// from what the call does. It can say anything, so whoever shows it beside Allow has to
     /// show that it is the agent talking.
     let headlineIsDescription: Bool
-    /// Only a Bash call has any.
+    /// Only a call that runs a command has any.
     var runMarks = AgentRunMarks()
 
     init(
@@ -43,7 +43,7 @@ struct ToolSummary: Equatable, Sendable {
     var activity: String? { headline.isEmpty ? nil : headline }
 }
 
-/// What changes how a Bash call runs, besides the command (UX pass 2026-12-23 § U1, O1). Allow runs
+/// What changes how a call runs, besides the command (UX pass 2026-12-23 § U1, O1). Allow runs
 /// the call with these on, so every place with Allow names them.
 struct AgentRunMarks: Equatable, Sendable {
     /// `dangerouslyDisableSandbox`: the command runs outside Claude Code's sandbox.
@@ -89,9 +89,9 @@ enum AgentToolSummary {
     /// otherwise reads as the whole command.
     static let truncationNotice = "[truncated by Brioche — see the terminal for the full text]"
 
-    /// nil when there is no input, and, for one that arrived whole, when the tool is unknown, the
-    /// input lacks the key the rule reads, or everything it carries is blank. For one the helper cut
-    /// that is no answer: what it cut can run, so the notice stands alone, without a headline.
+    /// nil when there is no input, and, for one that arrived whole, when it lacks the key the rule
+    /// reads, or everything it carries is blank. For one the helper cut that is no answer: what it
+    /// cut can run, so the notice stands alone, without a headline.
     static func make(toolName: String?, toolInput: [String: Any]?) -> ToolSummary? {
         guard let toolInput else { return nil }
         let toolName = toolName ?? ""
@@ -127,7 +127,7 @@ enum AgentToolSummary {
     private static func summarize(toolName: String, toolInput: [String: Any]) -> ToolSummary? {
         switch toolName {
         case "Bash":
-            var summary = bash(toolInput)
+            var summary = commandCall(toolInput)
             summary?.runMarks = runMarks(toolInput)
             return summary
         case "Edit", "Write", "MultiEdit", "Read":
@@ -147,16 +147,21 @@ enum AgentToolSummary {
             return applyPatchSummary(toolInput)
         default:
             if let parts = mcpParts(toolName) { return mcp(parts, toolInput) }
-            return plain(headline: collapse(toolInput["description"] as? String) ?? "", detail: nil, isDescription: true)
+            // A tool nobody knows can still run a command (Claude Code's Monitor does), and then it is
+            // read as Bash's, its marks too: the names of the two flags say what they do. Without a
+            // command to read, its description is all there is.
+            var summary = commandCall(toolInput)
+            if !trimmedDetail(toolInput["command"] as? String).isEmpty { summary?.runMarks = runMarks(toolInput) }
+            return summary
         }
     }
 
     // MARK: - Rules
 
-    /// The tool's own description first — it is a sentence someone wrote for a
-    /// human — with the command underneath. Never "Bash: …": the tool name is
-    /// already the banner's subtitle and the row's label.
-    private static func bash(_ input: [String: Any]) -> ToolSummary? {
+    /// A call that runs a command, Bash's or an unknown tool's. The tool's own description
+    /// first — it is a sentence someone wrote for a human — with the command underneath.
+    /// Never "Bash: …": the tool name is already the banner's subtitle and the row's label.
+    private static func commandCall(_ input: [String: Any]) -> ToolSummary? {
         // Cut first: the headline is read from what the detail shows, never from more.
         let command = commandText(input["command"] as? String ?? "")
         // A command of other spaces or of carriage returns alone has no word for a headline, and a

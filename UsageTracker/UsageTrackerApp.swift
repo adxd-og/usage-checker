@@ -95,6 +95,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // The keys, each taken only while its switch is on (Settings › Integrations and General). After
         // the island they open and the monitor that knows the lock.
         let hotkeys = HotkeyController.live(island: island)
+        hotkeys.watch(agents: AgentSessionStore.shared.$sessions)
         hotkeys.watch(
             pending: PermissionBroker.shared.$pending,
             answers: SettingsStore.shared.$answerHotkeysEnabled,

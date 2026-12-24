@@ -235,9 +235,9 @@ final class IslandController: NSObject {
         }
     }
 
-    /// Allow's or Deny's key with several requests waiting (features 4.5 § F7): the island on the
-    /// display with the pointer, at home, its agents shown, with the keyboard. Open already, it stays
-    /// open and goes there.
+    /// Allow's or Deny's key with several requests or agents waiting (features 4.5 § F7): the island on
+    /// the display with the pointer, at home, its agents shown, with the keyboard. Open already, it
+    /// stays open and goes there.
     func openForRequests() {
         enter(
             .notification(pointer: NSEvent.mouseLocation),

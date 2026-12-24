@@ -250,11 +250,15 @@ enum AgentRowText {
         if request.summaryIsDescription {
             let spoken = "in its own words, \(words)"
             let tool = AgentToolSummary.legibleName(AgentToolSummary.trimmedName(request.toolName))
-            guard excerpt == nil, !tool.isEmpty else {
+            // A command under the words is taken for a shell's: only Bash's needs no name over it. The
+            // notice of a cut call is no command.
+            let needsNoName = excerpt != nil && (tool == "Bash" || request.detail == AgentToolSummary.truncationNotice)
+            guard !needsNoName, !tool.isEmpty else {
                 return AgentHeldLook(summary: quoted(words), spokenSummary: spoken, excerpt: excerpt, fullText: fullText)
             }
             return AgentHeldLook(
-                summary: "\(tool): \(quoted(words))", spokenSummary: "\(tool), \(spoken)", excerpt: nil, fullText: nil
+                summary: "\(tool): \(quoted(words))", spokenSummary: "\(tool), \(spoken)", excerpt: excerpt,
+                fullText: fullText
             )
         }
         guard let excerpt else {

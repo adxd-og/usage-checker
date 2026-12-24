@@ -317,13 +317,14 @@ struct OMProviderTile: View {
         if let stamp = RetainedCopy.lastKnownStamp(for: hero, of: service, now: now, calendar: calendar, locale: locale) {
             return RetainedCopy.spokenStamp(stamp)
         }
-        let usedUp = LimitStatusCopy.usedUpSpoken(for: hero, now: now, calendar: calendar, locale: locale)
+        let back = service.backAt(hero, now: now)
+        let usedUp = LimitStatusCopy.usedUpSpoken(for: hero, back: back, now: now, calendar: calendar, locale: locale)
         let rest: String?
         if hero.isBonusPool {
             rest = WindowRanking.remainingText(until: hero.resetsAt, now: now)
         } else if hero.id == WindowRanking.extraUsageBucketID(for: service) {
             rest = SpendLimitCopy.caption(service.extraUsage, compact: true)
-        } else if usedUp != nil, hero.resetsAt > now {
+        } else if usedUp != nil, back > now {
             // "back at 13:00" has just named the moment.
             rest = nil
         } else {
@@ -362,7 +363,9 @@ struct OMProviderTile: View {
         }
         let usedUp = LimitStatusCopy.isUsedUp(hero)
         let title = usedUp ? LimitStatusCopy.reached : shortLabel(for: hero)
-        if usedUp, let back = LimitStatusCopy.backAt(resetsAt: hero.resetsAt, now: now, calendar: calendar, locale: locale) {
+        if usedUp, let back = LimitStatusCopy.backAt(
+            resetsAt: service.backAt(hero, now: now), now: now, calendar: calendar, locale: locale
+        ) {
             return OMTileCaption(title: title, value: back)
         }
         if let remaining = WindowRanking.remainingText(until: hero.resetsAt, now: now) {
