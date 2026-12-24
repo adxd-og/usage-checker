@@ -145,6 +145,7 @@ struct HistoryChartCard: View {
         .chartOverlay { proxy in
             hoverLayer(proxy, dayCount: dayCount)
         }
+        .omChartSpeech(HistoryTooltipRules.chartSpeech(days: days, mode: mode, range: range, now: now, calendar: calendar))
     }
 
     /// The pointer picks the day under it; its tooltip sits beside that day's bar, on

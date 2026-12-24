@@ -238,6 +238,46 @@ extension HistoryCopy {
     static let noQuotaHint = "Windows are recorded on every successful poll — this fills in as the app runs."
 }
 
+// MARK: - The charts for VoiceOver (spec 2026-12-23 UX pass § U6, S11)
+
+extension HistoryCopy {
+    /// The axes in a chart's details; a cost or a tokens axis is named by its unit.
+    static let timeAxis = "Time"
+    static let usedAxis = "Used"
+
+    /// "Cost per day, last 7 days".
+    static func chartName(mode: HistoryChartMode, range: TimeRange) -> String {
+        "\(chartTitle(mode: mode)), \(rangePhrase(range))"
+    }
+
+    /// The day that cost most, under a header that has said the range's total: "Highest on Wed, 2 Sep,
+    /// $1,352.28". Empty with one day of dollars or none: the total is that day's.
+    static func highestSpoken(_ days: [HistoryDay], calendar: Calendar = .current, locale: Locale = .current) -> String {
+        let spent = days.filter { $0.cost > 0 }
+        guard spent.count > 1, let highest = spent.max(by: { $0.cost < $1.cost }) else { return "" }
+        return "Highest on \(tooltipTitle(highest.day, calendar: calendar, locale: locale)), \(dollars(highest.cost))"
+    }
+
+    /// "7 days, 350.9M tokens".
+    static func tokensSpoken(dayCount days: Int, tokens: Int) -> String {
+        "\(dayCount(days)), \(TokenFormat.formatTokens(tokens)) tokens"
+    }
+
+    /// "Claude limits, last 7 days".
+    static func quotaChartName(provider: String, range: TimeRange) -> String {
+        "\(provider) limits, \(rangePhrase(range))"
+    }
+
+    /// Where each window's line ends and how high it went: "Current session 42%, highest 97%; …".
+    static func quotaSpoken(_ series: [HistoryQuotaSeries]) -> String {
+        series.compactMap { window in
+            guard let last = window.points.last, let highest = window.points.map(\.percent).max() else { return nil }
+            return "\(window.bucket.label) \(percent(last.percent)), highest \(percent(highest))"
+        }
+        .joined(separator: "; ")
+    }
+}
+
 // MARK: - Quota-only note
 
 extension HistoryCopy {

@@ -136,6 +136,9 @@ struct HistoryQuotaCard: View {
         .chartOverlay { proxy in
             hoverLayer(proxy)
         }
+        .omChartSpeech(HistoryTooltipRules.quotaSpeech(
+            series: series, domain: domain, range: range, provider: providerName, calendar: calendar
+        ))
     }
 
     /// The pointer's moment picks the readings (`HistoryTooltipRules.quotaHover`); the
