@@ -236,8 +236,7 @@ struct ActivityGridView: View {
         if day.isBlank {
             fill = .clear
         } else if cache.usesStatusColor {
-            fill = Self.cellBase(intensity: intensity, usesStatusColor: true, unobserved: unobserved)
-                .opacity(Self.cellOpacity(intensity: intensity, unobserved: unobserved))
+            fill = quotaFill(intensity: intensity, unobserved: unobserved)
         } else {
             fill = costFill(level: HistoryCalendarRules.costLevel(intensity: intensity))
         }
@@ -283,19 +282,24 @@ struct ActivityGridView: View {
 
     private func legendFill(level: Int, cache c: GridCache) -> Color {
         guard c.usesStatusColor else { return costFill(level: level) }
-        let intensity = Double(level) / 4
-        return Self.cellBase(intensity: intensity, usesStatusColor: true, unobserved: false)
-            .opacity(Self.cellOpacity(intensity: intensity, unobserved: false))
+        return quotaFill(intensity: Double(level) / 4, unobserved: false)
+    }
+
+    /// A quota square: its token at the ramp's strength.
+    private func quotaFill(intensity: Double, unobserved: Bool) -> Color {
+        OMPalette.rgba(
+            Self.cellBase(intensity: intensity, usesStatusColor: true, unobserved: unobserved), scheme: colorScheme
+        ).color.opacity(Self.cellOpacity(intensity: intensity, unobserved: unobserved))
     }
 
     /// The colour a square is built from. Dollars have no "too much" level, so cost
     /// stays on one accent ramp; a quota square *is* a utilisation, so it gets the
     /// battery colours and a day that ran at 95 % reads red.
-    nonisolated static func cellBase(intensity: Double, usesStatusColor: Bool, unobserved: Bool) -> Color {
+    nonisolated static func cellBase(intensity: Double, usesStatusColor: Bool, unobserved: Bool) -> OMColorToken {
         if unobserved { return .secondary }
         let clamped = max(0, min(1, intensity))
         if clamped == 0 { return .secondary }
-        return usesStatusColor ? usageStatusColor(clamped * 100) : .accentColor
+        return usesStatusColor ? usageStatusColor(clamped * 100) : .accent
     }
 
     /// A ghost for a day nothing was recorded, the empty-square grey for an observed

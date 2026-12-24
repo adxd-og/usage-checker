@@ -172,7 +172,7 @@ private struct MiniServiceBar: View {
     private var used: Double { service.headlinePercent }
     /// How much bar to draw, and what the digits say.
     private var shown: Double { PercentDisplay.shown(used, mode: mode) }
-    private var barColor: Color { usageStatusColor(used) }
+    private var barToken: OMColorToken { usageStatusColor(used) }
     private var shouldPulse: Bool {
         MenuBarLabel.pulses(
             used: used, finalWarning: finalWarning, isRetained: isLastKnown, reduceMotion: reduceMotion
@@ -205,7 +205,7 @@ private struct MiniServiceBar: View {
                     .fill(.quaternary)
                     .frame(width: 22, height: 8)
                 Capsule(style: .continuous)
-                    .fill(barColor)
+                    .fill(.om(barToken))
                     .frame(width: max(2, 22 * shown / 100), height: 8)
             }
             .opacity(pulse * retainedDim)
@@ -214,7 +214,7 @@ private struct MiniServiceBar: View {
                 Text(PercentDisplay.bareNumber(used, mode: mode))
                     .font(OMFont.menuNumeral)
                     .monospacedDigit()
-                    .foregroundStyle(isStale ? Color.secondary : barColor)
+                    .foregroundStyle(isStale ? AnyShapeStyle(.secondary) : AnyShapeStyle(OMColor(barToken.inWords)))
                     .opacity(pulse * retainedDim)
             }
         }

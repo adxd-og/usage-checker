@@ -24,7 +24,7 @@ struct BarSegment: View {
     /// Everything the bar draws. Same split, and same reason, as `OMRing.Geometry`.
     struct Geometry: Equatable {
         let fillFraction: Double
-        let color: Color
+        let color: OMColorToken
         let label: String
         /// The label goes coloured near the limit — the same warning the fill gives,
         /// so it is decided on the used value whichever way the number counts.
@@ -94,7 +94,7 @@ struct BarSegment: View {
                 Text(g.label)
                     .font(.caption.weight(.semibold))
                     .monospacedDigit()
-                    .foregroundStyle(g.labelIsColored ? AnyShapeStyle(g.color) : AnyShapeStyle(.secondary))
+                    .foregroundStyle(g.labelIsColored ? AnyShapeStyle(OMColor(g.color.inWords)) : AnyShapeStyle(.secondary))
                     .frame(width: 36, alignment: .trailing)
             }
         }
@@ -106,8 +106,8 @@ struct BarSegment: View {
         style == .slim ? AnyShapeStyle(OMColor(.track)) : AnyShapeStyle(.quaternary)
     }
 
-    private func fillStyle(_ g: Geometry) -> AnyShapeStyle {
-        style == .slim ? AnyShapeStyle(OMColor(Self.slimFillToken(used: used))) : AnyShapeStyle(g.color)
+    private func fillStyle(_ g: Geometry) -> OMColor {
+        OMColor(style == .slim ? Self.slimFillToken(used: used) : g.color)
     }
 
     private var tickStyle: AnyShapeStyle {

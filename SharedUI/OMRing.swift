@@ -79,7 +79,7 @@ struct OMRing: View {
     /// 0…1 fraction of the window already elapsed. Mirrored for `remaining` inside
     /// `geometry`, never here.
     var pace: Double? = nil
-    var color: Color? = nil
+    var color: OMColorToken? = nil
     /// The widget draws its own centre stack over the ring; `false` stops OMRing
     /// from stacking a second numeral underneath it.
     var showsLabel: Bool = true
@@ -92,14 +92,14 @@ struct OMRing: View {
     /// centre label, where the pace dot sits and what VoiceOver says.
     struct Geometry: Equatable {
         let trim: Double
-        let color: Color
+        let color: OMColorToken
         let label: String
         let pace: Double?
         let accessibilityValue: String
     }
 
     nonisolated static func geometry(
-        used: Double?, mode: PercentDisplay.Mode, pace: Double? = nil, color: Color? = nil
+        used: Double?, mode: PercentDisplay.Mode, pace: Double? = nil, color: OMColorToken? = nil
     ) -> Geometry {
         guard let used else {
             return Geometry(trim: 0, color: color ?? .secondary, label: "—",
@@ -178,7 +178,7 @@ struct OMRing: View {
             .stroke(.quaternary, lineWidth: m.lineWidth)
         Circle()
             .trim(from: 0, to: g.trim)
-            .stroke(g.color, style: StrokeStyle(lineWidth: m.lineWidth, lineCap: m.lineCap))
+            .stroke(.om(g.color), style: StrokeStyle(lineWidth: m.lineWidth, lineCap: m.lineCap))
             .rotationEffect(.degrees(-90))
         if let pace = g.pace, Self.paceMarkerVisible(pace) {
             Circle()
@@ -218,9 +218,8 @@ struct OMRing: View {
     }
 
     /// An explicit `color` still wins, as on the classic ring; otherwise the tone token.
-    private var slimArcStyle: AnyShapeStyle {
-        if let color { return AnyShapeStyle(color) }
-        return AnyShapeStyle(OMColor(Self.slimArcToken(used: used, muted: muted)))
+    private var slimArcStyle: OMColor {
+        OMColor(color ?? Self.slimArcToken(used: used, muted: muted))
     }
 }
 

@@ -2,9 +2,9 @@ import SwiftUI
 import XCTest
 @testable import Omelette
 
-/// Liquid-glass redesign spec § Design → Tokens: "ok — gauges, On track". A 3.0 gauge
-/// keeps the three bands every 2.x gauge draws (`usageStatusColor`) and takes their
-/// colours from the tokens.
+/// Liquid-glass redesign spec § Design → Tokens: "ok — gauges, On track". Every gauge has the
+/// same three bands and takes their colours from the tokens, the menu bar's, the widget's and
+/// the calendar's too (spec 2026-12-23 UX pass § U6, S39).
 final class OMGaugeToneTests: XCTestCase {
     func testTheBandsSplitAtSeventyAndNinety() {
         XCTAssertEqual(OMGaugeTone.forUsed(0), .ok)
@@ -15,10 +15,9 @@ final class OMGaugeToneTests: XCTestCase {
         XCTAssertEqual(OMGaugeTone.forUsed(137), .critical)
     }
 
-    func testTheBandsAreTheOnesUsageStatusColorDraws() {
-        let colour: [OMGaugeTone: Color] = [.ok: .green, .warning: .orange, .critical: .red]
+    func testEveryGaugeInTheAppDrawsTheSamePalette() {
         for percent in stride(from: 0.0, through: 100.0, by: 0.5) {
-            XCTAssertEqual(colour[OMGaugeTone.forUsed(percent)], usageStatusColor(percent), "\(percent)")
+            XCTAssertEqual(usageStatusColor(percent), OMGaugeTone.forUsed(percent).fill, "\(percent)")
         }
     }
 

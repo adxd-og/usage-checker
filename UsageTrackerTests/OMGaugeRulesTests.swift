@@ -24,10 +24,10 @@ final class OMGaugeRulesTests: XCTestCase {
 
     func testTheRingsColourFollowsUsageNotTheNumberOnIt() {
         // 95% used is red. Showing "5% left" must not turn it green.
-        XCTAssertEqual(OMRing.geometry(used: 95, mode: .used).color, .red)
-        XCTAssertEqual(OMRing.geometry(used: 95, mode: .remaining).color, .red)
-        XCTAssertEqual(OMRing.geometry(used: 75, mode: .remaining).color, .orange)
-        XCTAssertEqual(OMRing.geometry(used: 12, mode: .remaining).color, .green)
+        XCTAssertEqual(OMRing.geometry(used: 95, mode: .used).color, .critical)
+        XCTAssertEqual(OMRing.geometry(used: 95, mode: .remaining).color, .critical)
+        XCTAssertEqual(OMRing.geometry(used: 75, mode: .remaining).color, .warning)
+        XCTAssertEqual(OMRing.geometry(used: 12, mode: .remaining).color, .ok)
     }
 
     func testAnEmptyWindowStillDrawsAHairOfArcSoTheRingIsNeverAPerfectVoid() {
@@ -36,7 +36,7 @@ final class OMGaugeRulesTests: XCTestCase {
     }
 
     func testAnExplicitColourStillWins() {
-        XCTAssertEqual(OMRing.geometry(used: 95, mode: .remaining, color: .blue).color, .blue)
+        XCTAssertEqual(OMRing.geometry(used: 95, mode: .remaining, color: .working).color, .working)
     }
 
     func testTheRingsPaceMarkerMirrorsWithTheFill() {
@@ -65,14 +65,14 @@ final class OMGaugeRulesTests: XCTestCase {
         // At 8% left the bar is red and its label is coloured, even though the
         // number on it is small.
         let hot = BarSegment.geometry(used: 92, mode: .remaining)
-        XCTAssertEqual(hot.color, .red)
+        XCTAssertEqual(hot.color, .critical)
         XCTAssertTrue(hot.labelIsColored)
         XCTAssertEqual(hot.label, "8%")
 
         // At 92% left the bar is green and the label is quiet, even though the
         // number on it is large.
         let calm = BarSegment.geometry(used: 8, mode: .remaining)
-        XCTAssertEqual(calm.color, .green)
+        XCTAssertEqual(calm.color, .ok)
         XCTAssertFalse(calm.labelIsColored)
         XCTAssertEqual(calm.label, "92%")
     }

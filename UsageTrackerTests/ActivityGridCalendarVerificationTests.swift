@@ -75,9 +75,9 @@ final class ActivityGridCalendarVerificationTests: XCTestCase {
     }
 
     func testCellBaseUsesTheAccentForCostAndTheStatusRampForQuota() {
-        XCTAssertEqual(ActivityGridView.cellBase(intensity: 0.5, usesStatusColor: false, unobserved: false), .accentColor)
+        XCTAssertEqual(ActivityGridView.cellBase(intensity: 0.5, usesStatusColor: false, unobserved: false), .accent)
         // A quota square at high utilisation reads the battery colours, not the flat accent.
-        XCTAssertNotEqual(ActivityGridView.cellBase(intensity: 0.99, usesStatusColor: true, unobserved: false), .accentColor)
+        XCTAssertNotEqual(ActivityGridView.cellBase(intensity: 0.99, usesStatusColor: true, unobserved: false), .accent)
     }
 
     func testCellOpacityIsAFaintGhostForAnUnobservedDay() {

@@ -5,16 +5,16 @@ import SwiftUI
 final class WindowRankingTests: XCTestCase {
     // MARK: usageStatusColor
     func testStatusColorIsGreenWhenComfortable() {
-        XCTAssertEqual(usageStatusColor(0), .green)
-        XCTAssertEqual(usageStatusColor(69.9), .green)
+        XCTAssertEqual(usageStatusColor(0), .ok)
+        XCTAssertEqual(usageStatusColor(69.9), .ok)
     }
     func testStatusColorIsOrangeFrom70() {
-        XCTAssertEqual(usageStatusColor(70), .orange)
-        XCTAssertEqual(usageStatusColor(89.9), .orange)
+        XCTAssertEqual(usageStatusColor(70), .warning)
+        XCTAssertEqual(usageStatusColor(89.9), .warning)
     }
     func testStatusColorIsRedFrom90() {
-        XCTAssertEqual(usageStatusColor(90), .red)
-        XCTAssertEqual(usageStatusColor(150), .red)
+        XCTAssertEqual(usageStatusColor(90), .critical)
+        XCTAssertEqual(usageStatusColor(150), .critical)
     }
 
     // MARK: hero

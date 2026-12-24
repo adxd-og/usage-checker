@@ -126,17 +126,14 @@ enum OMAgentColor {
     static let idle = Color.secondary
 }
 
-/// Battery-style status colour for a usage percentage: green while comfortable,
-/// amber when high, red when critical. Shared by every gauge in the app.
-func usageStatusColor(_ percent: Double) -> Color {
-    if percent >= 90 { return .red }
-    if percent >= 70 { return .orange }
-    return .green
+/// Battery-style status colour for a usage percentage: green while comfortable, amber when high,
+/// red when critical, as the token to paint a gauge with. Every gauge in the app draws these: the
+/// menu bar's, the widget's and the calendar's too.
+func usageStatusColor(_ percent: Double) -> OMColorToken {
+    OMGaugeTone.forUsed(percent).fill
 }
 
-/// The band a gauge is in, decided on the used value: `usageStatusColor`'s three
-/// bands (under 70, 70–89, 90 and over) as 3.0 tokens. The 2.x gauges and the widget
-/// keep `usageStatusColor`.
+/// The band a gauge is in, decided on the used value: under 70, 70–89, 90 and over.
 enum OMGaugeTone: CaseIterable, Sendable {
     case ok, warning, critical
 

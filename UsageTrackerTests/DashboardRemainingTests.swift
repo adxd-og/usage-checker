@@ -39,7 +39,7 @@ final class DashboardRemainingTests: XCTestCase {
             OMHero.accessibilityText(for: hero, mode: .remaining, finalWarning: 90, muted: false),
             "Current session, 12 percent left, Running hot"
         )
-        XCTAssertEqual(usageStatusColor(hero.clampedPercent), .orange)
+        XCTAssertEqual(usageStatusColor(hero.clampedPercent), .warning)
     }
 
     /// The window rows under the hero draw a bar and no number, so the bar is the
@@ -47,6 +47,6 @@ final class DashboardRemainingTests: XCTestCase {
     func testAWindowRowsBarTurnsAroundButKeepsItsColour() {
         let g = BarSegment.geometry(used: 91, mode: .remaining)
         XCTAssertEqual(g.fillFraction, 0.09, accuracy: 0.0001)
-        XCTAssertEqual(g.color, .red)
+        XCTAssertEqual(g.color, .critical)
     }
 }
