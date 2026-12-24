@@ -656,6 +656,14 @@ struct OMAgentRow: View {
     nonisolated static let subtitleSize: CGFloat = 11.5
     /// Every host but the dashboard's Live card.
     nonisolated static let defaultMetrics: OMAgentRowMetrics = .popover
+    /// How far past its text the row's focus ring stands: inside the row's padding, because the list
+    /// clips, and a point off the text.
+    nonisolated static let focusRingOutset: CGFloat = 4
+    /// The chevron's box; its focus ring stands right round it.
+    nonisolated static let chevronSide: CGFloat = 16
+
+    private enum FocusedPart: Hashable { case summary, chevron }
+    @FocusState private var focused: FocusedPart?
 
     /// The leading mark's width: the logo's box (20 pt in the popover), or the 8 pt dot.
     nonisolated static func leadingWidth(showsProviderIcon: Bool, metrics: OMAgentRowMetrics = .popover) -> CGFloat {
@@ -708,6 +716,11 @@ struct OMAgentRow: View {
                 }
                 .buttonStyle(.plain)
                 .focusEffectDisabled()
+                .focused($focused, equals: .summary)
+                .omFocusRing(
+                    RoundedRectangle(cornerRadius: OMRadius.row, style: .continuous),
+                    isFocused: focused == .summary, outset: Self.focusRingOutset
+                )
                 .help(AgentRowText.jumpHelp(for: session, missedTab: missedTab))
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(AgentRowText.accessibilityLabel(for: session, resources: resources, look: look))
@@ -748,11 +761,13 @@ struct OMAgentRow: View {
                 .font(.system(size: 10, weight: .semibold))
                 .foregroundStyle(.om(.secondary))
                 .rotationEffect(.degrees(expanded ? 0 : -90))
-                .frame(width: 16, height: 16)
+                .frame(width: Self.chevronSide, height: Self.chevronSide)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.omBareIcon)
         .focusEffectDisabled()
+        .focused($focused, equals: .chevron)
+        .omFocusRing(Circle(), isFocused: focused == .chevron, outset: OMFocusRing.width)
         .help(AgentRowText.disclosureLabel(expanded: expanded))
         .accessibilityLabel(AgentRowText.disclosureLabel(expanded: expanded))
     }

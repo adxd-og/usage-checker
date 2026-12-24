@@ -90,6 +90,8 @@ struct OMProviderTile: View {
         .buttonStyle(TileButtonStyle())
         .focusEffectDisabled()
         .focused($focused)
+        // Inside the tile's edge: the island clips its stage.
+        .omFocusRing(OMCornerShape(Self.surface.corner), isFocused: focused)
         .onHover { hovering = $0 }
         // Rises under the pointer; under Reduce Motion it switches without easing.
         .offset(y: Self.liftOffset(hovering: hovering))

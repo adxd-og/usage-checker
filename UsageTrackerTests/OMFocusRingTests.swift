@@ -28,4 +28,13 @@ final class OMFocusRingTests: XCTestCase {
         XCTAssertFalse(OMFocusRing.keyboardNavigation(afterFocusMovedTo: false, byKeyPress: true))
         XCTAssertFalse(OMFocusRing.keyboardNavigation(afterFocusMovedTo: false, byKeyPress: false))
     }
+
+    /// Spec 2026-12-23 UX pass § U6, S5. The agents' list and the island clip what stands outside
+    /// them: a row's ring stays in the row's own padding and clear of the chevron beside it.
+    func testAnAgentRowsRingStaysInsideTheRow() {
+        XCTAssertLessThanOrEqual(OMAgentRow.focusRingOutset, OMAgentRow.verticalPadding)
+        XCTAssertLessThanOrEqual(OMAgentRow.focusRingOutset, OMAgentRow.horizontalPadding)
+        XCTAssertLessThanOrEqual(OMAgentRow.focusRingOutset, OMSpacing.xs, "the gap before the chevron")
+        XCTAssertGreaterThan(OMAgentRow.focusRingOutset, OMFocusRing.width, "and it does not touch the text")
+    }
 }
