@@ -10,15 +10,14 @@ import XCTest
 /// reading and the store's signal through the real `SettingsStore`.
 final class VirtualNotchSwitchVerificationTests: XCTestCase {
     private var savedDomain: [String: Any]?
-    private var domainName: String { Bundle.main.bundleIdentifier ?? "com.usagetracker.app" }
 
     override func setUp() {
         super.setUp()
-        savedDomain = UserDefaults.standard.persistentDomain(forName: domainName)
+        savedDomain = AppDomainRestore.snapshot()
     }
 
     override func tearDown() {
-        AppDomainRestore.restore(savedDomain, domainName: domainName)
+        AppDomainRestore.restore(savedDomain)
         super.tearDown()
     }
 
@@ -329,7 +328,7 @@ final class VirtualNotchSwitchVerificationTests: XCTestCase {
         wait(for: [heard], timeout: 5)
         watch.cancel()
         XCTAssertEqual(read, [false])
-        XCTAssertEqual(UserDefaults.standard.object(forKey: SettingsStore.virtualNotchEnabledKey) as? Bool, false)
+        XCTAssertEqual(AppDefaults.store.object(forKey: SettingsStore.virtualNotchEnabledKey) as? Bool, false)
 
         let resetHeard = expectation(description: "reset heard")
         let more = IslandController.virtualNotchSwitchSignal(settings.$virtualNotchEnabled)

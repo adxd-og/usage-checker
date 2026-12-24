@@ -5,27 +5,26 @@ import XCTest
 /// Verification of notch-island spec 2026-10-29 § 3.7 / D4 and plan ruling R9 at the store:
 /// Show in menu bar is stored only once the user picks (false is a choice, nil is not), is
 /// published to the status bar controller on every change including a reset, and a reset
-/// forgets whatever the key holds. Writes the app's real defaults domain, so the domain is
+/// forgets whatever the key holds. Writes the test host's own preferences, so the domain is
 /// snapshotted and handed back through `AppDomainRestore`.
 final class SettingsShowInMenuBarVerificationTests: XCTestCase {
     private var savedDomain: [String: Any]?
-    private var domainName: String { Bundle.main.bundleIdentifier ?? "com.usagetracker.app" }
     private var bag = Set<AnyCancellable>()
 
     override func setUp() {
         super.setUp()
-        savedDomain = UserDefaults.standard.persistentDomain(forName: domainName)
+        savedDomain = AppDomainRestore.snapshot()
     }
 
     override func tearDown() {
         bag.removeAll()
-        AppDomainRestore.restore(savedDomain, domainName: domainName)
+        AppDomainRestore.restore(savedDomain)
         super.tearDown()
     }
 
     @MainActor
     private var stored: Bool? {
-        UserDefaults.standard.object(forKey: SettingsStore.showInMenuBarKey) as? Bool
+        AppDefaults.store.object(forKey: SettingsStore.showInMenuBarKey) as? Bool
     }
 
     @MainActor
@@ -33,7 +32,7 @@ final class SettingsShowInMenuBarVerificationTests: XCTestCase {
         let settings = SettingsStore.shared
         settings.resetToDefaults()
         settings.showInMenuBar = false
-        XCTAssertNotNil(UserDefaults.standard.object(forKey: SettingsStore.showInMenuBarKey))
+        XCTAssertNotNil(AppDefaults.store.object(forKey: SettingsStore.showInMenuBarKey))
         XCTAssertEqual(stored, false)
     }
 
@@ -43,7 +42,7 @@ final class SettingsShowInMenuBarVerificationTests: XCTestCase {
         settings.resetToDefaults()
         settings.showInMenuBar = true
         settings.showInMenuBar = nil
-        XCTAssertNil(UserDefaults.standard.object(forKey: SettingsStore.showInMenuBarKey))
+        XCTAssertNil(AppDefaults.store.object(forKey: SettingsStore.showInMenuBarKey))
     }
 
     @MainActor
@@ -70,12 +69,12 @@ final class SettingsShowInMenuBarVerificationTests: XCTestCase {
         let settings = SettingsStore.shared
         settings.resetToDefaults()
         // Another copy of the app wrote a no behind the store's back.
-        UserDefaults.standard.set(false, forKey: SettingsStore.showInMenuBarKey)
+        AppDefaults.store.set(false, forKey: SettingsStore.showInMenuBarKey)
 
         settings.resetToDefaults()
 
         XCTAssertNil(settings.showInMenuBar)
-        XCTAssertNil(UserDefaults.standard.object(forKey: SettingsStore.showInMenuBarKey))
+        XCTAssertNil(AppDefaults.store.object(forKey: SettingsStore.showInMenuBarKey))
     }
 
     @MainActor

@@ -13,12 +13,12 @@ extension KeepAwakeClient.Dependencies {
             unregister: { try await SMAppService.daemon(plistName: KeepAwakeIdentity.plistName).unregister() },
             readFlag: { await KeepAwakeLive.readFlag() },
             adminClear: { await KeepAwakeLive.adminClear() },
-            registeredBuild: { UserDefaults.standard.string(forKey: KeepAwakeClient.registeredBuildKey) },
+            registeredBuild: { AppDefaults.store.string(forKey: KeepAwakeClient.registeredBuildKey) },
             setRegisteredBuild: { build in
                 if let build {
-                    UserDefaults.standard.set(build, forKey: KeepAwakeClient.registeredBuildKey)
+                    AppDefaults.store.set(build, forKey: KeepAwakeClient.registeredBuildKey)
                 } else {
-                    UserDefaults.standard.removeObject(forKey: KeepAwakeClient.registeredBuildKey)
+                    AppDefaults.store.removeObject(forKey: KeepAwakeClient.registeredBuildKey)
                 }
             },
             currentBuild: Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? ""

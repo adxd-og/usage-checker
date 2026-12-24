@@ -91,7 +91,7 @@ struct OnboardingView: View {
     @ObservedObject private var presence = IslandDisplayPresence.shared
     @State private var page: Int
     /// The broker reads the same key at each request (`PermissionBroker`).
-    @AppStorage(SettingsStore.agentsAnswerPermissionsKey) private var answersPermissions = SettingsStore.Defaults.agentsAnswerPermissions
+    @AppStorage(SettingsStore.agentsAnswerPermissionsKey, store: AppDefaults.store) private var answersPermissions = SettingsStore.Defaults.agentsAnswerPermissions
     @ObservedObject private var loginItem = LoginItemModel.shared
     /// What the user set on the last page; nil until they touch it. Applied by Start tracking
     /// (`OnboardingRules.finish`), not when it is flipped.

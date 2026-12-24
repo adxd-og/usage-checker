@@ -3,19 +3,18 @@ import XCTest
 
 /// Spec 2026-12-23 features 4.5 § F9, the cards' controls: what the window has read reaches the card it
 /// draws, and an older read never replaces a newer one. Every effect is injected: no hook is written,
-/// no file of Claude Code's is read, the notification centre is not asked. The app's preferences domain
+/// no file of Claude Code's is read, the notification centre is not asked. The test host's preferences domain
 /// is snapshotted and handed back through `AppDomainRestore`.
 final class WhatsNewModelVerificationTests: XCTestCase {
     private var savedDomain: [String: Any]?
-    private var domainName: String { Bundle.main.bundleIdentifier ?? "com.usagetracker.app" }
 
     override func setUp() {
         super.setUp()
-        savedDomain = UserDefaults.standard.persistentDomain(forName: domainName)
+        savedDomain = AppDomainRestore.snapshot()
     }
 
     override func tearDown() {
-        AppDomainRestore.restore(savedDomain, domainName: domainName)
+        AppDomainRestore.restore(savedDomain)
         super.tearDown()
     }
 

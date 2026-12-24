@@ -7,24 +7,23 @@ import XCTest
 /// (every `arm` still turns the helper's guard on and the app sets it to the switch from the arm's
 /// reply). The model is `KeepAwakeModel.live` over the app's own store, the helper is the real
 /// service over the real coding against the fake machine, and the store is put to its defaults
-/// through the product's own reset. The app's preferences domain is snapshotted and handed back
+/// through the product's own reset. The test host's preferences domain is snapshotted and handed back
 /// through `AppDomainRestore`.
 final class HeatGuardDefaultVerificationTests: XCTestCase {
     private let t0 = Date(timeIntervalSince1970: 1_793_000_000)
     private let closedLid = KeepAwakeLid(closed: true, causesSleep: true)
     private var savedDomain: [String: Any]?
     private var directory: URL!
-    private var domainName: String { Bundle.main.bundleIdentifier ?? "com.usagetracker.app" }
 
     override func setUpWithError() throws {
-        savedDomain = UserDefaults.standard.persistentDomain(forName: domainName)
+        savedDomain = AppDomainRestore.snapshot()
         directory = FileManager.default.temporaryDirectory
             .appendingPathComponent("HeatGuardDefaultVerificationTests-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
     }
 
     override func tearDownWithError() throws {
-        AppDomainRestore.restore(savedDomain, domainName: domainName)
+        AppDomainRestore.restore(savedDomain)
         try? FileManager.default.removeItem(at: directory)
     }
 

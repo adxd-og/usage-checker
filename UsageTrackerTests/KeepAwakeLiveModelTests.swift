@@ -44,22 +44,19 @@ final class KeepAwakeHeldSwitches: @unchecked Sendable {
 /// settings store and a stand-in `ProcessInfo`. Thermal guard spec 2026-11-19, § Settings ("A
 /// change while armed reaches the daemon at once") and § What the user sees ("The app reads
 /// the level itself for this line"); keep-awake spec 2026-10-26, § Behaviour › Floor switch
-/// while armed and § UI (last used values remembered; Reset keep awake). The app's
+/// while armed and § UI (last used values remembered; Reset keep awake). The test host's
 /// preferences domain is snapshotted and handed back through `AppDomainRestore`.
 final class KeepAwakeLiveModelTests: XCTestCase {
     private let t0 = Date(timeIntervalSince1970: 1_793_000_000)
     private var savedDomain: [String: Any]?
-    private var domainName: String {
-        Bundle.main.bundleIdentifier ?? "com.usagetracker.app"
-    }
 
     override func setUp() {
         super.setUp()
-        savedDomain = UserDefaults.standard.persistentDomain(forName: domainName)
+        savedDomain = AppDomainRestore.snapshot()
     }
 
     override func tearDown() {
-        AppDomainRestore.restore(savedDomain, domainName: domainName)
+        AppDomainRestore.restore(savedDomain)
         super.tearDown()
     }
 

@@ -1139,32 +1139,22 @@ final class KeepAwakeThermalGuardEngineVerificationTests: XCTestCase {
 /// every 4.3.0 install has, reads off.
 final class KeepAwakeThermalGuardDefaultVerificationTests: XCTestCase {
     private var savedDomain: [String: Any]?
-    private var domainName: String { Bundle.main.bundleIdentifier ?? "com.usagetracker.app" }
 
     override func setUp() {
         super.setUp()
-        savedDomain = UserDefaults.standard.persistentDomain(forName: domainName)
+        savedDomain = AppDomainRestore.snapshot()
     }
 
     override func tearDown() {
-        AppDomainRestore.restore(savedDomain, domainName: domainName)
+        AppDomainRestore.restore(savedDomain)
         super.tearDown()
     }
 
-    /// The empty domain is read by a reader this test creates over the store's key with the
-    /// store's default constant. It is not the store's own declaration nor the card's: no test
-    /// reaches those (a second `SettingsStore` cannot be built, and `SettingsStore.shared` lives
-    /// for the whole run, its `@AppStorage` keeping the value it last read or wrote, so a key
-    /// removed under it reads as that value, not the default). What is pinned here is the
-    /// constant and the key; the two declarations are read in review.
+    /// The store's own declaration, which follows its key; the keep-awake card's is read in review.
     @MainActor func testADomainWithoutTheKeyReadsTheGuardOffAndResetToDefaultsBringsItBack() {
-        UserDefaults.standard.removeObject(forKey: SettingsStore.keepAwakeThermalGuardKey)
-        XCTAssertNil(UserDefaults.standard.object(forKey: SettingsStore.keepAwakeThermalGuardKey))
-        let readAtLaunch = AppStorage(
-            wrappedValue: SettingsStore.Defaults.keepAwakeThermalGuardEnabled,
-            SettingsStore.keepAwakeThermalGuardKey
-        )
-        XCTAssertFalse(readAtLaunch.wrappedValue)
+        SettingsStore.shared.keepAwakeThermalGuardEnabled = true
+        AppDefaults.store.removeObject(forKey: SettingsStore.keepAwakeThermalGuardKey)
+        XCTAssertFalse(SettingsStore.shared.keepAwakeThermalGuardEnabled)
         SettingsStore.shared.keepAwakeThermalGuardEnabled = true
         XCTAssertTrue(SettingsStore.shared.keepAwakeThermalGuardEnabled)
         SettingsStore.shared.resetToDefaults()

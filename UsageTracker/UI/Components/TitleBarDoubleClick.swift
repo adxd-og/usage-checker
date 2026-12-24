@@ -92,7 +92,7 @@ struct TitleBarDoubleClick: NSViewRepresentable {
                 stripHeight: DashboardShellLayout.titleStripHeight(atX: point.x),
                 isOnWindowButton: isOnWindowButton,
                 isFullScreen: window.styleMask.contains(.fullScreen),
-                setting: UserDefaults.standard.string(forKey: TitleBarDoubleClickRules.settingKey)
+                setting: AppDefaults.store.string(forKey: TitleBarDoubleClickRules.settingKey)
             )
             switch action {
             case .zoom:

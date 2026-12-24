@@ -24,9 +24,9 @@ struct KeepAwakeSection: View {
     @State private var minutesText = Self.seedText.minutes
     /// Ends up to this moment are dismissed (plan D3). Persisted, because the helper keeps
     /// reporting an end across restarts; the helper is never told.
-    @AppStorage(KeepAwakeSection.dismissedEndKey) private var dismissedEndAt: Double = 0
+    @AppStorage(KeepAwakeSection.dismissedEndKey, store: AppDefaults.store) private var dismissedEndAt: Double = 0
     /// The heat switch, read here so the "heat guard starts" line follows it at once.
-    @AppStorage(SettingsStore.keepAwakeThermalGuardKey) private var thermalGuardSetting: Bool = SettingsStore.Defaults.keepAwakeThermalGuardEnabled
+    @AppStorage(SettingsStore.keepAwakeThermalGuardKey, store: AppDefaults.store) private var thermalGuardSetting: Bool = SettingsStore.Defaults.keepAwakeThermalGuardEnabled
     /// The status block's and the controls' own heights, as last laid out.
     @State private var topHeight: CGFloat = 0
     @State private var controlsHeight: CGFloat = 0

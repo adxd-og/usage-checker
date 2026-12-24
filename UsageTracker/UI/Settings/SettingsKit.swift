@@ -210,10 +210,8 @@ struct SettingsPage<Content: View>: View {
         }
         // Paths, versions and errors are worth copying out, as on the dashboard.
         .textSelection(.enabled)
-        // `@AppStorage` inside `SettingsStore` never sends `objectWillChange` (see its
-        // `showsRemaining`). 2.x's rows shown only while a switch is on, and its
-        // `onChange`s, were redrawn only because the window also watched `AppState`.
-        // A defaults write is the store's change: tell everything that observes it. The
+        // `SettingsStore` announces its own settings, whoever writes them (`StoredSetting`).
+        // This tells the page of a write in this process under any other key. The
         // notification comes on the writing thread (Sparkle writes off the main one), so
         // it hops to the main queue before touching the main-actor store.
         .onReceive(

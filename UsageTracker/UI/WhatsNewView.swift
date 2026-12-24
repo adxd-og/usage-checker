@@ -87,8 +87,7 @@ struct WhatsNewView: View {
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             Task { await model.refresh() }
         }
-        // Two of the switches are `@AppStorage` inside the store, which tells nobody that it changed:
-        // as `SettingsPage` does.
+        // A write in this process under any key redraws the cards, as in `SettingsPage`.
         .onReceive(
             NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification)
                 .receive(on: DispatchQueue.main)

@@ -186,11 +186,11 @@ final class AppState: ObservableObject {
         Task.detached(priority: .utility) {
             let key = ClaudeCredentialsCache.legacyItemRemovedKey
             let result = ClaudeCredentialsCache.removeLegacyItem(
-                alreadyDone: UserDefaults.standard.bool(forKey: key),
+                alreadyDone: AppDefaults.store.bool(forKey: key),
                 keychainUnlocked: KeychainNoUI.isDefaultKeychainCertainlyUnlocked,
                 delete: ClaudeCredentialsCache.deleteLegacyItem
             )
-            if result == .done { UserDefaults.standard.set(true, forKey: key) }
+            if result == .done { AppDefaults.store.set(true, forKey: key) }
         }
     }
 
@@ -885,7 +885,7 @@ final class AppState: ObservableObject {
         var claude = snapshot.services[idx]
         // Debug hook: `defaults write com.usagetracker.app debugForcePAYG -bool true`
         // simulates a windowless account on a subscription machine.
-        if UserDefaults.standard.bool(forKey: "debugForcePAYG") {
+        if AppDefaults.store.bool(forKey: "debugForcePAYG") {
             claude = Self.strippingBuckets(claude)
         }
         guard claude.buckets.isEmpty else { return snapshot }
@@ -1066,13 +1066,20 @@ final class AppState: ObservableObject {
         )
     }
 
+    /// How long the poll loop waits for a stored refresh interval, in seconds: 15 at the least and a day
+    /// at the most. Settings offers half a minute to five; a number written from outside can be any,
+    /// and the nanoseconds of the largest do not fit the sleep. What is stored stays as it is.
+    nonisolated static func pollWait(storedSeconds: Int) -> Int {
+        min(86_400, max(15, storedSeconds))
+    }
+
     private func startTimer() {
         timerTask?.cancel()
         timerTask = Task { [weak self] in
             while !Task.isCancelled {
-                let interval = max(15, SettingsStore.shared.refreshIntervalSeconds)
+                let wait = Self.pollWait(storedSeconds: SettingsStore.shared.refreshIntervalSeconds)
                 do {
-                    try await Task.sleep(nanoseconds: UInt64(interval) * 1_000_000_000)
+                    try await Task.sleep(nanoseconds: UInt64(wait) * 1_000_000_000)
                 } catch {
                     return // cancelled
                 }

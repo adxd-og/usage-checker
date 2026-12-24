@@ -35,13 +35,13 @@ struct SettingsResetItem {
     static func published(_ key: String, _ reset: @escaping @MainActor (SettingsStore) -> Void) -> SettingsResetItem {
         SettingsResetItem(key) {
             reset($0)
-            UserDefaults.standard.removeObject(forKey: key)
+            AppDefaults.store.removeObject(forKey: key)
         }
     }
 
     /// A choice kept in a view, or left by an older build: the key is all there is.
     static func removed(_ key: String) -> SettingsResetItem {
-        SettingsResetItem(key) { _ in UserDefaults.standard.removeObject(forKey: key) }
+        SettingsResetItem(key) { _ in AppDefaults.store.removeObject(forKey: key) }
     }
 }
 

@@ -32,10 +32,11 @@ final class FloatingWindowRulesTests: XCTestCase {
         XCTAssertNil(FloatingWindowRules.origin(saved: nil, visibleFrames: [], main: nil), "no display: AppKit centres it")
     }
 
-    func testWhetherItWasOpenIsRemembered() throws {
-        let name = "FloatingWindowRulesTests-\(UUID().uuidString)"
-        let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
-        defer { defaults.removePersistentDomain(forName: name) }
+    func testWhetherItWasOpenIsRemembered() {
+        let saved = AppDomainRestore.snapshot()
+        defer { AppDomainRestore.restore(saved) }
+        let defaults = AppDefaults.store
+        defaults.removeObject(forKey: FloatingWindowRules.openKey)
         XCTAssertFalse(FloatingWindowRules.wasOpen(in: defaults))
         FloatingWindowRules.remember(isOpen: true, in: defaults)
         XCTAssertTrue(FloatingWindowRules.wasOpen(in: defaults))

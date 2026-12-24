@@ -18,14 +18,14 @@ final class FloatingWindowController: NSObject, NSWindowDelegate {
 
     func open() {
         window = window ?? makeWindow()
-        FloatingWindowRules.remember(isOpen: true, in: .standard)
+        FloatingWindowRules.remember(isOpen: true, in: AppDefaults.store)
         window?.makeKeyAndOrderFront(nil)
     }
 
     /// At launch: back if it was open when Brioche quit, without taking the keyboard from the app
     /// in front.
     func reopenIfItWasOpen() {
-        guard FloatingWindowRules.wasOpen(in: .standard) else { return }
+        guard FloatingWindowRules.wasOpen(in: AppDefaults.store) else { return }
         window = window ?? makeWindow()
         window?.orderFrontRegardless()
     }
@@ -37,7 +37,7 @@ final class FloatingWindowController: NSObject, NSWindowDelegate {
     /// Its own ✕, the title bar's button and the island's toggle all end here. Quitting closes no
     /// window, so a window that was open is remembered as open.
     func windowWillClose(_ notification: Notification) {
-        FloatingWindowRules.remember(isOpen: false, in: .standard)
+        FloatingWindowRules.remember(isOpen: false, in: AppDefaults.store)
         // Frees the name for the next window.
         window?.setFrameAutosaveName("")
         window = nil

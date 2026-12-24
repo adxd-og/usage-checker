@@ -6,30 +6,27 @@ import XCTest
 /// cases cover the stored flag; this one covers the close that has to clear it, through the window
 /// delegate's callback, with no window made.
 ///
-/// Writes the host app's real preferences domain, so the whole domain is captured before each
+/// Writes the test host's own preferences, so the whole domain is captured before each
 /// test and put back afterwards.
 final class FloatingWindowCloseVerificationTests: XCTestCase {
     private var savedDomain: [String: Any]?
-    private var domainName: String {
-        Bundle.main.bundleIdentifier ?? "com.usagetracker.app"
-    }
 
     override func setUp() {
         super.setUp()
-        savedDomain = UserDefaults.standard.persistentDomain(forName: domainName)
+        savedDomain = AppDomainRestore.snapshot()
     }
 
     override func tearDown() {
-        AppDomainRestore.restore(savedDomain, domainName: domainName)
+        AppDomainRestore.restore(savedDomain)
         super.tearDown()
     }
 
     @MainActor
     func testAWindowTheUserClosedDoesNotComeBackAtTheNextLaunch() {
-        FloatingWindowRules.remember(isOpen: true, in: .standard)
+        FloatingWindowRules.remember(isOpen: true, in: AppDefaults.store)
 
         FloatingWindowController.shared.windowWillClose(Notification(name: NSWindow.willCloseNotification))
 
-        XCTAssertFalse(FloatingWindowRules.wasOpen(in: .standard))
+        XCTAssertFalse(FloatingWindowRules.wasOpen(in: AppDefaults.store))
     }
 }

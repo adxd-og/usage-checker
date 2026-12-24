@@ -2,20 +2,19 @@ import XCTest
 @testable import Omelette
 
 /// Spec 2026-12-23 features 4.5 § F9, the heat guard's card: "the switch, off, through both effects".
-/// Settings › General and the card move it by this one function. The app's preferences domain is
+/// Settings › General and the card move it by this one function. The test host's preferences domain is
 /// snapshotted and handed back through `AppDomainRestore`.
 final class HeatGuardSwitchTests: XCTestCase {
     private let t0 = Date(timeIntervalSince1970: 1_793_000_000)
     private var savedDomain: [String: Any]?
-    private var domainName: String { Bundle.main.bundleIdentifier ?? "com.usagetracker.app" }
 
     override func setUp() {
         super.setUp()
-        savedDomain = UserDefaults.standard.persistentDomain(forName: domainName)
+        savedDomain = AppDomainRestore.snapshot()
     }
 
     override func tearDown() {
-        AppDomainRestore.restore(savedDomain, domainName: domainName)
+        AppDomainRestore.restore(savedDomain)
         super.tearDown()
     }
 

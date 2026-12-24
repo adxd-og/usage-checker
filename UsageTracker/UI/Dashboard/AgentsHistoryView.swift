@@ -28,9 +28,9 @@ struct AgentsHistoryView: View {
 
     nonisolated static let sourceKey = "agentsHistorySource"
 
-    @AppStorage(AgentsHistoryView.sourceKey) private var storedSource: String = "all"
+    @AppStorage(AgentsHistoryView.sourceKey, store: AppDefaults.store) private var storedSource: String = "all"
     /// The window's tab. Writing it is how any view switches tabs; the window follows.
-    @AppStorage(DashboardTab.storageKey) private var storedTab: String = DashboardTab.overview.rawValue
+    @AppStorage(DashboardTab.storageKey, store: AppDefaults.store) private var storedTab: String = DashboardTab.overview.rawValue
 
     /// nil = every source. An unknown stored value (a provider that never shipped, a
     /// hand-edited plist) reads as All rather than filtering everything away.

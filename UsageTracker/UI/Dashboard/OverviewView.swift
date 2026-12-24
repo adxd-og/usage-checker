@@ -11,11 +11,11 @@ struct OverviewView: View {
     @ObservedObject private var settings = SettingsStore.shared
     @ObservedObject var dashboard: DashboardState
     /// The window's tab. Following a link is a write here; the window follows.
-    @AppStorage(DashboardTab.storageKey) private var storedTab: String = DashboardTab.overview.rawValue
+    @AppStorage(DashboardTab.storageKey, store: AppDefaults.store) private var storedTab: String = DashboardTab.overview.rawValue
     /// History's chart mode, which "Tokens by day" sets before it switches the tab.
-    @AppStorage(OverviewLink.historyChartModeKey) private var historyChartMode: String = HistoryChartMode.cost.rawValue
+    @AppStorage(OverviewLink.historyChartModeKey, store: AppDefaults.store) private var historyChartMode: String = HistoryChartMode.cost.rawValue
     /// History's Chart/Calendar view, which "Tokens by day" sets to Chart with the mode.
-    @AppStorage(HistoryRules.viewModeKey) private var historyViewMode: String = HistoryViewMode.chart.rawValue
+    @AppStorage(HistoryRules.viewModeKey, store: AppDefaults.store) private var historyViewMode: String = HistoryViewMode.chart.rawValue
 
     private var service: ServiceSnapshot? {
         appState.snapshot.services.first(where: { $0.id == dashboard.selectedService })

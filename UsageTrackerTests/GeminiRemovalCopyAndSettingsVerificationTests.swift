@@ -76,19 +76,18 @@ final class GeminiRemovalCopyAndSettingsVerificationTests: XCTestCase {
     /// special-cased one particular stored value rather than skipping the key outright.
     @MainActor
     func testResetToDefaultsNeverWritesTheRemovedGeminiSwitch() throws {
-        let domainName = Bundle.main.bundleIdentifier ?? "com.usagetracker.app"
-        let savedDomain = UserDefaults.standard.persistentDomain(forName: domainName)
-        defer { AppDomainRestore.restore(savedDomain, domainName: domainName) }
+        let savedDomain = AppDomainRestore.snapshot()
+        defer { AppDomainRestore.restore(savedDomain) }
 
         let key = "geminiProviderEnabled"
-        UserDefaults.standard.removeObject(forKey: key)
+        AppDefaults.store.removeObject(forKey: key)
         SettingsStore.shared.resetToDefaults()
-        XCTAssertNil(UserDefaults.standard.object(forKey: key), "a reset must not resurrect the removed key")
+        XCTAssertNil(AppDefaults.store.object(forKey: key), "a reset must not resurrect the removed key")
 
-        UserDefaults.standard.set(false, forKey: key)
+        AppDefaults.store.set(false, forKey: key)
         SettingsStore.shared.resetToDefaults()
         XCTAssertEqual(
-            UserDefaults.standard.object(forKey: key) as? Bool, false,
+            AppDefaults.store.object(forKey: key) as? Bool, false,
             "a stored value — even the non-default one — is left exactly where it was"
         )
     }

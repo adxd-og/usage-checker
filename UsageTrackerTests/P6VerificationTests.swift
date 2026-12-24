@@ -238,18 +238,17 @@ final class P6VerificationPetChoiceTests: XCTestCase {
     private static let shipped = PetLibrary.bundled()
     private var directory: URL!
     private var savedDomain: [String: Any]?
-    private var domainName: String { Bundle.main.bundleIdentifier ?? "com.usagetracker.app" }
 
     override func setUpWithError() throws {
         directory = FileManager.default.temporaryDirectory
             .appendingPathComponent("P6VerificationPetChoiceTests-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        savedDomain = UserDefaults.standard.persistentDomain(forName: domainName)
+        savedDomain = AppDomainRestore.snapshot()
     }
 
     override func tearDownWithError() throws {
         try? FileManager.default.removeItem(at: directory)
-        AppDomainRestore.restore(savedDomain, domainName: domainName)
+        AppDomainRestore.restore(savedDomain)
     }
 
     private func library(_ folders: [String]) throws -> PetLibrary {
@@ -314,12 +313,12 @@ final class P6VerificationPetChoiceTests: XCTestCase {
         XCTAssertEqual(model.shown(in: Self.shipped), PetChoice.standard)
         XCTAssertNotNil(PetChoiceRules.resolved(settings.petChoice, in: Self.shipped))
         XCTAssertEqual(settings.petChoice, PetChoice(animal: "otter", palette: "pink"))
-        XCTAssertEqual(UserDefaults.standard.string(forKey: SettingsStore.petAnimalKey), "otter")
-        XCTAssertEqual(UserDefaults.standard.string(forKey: SettingsStore.petPaletteKey), "pink")
+        XCTAssertEqual(AppDefaults.store.string(forKey: SettingsStore.petAnimalKey), "otter")
+        XCTAssertEqual(AppDefaults.store.string(forKey: SettingsStore.petPaletteKey), "pink")
         XCTAssertEqual(
             SettingsStore.storedPetChoice(
-                animal: UserDefaults.standard.string(forKey: SettingsStore.petAnimalKey),
-                palette: UserDefaults.standard.string(forKey: SettingsStore.petPaletteKey)
+                animal: AppDefaults.store.string(forKey: SettingsStore.petAnimalKey),
+                palette: AppDefaults.store.string(forKey: SettingsStore.petPaletteKey)
             ),
             PetChoice(animal: "otter", palette: "pink")
         )
@@ -336,7 +335,7 @@ final class P6VerificationPetChoiceTests: XCTestCase {
         XCTAssertTrue(settings.petEnabled)
         XCTAssertTrue(settings.earsEnabled)
         for key in [SettingsStore.petAnimalKey, SettingsStore.petPaletteKey, SettingsStore.petEnabledKey, SettingsStore.earsEnabledKey] {
-            XCTAssertNil(UserDefaults.standard.object(forKey: key), key)
+            XCTAssertNil(AppDefaults.store.object(forKey: key), key)
         }
     }
 
@@ -347,12 +346,12 @@ final class P6VerificationPetChoiceTests: XCTestCase {
         settings.resetToDefaults()
         settings.petChoice = PetChoice(animal: "duck", palette: "white")
         settings.earsEnabled = false
-        XCTAssertNil(UserDefaults.standard.object(forKey: SettingsStore.petEnabledKey))
-        XCTAssertEqual(UserDefaults.standard.string(forKey: SettingsStore.petAnimalKey), "duck")
+        XCTAssertNil(AppDefaults.store.object(forKey: SettingsStore.petEnabledKey))
+        XCTAssertEqual(AppDefaults.store.string(forKey: SettingsStore.petAnimalKey), "duck")
         settings.petEnabled = false
         settings.petEnabled = true
-        XCTAssertEqual(UserDefaults.standard.object(forKey: SettingsStore.petEnabledKey) as? Bool, true)
-        XCTAssertEqual(UserDefaults.standard.object(forKey: SettingsStore.earsEnabledKey) as? Bool, false)
+        XCTAssertEqual(AppDefaults.store.object(forKey: SettingsStore.petEnabledKey) as? Bool, true)
+        XCTAssertEqual(AppDefaults.store.object(forKey: SettingsStore.earsEnabledKey) as? Bool, false)
     }
 
     func testAnEmptyStoredAnimalIsStillTheStandardPetOnceResolved() {

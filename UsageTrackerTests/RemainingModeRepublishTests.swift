@@ -9,17 +9,16 @@ import XCTest
 /// neither of them touches the numbers.
 final class RemainingModeRepublishTests: XCTestCase {
     private var savedDomain: [String: Any]?
-    private var domainName: String { Bundle.main.bundleIdentifier ?? "com.usagetracker.app" }
     /// 2026-09-06 11:20:00 UTC.
     private let now = Date(timeIntervalSince1970: 1_788_693_600)
 
     override func setUp() {
         super.setUp()
-        savedDomain = UserDefaults.standard.persistentDomain(forName: domainName)
+        savedDomain = AppDomainRestore.snapshot()
     }
 
     override func tearDown() {
-        AppDomainRestore.restore(savedDomain, domainName: domainName)
+        AppDomainRestore.restore(savedDomain)
         super.tearDown()
     }
 

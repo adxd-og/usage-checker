@@ -59,7 +59,7 @@ final class OverviewLinkVerification2Tests: XCTestCase {
         let source = try String(contentsOf: url, encoding: .utf8)
 
         XCTAssertTrue(
-            source.contains(#"@AppStorage(HistoryRules.viewModeKey) private var historyViewMode: String = HistoryViewMode.chart.rawValue"#),
+            source.contains(#"@AppStorage(HistoryRules.viewModeKey, store: AppDefaults.store) private var historyViewMode: String = HistoryViewMode.chart.rawValue"#),
             "OverviewView's History view-mode storage must stay under HistoryRules.viewModeKey"
         )
         XCTAssertTrue(
