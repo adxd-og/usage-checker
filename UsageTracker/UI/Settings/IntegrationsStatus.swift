@@ -24,8 +24,10 @@ struct IntegrationsPaths: Sendable {
     }
 }
 
-/// The small files the hooks live in, re-read every two seconds while the page is up.
+/// The small files the hooks live in, re-read every `cadence` while the page or What's new is up.
 struct IntegrationsHookStatus: Equatable, Sendable {
+    static let cadence: Duration = .seconds(2)
+
     let claudeHooks: HookInstallStatus
     /// Which set of hooks that is; nil unless it is exactly one (`ClaudeHooksInstall`).
     let claudeTier: ClaudeHookTier?

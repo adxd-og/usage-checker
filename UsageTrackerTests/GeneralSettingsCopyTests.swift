@@ -24,6 +24,13 @@ final class GeneralSettingsCopyTests: XCTestCase {
         XCTAssertEqual(GeneralSettingsCopy.githubLinkText, "adxd-og/usage-checker")
     }
 
+    /// Features 4.5 § F9: "a "What's new" row in Settings reopens it".
+    func testTheWhatsNewRowSaysWhatItOpens() {
+        XCTAssertEqual(GeneralSettingsCopy.whatsNewTitle, "What's new")
+        XCTAssertEqual(GeneralSettingsCopy.whatsNewCaption, "What the latest releases brought, with their switches.")
+        XCTAssertEqual(GeneralSettingsCopy.whatsNewButton, "Show")
+    }
+
     func testTheRowsReadAsTheMockup() {
         XCTAssertEqual(GeneralSettingsCopy.startupHeader, "Startup")
         XCTAssertEqual(GeneralSettingsCopy.launchAtLoginTitle, "Launch at login")

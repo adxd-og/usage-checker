@@ -116,7 +116,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         scheduleOnboardingIfNeeded()
         FloatingWindowController.shared.reopenIfItWasOpen()
-        island.openIfTheUpdateTookTheItem()
+        // Last of the three: a launch that opens the tour or the island leaves What's new to the next.
+        let islandOpened = island.openIfTheUpdateTookTheItem()
+        Task { @MainActor in
+            await WhatsNewWindowController.shared.appLaunched(
+                hasSeenOnboarding: hasSeenOnboarding, islandOpened: islandOpened
+            )
+        }
         replayObserver = NotificationCenter.default.addObserver(
             forName: .replayOnboarding, object: nil, queue: .main
         ) { [weak self] _ in

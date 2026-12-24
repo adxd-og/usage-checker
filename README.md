@@ -532,7 +532,7 @@ A sidebar window with seven tabs.
   around, refresh interval, the
   keep-awake battery and heat switches, the names you gave your projects with
   Add… and a Remove for each, automatic updates and Check now, the
-  version and the GitHub link
+  version, **What's new** and the GitHub link
 - **Menu bar**: Show in menu bar, then what the icon shows: the percentage
   mode, which providers, agents
 - **Pet**: the pet on or off, the ears, the animal and its colourway
@@ -798,7 +798,9 @@ Next: [Install](#install).
    bar** and click the icon. With no display showing the island the icon is
    always there
 5. That's the last manual install. Updates arrive automatically via Sparkle
-   (signed & notarized), or on demand via Settings → General → **Check now**
+   (signed & notarized), or on demand via Settings → General → **Check now**.
+   The first launch after an update opens **What's new** once: what the releases
+   you missed brought, five cards at most, with the switches that go with them
 
 Next: [Build from source](#build-from-source).
 

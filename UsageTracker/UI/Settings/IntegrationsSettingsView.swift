@@ -454,7 +454,7 @@ struct IntegrationsSettingsView: View {
         status = read
         busy = []
         while !Task.isCancelled {
-            try? await Task.sleep(nanoseconds: 2_000_000_000)
+            try? await Task.sleep(for: IntegrationsHookStatus.cadence)
             guard !Task.isCancelled else { return }
             let hooks = await Task.detached(priority: .utility) { IntegrationsHookStatus.read(paths: paths) }.value
             guard !Task.isCancelled else { return }

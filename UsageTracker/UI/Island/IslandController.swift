@@ -241,7 +241,8 @@ final class IslandController: NSObject {
     /// At launch: the first one after an update that took the status item away opens the island
     /// once (`StatusItemVisibilityRules.firstLaunchAfterUpdate`). As an ear opens it, so the app
     /// in front keeps the keyboard, a beat in as the tour does, once the stored numbers have landed.
-    func openIfTheUpdateTookTheItem() {
+    /// Whether it does: What's new then waits for the next launch (`WhatsNewRules.launch`).
+    func openIfTheUpdateTookTheItem() -> Bool {
         let settings = SettingsStore.shared
         let verdict = StatusItemVisibilityRules.firstLaunchAfterUpdate(
             alreadyMarked: settings.hasOpenedIslandAfterUpdate,
@@ -249,15 +250,16 @@ final class IslandController: NSObject {
             setting: settings.showInMenuBar,
             islandDisplayAttached: StatusItemVisibilityRules.islandDisplayAttached(IslandScreen.current())
         )
-        guard verdict != .nothing else { return }
+        guard verdict != .nothing else { return false }
         settings.hasOpenedIslandAfterUpdate = true
-        guard verdict == .openIsland else { return }
+        guard verdict == .openIsland else { return false }
         Task { @MainActor [weak self] in
             try? await Task.sleep(for: .seconds(0.6))
             // The display that carries the island by then: one may have come or gone in the beat.
             guard let id = IslandDisplayResolver.primaryIslandScreen(IslandScreen.current())?.id else { return }
             self?.handle(.ear(displayID: id))
         }
+        return true
     }
 
     /// Closes the island with its motion (§ 3.2): the content fades out, then the shape

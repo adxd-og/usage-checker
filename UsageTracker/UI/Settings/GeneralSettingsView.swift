@@ -17,6 +17,10 @@ enum GeneralSettingsCopy {
     static let updatesHeader = "Updates"
     static let autoCheckTitle = "Check for updates automatically"
     static let checkNowButton = "Check now"
+    /// The window's own name, so the row and the window read alike.
+    static let whatsNewTitle = WhatsNewCopy.windowTitle
+    static let whatsNewCaption = "What the latest releases brought, with their switches."
+    static let whatsNewButton = "Show"
     static let githubTitle = AppVersion.githubLabel
     static let keepAwakeHeader = "Keep awake"
     static let keepAwakeFloorTitle = "End below \(PercentDisplay.wholePercent(Double(KeepAwakeRules.batteryFloorPercent))) on battery"
@@ -172,10 +176,7 @@ struct GeneralSettingsView: View {
                 title: GeneralSettingsCopy.keepAwakeThermalTitle,
                 isOn: Binding(
                     get: { settings.keepAwakeThermalGuardEnabled },
-                    set: { newValue in
-                        settings.keepAwakeThermalGuardEnabled = newValue
-                        Task { await KeepAwakeModel.shared.thermalGuardChanged() }
-                    }
+                    set: { HeatGuardSwitch.set($0) }
                 )
             )
         }
@@ -196,6 +197,13 @@ struct GeneralSettingsView: View {
                 }
                 .buttonStyle(.settings)
                 .disabled(!updater.canCheckForUpdates)
+            }
+            SettingsRow(title: GeneralSettingsCopy.whatsNewTitle, caption: GeneralSettingsCopy.whatsNewCaption) {
+                Button(GeneralSettingsCopy.whatsNewButton) {
+                    WhatsNewWindowController.shared.showNewest()
+                }
+                .buttonStyle(.settings)
+                .accessibilityLabel(GeneralSettingsCopy.whatsNewTitle)
             }
             SettingsRow(title: GeneralSettingsCopy.githubTitle) {
                 Button(GeneralSettingsCopy.githubLinkText) {

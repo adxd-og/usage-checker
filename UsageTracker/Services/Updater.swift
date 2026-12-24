@@ -59,7 +59,8 @@ final class Updater: NSObject, ObservableObject {
         !isDebugBuild && !bundlePath.contains("/DerivedData/")
     }
 
-    private nonisolated static var isDebugBuild: Bool {
+    /// Also which mark What's new keeps (`WhatsNewRules.markKey`).
+    nonisolated static var isDebugBuild: Bool {
         #if DEBUG
         true
         #else
