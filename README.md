@@ -225,9 +225,10 @@ sessions you already have running.
   that folder, wherever the agent goes from there. A folder inside it is a
   project of its own. The folder is not touched and stays in the tooltip; an
   empty name takes yours back. Claude Code files the chats of two folders
-  together when their paths differ only in characters that are neither letters
-  nor digits (`a b` and `a-b`): a name given to one of them shows for both, and
-  two different names show for neither
+  together when their paths differ only in characters other than the letters
+  A to Z, in either case, and the digits (`a b` and `a-b`, or two names of one
+  length in another script): a name given to one of them shows for both, and two
+  different names show for neither
 - **A name hides nothing**: the folder can still show in a row's or a banner's
   command and file path, on a locked screen too, in a chat's own title and in
   the rows of chats started in a folder inside it. In `status.json` the value of
