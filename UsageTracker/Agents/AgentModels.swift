@@ -116,6 +116,9 @@ struct AgentEvent: Equatable, Sendable {
     /// How many tasks of each type still run in the background at a `Stop`
     /// (`TurnEndRules.taskCounts`); empty for every other event and for Codex.
     let backgroundTasks: [String: Int]
+    /// The folder the chat's log lies in, Claude Code's key for the project the chat was started in
+    /// (`AgentEventDecoder.logSlug`); nil for Codex and for an event shortened on its way.
+    let logSlug: String?
 
     init(
         source: AgentSource,
@@ -135,7 +138,8 @@ struct AgentEvent: Equatable, Sendable {
         startSource: String? = nil,
         sessionTitle: String? = nil,
         turnError: String? = nil,
-        backgroundTasks: [String: Int] = [:]
+        backgroundTasks: [String: Int] = [:],
+        logSlug: String? = nil
     ) {
         self.source = source
         self.kind = kind
@@ -155,6 +159,7 @@ struct AgentEvent: Equatable, Sendable {
         self.sessionTitle = sessionTitle
         self.turnError = turnError
         self.backgroundTasks = backgroundTasks
+        self.logSlug = logSlug
     }
 
     /// Whether this start lets the "finished" banner print the turns counted on its row. `startup`
@@ -190,6 +195,12 @@ struct AgentSession: Identifiable, Equatable, Sendable {
     let source: AgentSource
     var projectName: String          // ProjectName(...) of cwd, or last path component (package 2 fills it)
     var cwd: String?
+    /// The folder the chat was started in, as far as Brioche knows: the first one the session
+    /// reported, or the first in its log. `cwd` moves with the agent; this does not.
+    var startFolder: String?
+    /// The folder the chat's log lies in: Claude Code's key for its project, the one History files
+    /// the chat under. nil for Codex and until a hook or the scan has named the log.
+    var logSlug: String? = nil
     var state: AgentState
     var activity: String?            // last tool summary headline
     /// The full text behind `activity`, for the row's expanded block. Moves with
@@ -261,6 +272,7 @@ struct AgentSession: Identifiable, Equatable, Sendable {
         self.source = source
         self.projectName = projectName
         self.cwd = cwd
+        self.startFolder = cwd?.isEmpty == false ? cwd : nil
         self.state = state
         self.activity = activity
         self.activityDetail = activityDetail

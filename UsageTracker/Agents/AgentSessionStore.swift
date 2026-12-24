@@ -182,8 +182,10 @@ final class AgentSessionStore: ObservableObject {
 
         if let cwd = event.cwd, !cwd.isEmpty {
             session.cwd = cwd
+            session.startFolder = session.startFolder ?? cwd
             session.projectName = ProjectName.display(path: cwd)
         }
+        if let logSlug = event.logSlug { session.logSlug = logSlug }
         if event.host.pid != nil || event.host.bundleID != nil || event.host.tty != nil {
             session.host = event.host
         }
@@ -354,7 +356,7 @@ final class AgentSessionStore: ObservableObject {
             guard existing.isApproximate else {
                 let reading = scannedByID[existing.id]
                 let settled = settledIfTheScanWentQuiet(existing, reading, now: now)
-                merged.append(upgradedIfCodexIsWorking(settled, reading, now: now))
+                merged.append(started(upgradedIfCodexIsWorking(settled, reading, now: now), as: reading))
                 continue
             }
             guard var fresh = scannedByID[existing.id] else { continue } // gone from the scan
@@ -438,6 +440,16 @@ final class AgentSessionStore: ObservableObject {
             archive(session, endedAt: session.lastEventAt)
         }
         publish(kept)
+    }
+
+    /// Where a hook's row began, by the head of its log: Brioche can have met the chat halfway, after
+    /// a relaunch. The log a hook named stands.
+    private func started(_ session: AgentSession, as scanned: AgentSession?) -> AgentSession {
+        guard let scanned else { return session }
+        var session = session
+        session.startFolder = scanned.startFolder ?? session.startFolder
+        session.logSlug = session.logSlug ?? scanned.logSlug
+        return session
     }
 
     /// Codex only: a scan that saw the rollout written after the row last changed

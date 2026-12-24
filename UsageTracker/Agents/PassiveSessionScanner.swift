@@ -205,7 +205,7 @@ enum PassiveSessionScanner {
         // "Working" is the only thing an mtime can tell us: the CLI wrote to this log
         // moments ago. Anything older is just "open".
         let state: AgentState = mtime >= now.addingTimeInterval(-workingWindow) ? .working : .idle
-        return AgentSession(
+        var row = AgentSession(
             sessionID: sessionID,
             source: source,
             projectName: projectName(cwd: cwd, fallbackSlug: fallbackSlug),
@@ -220,6 +220,8 @@ enum PassiveSessionScanner {
             turns: 0,
             needsYouCount: 0
         )
+        row.logSlug = fallbackSlug
+        return row
     }
 
     private static func projectName(cwd: String?, fallbackSlug: String?) -> String {
