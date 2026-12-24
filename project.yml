@@ -148,7 +148,7 @@ targets:
         SUEnableAutomaticChecks: true
         # Required before macOS will even show the automation prompt: without it a
         # send is refused with errAEEventNotPermitted (-1743) and no prompt appears.
-        NSAppleEventsUsageDescription: "Brioche brings an agent's terminal tab back to the front when you click it."
+        NSAppleEventsUsageDescription: "Brioche brings an agent's terminal tab back to the front when you click its row."
     settings:
       base:
         PRODUCT_NAME: Brioche
