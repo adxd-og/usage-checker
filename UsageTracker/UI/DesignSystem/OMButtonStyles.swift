@@ -68,6 +68,29 @@ enum OMButtonRules {
     }
 }
 
+/// How large a small mark's click area is (spec 2026-12-23 UX pass § U6, S34).
+enum OMHitTarget {
+    static let minimum: CGFloat = 24
+
+    /// How far past a mark of `side` points its area reaches on each side.
+    static func outset(around side: CGFloat) -> CGSize {
+        let reach = max(0, (minimum - side) / 2)
+        return CGSize(width: reach, height: reach)
+    }
+}
+
+extension View {
+    /// Answers a click `outset` past its frame on each side, and takes no more room for it.
+    func omHitOutset(_ outset: CGSize) -> some View {
+        self
+            .padding(.horizontal, outset.width)
+            .padding(.vertical, outset.height)
+            .contentShape(Rectangle())
+            .padding(.horizontal, -outset.width)
+            .padding(.vertical, -outset.height)
+    }
+}
+
 /// The hover state layer (`OMButtonRules.hoverOverlay`) in `shape` over a button, `outset`
 /// past its frame. Reads the pointer, the button's enabled state and the scheme itself, so
 /// every style applies it with one line. `isActive` false keeps it off

@@ -390,6 +390,7 @@ struct SettingsHelpButton: View {
             Image(systemName: SettingsHelpRules.symbol)
                 .font(.system(size: SettingsHelpRules.symbolSize))
                 .foregroundStyle(.om(.secondary))
+                .omHitOutset(OMHitTarget.outset(around: SettingsHelpRules.symbolSize))
         }
         .buttonStyle(.plain)
         .accessibilityLabel(SettingsHelpRules.label(title))

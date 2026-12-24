@@ -1355,7 +1355,7 @@ private struct ProviderDetail: View {
                         .font(.system(size: 11.5))
                 }
                 .foregroundStyle(.om(.secondary))
-                .frame(minHeight: 22)
+                .frame(minHeight: OMHitTarget.minimum)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)

@@ -762,7 +762,7 @@ struct OMAgentRow: View {
                 .foregroundStyle(.om(.secondary))
                 .rotationEffect(.degrees(expanded ? 0 : -90))
                 .frame(width: Self.chevronSide, height: Self.chevronSide)
-                .contentShape(Rectangle())
+                .omHitOutset(OMHitTarget.outset(around: Self.chevronSide))
         }
         .buttonStyle(.omBareIcon)
         .focusEffectDisabled()

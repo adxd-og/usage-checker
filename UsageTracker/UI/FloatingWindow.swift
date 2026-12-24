@@ -240,11 +240,13 @@ struct FloatingMiniContent: View {
             }
             Button(action: onClose) {
                 Image(systemName: "xmark")
-                    .font(.system(size: 9, weight: .bold))
+                    .font(.system(size: FloatingMiniLayout.closeSize, weight: .bold))
                     .foregroundStyle(.secondary)
+                    .omHitOutset(OMHitTarget.outset(around: FloatingMiniLayout.closeSize))
             }
-            .buttonStyle(.borderless)
-            .accessibilityLabel("Close")
+            // Plain, as the app's other bare marks: its label's content shape is what answers.
+            .buttonStyle(.plain)
+            .accessibilityLabel(FloatingMiniLayout.closeLabel)
         }
     }
 

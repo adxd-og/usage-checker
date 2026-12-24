@@ -115,6 +115,9 @@ enum FloatingMiniLayout {
 
     /// The header's caption size (`OMFont.caption`).
     static let statusSize: CGFloat = 11
+    /// The close mark; its click area is `OMHitTarget`'s.
+    static let closeSize: CGFloat = 9
+    static let closeLabel = "Close"
 
     /// What follows a failed provider's state in the header: "· as of 14:05", the ring's own date. nil
     /// over a number that is live all the same.

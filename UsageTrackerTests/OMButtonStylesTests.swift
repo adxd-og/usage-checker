@@ -35,4 +35,27 @@ final class OMButtonStylesTests: XCTestCase {
         XCTAssertEqual(OMButtonRules.iconSize, 15)
         XCTAssertEqual(OMButtonRules.iconSpacing, 7)
     }
+
+    /// Spec 2026-12-23 UX pass § U6, S34: "the agent chevron, the unused-windows toggle and the floating
+    /// window's close mark get a 24 pt target with the glyph unchanged", and the "i" beside a row in
+    /// Settings with them.
+    func testASmallMarkAnswersInTwentyFourPoints() {
+        XCTAssertEqual(OMHitTarget.minimum, 24)
+        for side in [OMAgentRow.chevronSide, FloatingMiniLayout.closeSize, SettingsHelpRules.symbolSize] {
+            let outset = OMHitTarget.outset(around: side)
+            XCTAssertEqual(side + 2 * outset.width, 24)
+            XCTAssertEqual(side + 2 * outset.height, 24)
+        }
+        XCTAssertEqual(OMHitTarget.outset(around: 32), .zero, "a mark that is large enough gets no more")
+    }
+
+    /// The gap before the chevron is the summary's: past it a click would open the row's details
+    /// instead of going to the session.
+    func testTheChevronsTargetStopsAtTheSummary() {
+        XCTAssertLessThanOrEqual(OMHitTarget.outset(around: OMAgentRow.chevronSide).width, OMSpacing.xs)
+    }
+
+    func testTheFloatingWindowsCloseMarkIsCalledClose() {
+        XCTAssertEqual(FloatingMiniLayout.closeLabel, "Close")
+    }
 }

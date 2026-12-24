@@ -318,7 +318,7 @@ struct OMLinkButtonStyle: ButtonStyle {
         .foregroundStyle(.om(OMLinkRules.textToken))
         .lineLimit(1)
         .fixedSize()
-        .contentShape(Rectangle())
+        .omHitOutset(OMButtonRules.linkHoverOutset)
         .modifier(OMHoverHighlight(
             shape: Capsule(style: .continuous),
             isPressed: configuration.isPressed,
@@ -339,6 +339,7 @@ extension ButtonStyle where Self == OMLinkButtonStyle {
 struct OMTextButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
+            .omHitOutset(OMButtonRules.linkHoverOutset)
             .modifier(OMHoverHighlight(
                 shape: Capsule(style: .continuous),
                 isPressed: configuration.isPressed,
