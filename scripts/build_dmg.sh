@@ -26,7 +26,7 @@ fi
 # mktemp gets. One below /Users/ is refused, through a link too: a release
 # image should not depend on the machine it was built on.
 CHOSEN_ROOT="${BRIOCHE_PACKAGES_ROOT:-/private/tmp}"
-PACKAGES_ROOT="$(cd "$CHOSEN_ROOT" 2>/dev/null && /bin/pwd -P)" \
+PACKAGES_ROOT="$(CDPATH= cd "$CHOSEN_ROOT" 2>/dev/null && /bin/pwd -P)" \
   || { echo "ERROR: cannot enter the folder BRIOCHE_PACKAGES_ROOT names: $CHOSEN_ROOT"; exit 1; }
 case "$PACKAGES_ROOT/" in
   */Users/*)
