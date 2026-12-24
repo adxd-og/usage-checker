@@ -35,13 +35,17 @@ enum StatusText {
         _ service: StatusSnapshot.Service, width: Int, mode: PercentDisplay.Mode = .used, now: Date,
         calendar: Calendar = .current, locale: Locale = .current
     ) -> String {
-        var parts = service.windows.map {
-            windowText($0, mode: mode, now: now, calendar: calendar, locale: locale)
+        // Windows read at different times: each says when, and the line needs no date of its own.
+        let datesEach = service.retained && service.windows.contains { $0.asOf != nil }
+        var parts = service.windows.map { window in
+            let text = windowText(window, mode: mode, now: now, calendar: calendar, locale: locale)
+            let age = datesEach ? ageText(window, of: service, now: now, calendar: calendar, locale: locale) : nil
+            return [text, age].compactMap { $0 }.joined(separator: ", ")
         }
         parts.append(contentsOf: costParts(service))
         // Neither windows nor dollars: the state is the answer to "why is this here?".
         if parts.isEmpty { parts.append(stateText(service.state)) }
-        if service.retained,
+        if service.retained, !datesEach,
            let at = service.retainedAt,
            let stamp = ResetCopy.absolute(resetsAt: at, now: now, calendar: calendar, locale: locale) {
             parts.append("(last known \(stamp))")
@@ -50,6 +54,18 @@ enum StatusText {
         // counts UTF-16 units and cuts a name whose characters take more than one.
         let name = service.name + String(repeating: " ", count: max(0, width - service.name.count))
         return name + columnGap + parts.joined(separator: " · ")
+    }
+
+    /// `last known 12:50` after a retained provider's window, `as of 14:04` after one that
+    /// Claude Code's status line fed and that is still current.
+    private static func ageText(
+        _ window: StatusSnapshot.Window, of service: StatusSnapshot.Service, now: Date,
+        calendar: Calendar, locale: Locale
+    ) -> String? {
+        guard let at = service.readAt(window),
+              let stamp = ResetCopy.absolute(resetsAt: at, now: now, calendar: calendar, locale: locale)
+        else { return nil }
+        return service.isLastKnown(window, now: now) ? "last known \(stamp)" : "as of \(stamp)"
     }
 
     /// `Session 42%, resets in 1h 40m (13:00)`, or `Session 58% left, …` when the app

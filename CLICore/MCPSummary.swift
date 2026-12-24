@@ -57,13 +57,27 @@ enum MCPSummary {
             clauses.append(cost)
         }
 
-        if service.retained,
-           let at = service.retainedAt,
-           let stampText = ResetCopy.absolute(resetsAt: at, now: now, calendar: calendar, locale: locale) {
-            clauses.append("last known at \(stampText); the provider is not reporting now")
+        if let lastKnown = lastKnownClause(service, now: now, calendar: calendar, locale: locale) {
+            clauses.append(lastKnown)
         }
         if clauses.isEmpty { clauses.append(StatusText.stateText(service.state).lowercased()) }
         return "\(head): \(clauses.joined(separator: "; "))."
+    }
+
+    /// `last known at 12:50; the provider is not reporting now`, for a retained provider. Beside a
+    /// window Claude Code's status line keeps current it names the windows it speaks of, `weekly last
+    /// known at 12:50; …`; a fed window has said its own time (`sourceWords`).
+    private static func lastKnownClause(
+        _ service: StatusSnapshot.Service, now: Date, calendar: Calendar, locale: Locale
+    ) -> String? {
+        guard service.retained, let at = service.retainedAt,
+              let stampText = ResetCopy.absolute(resetsAt: at, now: now, calendar: calendar, locale: locale)
+        else { return nil }
+        let silent = "the provider is not reporting now"
+        let dated = "last known at \(stampText); \(silent)"
+        guard service.hasCurrentWindow(now: now) else { return dated }
+        let names = service.windows.filter { $0.asOf == nil }.map { $0.label.lowercased() }
+        return names.isEmpty ? silent : "\(names.joined(separator: " and ")) \(dated)"
     }
 
     /// What the paragraph says after a window's percent about where it came from: "from
@@ -83,9 +97,10 @@ enum MCPSummary {
     }
 
     /// The one sentence that answers "should I start this now?". Driven by the fullest
-    /// window of the providers reporting now, because that is the one that will stop the
-    /// work. A last-known window gets no verdict: "wait for the reset" on a number that
-    /// stopped moving an hour ago is advice about nothing.
+    /// window of the providers that have a current one (`worstWindow`), because that is
+    /// the one that will stop the work. A last-known window is dated and gets no verdict:
+    /// "wait for the reset" on a number that stopped moving an hour ago is advice about
+    /// nothing.
     static func advice(
         for snapshot: StatusSnapshot, now: Date,
         calendar: Calendar = .current, locale: Locale = .current
@@ -97,14 +112,18 @@ enum MCPSummary {
         // What the verdict compares: the same whole number, without a conversion that can trap.
         let level = worst.window.percent.rounded()
         let reading = "\(worst.service.name)'s \(worst.window.label.lowercased()) window"
-        if worst.service.retained {
+        if worst.service.isLastKnown(worst.window, now: now) {
             // A window Claude Code's status line fed is as old as its reading, not as the
             // provider's last good fetch.
-            let seen = (worst.window.asOf ?? worst.service.retainedAt)
+            let seen = worst.service.readAt(worst.window)
                 .flatMap { ResetCopy.absolute(resetsAt: $0, now: now, calendar: calendar, locale: locale) }
                 .map { " at \($0)" } ?? ""
-            return "Nothing is reporting live: \(reading) was \(percent) used when last seen\(seen), "
-                + "so there is no current number to pace against."
+            let was = "\(reading) was \(percent) used when last seen\(seen)"
+            // Beside a current window of the same provider, something is reporting.
+            guard !worst.service.hasCurrentWindow(now: now) else {
+                return "\(was), so pace against that until it reports again."
+            }
+            return "Nothing is reporting live: \(was), so there is no current number to pace against."
         }
         var clause = "\(reading) is \(percent) used"
         if let at = worst.window.resetsAt,
@@ -121,15 +140,17 @@ enum MCPSummary {
     /// nothing or hands over to the plan's windows, and an "Opus only" cap is not what
     /// stops the work; those lead only when they are all there is.
     ///
-    /// Live providers first. A retained provider's windows count only when no live
-    /// provider has one — its number is a last reading, not a limit being approached —
-    /// and a retained window whose reset has passed never counts: it has started over.
+    /// Providers with a current window first (`Service.hasCurrentWindow`), each with all its
+    /// windows: beside a session Claude Code's status line feeds, the week last read may be what
+    /// stops the work. A provider whose windows are all last known counts only when no other has a
+    /// current one — its numbers are last readings, not limits being approached. A last-known
+    /// window whose reset has passed never counts: it has started over.
     /// `now` defaults to the clock only for callers that rank live windows alone.
     static func worstWindow(
         _ snapshot: StatusSnapshot, now: Date = Date()
     ) -> (service: StatusSnapshot.Service, window: StatusSnapshot.Window)? {
-        fullestWindow(of: snapshot.services.filter { !$0.retained }, now: now)
-            ?? fullestWindow(of: snapshot.services.filter(\.retained), now: now)
+        fullestWindow(of: snapshot.services.filter { $0.hasCurrentWindow(now: now) }, now: now)
+            ?? fullestWindow(of: snapshot.services.filter { !$0.hasCurrentWindow(now: now) }, now: now)
     }
 
     /// One tier of `worstWindow`. Written out with loops, like `sessionRows`: a chained
@@ -141,14 +162,18 @@ enum MCPSummary {
         var all: [Pair] = []
         for service in services {
             for window in service.windows {
-                if service.retained, let at = window.resetsAt, at <= now { continue }
+                if service.isLastKnown(window, now: now), let at = window.resetsAt, at <= now { continue }
                 all.append(Pair(service: service, window: window))
             }
         }
         let core = all.filter { !$0.window.isBonusPool && $0.window.kind != "modelSpecific" }
         let pool = core.isEmpty ? all.filter { !$0.window.isBonusPool } : core
         let candidates = pool.isEmpty ? all : pool
-        return candidates.max { $0.window.percent < $1.window.percent }
+        // Of two as full, a current one leads.
+        return candidates.max {
+            guard $0.window.percent == $1.window.percent else { return $0.window.percent < $1.window.percent }
+            return $0.service.isLastKnown($0.window, now: now) && !$1.service.isLastKnown($1.window, now: now)
+        }
     }
 
     /// When these numbers were true, and — past the freshness window — that they may be

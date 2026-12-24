@@ -140,7 +140,8 @@ enum StatusLineText {
     /// The gauge and its reset for one provider: `◐ 61%`, `resets in 1h 28m`.
     ///
     /// A retained provider keeps its window — the number is the last one it reported —
-    /// but says how old it is in `RetainedCopy`'s words, `◐ 95% (as of 14:05)`, and its
+    /// but says how old it is in `RetainedCopy`'s words, `◐ 95% (as of 14:05)`, by the
+    /// window's own date where Claude Code's status line fed it, and its
     /// reset goes once that moment has passed: "resets now" on a window that started
     /// over hours ago is the one part of the line that is plainly false. A live window
     /// keeps "resets now"; it is seconds past, and the next poll replaces it.
@@ -154,13 +155,13 @@ enum StatusLineText {
         guard let window = headlineWindow(service) else { return [] }
         var head = "\(gauge) \(PercentDisplay.percentPhrase(window.percent, mode: mode))"
         if service.retained {
-            let age = service.retainedAt.map {
+            let age = service.readAt(window).map {
                 RetainedCopy.asOf($0, now: now, calendar: calendar, locale: locale)
             } ?? retainedWithoutStamp
             head += " (\(age))"
         }
         var parts = [head]
-        if let at = window.resetsAt, !(service.retained && at <= now),
+        if let at = window.resetsAt, !(service.isLastKnown(window, now: now) && at <= now),
            let reset = ResetCopy.relative(resetsAt: at, now: now) {
             // The status bar is the one surface where width is scarce; the absolute
             // time `ResetCopy.both` adds belongs in the popover, not here.

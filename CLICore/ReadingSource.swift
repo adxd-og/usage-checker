@@ -23,3 +23,18 @@ enum ReadingSource: String, Codable, Equatable, Sendable {
         }
     }
 }
+
+/// How long a window that carries its own date passes for current while its provider's own fetch
+/// fails: one rule for the app's snapshot (`ServiceSnapshot.isLastKnown`) and for the readers of
+/// `status.json` (`StatusSnapshot.Service.isLastKnown`).
+enum FedReadingRules {
+    /// The widget's bound too (`WidgetMoment.oldAfter`), which its target keeps for itself.
+    static let oldAfter: TimeInterval = 3600
+
+    /// For an hour, exactly an hour being old, and only until its reset: the number of a window that
+    /// has reset is the window before's. `resetsAt` is nil where the provider names none.
+    static func isCurrent(readAt: Date, resetsAt: Date?, now: Date) -> Bool {
+        if let resetsAt, resetsAt <= now { return false }
+        return now.timeIntervalSince(readAt) < oldAfter
+    }
+}

@@ -4,7 +4,7 @@ import XCTest
 /// `get_usage` says when a window came from Claude Code's status line, and its time (spec
 /// 2026-11-02 Claude limits from the status line, § Source tag; session ruling 3): in the
 /// paragraph, right after the window's percent, and in the structured data as `source`
-/// and `asOf`; a retained provider's advice dates a fed window by the reading. Exact
+/// and `asOf`; a fed window leads the advice while its provider fails. Exact
 /// strings, as `MCPSummaryTests`.
 final class MCPUsageSourceTests: XCTestCase {
     private let utc = TimeZone(identifier: "UTC")!
@@ -61,13 +61,16 @@ final class MCPUsageSourceTests: XCTestCase {
     }
 
     /// A signed-out Claude fed by the status line: the provider's own clause keeps its
-    /// last-known time, the fed window and the advice carry the reading's.
+    /// last-known time, the fed window carries the reading's, and the advice paces against it.
     func testARetainedProviderIsDatedByTheReadingWhereClaudeCodeFedIt() {
         let text = usage(snapshot(retained: true))
 
         XCTAssertTrue(text.contains("session 42% from Claude Code at 11:19, resets in 1h 40m (13:00)"), text)
         XCTAssertTrue(text.contains("last known at 10:20; the provider is not reporting now"), text)
-        XCTAssertTrue(text.contains("Claude's session window was 42% used when last seen at 11:19"), text)
+        XCTAssertTrue(
+            text.contains("Claude's session window is 42% used and resets in 1h 40m (13:00), so there is room to work."),
+            text
+        )
     }
 
     /// Re-encoded through the file's own Codable, so the keys reach a client that reads
