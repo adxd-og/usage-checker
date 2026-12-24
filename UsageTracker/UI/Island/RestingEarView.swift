@@ -24,7 +24,10 @@ final class RestingEarView: NSView {
             needsDisplay = true
         }
     }
-    var label: String?
+    /// What the ear is for: VoiceOver reads it, and the pointer finds it as the tooltip.
+    var label: String? {
+        didSet { toolTip = label }
+    }
     /// While the morph carries the head.
     var hidesHead = false {
         didSet {
