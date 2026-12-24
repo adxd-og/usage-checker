@@ -546,6 +546,12 @@ enum AgentToolSummary {
         return joined
     }
 
+    /// A headline that is all there is to run, where one line of it is drawn or spoken:
+    /// `legibleName`, with one space for a run of blanks, as `leadingLines` writes it on the row.
+    static func legibleCall(_ headline: String) -> String {
+        String(joiningBlankRuns(legibleName(headline).unicodeScalars[...]))
+    }
+
     /// What stands between the summary and Allow: three lines, and "…" when there are more. nil
     /// when there is nothing to show.
     static func excerpt(_ detail: String?) -> String? {

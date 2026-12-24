@@ -172,6 +172,17 @@ final class AgentLegibleNamesTests: XCTestCase {
         XCTAssertEqual(AgentRowText.heldLook(of: request).excerpt, #"notes\u{D}.md"#)
     }
 
+    /// Breaks among the blanks are part of the run. With the path under it a headline is no longer
+    /// all there is, and keeps its blanks.
+    func testAHeadlineThatIsAllThereIsToRunHasItsRunsOfBlanksJoinedInTheBodyAndTheLabel() {
+        let whole = held("Edit", ["file_path": "notes.md \n\t .env"])
+        XCTAssertEqual(body(whole), "Edit notes.md .env")
+        XCTAssertEqual(AgentRowText.heldCall(whole), "Edit notes.md .env")
+        let withPath = held("Edit", ["file_path": "~/alpha/notes.md  .env"])
+        XCTAssertEqual(body(withPath), "Edit notes.md  .env\n~/alpha/notes.md .env")
+        XCTAssertEqual(AgentRowText.heldCall(withPath), "Edit notes.md  .env")
+    }
+
     func testAnMCPCallsNamesAreOneLineOfTheBannersBody() {
         XCTAssertEqual(body(held("mcp__no\ntion__fe\ttch", ["a": 1])), "No tion: fe tch\n{\"a\":1}")
         XCTAssertEqual(body(held("mcp__no\ntion__fetch", [:])), "No tion: fetch")

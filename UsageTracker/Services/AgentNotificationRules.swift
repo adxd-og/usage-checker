@@ -116,7 +116,8 @@ enum AgentNotificationRules {
     /// line with "⏎" where it breaks and nowhere else. Whatever does not fit is marked "…", because
     /// a banner carries Allow and Allow runs all of it. A description is in quotation marks: those
     /// are the agent's words, the line under them is what runs, and the marks take nothing from its
-    /// room. A headline is one line, so nothing in it can stand where that line does. With no
+    /// room. A headline is one line, so nothing in it can stand where that line does; one that is
+    /// all there is to run is written as the row writes it (`AgentToolSummary.legibleCall`). With no
     /// headline, or one a name shows nothing of (a command of carriage returns alone), the lines
     /// of the full text stand alone, and the sentence only where there are none.
     static func permissionBody(headline: String?, detail: String?, isDescription: Bool = false) -> String {
@@ -125,12 +126,15 @@ enum AgentNotificationRules {
             return AgentToolSummary.oneLine(detail).map { truncate($0, limit: maxPermissionBodyLength) }
                 ?? "Waiting for your approval."
         }
-        let words = AgentToolSummary.legibleName(AgentToolSummary.writingOutMarks(head))
+        let opening = AgentToolSummary.openingLine(detail)
+        let marked = AgentToolSummary.writingOutMarks(head)
+        let isAllThereIs = !isDescription && opening == nil
+        let words = isAllThereIs ? AgentToolSummary.legibleCall(marked) : AgentToolSummary.legibleName(marked)
         if !isDescription, AgentToolSummary.headline(head, opens: detail) {
             return truncate(AgentToolSummary.oneLine(detail) ?? words, limit: maxPermissionBodyLength)
         }
         var lines = [isDescription ? AgentRowText.quoted(words) : words]
-        if let opening = AgentToolSummary.openingLine(detail) { lines.append(opening) }
+        if let opening { lines.append(opening) }
         return truncate(lines.joined(separator: "\n"), limit: maxPermissionBodyLength + (isDescription ? 2 : 0))
     }
 

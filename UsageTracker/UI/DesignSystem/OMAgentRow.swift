@@ -161,9 +161,10 @@ enum AgentRowText {
         let tool = AgentToolSummary.legibleName(AgentToolSummary.trimmedName(held?.toolName))
         let headline = AgentToolSummary.trimmedName(held?.toolSummary)
         let isDescribed = held?.summaryIsDescription == true
-        var call = isDescribed ? "" : AgentToolSummary.legibleName(headline)
-        var rest = ""
         let lines = AgentToolSummary.leadingLines(held?.detail, limit: 2)
+        let words = lines.isEmpty ? AgentToolSummary.legibleCall(headline) : AgentToolSummary.legibleName(headline)
+        var call = isDescribed ? "" : words
+        var rest = ""
         let textIsTheCall = isDescribed || headline.isEmpty || AgentToolSummary.headline(headline, opens: held?.detail)
         if let first = lines.first, textIsTheCall {
             call = String(first.prefix(maxSpokenCall))
