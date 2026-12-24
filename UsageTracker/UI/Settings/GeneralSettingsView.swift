@@ -172,10 +172,7 @@ struct GeneralSettingsView: View {
                 title: GeneralSettingsCopy.keepAwakeThermalTitle,
                 isOn: Binding(
                     get: { settings.keepAwakeThermalGuardEnabled },
-                    set: { newValue in
-                        settings.keepAwakeThermalGuardEnabled = newValue
-                        Task { await KeepAwakeModel.shared.thermalGuardChanged() }
-                    }
+                    set: { HeatGuardSwitch.set($0) }
                 )
             )
         }
