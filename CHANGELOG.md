@@ -5,7 +5,7 @@ All notable changes to Brioche (formerly Omelette, before that Usage Checker) wi
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [4.5.0] — unreleased
+## [4.5.0] — 2026-12-24
 
 ### Agents
 - A row that waits for Allow or Deny shows the first three lines of the command,
