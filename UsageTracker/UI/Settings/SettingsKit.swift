@@ -457,6 +457,8 @@ struct SettingsSwitch: View {
 /// statuses only; a failure goes under its row as `SettingsErrorText`.
 struct SettingsStatusLabel: View {
     let status: SettingsStatus
+    /// The floating window's header passes its caption size.
+    var size: CGFloat = SettingsRowRules.valueSize
 
     var body: some View {
         HStack(spacing: SettingsRowRules.statusSpacing) {
@@ -465,7 +467,7 @@ struct SettingsStatusLabel: View {
                 .frame(width: SettingsRowRules.statusDotSize, height: SettingsRowRules.statusDotSize)
                 .accessibilityHidden(true)
             Text(status.text)
-                .font(.system(size: SettingsRowRules.valueSize))
+                .font(.system(size: size))
                 .foregroundStyle(.om(.secondary))
                 .lineLimit(1)
         }

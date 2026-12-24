@@ -51,11 +51,15 @@ final class OMProviderTileLookTests: XCTestCase {
         XCTAssertEqual(OMProviderTile.subtitle(for: open), OMColoredText(text: "Needs agy", token: .secondary))
     }
 
-    /// The floating panel's chip, over the same state.
-    @MainActor
-    func testTheFloatingPanelsChipIsGreyForItToo() {
-        XCTAssertEqual(OMProviderTile.chipTint(for: .unavailable), OMProviderTile.chipTint(for: .notRunning))
-        XCTAssertNotEqual(OMProviderTile.chipTint(for: .unavailable), OMProviderTile.chipTint(for: .error))
+    /// The floating panel's status: the tile's word, and Settings' dot for the same state.
+    func testTheFloatingPanelsStatusIsTheTilesWordWithADot() {
+        func status(_ state: ServiceState) -> SettingsStatus {
+            FloatingMiniLayout.status(of: Fixture.snapshot(id: "antigravity", buckets: [session], state: state))
+        }
+        XCTAssertEqual(status(.unavailable), SettingsStatus(text: "Needs agy", dot: .muted))
+        XCTAssertEqual(status(.notRunning), SettingsStatus(text: "Not running", dot: .muted))
+        XCTAssertEqual(status(.notSignedIn), SettingsStatus(text: "Sign in needed", dot: .warning))
+        XCTAssertEqual(status(.error), SettingsStatus(text: "Error", dot: .critical))
     }
 
     func testTheBarUnderTheRingIsLabelledWeekWithItsFigure() {

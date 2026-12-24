@@ -106,6 +106,16 @@ enum FloatingMiniLayout {
         service.isRetained && (content.hero != nil || content.weekCost != nil)
     }
 
+    /// That state: the tile's word and a dot in its colour.
+    static func status(of service: ServiceSnapshot) -> SettingsStatus {
+        let token = OMProviderTile.stateToken(for: service.state)
+        // A closed app's dot is the mark that says nothing live, as in Settings.
+        return SettingsStatus(text: RetainedCopy.chipText(for: service.state), dot: token == .secondary ? .muted : token)
+    }
+
+    /// The header's caption size (`OMFont.caption`).
+    static let statusSize: CGFloat = 11
+
     /// What follows a failed provider's state in the header: "· as of 14:05", the ring's own date. nil
     /// over a number that is live all the same.
     static func stampText(

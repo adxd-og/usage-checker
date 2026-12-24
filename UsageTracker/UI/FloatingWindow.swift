@@ -200,12 +200,10 @@ struct FloatingMiniContent: View {
                     .foregroundStyle(.tint)
                     .frame(width: 14)
                 if FloatingMiniLayout.showsState(of: service, over: content) {
-                    // The tile's chip, word for word. Which plan this is can wait; "this
+                    // The tile's word for the state. Which plan this is can wait; "this
                     // number stopped at 14:05" cannot, and the panel has no spare row.
-                    OMChip(
-                        text: RetainedCopy.chipText(for: service.state),
-                        tint: OMProviderTile.chipTint(for: service.state)
-                    )
+                    SettingsStatusLabel(status: FloatingMiniLayout.status(of: service), size: FloatingMiniLayout.statusSize)
+                        .layoutPriority(1)
                     if let suffix = FloatingMiniLayout.stampText(content) {
                         Text(suffix)
                             .font(OMFont.caption)

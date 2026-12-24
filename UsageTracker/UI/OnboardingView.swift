@@ -39,7 +39,7 @@ enum OnboardingCopy {
         return "Off here: this copy runs from a disk image or a temporary folder. Move Brioche to Applications, then switch it on in \(SettingsPath.path(.general))."
     }
 
-    /// The keychain card's chip; nil while the first silent look has not answered.
+    /// The keychain card's state; nil while the first silent look has not answered.
     static func keychainState(isReadable: Bool?) -> String {
         switch isReadable {
         case nil: return "Checking…"
@@ -48,8 +48,41 @@ enum OnboardingCopy {
         }
     }
 
+    static func keychainStatus(isReadable: Bool?) -> SettingsStatus {
+        let dot: OMColorToken = switch isReadable {
+        case nil: .muted
+        case true?: .ok
+        case false?: .warning
+        }
+        return SettingsStatus(text: keychainState(isReadable: isReadable), dot: dot)
+    }
+
     static func keychainButton(isReadable: Bool?) -> String {
         isReadable == true ? "Re-check" : "Grant access"
+    }
+
+    /// The notifications card's state: macOS's own answer.
+    static func notificationStatus(_ status: UNAuthorizationStatus) -> SettingsStatus {
+        switch status {
+        case .authorized: SettingsStatus(text: "Notifications: enabled", dot: .ok)
+        case .provisional: SettingsStatus(text: "Notifications: provisional", dot: .ok)
+        case .ephemeral: SettingsStatus(text: "Notifications: ephemeral", dot: .ok)
+        case .denied: SettingsStatus(text: "Notifications: blocked", dot: .critical)
+        case .notDetermined: SettingsStatus(text: "Notifications: not requested yet", dot: .muted)
+        @unknown default: SettingsStatus(text: "Notifications: unknown state", dot: .muted)
+        }
+    }
+
+    /// The agents card's state, with the dot Settings › Integrations gives it. A conflict carries
+    /// whatever reason the installer found, which can be a whole sentence.
+    static func hooksStatus(_ status: HookInstallStatus) -> SettingsStatus {
+        let text = switch status {
+        case .installed: "Hooks installed"
+        case .outdated: "Hooks installed — older than this build"
+        case .notInstalled: "Not enabled"
+        case .conflict(let reason): reason
+        }
+        return SettingsStatus(text: text, dot: AgentsSettingsText.hookStatusDot(status))
     }
 }
 
@@ -215,7 +248,7 @@ struct OnboardingView: View {
                 )
 
                 HStack(spacing: OMSpacing.s) {
-                    OMChip(text: OnboardingCopy.keychainState(isReadable: keychain.isReadable), tint: keychainTint)
+                    SettingsStatusLabel(status: OnboardingCopy.keychainStatus(isReadable: keychain.isReadable))
                     Spacer()
                     if keychain.isAsking {
                         ProgressView()
@@ -245,7 +278,7 @@ struct OnboardingView: View {
                 )
 
                 HStack(spacing: OMSpacing.s) {
-                    OMChip(text: notificationStatusLabel, tint: notificationStatusColor)
+                    SettingsStatusLabel(status: OnboardingCopy.notificationStatus(notificationStatus))
                     Spacer()
                     Button(notificationButtonLabel) {
                         handleNotificationButton()
@@ -275,12 +308,9 @@ struct OnboardingView: View {
                 )
 
                 HStack(spacing: OMSpacing.s) {
-                    // `.conflict` carries whatever reason the installer found, which
-                    // can be a whole sentence; the chip keeps one line and the tooltip
-                    // holds the rest.
-                    OMChip(text: agentHooksLabel, tint: agentHooksColor)
-                        .lineLimit(1)
-                        .help(agentHooksLabel)
+                    // One line; the tooltip holds the rest of a conflict's reason.
+                    SettingsStatusLabel(status: OnboardingCopy.hooksStatus(agentHooks))
+                        .help(OnboardingCopy.hooksStatus(agentHooks).text)
                     Spacer()
                     Button(OnboardingCopy.hooksButton(agentHooks)) {
                         enableAgentHooks()
@@ -326,24 +356,6 @@ struct OnboardingView: View {
         return false
     }
 
-    private var agentHooksLabel: String {
-        switch agentHooks {
-        case .installed: return "Hooks installed"
-        case .outdated: return "Hooks installed — older than this build"
-        case .notInstalled: return "Not enabled"
-        case .conflict(let reason): return reason
-        }
-    }
-
-    private var agentHooksColor: Color {
-        switch agentHooks {
-        case .installed: return .green
-        case .outdated: return .orange
-        case .notInstalled: return .secondary
-        case .conflict: return .red
-        }
-    }
-
     private func refreshAgentHooks() {
         agentHooks = AgentHooksInstaller.claudeStatus(
             settingsURL: AgentPaths.claudeSettingsURL,
@@ -359,26 +371,6 @@ struct OnboardingView: View {
             agentHooksError = "Couldn't write ~/.claude/settings.json: \(error.localizedDescription)"
         }
         refreshAgentHooks()
-    }
-
-    private var notificationStatusColor: Color {
-        switch notificationStatus {
-        case .authorized, .provisional, .ephemeral: return .green
-        case .denied: return .red
-        case .notDetermined: return .secondary
-        @unknown default: return .secondary
-        }
-    }
-
-    private var notificationStatusLabel: String {
-        switch notificationStatus {
-        case .authorized: return "Notifications: enabled"
-        case .provisional: return "Notifications: provisional"
-        case .ephemeral: return "Notifications: ephemeral"
-        case .denied: return "Notifications: blocked"
-        case .notDetermined: return "Notifications: not requested yet"
-        @unknown default: return "Notifications: unknown state"
-        }
     }
 
     private var notificationButtonLabel: String {
@@ -408,14 +400,6 @@ struct OnboardingView: View {
 
     /// The keychain card's words: what is read, what to click, and where the button lives later.
     nonisolated static let keychainDescription = "We read the sign-in Claude Code stored in your macOS Keychain. Click **Grant access** and macOS will ask you to allow it — choose **Always Allow**. Brioche then reads it without that dialog and keeps it in memory only; \(SettingsPath.path(.advanced, "**\(AdvancedSettingsCopy.keychainTitle)**")) brings the dialog back if it's ever needed again."
-
-    private var keychainTint: Color {
-        switch keychain.isReadable {
-        case nil: return .secondary
-        case true?: return .green
-        case false?: return .orange
-        }
-    }
 
     /// One onboarding block on the same quiet tile the rest of the app uses for
     /// content. Glass is for controls; a card that holds text is not one.
@@ -448,7 +432,7 @@ struct OnboardingView: View {
         VStack(spacing: OMSpacing.l) {
             Image(systemName: "checkmark.circle.fill")
                 .font(.system(size: 48))
-                .foregroundStyle(.green)
+                .foregroundStyle(.om(.ok))
             Text("You're all set!")
                 .font(OMFont.screenTitle)
             card {

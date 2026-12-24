@@ -1,3 +1,4 @@
+import UserNotifications
 import XCTest
 @testable import Omelette
 
@@ -68,5 +69,43 @@ final class OnboardingCopyTests: XCTestCase {
         XCTAssertEqual(OnboardingCopy.hooksButton(.outdated), "Update")
         XCTAssertEqual(OnboardingCopy.hooksButton(.installed), "Installed")
         XCTAssertTrue(AgentHooksPrompt.bannerBody.contains(AgentListCopy.hooksBannerNote), AgentHooksPrompt.bannerBody)
+    }
+
+    // MARK: - A state is a dot and words (spec 2026-12-23 UX pass § U6, S39)
+
+    func testTheKeychainCardsStateIsADotAndWords() {
+        XCTAssertEqual(OnboardingCopy.keychainStatus(isReadable: nil), SettingsStatus(text: "Checking…", dot: .muted))
+        XCTAssertEqual(OnboardingCopy.keychainStatus(isReadable: true), SettingsStatus(text: "Access granted", dot: .ok))
+        XCTAssertEqual(OnboardingCopy.keychainStatus(isReadable: false), SettingsStatus(text: "Not granted yet", dot: .warning))
+    }
+
+    func testTheNotificationCardsStateIsWhatMacOSAnswered() {
+        XCTAssertEqual(
+            OnboardingCopy.notificationStatus(.authorized), SettingsStatus(text: "Notifications: enabled", dot: .ok)
+        )
+        XCTAssertEqual(
+            OnboardingCopy.notificationStatus(.provisional), SettingsStatus(text: "Notifications: provisional", dot: .ok)
+        )
+        XCTAssertEqual(
+            OnboardingCopy.notificationStatus(.denied), SettingsStatus(text: "Notifications: blocked", dot: .critical)
+        )
+        XCTAssertEqual(
+            OnboardingCopy.notificationStatus(.notDetermined),
+            SettingsStatus(text: "Notifications: not requested yet", dot: .muted)
+        )
+    }
+
+    /// Settings' own dot; a conflict says the reason the installer found.
+    func testTheHooksStateHasSettingsDotAndAConflictSaysItsReason() {
+        XCTAssertEqual(OnboardingCopy.hooksStatus(.installed), SettingsStatus(text: "Hooks installed", dot: .ok))
+        XCTAssertEqual(
+            OnboardingCopy.hooksStatus(.outdated),
+            SettingsStatus(text: "Hooks installed — older than this build", dot: .warning)
+        )
+        XCTAssertEqual(OnboardingCopy.hooksStatus(.notInstalled), SettingsStatus(text: "Not enabled", dot: .muted))
+        XCTAssertEqual(
+            OnboardingCopy.hooksStatus(.conflict("hooks is not an object")),
+            SettingsStatus(text: "hooks is not an object", dot: .critical)
+        )
     }
 }

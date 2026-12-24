@@ -271,17 +271,6 @@ struct OMProviderTile: View {
         return "Last 7 days \(suffix)"
     }
 
-    /// The state chip's colour. Shared with the floating panel, which puts the same chip
-    /// over the same retained numbers.
-    static func chipTint(for state: ServiceState) -> Color {
-        switch state {
-        case .notSignedIn: .orange
-        case .notRunning, .unavailable: .secondary
-        case .error: .red
-        case .ok: .secondary
-        }
-    }
-
     /// Pure so the wording is unit-tested: VoiceOver can't see that the ring is
     /// dimmed, so the label has to say its number is last known; nor the needs-you dot,
     /// so the label says an agent waits (§ 3.8). A failed provider's state comes last, beside a
