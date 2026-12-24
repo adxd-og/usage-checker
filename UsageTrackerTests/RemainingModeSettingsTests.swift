@@ -50,8 +50,7 @@ final class RemainingModeSettingsTests: XCTestCase {
     }
 
     /// The spec asks for an immediate re-render. That only happens if the store
-    /// tells its observers, which an `@AppStorage` property inside an
-    /// `ObservableObject` never does.
+    /// tells its observers.
     @MainActor
     func testTurningTheSwitchAnnouncesItselfSoEverySurfaceRedraws() {
         let settings = SettingsStore.shared

@@ -249,8 +249,8 @@ final class SettingsStoreTests: XCTestCase {
         XCTAssertEqual(keys.filter { AppDefaults.store.object(forKey: $0) != nil }, [])
     }
 
-    /// The five the reset used to walk straight past. They aren't `@AppStorage`
-    /// properties on this object, which is exactly why they were missed.
+    /// The five the reset used to walk straight past. They aren't properties on
+    /// this object, which is exactly why they were missed.
     @MainActor
     func testResetAlsoForgetsTheChoicesStoredOutsideThisObject() {
         let settings = SettingsStore.shared
@@ -518,12 +518,8 @@ final class SettingsStoreTests: XCTestCase {
         [("Replay", { $0.forgetTourSeen() }), ("Reset all settings", { $0.resetToDefaults() })]
     }
 
-    /// Neither key stored, and neither value left in the store by an earlier test: an
-    /// `@AppStorage` there does not see its key go.
-    @MainActor
-    private func forgetTheTourAndItsOffer(_ s: SettingsStore) {
-        s.hasSeenOnboarding = false
-        s.launchAtLoginOffered = false
+    /// Neither key stored: no tour was finished, and nothing was offered.
+    private func forgetTheTourAndItsOffer() {
         AppDefaults.store.removeObject(forKey: SettingsStore.hasSeenOnboardingKey)
         AppDefaults.store.removeObject(forKey: SettingsStore.launchAtLoginOfferedKey)
     }
@@ -540,7 +536,7 @@ final class SettingsStoreTests: XCTestCase {
     func testATourSeenBeforeTheOfferWasMarkedCountsAsOffered() {
         let s = SettingsStore.shared
         for way in waysBackToTheTour {
-            forgetTheTourAndItsOffer(s)
+            forgetTheTourAndItsOffer()
             s.hasSeenOnboarding = true
 
             way.take(s)
@@ -556,7 +552,7 @@ final class SettingsStoreTests: XCTestCase {
     func testAMacThatNeverFinishedATourKeepsItsFirstOffer() {
         let s = SettingsStore.shared
         for way in waysBackToTheTour {
-            forgetTheTourAndItsOffer(s)
+            forgetTheTourAndItsOffer()
 
             way.take(s)
 

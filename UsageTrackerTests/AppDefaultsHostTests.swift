@@ -57,6 +57,28 @@ final class AppDefaultsHostTests: XCTestCase {
         XCTAssertEqual(AppDomainRestore.appsOwnValue(key), own, "the app's own preferences changed")
     }
 
+    /// The way every other setting is written (`StoredSetting`): whether a number stands beside the
+    /// menu bar's icon.
+    @MainActor
+    func testASettingWrittenThroughItsPropertyLeavesTheAppsOwnPreferencesAlone() throws {
+        let settings = SettingsStore.shared
+        let key = "menuBarNumberMode"
+        let own = AppDomainRestore.appsOwnValue(key)
+        let (planted, written) = try values(
+            MenuBarNumberMode.allCases.map(\.rawValue), besides: SettingsStore.Defaults.menuBarNumberMode.rawValue,
+            and: own
+        )
+        AppDefaults.store.set(planted, forKey: key)
+        guard settings.menuBarNumberMode.rawValue == planted else {
+            return XCTFail("the setting does not read the host's store")
+        }
+
+        settings.menuBarNumberMode = try XCTUnwrap(MenuBarNumberMode(rawValue: written))
+
+        XCTAssertEqual(AppDefaults.store.string(forKey: key), written)
+        XCTAssertEqual(AppDomainRestore.appsOwnValue(key), own, "the app's own preferences changed")
+    }
+
     /// The tab the Dashboard was left on, by a view's own `@AppStorage`: the declaration itself, taken
     /// out of the Agents tab, which is made and never hosted.
     @MainActor

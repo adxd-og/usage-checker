@@ -1150,20 +1150,11 @@ final class KeepAwakeThermalGuardDefaultVerificationTests: XCTestCase {
         super.tearDown()
     }
 
-    /// The empty domain is read by a reader this test creates over the store's key with the
-    /// store's default constant. It is not the store's own declaration nor the card's: no test
-    /// reaches those (a second `SettingsStore` cannot be built, and `SettingsStore.shared` lives
-    /// for the whole run, its `@AppStorage` keeping the value it last read or wrote, so a key
-    /// removed under it reads as that value, not the default). What is pinned here is the
-    /// constant and the key; the two declarations are read in review.
+    /// The store's own declaration, which follows its key; the keep-awake card's is read in review.
     @MainActor func testADomainWithoutTheKeyReadsTheGuardOffAndResetToDefaultsBringsItBack() {
+        SettingsStore.shared.keepAwakeThermalGuardEnabled = true
         AppDefaults.store.removeObject(forKey: SettingsStore.keepAwakeThermalGuardKey)
-        XCTAssertNil(AppDefaults.store.object(forKey: SettingsStore.keepAwakeThermalGuardKey))
-        let readAtLaunch = AppStorage(
-            wrappedValue: SettingsStore.Defaults.keepAwakeThermalGuardEnabled,
-            SettingsStore.keepAwakeThermalGuardKey, store: AppDefaults.store
-        )
-        XCTAssertFalse(readAtLaunch.wrappedValue)
+        XCTAssertFalse(SettingsStore.shared.keepAwakeThermalGuardEnabled)
         SettingsStore.shared.keepAwakeThermalGuardEnabled = true
         XCTAssertTrue(SettingsStore.shared.keepAwakeThermalGuardEnabled)
         SettingsStore.shared.resetToDefaults()

@@ -808,8 +808,9 @@ final class IslandController: NSObject {
             settings.$petEnabled.map { _ in () }.eraseToAnyPublisher(),
             settings.$earsEnabled.map { _ in () }.eraseToAnyPublisher(),
             settings.$showInMenuBar.map { _ in () }.eraseToAnyPublisher(),
-            // A provider's switch is `@AppStorage`, which publishes nothing (`SettingsPage`): a
-            // defaults write is its signal, so off means off with a poll still running.
+            // A provider's switch is a `@StoredSetting`: the store announces it, but it has no
+            // publisher of its own as the four above have. A defaults write is its signal, so off
+            // means off with a poll still running.
             defaultsWriteSignal(),
         ]
     }
