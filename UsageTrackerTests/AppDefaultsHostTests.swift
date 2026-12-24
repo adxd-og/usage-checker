@@ -56,4 +56,29 @@ final class AppDefaultsHostTests: XCTestCase {
         XCTAssertEqual(AppDefaults.store.string(forKey: key), written)
         XCTAssertEqual(AppDomainRestore.appsOwnValue(key), own, "the app's own preferences changed")
     }
+
+    /// The tab the Dashboard was left on, by a view's own `@AppStorage`: the declaration itself, taken
+    /// out of the Agents tab, which is made and never hosted.
+    @MainActor
+    func testAViewsOwnChoiceLeavesTheAppsOwnPreferencesAlone() throws {
+        let key = DashboardTab.storageKey
+        let own = AppDomainRestore.appsOwnValue(key)
+        let (planted, written) = try values(
+            DashboardTab.allCases.map(\.rawValue), besides: DashboardTab.overview.rawValue, and: own
+        )
+        AppDefaults.store.set(planted, forKey: key)
+        let view = AgentsHistoryView(
+            dashboard: .shared, monitor: AgentResourceMonitor(),
+            historyURL: FileManager.default.temporaryDirectory.appendingPathComponent("AppDefaultsHostTests")
+        )
+        let tab = try XCTUnwrap(Mirror(reflecting: view).descendant("_storedTab") as? AppStorage<String>)
+        guard tab.wrappedValue == planted else {
+            return XCTFail("the view does not read the host's store")
+        }
+
+        tab.wrappedValue = written
+
+        XCTAssertEqual(AppDefaults.store.string(forKey: key), written)
+        XCTAssertEqual(AppDomainRestore.appsOwnValue(key), own, "the app's own preferences changed")
+    }
 }

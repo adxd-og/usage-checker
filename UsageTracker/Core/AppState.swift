@@ -186,11 +186,11 @@ final class AppState: ObservableObject {
         Task.detached(priority: .utility) {
             let key = ClaudeCredentialsCache.legacyItemRemovedKey
             let result = ClaudeCredentialsCache.removeLegacyItem(
-                alreadyDone: UserDefaults.standard.bool(forKey: key),
+                alreadyDone: AppDefaults.store.bool(forKey: key),
                 keychainUnlocked: KeychainNoUI.isDefaultKeychainCertainlyUnlocked,
                 delete: ClaudeCredentialsCache.deleteLegacyItem
             )
-            if result == .done { UserDefaults.standard.set(true, forKey: key) }
+            if result == .done { AppDefaults.store.set(true, forKey: key) }
         }
     }
 
@@ -885,7 +885,7 @@ final class AppState: ObservableObject {
         var claude = snapshot.services[idx]
         // Debug hook: `defaults write com.usagetracker.app debugForcePAYG -bool true`
         // simulates a windowless account on a subscription machine.
-        if UserDefaults.standard.bool(forKey: "debugForcePAYG") {
+        if AppDefaults.store.bool(forKey: "debugForcePAYG") {
             claude = Self.strippingBuckets(claude)
         }
         guard claude.buckets.isEmpty else { return snapshot }

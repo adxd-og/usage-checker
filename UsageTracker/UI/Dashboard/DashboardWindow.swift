@@ -5,7 +5,7 @@ struct DashboardWindow: View {
     @StateObject private var dashboard = DashboardState.shared
     /// Survives a relaunch, under 2.x's key. Read through `DashboardTab.route(storedValue:)`:
     /// 2.x's Activity tab reopens on History, and a value no tab answers to on Overview.
-    @AppStorage(DashboardTab.storageKey) private var storedTab: String = DashboardTab.overview.rawValue
+    @AppStorage(DashboardTab.storageKey, store: AppDefaults.store) private var storedTab: String = DashboardTab.overview.rawValue
     /// See `DetailRebuildRule`: a text created while this window is hidden comes
     /// back upside down on macOS 27.0, so the column is rebuilt when the window shows.
     @State private var rebuildRule = DetailRebuildRule()

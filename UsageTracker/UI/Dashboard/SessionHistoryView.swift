@@ -10,8 +10,8 @@ struct SessionHistoryView: View {
     @ObservedObject var appState: AppState
     @ObservedObject var dashboard: DashboardState
 
-    @AppStorage("historyChartMode") private var chartMode: HistoryChartMode = .cost
-    @AppStorage(HistoryRules.viewModeKey) private var viewMode: HistoryViewMode = .chart
+    @AppStorage("historyChartMode", store: AppDefaults.store) private var chartMode: HistoryChartMode = .cost
+    @AppStorage(HistoryRules.viewModeKey, store: AppDefaults.store) private var viewMode: HistoryViewMode = .chart
 
     /// Providers with no local cost log get their quota charted over the same range
     /// instead of an empty state. On a subscription the quota *is* the consumption,

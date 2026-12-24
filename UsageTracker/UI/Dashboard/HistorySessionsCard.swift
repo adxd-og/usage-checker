@@ -18,7 +18,7 @@ struct HistorySessionsCard: View {
     @State private var showsAllSessions = false
     /// The full list's order. Persisted: it is a question the user asks repeatedly
     /// ("what has this cost me?"), not a per-visit choice.
-    @AppStorage("historySessionSort") private var sessionSort: SessionListRule.Sort = .recent
+    @AppStorage("historySessionSort", store: AppDefaults.store) private var sessionSort: SessionListRule.Sort = .recent
     /// The names you gave your projects.
     @ObservedObject private var projects = ProjectAliasModel.shared
 

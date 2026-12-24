@@ -14,9 +14,9 @@ struct LimitsView: View {
     /// The weekly budget pay as you go measures against.
     @ObservedObject private var settings = SettingsStore.shared
 
-    @AppStorage(LimitsRules.windowKey) private var storedWindow: String = BucketKind.weekly.rawValue
+    @AppStorage(LimitsRules.windowKey, store: AppDefaults.store) private var storedWindow: String = BucketKind.weekly.rawValue
     /// The Chats / Projects choice of every provider in one string ("claude=projects").
-    @AppStorage(LimitsRules.groupingKey) private var storedGrouping: String = ""
+    @AppStorage(LimitsRules.groupingKey, store: AppDefaults.store) private var storedGrouping: String = ""
     /// Opens the Settings window; `openBudgetSettings()` parks its tab first.
     @Environment(\.openSettings) private var openSettings
     /// The period picked: the current one until another is, and again after a provider or
