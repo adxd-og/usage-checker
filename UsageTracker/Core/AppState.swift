@@ -114,7 +114,10 @@ final class AppState: ObservableObject {
         // `status.json` is written (spec 2026-12-23 features 4.5 § F8): one small read.
         ProjectAliasModel.shared.load()
         AgentSessionStore.shared.applyAliases(ProjectAliasModel.shared.aliases)
-        ProjectAliasModel.shared.onChange = { AgentSessionStore.shared.applyAliases($0) }
+        ProjectAliasModel.shared.onChange = { aliases in
+            AgentSessionStore.shared.applyAliases(aliases)
+            AppState.shared.republishProjectNames()
+        }
         // Package 1's AgentChannel delivers hook events on the main actor. The router
         // registers a held PermissionRequest with the broker before the session store
         // applies it (see AgentEventRouter for why the order matters).
@@ -708,6 +711,12 @@ final class AppState: ObservableObject {
         publishStatusFile(costs: lastCosts, sessions: lastSessions, shares: lastShares)
     }
 
+    /// A project has another name now. Not one number moved: the chats of the last poll are written
+    /// again under the new names, for the CLI and the MCP server.
+    func republishProjectNames() {
+        publishStatusFile(costs: lastCosts, sessions: lastSessions, shares: lastShares)
+    }
+
     /// Claude Code's status line changed between polls (spec 2026-11-02 Claude limits from
     /// the status line, § Design › App; session ruling 2026-11-02). A second after the last
     /// folder event of a burst, the newest reading goes into the snapshot on screen, so
@@ -832,6 +841,7 @@ final class AppState: ObservableObject {
         agents: StatusFileWriter.AgentSummary? = nil
     ) {
         let built = StatusFileWriter.build(
+            aliases: ProjectAliasModel.shared.aliases,
             services: snapshot.services,
             costs: costs,
             sessions: sessions,

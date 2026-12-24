@@ -40,7 +40,7 @@ final class SessionStatusFileTests: XCTestCase {
         // An `omelette` from 2.4.1 writes version 1; this build must refuse it rather
         // than read a Service that has no chats in it and pretend the list is empty.
         let url = directory.appendingPathComponent("status.json")
-        var old = StatusFileWriter.build(services: [claude()], costs: [:], agents: .none, now: now)
+        var old = StatusFileWriter.build(aliases: .none, services: [claude()], costs: [:], agents: .none, now: now)
         old.version = 1
         try StatusFile.encoder.encode(old).write(to: url)
 
@@ -66,7 +66,7 @@ final class SessionStatusFileTests: XCTestCase {
 
     func testAChatBecomesAnEntryWithEveryFieldTheSpecNames() {
         let snapshot = StatusFileWriter.build(
-            services: [claude()],
+            aliases: .none, services: [claude()],
             costs: ["claude": .init(todayCost: 4.2, weekCost: 31.7, todayTokens: 1_000)],
             sessions: ["claude": [session(id: "s1", title: "Интеграция Blume", hoursAgo: 3, cost: 58.10, agents: 3)]],
             agents: .none,
@@ -89,7 +89,7 @@ final class SessionStatusFileTests: XCTestCase {
         // The CLI cannot see SessionSummary or ProjectName, so the fallback has to be
         // applied here — or the terminal would invent a second spelling of it.
         let snapshot = StatusFileWriter.build(
-            services: [claude()], costs: [:],
+            aliases: .none, services: [claude()], costs: [:],
             sessions: ["claude": [session(id: "s1", title: nil, hoursAgo: 3, cost: 1)]],
             agents: .none, now: now, calendar: calendar, locale: locale
         )
@@ -99,7 +99,7 @@ final class SessionStatusFileTests: XCTestCase {
 
     func testACodexChatKeepsItsOriginAndItsOwnSlugShape() {
         let snapshot = StatusFileWriter.build(
-            services: [Fixture.snapshot(id: "codex", displayName: "Codex", plan: nil, state: .ok, at: now)],
+            aliases: .none, services: [Fixture.snapshot(id: "codex", displayName: "Codex", plan: nil, state: .ok, at: now)],
             costs: [:],
             sessions: ["codex": [session(
                 id: "t1", title: "Installer review", hoursAgo: 2, cost: 3,
@@ -122,7 +122,7 @@ final class SessionStatusFileTests: XCTestCase {
             SessionFixture.simple(id: "old\($0)", hoursAgo: 100 + Double($0), cost: 100 - Double($0))
         }
 
-        let entries = StatusFileWriter.sessionEntries(sessions, calendar: calendar, locale: locale)
+        let entries = StatusFileWriter.sessionEntries(sessions, aliases: .none, calendar: calendar, locale: locale)
 
         XCTAssertEqual(entries.count, StatusFileWriter.maxFileSessions)
         XCTAssertEqual(entries.count, 15)
@@ -134,7 +134,7 @@ final class SessionStatusFileTests: XCTestCase {
         // Absent, not an empty array: "no chat log" and "a quiet week" are different
         // answers, the same distinction todayCost already makes.
         let snapshot = StatusFileWriter.build(
-            services: [antigravity()], costs: [:], agents: .none, now: now
+            aliases: .none, services: [antigravity()], costs: [:], agents: .none, now: now
         )
 
         XCTAssertNil(snapshot.services.first?.sessions)
@@ -146,7 +146,7 @@ final class SessionStatusFileTests: XCTestCase {
 
     func testAQuietWeekIsAlsoNoKey() {
         let snapshot = StatusFileWriter.build(
-            services: [claude()], costs: [:], sessions: ["claude": []], agents: .none, now: now
+            aliases: .none, services: [claude()], costs: [:], sessions: ["claude": []], agents: .none, now: now
         )
         XCTAssertNil(snapshot.services.first?.sessions)
     }
@@ -155,7 +155,7 @@ final class SessionStatusFileTests: XCTestCase {
 
     func testAVersionTwoFileRoundTripsWithItsChats() throws {
         let built = StatusFileWriter.build(
-            services: [claude()],
+            aliases: .none, services: [claude()],
             costs: ["claude": .init(todayCost: 4.2, weekCost: 31.7, todayTokens: 1_000)],
             sessions: ["claude": [session(id: "s1", title: "Интеграция Blume", hoursAgo: 3, cost: 58.10, agents: 3)]],
             agents: .none,

@@ -34,7 +34,7 @@ final class ServerReadingRulesVerificationTests: XCTestCase {
             XCTAssertNil(service.extraUsage, "\(limit)")
 
             XCTAssertNoThrow(try StatusFile.encoder.encode(
-                StatusFileWriter.build(services: [service], costs: [:], agents: .none, now: now)
+                StatusFileWriter.build(aliases: .none, services: [service], costs: [:], agents: .none, now: now)
             ), "\(limit)")
         }
     }

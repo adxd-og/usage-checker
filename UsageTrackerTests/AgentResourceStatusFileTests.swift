@@ -38,7 +38,7 @@ final class AgentResourceStatusFileTests: XCTestCase {
     private func file(_ listed: [AgentSession]? = nil) -> StatusSnapshot {
         let live = listed ?? sessions
         return StatusFileWriter.build(
-            services: [], costs: [:],
+            aliases: .none, services: [], costs: [:],
             agents: StatusFileWriter.AgentSummary(sessions: live),
             resources: AgentResourceRules.bySession(live, byTTY: byTTY), now: now
         )
@@ -206,7 +206,7 @@ final class AgentResourceStatusFileTests: XCTestCase {
         let write = try XCTUnwrap(writes.last)
         XCTAssertEqual(heldByTheStore.last, [ended.id, kept.id], "the store still held the list from before the change")
         let listed = StatusFileWriter.build(
-            services: [], costs: [:], agents: write.agents, resources: write.figures, now: now
+            aliases: .none, services: [], costs: [:], agents: write.agents, resources: write.figures, now: now
         ).agents.sessions
         XCTAssertEqual(listed.map(\.id), [kept.id])
         XCTAssertEqual(listed.first?.memoryBytes, 415 * F.mb)

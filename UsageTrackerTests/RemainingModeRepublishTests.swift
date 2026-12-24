@@ -42,7 +42,7 @@ final class RemainingModeRepublishTests: XCTestCase {
 
         let widget = WidgetBridge.snapshot(from: [service], at: now, mode: mode)
         let status = StatusFileWriter.build(
-            services: [service], costs: [:], agents: .none, now: now, mode: mode
+            aliases: .none, services: [service], costs: [:], agents: .none, now: now, mode: mode
         )
 
         XCTAssertTrue(widget.showsRemaining)
@@ -58,7 +58,7 @@ final class RemainingModeRepublishTests: XCTestCase {
 
         XCTAssertFalse(WidgetBridge.snapshot(from: [service], at: now, mode: mode).showsRemaining)
         XCTAssertFalse(
-            StatusFileWriter.build(services: [service], costs: [:], agents: .none, now: now, mode: mode)
+            StatusFileWriter.build(aliases: .none, services: [service], costs: [:], agents: .none, now: now, mode: mode)
                 .showsRemaining
         )
     }
@@ -71,7 +71,7 @@ final class RemainingModeRepublishTests: XCTestCase {
 
         let widget = WidgetBridge.snapshot(from: [service], at: now, mode: mode)
         let status = StatusFileWriter.build(
-            services: [service], costs: [:], agents: .none, now: now, mode: mode
+            aliases: .none, services: [service], costs: [:], agents: .none, now: now, mode: mode
         )
 
         XCTAssertEqual(widget.services.first?.buckets.map(\.percent), [42, 18])

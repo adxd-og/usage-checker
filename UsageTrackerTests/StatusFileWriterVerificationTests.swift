@@ -22,7 +22,7 @@ final class StatusFileWriterVerificationTests: XCTestCase {
     /// by an MCP client as "spent nothing today" instead of "no log for this provider".
     func testAServiceMissingFromTheCostsDictionaryHasAbsentNotZeroDollars() {
         let snapshot = StatusFileWriter.build(
-            services: [service(id: "grok", buckets: [Fixture.bucket(id: "w", percent: 10, kind: .session)])],
+            aliases: .none, services: [service(id: "grok", buckets: [Fixture.bucket(id: "w", percent: 10, kind: .session)])],
             costs: [:], // grok is not a key at all
             agents: .none, now: now
         )
@@ -38,7 +38,7 @@ final class StatusFileWriterVerificationTests: XCTestCase {
     /// spent nothing today) must come through as the number 0, not disappear.
     func testAZeroCostEntryIsZeroNotAbsent() {
         let snapshot = StatusFileWriter.build(
-            services: [service(id: "claude", buckets: [Fixture.bucket(id: "w", percent: 10, kind: .session)])],
+            aliases: .none, services: [service(id: "claude", buckets: [Fixture.bucket(id: "w", percent: 10, kind: .session)])],
             costs: ["claude": .init(todayCost: 0, weekCost: 0, todayTokens: 0)],
             agents: .none, now: now
         )
@@ -59,7 +59,7 @@ final class StatusFileWriterVerificationTests: XCTestCase {
         let payg = service(id: "claude", buckets: [], weekCost: 63.40, state: .ok)
         XCTAssertTrue(StatusFileWriter.isPayAsYouGo(payg), "no reported windows, a week cost: this is PAYG")
 
-        let snapshot = StatusFileWriter.build(services: [payg], costs: [:], agents: .none, now: now)
+        let snapshot = StatusFileWriter.build(aliases: .none, services: [payg], costs: [:], agents: .none, now: now)
 
         let claude = snapshot.services.first
         XCTAssertNil(claude?.todayCost, "no CostEntry means no daily figure to fall back to")

@@ -534,7 +534,7 @@ final class MistralProviderVerificationTests: XCTestCase {
                 XCTAssertFalse(String(reflecting: snapshot).contains(MistralFixture.key), tag)
                 if let helpText = help(snapshot) { XCTAssertFalse(helpText.message.contains(MistralFixture.key), tag) }
 
-                let statusFile = StatusFileWriter.build(services: [snapshot], costs: [:], agents: .none, now: now)
+                let statusFile = StatusFileWriter.build(aliases: .none, services: [snapshot], costs: [:], agents: .none, now: now)
                 let statusJSON = String(decoding: try StatusFile.encoder.encode(statusFile), as: UTF8.self)
                 XCTAssertFalse(statusJSON.contains(MistralFixture.key), tag)
 
@@ -708,7 +708,7 @@ final class MistralProviderVerificationTests: XCTestCase {
     func testStatusJSONCarriesNoDollarsForMistralInAnyState() async throws {
         for answer in [Answer(status: 200, body: MistralFixture.budgetBody), Answer(status: 401, body: "{}")] {
             let service = await shown(after: answer)
-            let file = StatusFileWriter.build(services: [service], costs: [:], agents: .none, now: now)
+            let file = StatusFileWriter.build(aliases: .none, services: [service], costs: [:], agents: .none, now: now)
             let json = String(decoding: try StatusFile.encoder.encode(file), as: UTF8.self)
             XCTAssertFalse(json.lowercased().contains("allowance"), json)
             XCTAssertNil(file.services.first?.windows.first?.usedDollars)

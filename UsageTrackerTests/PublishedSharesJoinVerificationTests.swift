@@ -131,7 +131,7 @@ final class PublishedSharesJoinVerificationTests: XCTestCase {
         )
         let sessions = await aggregator.sessions(from: now.addingTimeInterval(-7 * day), to: now)
         let file = StatusFileWriter.build(
-            services: [claudeMax()], costs: [:], sessions: ["claude": sessions], shares: shares,
+            aliases: .none, services: [claudeMax()], costs: [:], sessions: ["claude": sessions], shares: shares,
             agents: .none, now: now, calendar: utc, locale: Locale(identifier: "en_GB")
         )
         let entries = Dictionary(
@@ -207,7 +207,7 @@ final class PublishedSharesJoinVerificationTests: XCTestCase {
         )
         let sessions = await aggregator.sessions(from: now.addingTimeInterval(-7 * day), to: now)
         let file = StatusFileWriter.build(
-            services: [prolite], costs: [:], sessions: ["codex": sessions], shares: shares,
+            aliases: .none, services: [prolite], costs: [:], sessions: ["codex": sessions], shares: shares,
             agents: .none, now: now, calendar: utc, locale: Locale(identifier: "en_GB")
         )
         let entries = Dictionary(

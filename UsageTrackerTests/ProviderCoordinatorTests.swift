@@ -168,7 +168,7 @@ final class ProviderCoordinatorTests: XCTestCase {
         let statusURL = directory.appendingPathComponent("status.json")
         let lastKnownURL = directory.appendingPathComponent("last-known.json")
         await StatusFileWriter(fileURL: statusURL, minimumInterval: 0).write(
-            StatusFileWriter.build(services: poll.services, costs: [:], agents: .none, now: now), now: now
+            StatusFileWriter.build(aliases: .none, services: poll.services, costs: [:], agents: .none, now: now), now: now
         )
         await LastKnownStore(fileURL: lastKnownURL).remember(poll.services)
 

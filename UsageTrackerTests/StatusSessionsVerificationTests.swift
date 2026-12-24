@@ -103,7 +103,7 @@ final class StatusSessionsVerificationTests: XCTestCase {
             SessionFixture.simple(id: "old\($0)", hoursAgo: 500 + Double($0), cost: 200 - Double($0))
         }
 
-        let entries = StatusFileWriter.sessionEntries(recent + old, calendar: calendar, locale: locale)
+        let entries = StatusFileWriter.sessionEntries(recent + old, aliases: .none, calendar: calendar, locale: locale)
 
         XCTAssertEqual(entries.count, 15)
         // The five cheapest of the ten old chats must have lost the cut.

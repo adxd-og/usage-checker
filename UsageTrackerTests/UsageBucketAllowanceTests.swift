@@ -44,7 +44,7 @@ final class UsageBucketAllowanceTests: XCTestCase {
     func testStatusJSONKeepsThePercentAndCarriesNoDollarsForAnAllowance() throws {
         let now = Date(timeIntervalSince1970: 1_794_312_000)
         let service = Fixture.snapshot(id: "mistral", displayName: "Mistral", buckets: [vibe()], at: now)
-        let file = StatusFileWriter.build(services: [service], costs: [:], agents: .none, now: now)
+        let file = StatusFileWriter.build(aliases: .none, services: [service], costs: [:], agents: .none, now: now)
         let window = try XCTUnwrap(file.services.first?.windows.first)
         XCTAssertEqual(window.percent, 5.96)
         XCTAssertNil(window.usedDollars, "dollars in the file would read as a credit pool to the CLI")

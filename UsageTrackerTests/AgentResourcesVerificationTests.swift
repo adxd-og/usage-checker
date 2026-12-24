@@ -463,7 +463,7 @@ final class AgentResourcesVerificationTests: XCTestCase {
 
         func object(resources: [String: Figures]) throws -> [String: Any] {
             let snapshot = StatusFileWriter.build(
-                services: services, costs: costs,
+                aliases: .none, services: services, costs: costs,
                 agents: StatusFileWriter.AgentSummary(sessions: live), resources: resources, now: now
             )
             let data = try StatusFile.encoder.encode(snapshot)
@@ -492,7 +492,7 @@ final class AgentResourcesVerificationTests: XCTestCase {
             let agents: Agents
         }
         let data = try StatusFile.encoder.encode(StatusFileWriter.build(
-            services: services, costs: costs,
+            aliases: .none, services: services, costs: costs,
             agents: StatusFileWriter.AgentSummary(sessions: live), resources: measured, now: now
         ))
         let old = try JSONDecoder().decode(OldShape.self, from: data)
@@ -508,7 +508,7 @@ final class AgentResourcesVerificationTests: XCTestCase {
         let resources = AgentResourceRules.bySession(live, byTTY: [F.tab: Figures(cpuPercent: 212.34, memoryBytes: 2099 * F.mb)])
         func cpuInTheFile() -> Double? {
             StatusFileWriter.build(
-                services: [], costs: [:], agents: StatusFileWriter.AgentSummary(sessions: live),
+                aliases: .none, services: [], costs: [:], agents: StatusFileWriter.AgentSummary(sessions: live),
                 resources: resources, now: F.t0
             ).agents.sessions.first?.cpuPercent
         }

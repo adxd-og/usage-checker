@@ -263,8 +263,8 @@ final class RemainingModeVerification3Tests: XCTestCase {
         )
         let costs = ["codex": StatusFileWriter.CostEntry(todayCost: 1.5, weekCost: 9.0, todayTokens: 1000)]
 
-        let used = StatusFileWriter.build(services: [service], costs: costs, agents: .none, now: now, mode: .used)
-        let remaining = StatusFileWriter.build(services: [service], costs: costs, agents: .none, now: now, mode: .remaining)
+        let used = StatusFileWriter.build(aliases: .none, services: [service], costs: costs, agents: .none, now: now, mode: .used)
+        let remaining = StatusFileWriter.build(aliases: .none, services: [service], costs: costs, agents: .none, now: now, mode: .remaining)
 
         XCTAssertFalse(used.showsRemaining)
         XCTAssertTrue(remaining.showsRemaining)

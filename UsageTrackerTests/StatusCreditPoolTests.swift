@@ -27,7 +27,7 @@ final class StatusCreditPoolTests: XCTestCase {
     /// The bytes the app would write to `status.json` for Claude with these buckets.
     private func publishedData(_ buckets: [UsageBucket]) throws -> Data {
         let claude = Fixture.snapshot(id: "claude", displayName: "Claude", plan: "Max 5x", buckets: buckets, at: now)
-        let built = StatusFileWriter.build(services: [claude], costs: [:], agents: .none, now: now)
+        let built = StatusFileWriter.build(aliases: .none, services: [claude], costs: [:], agents: .none, now: now)
         return try StatusFile.encoder.encode(built)
     }
 

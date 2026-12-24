@@ -165,7 +165,7 @@ final class WidgetRetainedRowTests: XCTestCase {
         let claude = try fedClaude(readAt: readAt)
         XCTAssertEqual(rowNote(claude, bucket: claude.buckets.first)?.shortest, "14:05")
         let file = StatusFileWriter.build(
-            services: [fedSnapshot(readAt: readAt)], costs: [:], agents: .none, now: moment.now
+            aliases: .none, services: [fedSnapshot(readAt: readAt)], costs: [:], agents: .none, now: moment.now
         )
         let advice = MCPSummary.advice(for: file, now: moment.now, calendar: calendar, locale: locale)
         XCTAssertTrue(advice.contains("last seen at 14:05"), advice)

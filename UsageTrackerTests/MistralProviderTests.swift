@@ -205,7 +205,7 @@ final class MistralProviderTests: XCTestCase {
         for budget in answers {
             let snapshot = await provider(budget: budget).fetch(now: now)
             XCTAssertFalse(String(describing: snapshot).contains(MistralFixture.key), "\(snapshot.state)")
-            let file = StatusFileWriter.build(services: [snapshot], costs: [:], agents: .none, now: now)
+            let file = StatusFileWriter.build(aliases: .none, services: [snapshot], costs: [:], agents: .none, now: now)
             XCTAssertEqual(file.version, 2, "a new service id is additive")
             XCTAssertEqual(file.services.map(\.id), ["mistral"])
             let json = String(decoding: try StatusFile.encoder.encode(file), as: UTF8.self)
