@@ -140,6 +140,9 @@ struct FloatingMiniContent: View {
     var agents: OMAgentsPill.Appearance? = nil
     /// Every provider is off: the panel says so (`FloatingMiniLayout.content`).
     var pollsNothing: Bool = false
+    /// The moment the window is drawn at: the poll, a setting or an agent's event makes this view
+    /// again. One for the whole window, so the ring, its line and the header's date agree.
+    var now: Date = Date()
     let onClose: () -> Void
 
     /// The panel is a fixed 260 × 130 (`FloatingWindowController.open`). A hero
@@ -150,14 +153,14 @@ struct FloatingMiniContent: View {
     private static let rowLabelWidth: CGFloat = 62
 
     private var content: FloatingMiniLayout.Content {
-        FloatingMiniLayout.content(for: service, pollsNothing: pollsNothing)
+        FloatingMiniLayout.content(for: service, pollsNothing: pollsNothing, now: now)
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Self.stackSpacing) {
             header
-            if let hero = content.hero {
-                heroRow(hero)
+            if let service, let hero = content.hero {
+                heroRow(hero, of: service)
                 ForEach(content.rows) { bucket in
                     windowRow(bucket)
                 }
@@ -204,7 +207,7 @@ struct FloatingMiniContent: View {
                     // number stopped at 14:05" cannot, and the panel has no spare row.
                     SettingsStatusLabel(status: FloatingMiniLayout.status(of: service), size: FloatingMiniLayout.statusSize)
                         .layoutPriority(1)
-                    if let suffix = FloatingMiniLayout.stampText(content) {
+                    if let suffix = FloatingMiniLayout.stampText(content, now: now) {
                         Text(suffix)
                             .font(OMFont.caption)
                             .foregroundStyle(.secondary)
@@ -250,16 +253,17 @@ struct FloatingMiniContent: View {
         }
     }
 
-    private func heroRow(_ hero: UsageBucket) -> some View {
+    private func heroRow(_ hero: UsageBucket, of service: ServiceSnapshot) -> some View {
         HStack(spacing: OMSpacing.m) {
             OMRing(used: hero.clampedPercent, mode: mode, size: .medium,
-                   pace: FloatingMiniLayout.pace(for: hero, in: content))
+                   pace: FloatingMiniLayout.pace(for: hero, in: content, now: now))
             VStack(alignment: .leading, spacing: 2) {
                 Text(hero.label)
                     .font(OMFont.bodyStrong)
                     .lineLimit(1)
-                if let remaining = WindowRanking.remainingText(until: hero.resetsAt) {
-                    Text(remaining)
+                if let line = FloatingMiniLayout.heroLine(for: service, hero: hero, now: now) {
+                    // Words and a date: `omFigureStrength` below dims the ring and leaves them.
+                    Text(line)
                         .font(OMFont.caption)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
@@ -284,7 +288,7 @@ struct FloatingMiniContent: View {
                 mode: mode,
                 height: 4,
                 showsLabel: false,
-                pace: FloatingMiniLayout.pace(for: bucket, in: content)
+                pace: FloatingMiniLayout.pace(for: bucket, in: content, now: now)
             )
             Text(FloatingMiniLayout.rowPercentText(bucket, mode: mode))
                 .font(OMFont.caption.weight(.semibold))
