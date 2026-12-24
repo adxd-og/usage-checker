@@ -289,10 +289,8 @@ struct OMProviderTile: View {
         let text: String
         if let hero {
             let reading = "\(hero.label) \(PercentDisplay.spoken(hero.clampedPercent, mode: mode))"
-            let standing = service.isLastKnown(hero, now: now)
-                ? "last known"
-                : LimitStatusCopy.usedUpSpoken(for: hero, now: now, calendar: calendar, locale: locale)
-            text = [service.displayName, reading, standing, service.isRetained ? state : nil]
+            let caption = captionSpoken(for: service, hero: hero, now: now, calendar: calendar, locale: locale)
+            text = [service.displayName, reading, caption, service.isRetained ? state : nil]
                 .compactMap { $0 }
                 .joined(separator: ", ")
         } else if let cost = service.spendHeadline {
@@ -308,6 +306,31 @@ struct OMProviderTile: View {
             text = "\(service.displayName), \(state)"
         }
         return waiting ? "\(text), \(IslandNavigationCopy.waitingPhrase)" : text
+    }
+
+    /// The line beside the ring (`heroCaption`) for VoiceOver, after the percent: when a live window
+    /// resets, or that it is used up and when it is back; a pool's days left; a spend limit's dollars;
+    /// when a last-known number was true. nil where the tile shows the window's name alone.
+    nonisolated static func captionSpoken(
+        for service: ServiceSnapshot, hero: UsageBucket, now: Date, calendar: Calendar, locale: Locale
+    ) -> String? {
+        if let stamp = RetainedCopy.lastKnownStamp(for: hero, of: service, now: now, calendar: calendar, locale: locale) {
+            return RetainedCopy.spokenStamp(stamp)
+        }
+        let usedUp = LimitStatusCopy.usedUpSpoken(for: hero, now: now, calendar: calendar, locale: locale)
+        let rest: String?
+        if hero.isBonusPool {
+            rest = WindowRanking.remainingText(until: hero.resetsAt, now: now)
+        } else if hero.id == WindowRanking.extraUsageBucketID(for: service) {
+            rest = SpendLimitCopy.caption(service.extraUsage, compact: true)
+        } else if usedUp != nil, hero.resetsAt > now {
+            // "back at 13:00" has just named the moment.
+            rest = nil
+        } else {
+            rest = ResetCopy.both(resetsAt: hero.resetsAt, now: now, isRetained: false, calendar: calendar, locale: locale)
+        }
+        let said = [usedUp, rest].compactMap { $0 }
+        return said.isEmpty ? nil : said.joined(separator: ", ")
     }
 
     /// Up by `hoverLift` under the pointer, in place otherwise.

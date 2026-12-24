@@ -17,19 +17,21 @@ final class OMProviderTileTextTests: XCTestCase {
     func testARetainedTileSaysTheNumbersAreLastKnown() {
         let service = Fixture.snapshot(id: "antigravity", displayName: "Antigravity",
                                        buckets: [hero], state: .notRunning,
-                                       stateMessage: "Antigravity isn't running")
+                                       stateMessage: "Antigravity isn't running", at: SessionFixture.now)
         XCTAssertEqual(
-            OMProviderTile.accessibilityText(for: service, hero: hero),
-            "Antigravity, Gemini models 62 percent used, last known, Not running"
+            OMProviderTile.accessibilityText(for: service, hero: hero, now: SessionFixture.now,
+                                             calendar: SessionFixture.calendar, locale: SessionFixture.locale),
+            "Antigravity, Gemini models 62 percent used, last known 11:20, Not running"
         )
     }
 
     func testARetainedTileOfAnOpenAppSaysItNeedsAgy() {
         let service = Fixture.snapshot(id: "antigravity", displayName: "Antigravity",
-                                       buckets: [hero], state: .unavailable)
+                                       buckets: [hero], state: .unavailable, at: SessionFixture.now)
         XCTAssertEqual(
-            OMProviderTile.accessibilityText(for: service, hero: hero),
-            "Antigravity, Gemini models 62 percent used, last known, Needs agy"
+            OMProviderTile.accessibilityText(for: service, hero: hero, now: SessionFixture.now,
+                                             calendar: SessionFixture.calendar, locale: SessionFixture.locale),
+            "Antigravity, Gemini models 62 percent used, last known 11:20, Needs agy"
         )
     }
 

@@ -27,11 +27,12 @@ final class OMProviderTileNavigationTests: XCTestCase {
     func testARetainedTileSaysItsNumbersAreOldAndThatAnAgentWaits() {
         let service = Fixture.snapshot(
             id: "codex", displayName: "Codex", buckets: [session],
-            state: .notRunning, stateMessage: "Codex isn't running"
+            state: .notRunning, stateMessage: "Codex isn't running", at: SessionFixture.now
         )
         XCTAssertEqual(
-            OMProviderTile.accessibilityText(for: service, hero: session, waiting: true),
-            "Codex, Current session 42 percent used, last known, Not running, an agent needs you"
+            OMProviderTile.accessibilityText(for: service, hero: session, waiting: true, now: SessionFixture.now,
+                                             calendar: SessionFixture.calendar, locale: SessionFixture.locale),
+            "Codex, Current session 42 percent used, last known 11:20, Not running, an agent needs you"
         )
     }
 

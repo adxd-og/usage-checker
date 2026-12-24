@@ -11,11 +11,13 @@ final class ViewRulesVerificationTests: XCTestCase {
     func testATileWithBucketsButNoStateMessageIsStillMarkedLastKnown() {
         let hero = Fixture.bucket(id: "seven_day", label: "All models", percent: 88)
         let service = Fixture.snapshot(
-            id: "gemini", displayName: "Gemini", buckets: [hero], state: .error, stateMessage: nil
+            id: "gemini", displayName: "Gemini", buckets: [hero], state: .error, stateMessage: nil,
+            at: SessionFixture.now
         )
         XCTAssertEqual(
-            OMProviderTile.accessibilityText(for: service, hero: hero),
-            "Gemini, All models 88 percent used, last known, Error"
+            OMProviderTile.accessibilityText(for: service, hero: hero, now: SessionFixture.now,
+                                             calendar: SessionFixture.calendar, locale: SessionFixture.locale),
+            "Gemini, All models 88 percent used, last known 11:20, Error"
         )
     }
 
