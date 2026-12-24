@@ -4,7 +4,8 @@ import XCTest
 
 /// Features 4.5 § F7: a key answers the one request that waits. It answers nothing when there are
 /// none or several, when the screen is locked, in the half second after the waiting request
-/// changed, or past the request's end.
+/// changed, or past the request's end. An agent that needs you without a held request counts too: the
+/// key opens the island, as with several requests.
 final class DecisionHotkeyRulesTests: XCTestCase {
     private let received: TimeInterval = 1_700_000_000
     private var now: Date { Date(timeIntervalSince1970: received + 10) }
@@ -13,12 +14,13 @@ final class DecisionHotkeyRulesTests: XCTestCase {
         Fixture.heldRequest(id: id, sessionID: "claude:\(id)", summary: "npm test", receivedAt: received)
     }
 
+    /// Every held request's agent needs you, and `others` do without one that is held.
     private func action(
-        _ ids: [String], locked: Bool = false, sinceChange: TimeInterval = 5,
+        _ ids: [String], others: Set<String> = [], locked: Bool = false, sinceChange: TimeInterval = 5,
         decision: PermissionDecision = .allow, now: Date? = nil
     ) -> DecisionHotkeyRules.Action {
         DecisionHotkeyRules.action(
-            pending: ids.map(request), isLocked: locked, sinceChange: sinceChange,
+            pending: ids.map(request), waiting: others.union(ids.map { "claude:\($0)" }), isLocked: locked, sinceChange: sinceChange,
             decision: decision, now: now ?? self.now
         )
     }
@@ -38,6 +40,53 @@ final class DecisionHotkeyRulesTests: XCTestCase {
         XCTAssertEqual(action(["b", "a"]), .openIsland)
         XCTAssertEqual(action(["b", "a"], decision: .deny), .openIsland)
         XCTAssertEqual(action(["c", "b", "a"]), .openIsland)
+    }
+
+    // MARK: Another agent needs you
+
+    private func session(_ id: String, _ state: AgentState, attention: AgentAttention? = nil) -> AgentSession {
+        var session = Fixture.agentSession(sessionID: id, state: state)
+        session.attention = attention
+        return session
+    }
+
+    /// Its terminal is in front or its hold ran out: the person may be reading that prompt.
+    func testWithAnotherAgentWaitingUnheldEitherKeyOpensTheIslandAndAnswersNothing() {
+        XCTAssertEqual(action(["b"], others: ["claude:a"]), .openIsland)
+        XCTAssertEqual(action(["b"], others: ["claude:a"], decision: .deny), .openIsland)
+        XCTAssertEqual(action(["b"], others: ["codex:b"]), .openIsland, "another agent with the same id")
+    }
+
+    func testTheOtherAgentsWaitChangesNoOtherDoubtfulCase() {
+        let end = Date(timeIntervalSince1970: received + 120)
+        XCTAssertEqual(action(["b"], others: ["claude:a"], locked: true), .nothing(.locked))
+        XCTAssertEqual(action([], others: ["claude:a"]), .nothing(.nothingWaits))
+        XCTAssertEqual(action(["b"], others: ["claude:a"], sinceChange: 0.2), .nothing(.early))
+        XCTAssertEqual(action(["b"], others: ["claude:a"], now: end), .openIsland, "two wait: look first")
+    }
+
+    /// The broker holds the request before the store hears of it, so its own agent may not be listed yet.
+    func testTheHeldRequestsOwnAgentIsNoSecondOne() {
+        for waiting in [[], ["claude:a"]] as [Set<String>] {
+            XCTAssertEqual(
+                DecisionHotkeyRules.action(
+                    pending: [request("a")], waiting: waiting, isLocked: false, sinceChange: 5,
+                    decision: .allow, now: now
+                ),
+                .answer(id: "a", decision: .allow)
+            )
+        }
+    }
+
+    /// As the list and `WaitingAnnouncer` count them: by the state, whatever the agent waits for.
+    func testAnAgentWaitsWhenItsRowNeedsYou() {
+        let sessions = [
+            session("held", .needsYou), session("asks", .needsYou, attention: .question(count: 1, multiSelect: false)),
+            session("plans", .needsYou, attention: .plan), session("works", .working), session("done", .done),
+            session("idle", .idle),
+        ]
+        XCTAssertEqual(DecisionHotkeyRules.waiting(in: sessions), ["claude:held", "claude:asks", "claude:plans"])
+        XCTAssertEqual(DecisionHotkeyRules.waiting(in: []), [])
     }
 
     func testALockedScreenIgnoresTheKeys() {

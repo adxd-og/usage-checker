@@ -35,6 +35,7 @@ final class HotkeyControllerTests: XCTestCase {
     private var status: HotkeyStatus!
     private var controller: HotkeyController!
     private var pending: CurrentValueSubject<[PendingPermission], Never>!
+    private var agents: CurrentValueSubject<[AgentSession], Never>!
     private var answers: CurrentValueSubject<Bool, Never>!
     private var island: CurrentValueSubject<Bool, Never>!
     private var isLocked = false
@@ -51,6 +52,7 @@ final class HotkeyControllerTests: XCTestCase {
         keys = FakeHotkeys()
         status = HotkeyStatus()
         pending = CurrentValueSubject([])
+        agents = CurrentValueSubject([])
         answers = CurrentValueSubject(true)
         island = CurrentValueSubject(false)
         controller = HotkeyController(registrar: keys, status: status, ports: HotkeyController.Ports(
@@ -68,6 +70,7 @@ final class HotkeyControllerTests: XCTestCase {
             openForRequests: { [unowned self] in self.done.append("requests") },
             toggleIsland: { [unowned self] in self.done.append("island") }
         ))
+        controller.watch(agents: agents)
         controller.watch(pending: pending, answers: answers, island: island)
     }
 
@@ -75,6 +78,15 @@ final class HotkeyControllerTests: XCTestCase {
     private func waiting(_ ids: [String], at time: TimeInterval) {
         uptime = time
         pending.send(ids.map { Fixture.heldRequest(id: $0, sessionID: "claude:\($0)", summary: "npm test") })
+    }
+
+    /// The agents whose row says "needs you" from `time` on; `working` ones are listed too.
+    private func needYou(_ ids: [String], working: [String] = [], at time: TimeInterval) {
+        uptime = time
+        agents.send(
+            ids.map { Fixture.agentSession(sessionID: $0, state: .needsYou) }
+                + working.map { Fixture.agentSession(sessionID: $0, state: .working) }
+        )
     }
 
     /// Down and up.
@@ -184,6 +196,53 @@ final class HotkeyControllerTests: XCTestCase {
         XCTAssertEqual(done, ["not answered early"])
         press(.deny, at: 110.5)
         XCTAssertEqual(done, ["not answered early", "deny a", "shown Denied"])
+    }
+
+    // MARK: Another agent needs you
+
+    /// The request of "a" is not held: its terminal is in front.
+    func testAnotherAgentsWaitOpensTheIslandInsteadOfAnswering() {
+        needYou(["a"], at: 90)
+        waiting(["b"], at: 100)
+        needYou(["a", "b"], at: 100)
+        press(.allow, at: 101)
+        press(.deny, at: 102)
+        XCTAssertEqual(done, ["requests", "requests"])
+        XCTAssertEqual(keys.calls, ["+allow", "+deny"], "the keys are Brioche's while one is held, whoever else waits")
+    }
+
+    func testAnotherAgentThatWaitsUnheldTakesNoKey() {
+        needYou(["a"], at: 100)
+        XCTAssertEqual(keys.calls, [])
+    }
+
+    func testAnotherAgentBeginningToWaitStartsTheHalfSecondAgain() {
+        waiting(["b"], at: 100)
+        needYou(["b"], working: ["a"], at: 100)
+        needYou(["a", "b"], at: 110)
+        press(.allow, at: 110.2)
+        XCTAssertEqual(done, ["not answered early"])
+        press(.allow, at: 110.5)
+        XCTAssertEqual(done, ["not answered early", "requests"])
+    }
+
+    func testAnotherAgentsWaitEndingStartsTheHalfSecondForTheRequest() {
+        needYou(["a", "b"], at: 90)
+        waiting(["b"], at: 90)
+        needYou(["b"], working: ["a"], at: 110)
+        press(.allow, at: 110.25)
+        XCTAssertEqual(done, ["not answered early"])
+        press(.allow, at: 110.5)
+        XCTAssertEqual(done, ["not answered early", "allow b", "shown Allowed"])
+    }
+
+    /// A tool call of a working agent publishes the list many times a second.
+    func testWhatTheOthersDoWhileNobodyElseWaitsDoesNotHoldAnAnswerUp() {
+        waiting(["b"], at: 100)
+        needYou(["b"], at: 100)
+        needYou(["b"], working: ["a"], at: 109.9)
+        press(.allow, at: 110)
+        XCTAssertEqual(done, ["allow b", "shown Allowed"])
     }
 
     func testAKeyHeldDownAnswersOnce() {
