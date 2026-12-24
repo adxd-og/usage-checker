@@ -94,4 +94,22 @@ final class ProjectAliasRulesTests: XCTestCase {
         XCTAssertFalse(ProjectAliasRules.fieldEnds(hasKeyboard: true, isSaving: false))
         XCTAssertFalse(ProjectAliasRules.fieldEnds(hasKeyboard: false, isSaving: true))
     }
+
+    /// A CLI says where it is as the disk does, with links followed.
+    func testAFolderPickedThroughALinkIsTheOneItLeadsTo() throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("ProjectAliasRulesTests-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let shop = directory.appendingPathComponent("shop", isDirectory: true)
+        try FileManager.default.createDirectory(at: shop, withIntermediateDirectories: true)
+        let link = directory.appendingPathComponent("link")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: shop)
+        let picked = try XCTUnwrap(ProjectAliasRules.folder(picked: link))
+        XCTAssertTrue(picked.hasSuffix("/shop"), picked)
+        XCTAssertEqual(picked, ProjectAliasRules.folder(picked: shop))
+        XCTAssertEqual(
+            ProjectAliasRules.folder(picked: URL(fileURLWithPath: "/srv/gone", isDirectory: true)), "/srv/gone",
+            "a folder that went meanwhile keeps its path"
+        )
+    }
 }

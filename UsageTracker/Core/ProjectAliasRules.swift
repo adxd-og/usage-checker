@@ -65,6 +65,12 @@ enum ProjectAliasRules {
         return nil
     }
 
+    /// The folder chosen in the system's panel, as a CLI started in it says it: links followed, each
+    /// name in its stored form.
+    static func folder(picked url: URL) -> String? {
+        key(ProjectWorktrees.onDisk(url.path) ?? url.path)
+    }
+
     /// The field a name is typed in ends when the keyboard leaves it, and nothing is saved. A name
     /// being saved is waited for.
     static func fieldEnds(hasKeyboard: Bool, isSaving: Bool) -> Bool {

@@ -18,6 +18,9 @@ enum ProjectAliasCopy {
     static let namesHeader = "Project names"
     static let noNames = "Every project goes by its folder's name"
     static let addButton = "Add…"
+    static let addTitle = "Name a folder"
+    /// In the system's panel.
+    static let addMessage = "Choose the folder the project's chats are started in."
     static let namesFooter = "\(menuItem) in the menu of a running agent's row, in the island or on the Agents tab, names its project; \(addButton) names any folder. A name is for the chats started in that folder, not in the folders inside it. Brioche, its notifications, the CLI and the MCP server use it; the folder keeps its own."
     static let removeButton = "Remove"
 
