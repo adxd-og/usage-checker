@@ -39,6 +39,12 @@ struct IslandDrill: Equatable, Sendable {
         var isMoving: Bool { from != to }
     }
 
+    /// The page whose title VoiceOver goes to as the move from `old` ends at `new`; nil during a
+    /// move, while the page is hidden from it, at rest and for an open.
+    static func pageToFocus(from old: Frame, to new: Frame) -> Page? {
+        old.isMoving && !new.isMoving ? new.to : nil
+    }
+
     /// The look a reducer's move takes (§ 3.2): the reveal for a tile's drill and every Back
     /// (the tile is always on All), the slide where there is no tile (a shortcut, a sibling),
     /// the cross-fade under Reduce Motion, at once for a cut.

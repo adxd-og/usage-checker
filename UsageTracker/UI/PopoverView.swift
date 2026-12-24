@@ -54,6 +54,8 @@ struct PopoverView: View {
     /// The navigation's destination when the reveal was asked for (All after the click's own
     /// Back): a newer move drops the reveal (`PetActionRules.revealStillWanted`).
     @State private var revealAskedOn: IslandNavigation.Page = .all
+    /// The page whose title VoiceOver is on, set as a move ends (`IslandDrill.pageToFocus`).
+    @AccessibilityFocusState private var titleFocus: IslandNavigation.Page?
 
     @Environment(\.openSettings) private var openSettings
     @Environment(\.openWindow) private var openWindow
@@ -144,6 +146,12 @@ struct PopoverView: View {
         // home (§ 3.4).
         .onChange(of: providerIDs, initial: true) { _, ids in
             navigation.request(.providersChanged, providers: ids)
+        }
+        // The tile or the logo that was pressed is gone, and VoiceOver's focus with it. After this
+        // pass: the page can take it only once it is drawn as the one shown.
+        .onChange(of: navigation.frame) { old, new in
+            guard let page = IslandDrill.pageToFocus(from: old, to: new) else { return }
+            Task { @MainActor in titleFocus = page }
         }
     }
 
@@ -373,6 +381,7 @@ struct PopoverView: View {
         return HStack(spacing: 0) {
             ZStack(alignment: .leading) {
                 stripTitle
+                    .accessibilityFocused($titleFocus, equals: .all)
                     .opacity(1 - fade)
                     .accessibilityHidden(shown)
                 backButton(rowHeight: rowHeight)
@@ -400,8 +409,7 @@ struct PopoverView: View {
 
     private var stripTitle: some View {
         Text(PopoverCopy.appName)
-            .font(.system(size: Self.stripTitleSize, weight: .semibold))
-            .foregroundStyle(.om(.text))
+            .dashboardCardTitle(.system(size: Self.stripTitleSize, weight: .semibold))
             .lineLimit(1)
     }
 
@@ -682,6 +690,8 @@ struct PopoverView: View {
         return VStack(alignment: .leading, spacing: OMSpacing.m) {
             if IslandNavigation.isDrilledIn(.provider(service.id), providers: providerIDs) {
                 metaLine(service: service)
+                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityFocused($titleFocus, equals: .provider(service.id))
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             // This page's own burn rate, not the dashboard's selection.
