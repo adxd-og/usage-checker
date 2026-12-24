@@ -43,11 +43,18 @@ final class OMPaletteTests: XCTestCase {
         XCTAssertEqual(dark(.ok), OMRGBA(hex: 0x6FD99A))
         XCTAssertEqual(light(.ok), OMRGBA(hex: 0x2FB36A))
         XCTAssertEqual(dark(.okText), OMRGBA(hex: 0x7FE3A8))
-        XCTAssertEqual(light(.okText), OMRGBA(hex: 0x1E8A4F))
+        XCTAssertEqual(light(.okText), OMRGBA(hex: 0x19773F))
         XCTAssertEqual(dark(.working), OMRGBA(hex: 0x6EA8FF))
         XCTAssertEqual(light(.working), OMRGBA(hex: 0x2F7BF5))
         XCTAssertEqual(dark(.workingHalo), OMRGBA(hex: 0x6EA8FF, opacity: 0.25))
         XCTAssertEqual(light(.workingHalo), OMRGBA(hex: 0x2F7BF5, opacity: 0.25))
+    }
+
+    func testAWarningInWordsIsTheToneInDarkAndADarkerOneInLight() {
+        XCTAssertEqual(dark(.warningText), dark(.warning))
+        XCTAssertEqual(dark(.criticalText), dark(.critical))
+        XCTAssertEqual(light(.warningText), OMRGBA(hex: 0x985600))
+        XCTAssertEqual(light(.criticalText), OMRGBA(hex: 0xC62B20))
     }
 
     func testTheFocusRingIsYolkAt28PercentThreePointsWide() {

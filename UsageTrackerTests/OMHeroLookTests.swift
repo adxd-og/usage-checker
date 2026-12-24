@@ -9,8 +9,8 @@ final class OMHeroLookTests: XCTestCase {
         XCTAssertEqual(LimitStatusCopy.phrase(53, finalWarning: 90, resetsAt: .distantFuture, now: Date()), "On track")
         XCTAssertEqual(OMHero.statusToken(53), .okText)
         XCTAssertEqual(OMHero.statusToken(20), .okText)
-        XCTAssertEqual(OMHero.statusToken(75), .warning)
-        XCTAssertEqual(OMHero.statusToken(95), .critical)
+        XCTAssertEqual(OMHero.statusToken(75), .warningText)
+        XCTAssertEqual(OMHero.statusToken(95), .criticalText)
     }
 
     /// Spec 2026-12-23 UX pass § U2, O5.

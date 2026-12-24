@@ -307,7 +307,7 @@ final class OverviewRingsRulesTests: XCTestCase {
             Fixture.bucket(id: "seven_day", label: "All models", percent: 92, kind: .weekly),
         ], at: now)
         XCTAssertEqual(OverviewRingsRules.status(for: service, finalWarning: 90),
-                       OverviewLine(text: "Almost at the limit", token: .critical))
+                       OverviewLine(text: "Almost at the limit", token: .criticalText))
     }
 
     /// Spec 2026-12-23 UX pass § U2, O31 and O5: the page's rule, on the Overview.
@@ -325,7 +325,7 @@ final class OverviewRingsRulesTests: XCTestCase {
         XCTAssertEqual(status(week: 92, finalWarning: 85)?.text, "Almost at the limit")
         XCTAssertEqual(
             status(week: 100, finalWarning: 95),
-            OverviewLine(text: "Limit reached · back at Thu 14:15", token: .critical)
+            OverviewLine(text: "Limit reached · back at Thu 14:15", token: .criticalText)
         )
     }
 
@@ -349,7 +349,7 @@ final class OverviewRingsRulesTests: XCTestCase {
         }
         XCTAssertEqual(
             status(Fixture.claudeFedByTheStatusLine(minutesAgo: 1, now: now)),
-            OverviewLine(text: "Almost at the limit", token: .critical)
+            OverviewLine(text: "Almost at the limit", token: .criticalText)
         )
         XCTAssertNil(status(Fixture.claudeFedByTheStatusLine(minutesAgo: 1, now: now, session: 40, week: 96)),
                      "the worst window is the week, and it is last known")

@@ -28,9 +28,9 @@ final class OMGaugeToneTests: XCTestCase {
         XCTAssertEqual(OMGaugeTone.critical.fill, .critical)
     }
 
-    func testOnTrackTextIsTheBrighterGreen() {
+    func testWordsInABandsColourTakeItsInk() {
         XCTAssertEqual(OMGaugeTone.ok.text, .okText)
-        XCTAssertEqual(OMGaugeTone.warning.text, .warning)
-        XCTAssertEqual(OMGaugeTone.critical.text, .critical)
+        XCTAssertEqual(OMGaugeTone.warning.text, .warningText)
+        XCTAssertEqual(OMGaugeTone.critical.text, .criticalText)
     }
 }

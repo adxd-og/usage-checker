@@ -159,8 +159,8 @@ enum OMGaugeTone: CaseIterable, Sendable {
     var text: OMColorToken {
         switch self {
         case .ok: .okText
-        case .warning: .warning
-        case .critical: .critical
+        case .warning: .warningText
+        case .critical: .criticalText
         }
     }
 }
@@ -280,12 +280,16 @@ enum OMColorToken: CaseIterable, Sendable {
     case paceMarker
     /// A label on an accent fill (Allow).
     case onAccent
-    /// Gauges and state text at 70–89 % used, and a provider that wants signing in.
+    /// Gauges and marks at 70–89 % used, and a provider that wants signing in.
     /// The spec's table has no amber: this is the system orange the 2.x gauges draw.
     case warning
-    /// Gauges and state text at 90 % used and over, and a provider in error: the
-    /// system red.
+    /// A warning in words: the orange itself in dark, a darker one in light, where the orange is
+    /// 2.15:1 on a card (spec 2026-12-23 UX pass § U6, S3).
+    case warningText
+    /// Gauges and marks at 90 % used and over, and a provider in error: the system red.
     case critical
+    /// An error in words: the red itself in dark, a darker one in light.
+    case criticalText
     /// The Overview CLI card's bars for the seven days "Last 7 days" counts: the track at
     /// twice its strength (`Dashboard-Overview(-Light).dc.html`).
     case barRecent
@@ -321,7 +325,7 @@ enum OMPalette {
         case .track: return (.white(0.10), .black(0.08))
         case .hairline: return (.white(0.07), .black(0.08))
         case .ok: return (OMRGBA(hex: 0x6FD99A), OMRGBA(hex: 0x2FB36A))
-        case .okText: return (OMRGBA(hex: 0x7FE3A8), OMRGBA(hex: 0x1E8A4F))
+        case .okText: return (OMRGBA(hex: 0x7FE3A8), OMRGBA(hex: 0x19773F))
         case .working: return (OMRGBA(hex: 0x6EA8FF), OMRGBA(hex: 0x2F7BF5))
         case .workingHalo: return (OMRGBA(hex: 0x6EA8FF, opacity: 0.25), OMRGBA(hex: 0x2F7BF5, opacity: 0.25))
         case .focusRing: return (OMRGBA(hex: 0xF2B544, opacity: 0.28), OMRGBA(hex: 0xF2B544, opacity: 0.28))
@@ -342,7 +346,9 @@ enum OMPalette {
         case .paceMarker: return (.white(0.75), OMRGBA(hex: 0x1D1D1F, opacity: 0.60))
         case .onAccent: return (OMRGBA(hex: 0x231704), OMRGBA(hex: 0x231704))
         case .warning: return (OMRGBA(hex: 0xFF9F0A), OMRGBA(hex: 0xFF9500))
+        case .warningText: return (OMRGBA(hex: 0xFF9F0A), OMRGBA(hex: 0x985600))
         case .critical: return (OMRGBA(hex: 0xFF453A), OMRGBA(hex: 0xFF3B30))
+        case .criticalText: return (OMRGBA(hex: 0xFF453A), OMRGBA(hex: 0xC62B20))
         case .barRecent: return (.white(0.20), .black(0.16))
         case .seriesQuota: return (OMRGBA(hex: 0xFF7A7A), OMRGBA(hex: 0xE85555))
         case .calendarEmpty: return (.white(0.06), .black(0.06))
