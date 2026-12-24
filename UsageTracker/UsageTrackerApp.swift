@@ -32,6 +32,10 @@ struct UsageTrackerApp: App {
         // lights and no title bar shows (liquid-glass spec § Components, "Sidebar").
         .windowStyle(.hiddenTitleBar)
         .windowResizability(.contentSize)
+        // A test host opens no window: SwiftUI would keep its frame and its saved state under the
+        // app's own identifier, which is the installed app's.
+        .defaultLaunchBehavior(AppEnvironment.isRunningTests ? .suppressed : .automatic)
+        .restorationBehavior(AppEnvironment.isRunningTests ? .disabled : .automatic)
         .commands {
             CommandGroup(replacing: .appInfo) {
                 Button("About Brioche") {
