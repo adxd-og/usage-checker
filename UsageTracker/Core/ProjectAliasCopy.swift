@@ -1,5 +1,13 @@
 import Foundation
 
+/// A name in Settings › General's list.
+struct ProjectNameRow: Equatable, Identifiable, Sendable {
+    /// The folder's path.
+    let id: String
+    let title: String
+    let caption: String
+}
+
 /// The words around a project you renamed (spec 2026-12-23 features 4.5 § F8).
 enum ProjectAliasCopy {
     static let menuItem = "Rename project…"
@@ -8,6 +16,43 @@ enum ProjectAliasCopy {
     static let cancelButton = "Cancel"
     /// The section of Settings › General that lists the names.
     static let namesHeader = "Project names"
+    static let noNames = "Every project goes by its folder's name"
+    static let addButton = "Add…"
+    static let namesFooter = "\(menuItem) in the menu of a running agent's row, in the island or on the Agents tab, names its project; \(addButton) names any folder. A name is for the chats started in that folder, not in the folders inside it. Brioche, its notifications, the CLI and the MCP server use it; the folder keeps its own."
+    static let removeButton = "Remove"
+
+    static func removeLabel(_ name: String) -> String {
+        "Remove the name \(name)"
+    }
+
+    /// The line under the list while the last read of the file was not whole. It says how the file is
+    /// kept, so that it is true before the next change and after it.
+    static func note(_ problem: ProjectNamesProblem?) -> SettingsCaption? {
+        let text: String
+        switch problem {
+        case nil: return nil
+        case .notWhole:
+            text = "Brioche couldn't read all of the file with these names. When a name changes, the damaged file is kept as \(ProjectAliasStore.damagedName) in \(namesFolder), unless one is there already."
+        case .unreadable:
+            text = "Brioche can't open the file with these names, project-aliases.json in \(namesFolder). Until it can, no name is added or removed."
+        case .notAFile:
+            text = "project-aliases.json in \(namesFolder) is a link or a folder, and Brioche leaves it alone. Until it is gone, no name is added or removed."
+        }
+        return SettingsCaption(text: text, token: .warning)
+    }
+
+    /// By name, then by folder: two folders can have one name.
+    static func rows(_ aliases: ProjectAliases, home: String = NSHomeDirectory()) -> [ProjectNameRow] {
+        aliases.names
+            .sorted { ($0.value, $0.key) < ($1.value, $1.key) }
+            .map { folder, name in
+                ProjectNameRow(
+                    id: folder, title: name,
+                    caption: AgentToolSummary.legibleName(SettingsCopy.tildePath(folder, home: home))
+                )
+            }
+    }
+
     /// Where `ProjectAliasStore` keeps them.
     static let namesFolder = "~/Library/Application Support/UsageTracker"
 
