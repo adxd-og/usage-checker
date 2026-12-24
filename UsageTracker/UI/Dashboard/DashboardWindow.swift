@@ -303,9 +303,9 @@ struct RangePicker: View {
         .accessibilityLabel(Self.accessibilityName)
     }
 
-    /// One segment per range, titled with its short name ("7d").
+    /// One segment per range, titled with its short name ("7d") and spoken in words.
     nonisolated static func items(for ranges: [TimeRange]) -> [OMSegmentItem] {
-        ranges.map { OMSegmentItem(id: $0.rawValue, title: $0.displayName) }
+        ranges.map { OMSegmentItem(id: $0.rawValue, title: $0.displayName, spoken: HistoryCopy.rangeName($0)) }
     }
 
     /// The range a segment stands for; an id no range answers to changes nothing.

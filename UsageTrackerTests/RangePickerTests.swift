@@ -6,10 +6,18 @@ import XCTest
 final class RangePickerTests: XCTestCase {
     func testEachRangeIsASegmentTitledWithItsShortName() {
         XCTAssertEqual(RangePicker.items(for: [.oneDay, .sevenDays, .ninetyDays]), [
-            OMSegmentItem(id: "24h", title: "24h"),
-            OMSegmentItem(id: "7d", title: "7d"),
-            OMSegmentItem(id: "90d", title: "90d"),
+            OMSegmentItem(id: "24h", title: "24h", spoken: "Last 24 hours"),
+            OMSegmentItem(id: "7d", title: "7d", spoken: "Last 7 days"),
+            OMSegmentItem(id: "90d", title: "90d", spoken: "Last 90 days"),
         ])
+    }
+
+    /// Spec 2026-12-23 UX pass § U6, S29: "a segmented choice speaks its full name and no "tab"".
+    func testARangeIsReadInWordsAndNotAsLetters() {
+        XCTAssertEqual(
+            RangePicker.items(for: TimeRange.allCases).map(\.fullName),
+            ["Last 5 hours", "Last 24 hours", "Last 7 days", "Last 30 days", "Last 90 days", "Last year"]
+        )
     }
 
     func testARangeSegmentCarriesNoLogoSoItAlwaysKeepsItsWord() {
@@ -31,7 +39,7 @@ final class RangePickerTests: XCTestCase {
 
     func testAYearIsTheLastRangeAndTitledOneY() {
         XCTAssertEqual(TimeRange.allCases.last, .oneYear)
-        XCTAssertEqual(RangePicker.items(for: [.oneYear]), [OMSegmentItem(id: "1y", title: "1y")])
+        XCTAssertEqual(RangePicker.items(for: [.oneYear]), [OMSegmentItem(id: "1y", title: "1y", spoken: "Last year")])
         XCTAssertEqual(RangePicker.timeRange(forSegment: "1y", current: .sevenDays), .oneYear)
     }
 

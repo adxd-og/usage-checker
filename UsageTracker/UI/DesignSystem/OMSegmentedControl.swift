@@ -6,6 +6,11 @@ struct OMSegmentItem: Identifiable, Equatable {
     var serviceID: String? = nil
     var sfFallback: String = "sparkles"
     var showsDot: Bool = false
+    /// The name in full where the title is a short form ("Last 7 days" for "7d").
+    var spoken: String? = nil
+
+    /// What VoiceOver reads and the tooltip says.
+    var fullName: String { spoken ?? title }
 }
 
 /// The two sizes the 3.0 mockups draw the control at. Built on demand (the weights make
@@ -222,8 +227,8 @@ struct OMSegmentedControl: View {
             }
         }
         .modifier(SegmentShortcut(index: index, enabled: keyboardShortcuts))
-        .help(item.title)
-        .accessibilityLabel("\(item.title) tab")
+        .help(item.fullName)
+        .accessibilityLabel(item.fullName)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }

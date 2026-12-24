@@ -242,6 +242,12 @@ extension HistoryCopy {
         }
     }
 
+    /// "Last 7 days": the range picker's "7d" in words.
+    static func rangeName(_ range: TimeRange) -> String {
+        let phrase = rangePhrase(range)
+        return phrase.prefix(1).uppercased() + phrase.dropFirst()
+    }
+
     /// "Cost per day, last year"; a quota-only provider's squares are daily peaks.
     static func calendarTitle(range: TimeRange, showsQuota: Bool) -> String {
         "\(showsQuota ? "Daily peak" : "Cost per day"), \(rangePhrase(range))"
