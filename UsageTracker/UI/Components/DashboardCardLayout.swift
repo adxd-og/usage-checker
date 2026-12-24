@@ -53,7 +53,7 @@ extension DashboardCardLayout {
 extension DashboardCardLayout {
     /// The name 13.5 px 650, the project 12 px. History draws more at the project's size: the
     /// legends of its two charts, and in an open chat a token kind's name and note and a sub-agent's
-    /// line.
+    /// line. Limits draws the sentence of a window with no chats at it too.
     static let rowTitleSize: CGFloat = 13.5
     static let rowSubtitleSize: CGFloat = 12
     /// Between the row's columns (`column-gap: 18px`).

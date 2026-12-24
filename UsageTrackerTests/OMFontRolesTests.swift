@@ -2,8 +2,9 @@ import SwiftUI
 import XCTest
 @testable import Omelette
 
-/// UX pass § U7: a text size used in more than one view is a role of `OMFont`, and a role is a size,
-/// a weight and a design. A change of any of the three is seen here first.
+/// UX pass § U7: a role of `OMFont` is a size, a weight and a design, and a change of any of the
+/// three is seen here first. Not every shared size is a role: the Dashboard's are constants of
+/// `DashboardCardLayout`, held by `DashboardCardLayoutTests`.
 final class OMFontRolesTests: XCTestCase {
     func testEveryRoleIsItsSizeWeightAndDesign() {
         let roles: [(name: String, role: Font, font: Font)] = [
