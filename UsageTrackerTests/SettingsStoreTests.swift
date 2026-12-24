@@ -612,19 +612,22 @@ final class SettingsStoreTests: XCTestCase {
         scrambleEverything(s)
         // The tour was seen and its offer never marked, as on a Mac updated from 4.4.0.
         UserDefaults.standard.removeObject(forKey: SettingsStore.launchAtLoginOfferedKey)
-        // What the dialog says stays.
-        let stays: [String: Any] = [
-            DashboardTab.storageKey: "limits",
-            OverviewLink.historyChartModeKey: "tokens",
-            HistoryRules.viewModeKey: "calendar",
-            "historySessionSort": "cost",
-            AgentsHistoryView.sourceKey: "codex",
-            KeepAwakeSection.dismissedEndKey: 1_793_022_480.0,
-            FloatingWindowRules.openKey: true,
-            WhatsNewRules.markKey(isDebugBuild: false): "4.5.0",
-            WhatsNewRules.markKey(isDebugBuild: true): "4.4.0",
+        // What the dialog says stays. Pairs, not a dictionary literal: a literal traps on two equal
+        // keys, and a host that ends here leaves the scramble above in the real domain.
+        let staying: [(key: String, value: Any)] = [
+            (DashboardTab.storageKey, "limits"),
+            (OverviewLink.historyChartModeKey, "tokens"),
+            (HistoryRules.viewModeKey, "calendar"),
+            ("historySessionSort", "cost"),
+            (AgentsHistoryView.sourceKey, "codex"),
+            (KeepAwakeSection.dismissedEndKey, 1_793_022_480.0),
+            (FloatingWindowRules.openKey, true),
+            (WhatsNewRules.markKey(isDebugBuild: false), "4.5.0"),
+            (WhatsNewRules.markKey(isDebugBuild: true), "4.4.0"),
         ]
-        for (key, value) in stays { UserDefaults.standard.set(value, forKey: key) }
+        for (key, value) in staying { UserDefaults.standard.set(value, forKey: key) }
+        let stays = Set(staying.map(\.key))
+        XCTAssertEqual(stays.count, staying.count, "two things that stay share a key")
 
         let before = UserDefaults.standard.persistentDomain(forName: domainName) ?? [:]
         s.resetToDefaults()
@@ -641,6 +644,6 @@ final class SettingsStoreTests: XCTestCase {
         XCTAssertEqual(after[SettingsStore.launchAtLoginOfferedKey] as? Bool, true)
         XCTAssertEqual(Set(named).subtracting(changed).sorted(), [], "in a category and not put back")
         XCTAssertEqual(named.count, Set(named).count, "a key belongs to one category")
-        XCTAssertEqual(Set(named).intersection(stays.keys).sorted(), [])
+        XCTAssertEqual(Set(named).intersection(stays).sorted(), [])
     }
 }
