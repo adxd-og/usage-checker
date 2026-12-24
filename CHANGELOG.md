@@ -5,6 +5,400 @@ All notable changes to Brioche (formerly Omelette, before that Usage Checker) wi
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.5.0] — unreleased
+
+### Agents
+- A row that waits for Allow or Deny shows the first three lines of the command,
+  with the agent's own description in quotes, and the time left to answer.
+- A request to run a command outside Claude Code's sandbox, or in the
+  background, says so beside Allow and in the banner.
+- Names and commands an agent sends are written legibly beside Allow and in the
+  banner: control and direction characters are written out, and " ⏎ " marks a
+  line break in the banner. The chevron opens the full text.
+- The banner for a command nobody described shows all its lines, and "…" when it
+  is cut.
+- Allow and Deny wait half a second after a request appears or the list moves,
+  so a click can't land on a request you haven't read.
+- Allow and Deny leave "Allowed" or "Denied" on the row for two seconds; a
+  request that goes back says "Back in the terminal".
+- After Allow or Deny the agent stops counting as waiting at once: in the menu
+  bar, on the pet and the ears, and in `brioche status`.
+- The agents list puts the longest wait on top, and rows keep their order and
+  height while the pointer is over it.
+- The waiting state is called "Needs you" everywhere: rows, banner, pet and
+  ears.
+- The state dot has a shape as well as a colour: filled while working, a check
+  when done, a ring when idle.
+- "Install hooks" is the name of the button that installs them.
+- A click on an agent whose terminal is gone, or isn't known, opens the project
+  folder and says so on the row; the island stays open.
+- cmux: a click on an agent selects its exact tab; only the app came forward.
+  cmux has to let other apps use its socket first (README, Requirements). Fixed
+  from cmux's source; not yet tried on a running cmux.
+- A jump that brings cmux forward without its tab says so: the first time on the
+  row, then in the row's tooltip.
+- A live row says the chat's own name after the project ("Usage tracker · auth
+  refactor"): the one you gave it, or the one Claude Code or Codex did. Banners
+  keep the project alone.
+- When two running agents share a project, a narrow row shortens the project so
+  that the names show; a row's tooltip says both.
+- History and Limits: a chat you renamed in Claude Code goes by that name.
+- Chat names from Claude Code, Codex and Mistral's vibe lose control, direction
+  and other invisible characters, and are cut at 80 characters.
+- A Claude Code turn that stops on a usage limit says when the limit is back,
+  since when once that hour has passed, or "Rate limited", instead of staying
+  "Working".
+- A turn that stops on another error says which ("Stopped: server error"), stays
+  at full strength and sends one banner under the needs-you switch, which goes
+  when the agent goes on.
+- A limit that reset while the Mac slept needs you: "Limit is back · press
+  Enter".
+- A turn you interrupted says "Interrupted", and its open question is gone.
+- A turn that left agents running in the background says "Waiting for 2
+  background agents", and "finished" waits for them.
+- "Finished" comes three seconds after the turn, and not at all when Claude Code
+  goes on by itself.
+- An event that arrives late changes nothing: a tool call after its turn has
+  ended does not put the row back to "Working", and the end of a turn after the
+  next prompt does not finish the new one.
+- The "finished" banner counts turns only for an agent Brioche saw begin; after
+  a restart it said "1 turn" about a long chat.
+- A working agent stays working when its start event comes late or its context
+  is compacted in the middle of a turn.
+- After Brioche restarts, a Claude Code agent in a terminal shows its memory and
+  CPU again and a click brings its terminal forward (the exact tab in Terminal
+  and iTerm2) without waiting for the agent's next hook event. Under tmux a
+  click still opens the folder until then.
+- Agents that share a terminal: its CPU and memory go to the one heard from
+  last.
+- A project's name is written the same way on every notification, the agent's
+  row, its tooltip, the rename field, the pet's line, the ear's tooltip and the
+  VoiceOver announcement: a character that shows nothing or turns the text round
+  is written out.
+- An agent's question or plan in a notification without buttons is written as
+  beside Allow: each line legible, no control character drawn raw.
+- A request too long to send whole says so beside Allow, also when the part that
+  arrived shows nothing, and on the banner and the row when nothing of it
+  arrived.
+- A tool Brioche does not know shows its command beside Allow, with the marks a
+  shell command gets.
+- A command with runs of blanks reads the same on the notification, the buttons
+  and the row.
+- macOS's automation prompt says the click is on the agent's row.
+
+### Project names
+- A project can have a name of your own, up to 40 characters: **Rename
+  project…** in a live row's context menu, or **Add…** in Settings › General for
+  any folder. Brioche, its notifications, `brioche status --json` and the MCP
+  server use it for every chat started in that folder; the folder is not touched
+  and stays in the tooltip.
+- Settings › General lists the project names you gave, with a Remove for each.
+
+### Limits
+- A used-up limit says "Limit reached · back at 14:05" on the provider's page
+  and in the Overview, and its tile says when it is back.
+- With two windows at their limit, "back at" is the later reset everywhere: the
+  tile, the page, the Overview, the ear and the chat rows.
+- "Almost at the limit", the ears, the pet, the menu bar's pulse and the final
+  warning all start at the one percent you set (95% unless you change it). The
+  ears and the pet started at 90%.
+- A window is last known by its own reading: one that Claude Code's status line
+  keeps current stays live while Claude itself cannot be read.
+- A provider whose limits are last known makes no claim about now: its page
+  keeps the numbers and their date, with a grey ring and without a status, a
+  pace or "resets now".
+- A provider's page and the menu bar's tooltip show the current "Last 7 days"
+  while its limits are last known, and for Claude on a subscription.
+- "Can't refresh" says which provider failed and why, names the day when the
+  data is not today's, and has a Retry under it.
+
+### Notifications
+- A limit you ran out of says once when it is back, also after a relaunch, and
+  names what is still at its limit; a week for one model alone is named there
+  and has no banner of its own. It waits for quiet hours to end, and is dropped
+  if the limit has been used since. Same switch as "about to reset".
+- A weekly limit warns once when, at its average pace, it would run out more
+  than 12 hours before it resets, and says when. Same switch as "burning fast".
+- New, off by default: a weekly limit that resets within a day with more than
+  half of it unused says so.
+- A session window that ran out says that it is back; it said that it resets in
+  15 minutes.
+- A limit that Claude Code's status line keeps current sends its alerts while
+  Claude's own answer fails.
+- New: one notification when a provider is still signed out or can't be read
+  after six minutes, because its limits are not being watched then. It is taken
+  back when the provider answers again, and none comes while the Mac has no
+  network. Settings › Notifications › Provider problems, on by default.
+- Limit notifications count the way you do: "82% used", or "18% left" with Count
+  down remaining on.
+- A limit alert or a daily summary that macOS would not have shown is not
+  counted as sent: it comes once notifications are allowed, if it still applies.
+- The daily summary's hour can be chosen, and its row says when quiet hours hold
+  it. It says "1 turn" for one turn and groups thousands ("1,200 turns").
+- The first warning can't be set at or above the final one, and both say "used".
+- Settings › Notifications: "Session timing" is "Timing", its switches name what
+  they cover, and it is shown while limit alerts are on.
+- The help on quiet hours says which alerts wait for their end and which are
+  dropped.
+- The pace alert's lead is bounded, five minutes to a day: a number written from
+  outside does not stop the app.
+- The denied-notifications caption reads "Nothing on this page is shown until
+  macOS lets Brioche show it."
+
+### Keyboard
+- Allow or Deny the one waiting request from any app with ⌃⌥⌘↩ and ⌃⌥⌘⌫; a line
+  under the notch says what was answered, or that nothing was, and with several
+  waiting the island opens instead (Settings › Integrations, off by default).
+  The island also opens, and nothing is answered, while another agent needs you
+  for something else.
+- ⌃⌥⌘Space opens and closes the island from any app (Settings › General, off by
+  default).
+- While you type in the island, ⌘0–⌘9 and the two-finger swipe do not leave the
+  page.
+- The answer keys' help says they answer from any app but the agent's own
+  terminal, and: "In the half second after an agent begins to wait, or one of
+  several stops, nothing is answered and Brioche says so."
+
+### Island
+- On a display without a notch, the pill's switch says that menu bar icons can
+  end up under it.
+
+### Menu bar and floating window
+- Dollars worked out from local logs say they are API-equivalent in the tooltip
+  and the floating window, and carry "≈" in the menu bar, wherever the
+  provider's page says so.
+- The tooltip and the floating window name the provider, with its plan after it.
+- The tooltip's "Updated …" is right when you point at it.
+- The floating window opens where it was left, comes back after a relaunch, and
+  picks its provider on right-click.
+- The floating window says "Last known" and its time under a ring that is last
+  known; it read "resets now".
+
+### Dashboard
+- Overview's cost card shows the month so far ("December so far"), the same days
+  of last month and the last three months, in API-list-price equivalents. The
+  change beside the month compares whole days, through yesterday, and is left
+  out where the log holds too few of last month's days. A month the log begins
+  in says from which day ("from 12 Aug"); a month from before Brioche kept its
+  own record may read low. The month replaces "Last 30 days", which the bars
+  still draw. Claude, Codex, Grok and Mistral.
+- Insights has a new card, "Where the tokens went", for Claude and Codex: the
+  share of the last 30 days' API-list-price cost that went to sub-agents, to
+  rebuilding the cache after a break, and to re-reading context above 200k
+  tokens. Codex's logs carry no cache writes so far, so it has no line for
+  rebuilds.
+- Limits: a "cold start" is a turn that writes a chat's context to the cache
+  again after a break longer than the cache lasts. Many breaks were missed
+  before, so expect more of them. The first turn after a compaction does not
+  count as one. Codex chats show none.
+- "Dashboard" on a provider's page opens the Dashboard on that provider.
+- ⌘1 to ⌘5 switch the Dashboard's tabs; the Agents tab's source filter has no
+  number keys.
+- Insights shows "Loading…" instead of zeros or the last provider's figures.
+- Opening History keeps the Agents tab's 5h range.
+- A double-click on the window's top strip zooms it, or minimizes it or does
+  nothing, as the Mac's title-bar setting says.
+
+### Welcome tour
+- The first launch asks for notifications only after the tour has said what they
+  are; if the tour ends without an answer, macOS asks then. The offer to turn on
+  agent status waits until macOS will show it.
+- Skip is on every page but the last, Return continues, Esc skips, and closing
+  the window ends the tour.
+- It says that the permission hook can hold a request for up to two minutes, and
+  has the switch for it.
+- Its last page offers Launch at login, the first time. From a disk image the
+  switch is off, with the reason.
+- The tour and Settings › Integrations say that the hooks hand Brioche each
+  event, prompts included; that Brioche reads it on this Mac and sends it to no
+  server; and that a short activity line and the chat's name go into its status
+  file, which an agent that asks Brioche's MCP server receives. Both said that
+  only three fields are sent.
+- It opens at once, and granting keychain access does not freeze the app.
+
+### What's new
+- After an update, Brioche opens What's new once: a card per feature of every
+  release you missed, newest first, five at most, with the switch or button it
+  needs.
+- Settings › General › What's new shows the newest five at any time.
+
+### Settings
+- Integrations offers "Update to show errors and interrupts" when your Claude
+  Code knows the newer hooks. The hooks you have keep working, Allow / Deny
+  included.
+- Integrations says when the hooks are more than your Claude Code knows, and
+  when an older second copy of it keeps some of them off.
+- Brioche asks which version of Claude Code is installed, at launch and when
+  Settings opens: from its folder's name, or else with `claude --version`. Your
+  login shell is started for it only when no copy is in the usual places.
+- Notifications says when macOS blocks them, delivers them without a banner or
+  was never asked, with a button for each.
+- Launch at login shows what macOS did: "Needs approval in Login Items" with a
+  button, or the error.
+- "Reset all settings" leaves Launch at login alone; its dialog names what it
+  resets and what stays.
+- "Show in menu bar" is at the top of the Menu bar tab, which dims while it is
+  off; "Count down remaining" moved to General.
+- The Admin API key: a save that failed keeps the key in the field and says why,
+  and the stored key stays readable; Delete asks first, and says when it could
+  not.
+- A row with more to say has an info button; an integration's shows what Enable
+  will write.
+- Integrations opens at once with a large `~/.claude.json`, and a row reads
+  "Checking…" until its state is known.
+- The MCP server's help says that the agent that asks receives the answer; it
+  said that nothing leaves your Mac.
+- Hints that pointed at "Settings › Agents" name Integrations, and both the tour
+  and Settings say that opening Brioche again opens the island.
+- A settings file of Claude Code or Codex that is a symbolic link (a dotfiles
+  folder) stays a link: Brioche writes the file it leads to. It replaced the
+  link with a regular file.
+- A setting you have changed in Brioche since it started also follows a change
+  made outside it (`defaults write`, or a second copy of the app); until now
+  that took a relaunch.
+- A refresh interval set outside Brioche to a number too long to wait stops
+  nothing: Brioche waits a day at the most.
+
+### Providers
+- Antigravity 2.34 and later, while open, says "Needs agy" and what to do,
+  instead of "Not running" and a button to open the app: how to get
+  Antigravity's `agy` CLI when there is none, or to run it and sign in when it
+  gives no reading (#15).
+- An `agy` installed with Homebrew is found when Brioche starts from Finder or
+  at login, and one installed while Brioche runs is asked at the next poll. An
+  `agy` that leads into an application is skipped, whatever the case of its
+  path.
+- "Grant keychain access" is in the island and on the Claude row of Settings ›
+  Providers, with the answer under it, and does not freeze the app.
+- A signed-out provider's state reads "Sign in needed"; "Sign in" is the button.
+- Claude: an `anthropic-beta` header in Settings › Advanced that is not one line
+  of plain ASCII, 256 characters at the most, is not sent; the default is.
+- Settings › Providers: Antigravity's source reads "agy CLI; IDE, or app before
+  2.34".
+
+### Keep awake
+- Keep awake ends when the chosen time has passed even if the Mac's clock is set
+  back, and the helper keeps looking at the battery and the heat once a minute
+  meanwhile. These three fixes take effect once a mode started before the update
+  has ended.
+- One failed reading of the lid does not pause the heat guard or the sleep at
+  the end of the mode.
+- A keep-awake state file with one damaged field does not leave the Mac unable
+  to sleep after a restart.
+- The block shows only on a Mac with a built-in display or a battery, or while a
+  mode is on or a failure is showing.
+- Return applies, Esc leaves the field before it closes the island, and the
+  block says that the first Apply needs an approval in macOS.
+
+### Widgets
+- A closed or signed-out provider's rows say when its numbers were true and why
+  they stopped: "Last known 14:05 · Not running", in place of the reset. The
+  small widget says it under the ring.
+- Windows Claude Code still reports while Claude itself cannot be read stay
+  live, with their resets, and are dated by their own reading.
+- A window that has reset since its number was read says "reset 13:00" instead
+  of "now", and its old percent is dimmed. With five providers listed, the one
+  row each has goes to a window that is still running.
+- When Brioche has written nothing for an hour (it quit, or the Mac was asleep
+  or locked), the widget's numbers are dimmed and it is dated ("Last known
+  14:05", with the day once it is yesterday's).
+- "Updated 5 min ago" and "in 2h" keep moving between refreshes, every five
+  minutes.
+- Only numbers, rings and bars are dimmed, never names or dates. No text is
+  smaller than 10 pt (it was 8 and 9), and the small lines can be read in light
+  mode too.
+
+### Wording and figures
+- A length of time is written one way: "2h 5m", "2h", "45m", "1d 2h", and an age
+  "5m ago" or "3d ago"; the last minute is "1m", not "0m".
+- Percents have no space before the sign: "25%", "≈ 4.2%".
+- Dollars are written the US way whatever the Mac's region: "$1,234.50", whole
+  from $10,000.
+- A figure exactly on a half rounds up everywhere, so a percent can differ by
+  one, and a dollar figure by one cent or one dollar, from 4.4.0.
+- Token counts are written one way ("10.0k"), a count just under a million reads
+  "1.0M" instead of "1000.0k", and Limits' estimates read "≈ 130M tokens".
+- A conversation is a chat, the five-hour window a session, and what runs an
+  agent: History's list is "Chats", the island counts "4 agents", the Agents
+  tab's figure is "Finished agents".
+- Quiet hours and the daily summary's hour follow the Mac's 12 or 24-hour clock.
+
+### CLI and MCP
+- `brioche status` prints "2 need you" where it printed "2 needs you".
+- `brioche status`, `brioche statusline` and the MCP server's sentences write
+  figures as the app does: "resets in 1h", "resets in 3d", "resets in 1m",
+  "cache 1h", "$1,234.50", "$12,885", "1.0M tokens". `status.json`, `--json` and
+  the tools' schemas keep their figures as they are.
+- `status.json` and `get_agents`: a live session has an optional `title`, and
+  the agents' sentence says it after the project.
+- `status.json` and `get_agents` carry an optional `reason` and `error` for a
+  live session, and `get_agents` says them in words.
+- `get_usage`'s advice counts a window Claude Code's status line feeds as
+  current while the provider cannot be read, and `brioche status` and
+  `brioche statusline` date each window by its own reading.
+- `brioche status` prints "Needs agy" for an Antigravity with no numbers to
+  show, and `status.json` can say `"state": "unavailable"`. A `brioche` from
+  4.4.0 or earlier prints "No data" for that state.
+
+### Accessibility
+- VoiceOver hears the command and the project on Allow and Deny, and the agent's
+  description after them as its own words; "Allowed", "Denied" and "Back in the
+  terminal" are announced.
+- A provider's page reads the reset and the pace; an ear at a used-up limit says
+  when it is back.
+- VoiceOver calls the Providers switches "Track Claude" and so on, and a
+  provider's state says that it shows how to fix it.
+- VoiceOver reads the pet's mood, and what it does as a separate hint without
+  naming a gesture.
+- Warnings and errors in words are darker in light mode: "Almost at the limit",
+  "Sign in expired" and a failed action can be read on a white card.
+- A last-known provider's rings, bars and figures are dimmed once, by one
+  strength; its name, state and dates keep their colour, and a figure set in
+  grey keeps its ink.
+- The widget's dollars for an account without limits stay readable when they are
+  old.
+- One set of greens, oranges and reds: the menu bar, the widget, the floating
+  window and History's calendar use the island's. An agent that needs you is
+  yolk everywhere.
+- The dot beside the notch says why it is there: yolk for an agent, orange for a
+  limit, red for a sign-in. Resting the pointer on an ear says it in words.
+- With Differentiate Without Colour on, the lines of History's quota chart have
+  patterns and the calendar marks the days near a limit.
+- The focus ring can be seen, in light and in dark, and provider tiles and agent
+  rows have one.
+- Links answer wherever they light up; an agent's chevron, "unused windows", the
+  "i" beside a setting and the floating window's close mark are easier to hit.
+- A chat's whole name is its row's tooltip and the first line of the open chat;
+  model and sub-agent names that are cut have a tooltip too.
+- Every card and page title is a heading.
+- History's charts, the Limits timeline, the Overview's 30 days and the calendar
+  can be read, day by day.
+- A chat's row is one sentence; a provider's tile says the line beside its ring
+  (when its window resets, how long credits last, a spend limit's dollars, when
+  a last-known number was true), or what was spent where there is no window; the
+  cost tile says its week; a range says "Last 7 days" and not "7d tab".
+- Opening a provider's page and going back takes VoiceOver with you.
+- An agent that begins to wait while the island is open is said aloud; several
+  at once as the count of all who wait.
+- With Reduce Motion on, rings, bars, segments, the menu bar and the welcome
+  tour change at once.
+
+### Fixes
+- A broken number or label from a provider does not crash Brioche or its
+  command-line tool, the Limits tab included: a percent past 9999 reads
+  "9999%+", and one that is no number "–".
+- Names and error messages from a provider are shown without hidden characters.
+  A name longer than 64 characters and a message longer than 200 end in "…".
+- A Grok turn with a damaged date is not counted as today's.
+- A token count or a date in a local log that no real turn has stays out of the
+  totals: Brioche does not crash on it. Figures already saved are not rewritten.
+- A growing vibe journal is read from where the last read stopped, not whole at
+  every poll.
+- A models.dev answer longer than 32 MiB counts as a failed fetch, and the
+  prices in use stay.
+- A turn priced before models.dev answered is priced again once its prices
+  arrive.
+
 ## [4.4.0] — 2026-11-23
 
 ### Providers
