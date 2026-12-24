@@ -124,20 +124,20 @@ struct HistorySessionsCard: View {
         let titles = HistoryCopy.sessionColumns
         return Group {
             if isWide {
-                HStack(spacing: HistoryLayout.columnGap) {
-                    Color.clear.frame(width: HistoryLayout.chevronWidth, height: 1)
+                HStack(spacing: DashboardCardLayout.columnGap) {
+                    Color.clear.frame(width: DashboardCardLayout.chevronWidth, height: 1)
                     Text(titles[0])
-                        .frame(minWidth: HistoryLayout.titleMinWidth, maxWidth: .infinity, alignment: .leading)
+                        .frame(minWidth: DashboardCardLayout.titleMinWidth, maxWidth: .infinity, alignment: .leading)
                     Text(titles[1]).frame(width: HistoryLayout.lastActiveWidth, alignment: .trailing)
                     Text(titles[2]).frame(width: HistoryLayout.turnsWidth, alignment: .trailing)
                     Text(titles[3]).frame(width: HistoryLayout.tokensWidth, alignment: .trailing)
                     Text(titles[4]).frame(width: HistoryLayout.costWidth, alignment: .trailing)
                 }
             } else {
-                HStack(spacing: HistoryLayout.columnGap) {
-                    Color.clear.frame(width: HistoryLayout.chevronWidth, height: 1)
+                HStack(spacing: DashboardCardLayout.columnGap) {
+                    Color.clear.frame(width: DashboardCardLayout.chevronWidth, height: 1)
                     Text(titles[0])
-                    Spacer(minLength: HistoryLayout.columnGap)
+                    Spacer(minLength: DashboardCardLayout.columnGap)
                     Text(titles[4])
                 }
             }
@@ -282,17 +282,17 @@ private struct HistorySessionRow: View {
 
     private var chevron: some View {
         Image(systemName: "chevron.right")
-            .font(.system(size: 11, weight: .semibold))
+            .font(.system(size: DashboardCardLayout.chevronSize, weight: .semibold))
             .foregroundStyle(.om(.secondary))
             .rotationEffect(.degrees(isExpanded ? 90 : 0))
-            .frame(width: HistoryLayout.chevronWidth, height: HistoryLayout.chevronWidth)
+            .frame(width: DashboardCardLayout.chevronWidth, height: DashboardCardLayout.chevronWidth)
     }
 
     /// The chevron and the chat's name, as the row's one control: Tab reaches it, which a tap
     /// gesture on the row cannot offer. VoiceOver has the row itself.
     private func rowToggle<Title: View>(_ title: Title) -> some View {
         Button(action: toggle) {
-            HStack(spacing: HistoryLayout.columnGap) {
+            HStack(spacing: DashboardCardLayout.columnGap) {
                 chevron
                 title
             }
@@ -307,12 +307,12 @@ private struct HistorySessionRow: View {
     private var titleBlock: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(chatTitle)
-                .font(.system(size: HistoryLayout.rowTitleSize, weight: .semibold))
+                .font(.system(size: DashboardCardLayout.rowTitleSize, weight: .semibold))
                 .foregroundStyle(.om(.text))
                 .lineLimit(1)
                 .truncationMode(.tail)
             Text(subtitle)
-                .font(.system(size: HistoryLayout.rowSubtitleSize))
+                .font(.system(size: DashboardCardLayout.rowSubtitleSize))
                 .foregroundStyle(.om(.secondary))
                 .lineLimit(1)
         }
@@ -325,8 +325,8 @@ private struct HistorySessionRow: View {
     /// The mockup's grid: chevron, name, Last active, Turns, Tokens, Cost. The figures
     /// keep their widths; the name takes what is left.
     private var wideSummary: some View {
-        HStack(spacing: HistoryLayout.columnGap) {
-            rowToggle(titleBlock.frame(minWidth: HistoryLayout.titleMinWidth, maxWidth: .infinity, alignment: .leading))
+        HStack(spacing: DashboardCardLayout.columnGap) {
+            rowToggle(titleBlock.frame(minWidth: DashboardCardLayout.titleMinWidth, maxWidth: .infinity, alignment: .leading))
                 .layoutPriority(0)
             Text(lastActiveText)
                 .font(.system(size: HistoryLayout.rowLastActiveSize))
@@ -334,11 +334,11 @@ private struct HistorySessionRow: View {
                 .lineLimit(1)
                 .frame(width: HistoryLayout.lastActiveWidth, alignment: .trailing)
             Text(HistoryCopy.count(session.turns))
-                .font(OMFont.numerals(size: HistoryLayout.rowTitleSize, weight: .semibold))
+                .font(OMFont.numerals(size: DashboardCardLayout.rowTitleSize, weight: .semibold))
                 .foregroundStyle(.om(.secondary))
                 .frame(width: HistoryLayout.turnsWidth, alignment: .trailing)
             Text(TokenFormat.formatTokens(session.tokens.total))
-                .font(OMFont.numerals(size: HistoryLayout.rowTitleSize, weight: .semibold))
+                .font(OMFont.numerals(size: DashboardCardLayout.rowTitleSize, weight: .semibold))
                 .foregroundStyle(.om(.secondary))
                 .frame(width: HistoryLayout.tokensWidth, alignment: .trailing)
             Text(SessionCopy.cost(session.tokens.cost?.total))
@@ -352,9 +352,9 @@ private struct HistorySessionRow: View {
     /// the rest fold onto a caption.
     private var narrowSummary: some View {
         VStack(alignment: .leading, spacing: 2) {
-            HStack(spacing: HistoryLayout.columnGap) {
+            HStack(spacing: DashboardCardLayout.columnGap) {
                 rowToggle(titleBlock).layoutPriority(0)
-                Spacer(minLength: HistoryLayout.columnGap)
+                Spacer(minLength: DashboardCardLayout.columnGap)
                 Text(SessionCopy.cost(session.tokens.cost?.total))
                     .font(OMFont.numerals(size: HistoryLayout.rowCostSize, weight: .bold))
                     .foregroundStyle(.om(.text))
@@ -364,9 +364,9 @@ private struct HistorySessionRow: View {
             Text(HistoryCopy.narrowCaption(
                 lastActive: lastActiveText, turns: session.turns, tokens: session.tokens.total
             ))
-            .font(.system(size: HistoryLayout.rowSubtitleSize))
+            .font(.system(size: DashboardCardLayout.rowSubtitleSize))
             .foregroundStyle(.om(.secondary))
-            .padding(.leading, HistoryLayout.chevronWidth + HistoryLayout.columnGap)
+            .padding(.leading, DashboardCardLayout.chevronWidth + DashboardCardLayout.columnGap)
         }
     }
 
@@ -379,7 +379,7 @@ private struct HistorySessionRow: View {
         VStack(alignment: .leading, spacing: HistoryLayout.panelSectionSpacing) {
             // The name in full: the row above cuts it at its column. VoiceOver has just read it.
             Text(chatTitle)
-                .font(.system(size: HistoryLayout.rowTitleSize, weight: .semibold))
+                .font(.system(size: DashboardCardLayout.rowTitleSize, weight: .semibold))
                 .foregroundStyle(.om(.text))
                 .fixedSize(horizontal: false, vertical: true)
                 .textSelection(.enabled)
@@ -476,7 +476,7 @@ private struct HistorySessionRow: View {
             HStack(spacing: 7) {
                 Circle().fill(.om(token)).frame(width: 7, height: 7)
                 Text(label)
-                    .font(.system(size: HistoryLayout.rowSubtitleSize))
+                    .font(.system(size: DashboardCardLayout.rowSubtitleSize))
                     .foregroundStyle(.om(.secondary))
             }
             HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -487,7 +487,7 @@ private struct HistorySessionRow: View {
                     Text(note)
                         .font(noteIsFigure
                               ? OMFont.numerals(size: HistoryLayout.panelLabelSize, weight: .semibold)
-                              : .system(size: HistoryLayout.rowSubtitleSize))
+                              : .system(size: DashboardCardLayout.rowSubtitleSize))
                         .foregroundStyle(.om(.secondary))
                 }
             }
@@ -707,7 +707,7 @@ private struct HistorySessionRow: View {
                             .foregroundStyle(.om(.text))
                     }
                     Text(HistoryCopy.agentCaption(agent))
-                        .font(.system(size: HistoryLayout.rowSubtitleSize))
+                        .font(.system(size: DashboardCardLayout.rowSubtitleSize))
                         .foregroundStyle(.om(.secondary))
                 }
             }

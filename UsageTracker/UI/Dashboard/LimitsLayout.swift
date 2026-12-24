@@ -52,17 +52,10 @@ extension LimitsLayout {
     static let rowVerticalPadding: CGFloat = 10
     static let tailRowVerticalPadding: CGFloat = 11
     static let rowLineSpacing: CGFloat = 2
-    /// The name 13.5 px 650, the project 12 px, the share 14.5 px rounded 700, the dollars
-    /// 13.5 px rounded 600.
-    static let rowTitleSize: CGFloat = 13.5
-    static let rowSubtitleSize: CGFloat = 12
+    /// The share 14.5 px rounded 700, the dollars 13.5 px rounded 600.
     static let rowShareSize: CGFloat = 14.5
     static let rowDollarsSize: CGFloat = 13.5
     // The row's grid: `minmax(0, 1fr) 280px 96px 80px`, `column-gap: 18px`.
-    static let columnGap: CGFloat = 18
-    /// The least a chat's name keeps before the row folds: History's figure (the mockup's
-    /// `minmax(0, 1fr)` has no floor).
-    static let titleMinWidth: CGFloat = 160
     static let projectWidth: CGFloat = 280
     static let shareWidth: CGFloat = 96
     static let dollarsWidth: CGFloat = 80
@@ -71,7 +64,8 @@ extension LimitsLayout {
     /// columns and three gaps. A project's row has no chevron and folds with the chats', so
     /// the list keeps one decision.
     static var wideRowsMinWidth: CGFloat {
-        chatIndent + titleMinWidth + projectWidth + shareWidth + dollarsWidth + 3 * columnGap
+        chatIndent + DashboardCardLayout.titleMinWidth + projectWidth + shareWidth + dollarsWidth
+            + 3 * DashboardCardLayout.columnGap
     }
 
     /// The rows' width inside a detail column this wide: the column's gutters and the
@@ -134,14 +128,12 @@ extension LimitsLayout {
 // MARK: - Stretches
 
 extension LimitsLayout {
-    /// A chat row's chevron (History's 22 pt) and the gap after it.
-    static let chevronWidth: CGFloat = 22
+    /// The gap after a chat row's chevron.
     static let chevronGap: CGFloat = 8
-    static let chevronSize: CGFloat = 11
     /// A stretch's prompt, a step under a chat's name; its row tighter than a chat's.
     static let stretchTitleSize: CGFloat = 12.5
     static let stretchRowVerticalPadding: CGFloat = 7
     /// How far stretch rows, and the rows under the list, stand in while chats can open:
     /// past the chevrons, under the chats' names.
-    static var chatIndent: CGFloat { chevronWidth + chevronGap }
+    static var chatIndent: CGFloat { DashboardCardLayout.chevronWidth + chevronGap }
 }

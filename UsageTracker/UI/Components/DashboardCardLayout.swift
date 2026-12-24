@@ -47,3 +47,21 @@ extension DashboardCardLayout {
     static var chartPadding: EdgeInsets { EdgeInsets(top: verticalPadding, leading: horizontalPadding, bottom: 14, trailing: horizontalPadding) }
     static let chartSpacing: CGFloat = 10
 }
+
+// MARK: - A chat's row, in History's list and in Limits'
+
+extension DashboardCardLayout {
+    /// The name 13.5 px 650, the project 12 px. History draws more at the project's size: the
+    /// legends of its two charts, and in an open chat a token kind's name and note and a sub-agent's
+    /// line.
+    static let rowTitleSize: CGFloat = 13.5
+    static let rowSubtitleSize: CGFloat = 12
+    /// Between the row's columns (`column-gap: 18px`).
+    static let columnGap: CGFloat = 18
+    /// The least a chat's name keeps before the row folds: 2.7's figure (the mockups'
+    /// `minmax(0, 1fr)` has no floor).
+    static let titleMinWidth: CGFloat = 160
+    /// The chevron before the name: its square, and the mark in it.
+    static let chevronWidth: CGFloat = 22
+    static let chevronSize: CGFloat = 11
+}

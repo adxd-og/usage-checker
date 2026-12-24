@@ -44,7 +44,7 @@ struct HistoryQuotaCard: View {
                 HStack(spacing: 7) {
                     key(index)
                     Text(item.bucket.label)
-                        .font(.system(size: HistoryLayout.rowSubtitleSize))
+                        .font(.system(size: DashboardCardLayout.rowSubtitleSize))
                         .foregroundStyle(.om(.secondary))
                         .lineLimit(1)
                 }

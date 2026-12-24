@@ -9,21 +9,13 @@ enum HistoryLayout {}
 // MARK: - Cards and the chat list
 
 extension HistoryLayout {
-    /// Column titles 12 px semibold; a row `padding: 11px 0`; the name 13.5 px, the
-    /// project 12 px, the cost 14.5 px bold.
+    /// Column titles 12 px semibold; a row `padding: 11px 0`; the cost 14.5 px bold.
     static let columnTitleSize: CGFloat = 12
     static let rowVerticalPadding: CGFloat = 11
-    static let rowTitleSize: CGFloat = 13.5
-    static let rowSubtitleSize: CGFloat = 12
     static let rowCostSize: CGFloat = 14.5
     /// The "Last active" cell: 12.5 px.
     static let rowLastActiveSize: CGFloat = 12.5
     // The row's grid: `22px minmax(0, 1fr) 140px 80px 96px 104px`, `column-gap: 18px`.
-    static let chevronWidth: CGFloat = 22
-    static let columnGap: CGFloat = 18
-    /// The least a chat's name keeps before the row folds: 2.7's figure (the mockup's
-    /// `minmax(0, 1fr)` has no floor).
-    static let titleMinWidth: CGFloat = 160
     static let lastActiveWidth: CGFloat = 140
     static let turnsWidth: CGFloat = 80
     static let tokensWidth: CGFloat = 96
@@ -31,8 +23,9 @@ extension HistoryLayout {
 
     /// The width the wide row needs: its six columns and five gaps.
     static var minimumWideListWidth: CGFloat {
-        chevronWidth + titleMinWidth + lastActiveWidth + turnsWidth + tokensWidth + costWidth
-            + 5 * columnGap
+        DashboardCardLayout.chevronWidth + DashboardCardLayout.titleMinWidth
+            + lastActiveWidth + turnsWidth + tokensWidth + costWidth
+            + 5 * DashboardCardLayout.columnGap
     }
 
     /// The list's width inside a detail column this wide: the column's gutters and the

@@ -65,7 +65,7 @@ struct HistoryChartCard: View {
                         .fill(.om(category.token))
                         .frame(width: HistoryLayout.legendDotSize, height: HistoryLayout.legendDotSize)
                     Text(category.label)
-                        .font(.system(size: HistoryLayout.rowSubtitleSize))
+                        .font(.system(size: DashboardCardLayout.rowSubtitleSize))
                         .foregroundStyle(.om(.secondary))
                 }
                 .help(category.help ?? category.label)

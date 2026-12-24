@@ -28,4 +28,13 @@ final class DashboardCardLayoutTests: XCTestCase {
         XCTAssertEqual(DashboardCardLayout.chartPadding, EdgeInsets(top: 20, leading: 24, bottom: 14, trailing: 24))
         XCTAssertEqual(DashboardCardLayout.chartSpacing, 10)
     }
+
+    func testAChatsRowKeepsItsTextSizesItsColumnGapAndItsChevron() {
+        XCTAssertEqual(DashboardCardLayout.rowTitleSize, 13.5)
+        XCTAssertEqual(DashboardCardLayout.rowSubtitleSize, 12)
+        XCTAssertEqual(DashboardCardLayout.columnGap, 18)
+        XCTAssertEqual(DashboardCardLayout.titleMinWidth, 160)
+        XCTAssertEqual(DashboardCardLayout.chevronWidth, 22)
+        XCTAssertEqual(DashboardCardLayout.chevronSize, 11)
+    }
 }
