@@ -93,7 +93,9 @@ struct AgentsLiveCard: View {
 
     @ViewBuilder
     private var list: some View {
-        if sessions.isEmpty {
+        let live = Self.rows(sessions)
+        let rows = hold.rows(live: live, scope: scope)
+        if rows.isEmpty {
             Text(AgentsCopy.liveEmpty)
                 .font(.system(size: AgentsLayout.liveCountSize))
                 .foregroundStyle(.om(.secondary))
@@ -101,8 +103,6 @@ struct AgentsLiveCard: View {
                 .padding(.vertical, AgentsLayout.liveRowPadding)
                 .frame(maxWidth: .infinity, alignment: .leading)
         } else {
-            let live = Self.rows(sessions)
-            let rows = hold.rows(live: live, scope: scope)
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(Array(rows.enumerated()), id: \.element.id) { index, session in
                     if index > 0 { hairline }
@@ -118,6 +118,8 @@ struct AgentsLiveCard: View {
                 }
             }
             .onHover { inside in hold.pointer(inside: inside, live: live, scope: scope, heights: rowHeights) }
+            // A row's menu reaches over the list's edge and takes the pointer with it.
+            .onMenuTracking { hold.menu(open: $0, live: live, scope: scope, heights: rowHeights) }
             .onChange(of: live) { _, live in hold.changed(live: live, scope: scope, heights: rowHeights) }
             .onChange(of: scope) { _, scope in hold.changed(live: live, scope: scope, heights: rowHeights) }
             // The heights of sessions that have gone are never read again.
@@ -153,6 +155,9 @@ struct AgentsLiveCard: View {
         )
         .padding(.vertical, AgentsLayout.liveRowOuterPadding)
         .opacity(AgentsSection.rowOpacity(for: session))
+        .projectRenaming(session, inset: OMAgentRow.horizontalPadding) {
+            hold.naming(session.id, $0, live: Self.rows(sessions), scope: scope, heights: rowHeights)
+        }
     }
 }
 

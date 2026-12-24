@@ -61,4 +61,37 @@ final class ProjectAliasRulesTests: XCTestCase {
             XCTAssertNil(ProjectAliasRules.path(encoded: other), other)
         }
     }
+
+    // MARK: The field
+
+    /// The folder in the menu of a live row is the one the chat's name goes by, not where the agent is.
+    func testALiveRowNamesTheFolderItsChatStartedIn() {
+        var row = Fixture.agentSession(cwd: "/srv/shop")
+        XCTAssertEqual(ProjectAliasRules.folder(of: row), "/srv/shop")
+        // Met halfway, in a folder inside: the log's key says which folder above it is.
+        row = Fixture.agentSession(cwd: "/srv/my shop/scripts/lib")
+        row.logSlug = "-srv-my-shop"
+        XCTAssertEqual(ProjectAliasRules.folder(of: row), "/srv/my shop")
+        // A name it has is changed where it is kept.
+        row.alias = ProjectAlias(folder: "/srv/my-shop", name: "Storefront")
+        XCTAssertEqual(ProjectAliasRules.folder(of: row), "/srv/my-shop")
+        let codex = Fixture.agentSession(source: .codex, cwd: "/srv/shop/scripts")
+        XCTAssertEqual(ProjectAliasRules.folder(of: codex), "/srv/shop/scripts")
+    }
+
+    func testARowWithoutAKnownFolderOffersNoRename() {
+        var row = Fixture.agentSession(cwd: nil)
+        XCTAssertNil(ProjectAliasRules.folder(of: row))
+        row.logSlug = "-srv-shop"
+        XCTAssertNil(ProjectAliasRules.folder(of: row), "a key cannot be read back into a path")
+        row = Fixture.agentSession(cwd: "/srv/blog")
+        row.logSlug = "-srv-shop"
+        XCTAssertNil(ProjectAliasRules.folder(of: row), "the name would go to a folder the row does not go by")
+    }
+
+    func testTheFieldEndsWithTheKeyboardButNotInTheMiddleOfASave() {
+        XCTAssertTrue(ProjectAliasRules.fieldEnds(hasKeyboard: false, isSaving: false))
+        XCTAssertFalse(ProjectAliasRules.fieldEnds(hasKeyboard: true, isSaving: false))
+        XCTAssertFalse(ProjectAliasRules.fieldEnds(hasKeyboard: false, isSaving: true))
+    }
 }

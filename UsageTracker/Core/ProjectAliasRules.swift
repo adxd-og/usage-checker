@@ -46,6 +46,31 @@ enum ProjectAliasRules {
         return own
     }
 
+    /// The folder a live row's name is given to: the one its name is kept under, else the one its
+    /// chat started in. A Claude Code row knows that one by its log's key, which cannot be read back
+    /// into a path: it is the folder the session named, or one above it, whose key that is. nil when
+    /// none is, and the row then offers no rename.
+    static func folder(of session: AgentSession) -> String? {
+        if let alias = session.alias { return alias.folder }
+        let start = session.startFolder.flatMap(key)
+        guard session.source == .claude else { return start }
+        let wanted = claudeKey(logSlug: session.logSlug, startFolder: start)
+        for named in [start, session.cwd.flatMap(key)] {
+            var folder = named
+            while let path = folder {
+                if ProjectWorktrees.claudeSlug(path) == wanted { return path }
+                folder = path.lastIndex(of: "/").flatMap { $0 == path.startIndex ? nil : String(path[..<$0]) }
+            }
+        }
+        return nil
+    }
+
+    /// The field a name is typed in ends when the keyboard leaves it, and nothing is saved. A name
+    /// being saved is waited for.
+    static func fieldEnds(hasKeyboard: Bool, isSaving: Bool) -> Bool {
+        !hasKeyboard && !isSaving
+    }
+
     /// What was typed, as the alias of `folder`. nil when there is nothing to keep: an empty name,
     /// or the one the folder has anyway.
     static func alias(typed: String, for folder: String) -> String? {

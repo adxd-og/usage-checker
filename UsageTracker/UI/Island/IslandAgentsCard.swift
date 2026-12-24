@@ -25,6 +25,7 @@ struct IslandAgentsCard: View {
             grouped: source == nil,
             hooksInstalled: hooksInstalled,
             embedded: true,
+            source: source,
             maxListHeight: maxListHeight,
             onListGeometry: onListGeometry,
             onJumpStarted: onJumpStarted,

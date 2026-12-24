@@ -64,4 +64,36 @@ final class ProjectAliasCopyTests: XCTestCase {
         XCTAssertEqual(ProjectAliasCopy.help("Storefront", folder: nil, home: home), "Storefront")
         XCTAssertEqual(ProjectAliasCopy.help("Storefront", folder: "/srv/shop", home: home), "Storefront. Folder: /srv/shop")
     }
+
+    // MARK: The field
+
+    func testTheFieldSaysWhichFolderAndHowToTakeTheNameBack() {
+        XCTAssertEqual(ProjectAliasCopy.menuItem, "Rename project…")
+        XCTAssertEqual(
+            ProjectAliasCopy.fieldNote("/Users/me/Desktop/Usage tracker", home: home),
+            "Folder: ~/Desktop/Usage tracker. Up to 40 characters; leave it empty to use the folder's own name."
+        )
+    }
+
+    func testANameThatWasNotTakenSaysWhy() {
+        XCTAssertEqual(
+            ProjectAliasCopy.failure(.tooMany),
+            "Brioche keeps 200 project names. Remove one in Settings › General › Project names."
+        )
+        XCTAssertEqual(ProjectAliasCopy.failure(.notSaved), "The name couldn't be saved.")
+        XCTAssertEqual(
+            ProjectAliasCopy.failure(.unreadable),
+            "Nothing was saved: Brioche can't open project-aliases.json in ~/Library/Application Support/UsageTracker."
+        )
+        XCTAssertEqual(
+            ProjectAliasCopy.failure(.notAFile),
+            "Nothing was saved: project-aliases.json in ~/Library/Application Support/UsageTracker is a link or a folder, not a file of its own."
+        )
+        XCTAssertEqual(
+            SettingsCopy.tildePath(
+                ProjectAliasStore.defaultFileURL.deletingLastPathComponent().path, home: NSHomeDirectory()
+            ),
+            ProjectAliasCopy.namesFolder
+        )
+    }
 }

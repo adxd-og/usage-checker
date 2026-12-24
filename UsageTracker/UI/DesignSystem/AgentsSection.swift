@@ -36,6 +36,9 @@ struct AgentsSection: View {
     /// row, notch-island spec 2026-10-29 § 3.3): the list has no surface of its own, and the
     /// heading and the link line up with the rows' text.
     var embedded: Bool = false
+    /// Whose page this list is on; nil for every session's. The rows cannot say it once the last of
+    /// them has ended under an open field.
+    var source: AgentSource? = nil
     /// `.infinity` means "grow to fit and never scroll" — what a host that already
     /// scrolls (the dashboard page) needs, since a scroll view inside a scroll view
     /// swallows the wheel.
@@ -89,7 +92,7 @@ struct AgentsSection: View {
             OMSectionHeader(title: title, trailing: sessions.isEmpty ? nil : Self.sessionsCaption(sessions.count))
                 .padding(.horizontal, textInset)
             Group {
-                if sessions.isEmpty {
+                if shownRows.isEmpty {
                     emptyRow
                 } else {
                     list
@@ -104,8 +107,8 @@ struct AgentsSection: View {
                     .padding(.horizontal, textInset)
             }
         }
-        // A section with no sessions has no list to size: the host drops the last report.
-        .onChange(of: sessions.isEmpty, initial: true) { _, isEmpty in
+        // A section with no rows has no list to size: the host drops the last report.
+        .onChange(of: shownRows.isEmpty, initial: true) { _, isEmpty in
             if isEmpty { onListGeometry?(nil) }
         }
         // The report, published whenever it changes and only then (ruling R2): a new
@@ -121,7 +124,7 @@ struct AgentsSection: View {
     }
 
     private var liveRows: [AgentSession] { Self.rows(sessions, grouped: grouped) }
-    private var scope: String { Self.scope(sessions, grouped: grouped) }
+    private var scope: String { source?.rawValue ?? Self.scope(sessions, grouped: grouped) }
     /// What the list draws, and what its geometry is reported for.
     private var shownRows: [AgentSession] { hold.rows(live: liveRows, scope: scope) }
 
@@ -176,6 +179,8 @@ struct AgentsSection: View {
         // A scrolled row never paints past the card's corners.
         .clipShape(embedded ? AnyShape(Rectangle()) : AnyShape(OMCornerShape(Self.surface.corner)))
         .onHover { inside in hold.pointer(inside: inside, live: liveRows, scope: scope, heights: rowHeights) }
+        // A row's menu reaches over the list's edge and takes the pointer with it.
+        .onMenuTracking { hold.menu(open: $0, live: liveRows, scope: scope, heights: rowHeights) }
         .onChange(of: liveRows) { _, live in hold.changed(live: live, scope: scope, heights: rowHeights) }
         // Another page can hold the very same rows: its order is frozen under its own name.
         .onChange(of: scope) { _, scope in hold.changed(live: liveRows, scope: scope, heights: rowHeights) }
@@ -212,6 +217,9 @@ struct AgentsSection: View {
             action: { Self.jump(to: session, onLanded: onJumpStarted?()) }
         )
         .opacity(Self.rowOpacity(for: session))
+        .projectRenaming(session, inset: OMAgentRow.horizontalPadding) {
+            hold.naming(session.id, $0, live: liveRows, scope: scope, heights: rowHeights)
+        }
     }
 
     /// A row's jump; with `onLanded`, told once the session's app is in front, never on failure.
@@ -257,7 +265,7 @@ struct AgentsSection: View {
     /// not been laid out yet, so a section that just appeared never wipes a report the
     /// host already holds.
     private var listGeometry: AgentsListGeometry? {
-        guard !sessions.isEmpty, shownHeight > 0 else { return nil }
+        guard !shownRows.isEmpty, shownHeight > 0 else { return nil }
         return AgentsListGeometry(
             shownHeight: shownHeight,
             minimumHeight: Self.minimumListHeight(
