@@ -9,7 +9,8 @@ import Foundation
 /// opening lines (`AgentNotificationRules.permissionBody`, `attentionBody`), and
 /// macOS keeps the notifications it delivers.
 struct ToolSummary: Equatable, Sendable {
-    /// One line, ≤ 80 characters, whitespace collapsed. Shown in rows and banners.
+    /// One line, ≤ 80 characters, whitespace collapsed. Shown in rows and banners. "" only for a
+    /// call that was cut and shows nothing (`AgentToolSummary.make`).
     let headline: String
     /// Multi-line, ≤ 4096 characters (plus the truncation notice when `truncated`),
     /// original whitespace; a command that has to be cut loses the blanks that show nothing first
@@ -36,6 +37,10 @@ struct ToolSummary: Equatable, Sendable {
         self.truncated = truncated
         self.headlineIsDescription = headlineIsDescription
     }
+
+    /// The headline as a session's activity: nil when there is none, so the row keeps its last one
+    /// and `status.json` gets no empty line.
+    var activity: String? { headline.isEmpty ? nil : headline }
 }
 
 /// What changes how a Bash call runs, besides the command (UX pass 2026-12-23 § U1, O1). Allow runs
@@ -84,15 +89,23 @@ enum AgentToolSummary {
     /// otherwise reads as the whole command.
     static let truncationNotice = "[truncated by Brioche — see the terminal for the full text]"
 
-    /// nil when the tool is unknown, the input lacks the key the rule reads, or
-    /// everything it carries is blank.
+    /// nil when there is no input, and, for one that arrived whole, when the tool is unknown, the
+    /// input lacks the key the rule reads, or everything it carries is blank. For one the helper cut
+    /// that is no answer: what it cut can run, so the notice stands alone, without a headline.
     static func make(toolName: String?, toolInput: [String: Any]?) -> ToolSummary? {
-        guard let toolName, !toolName.isEmpty, let toolInput else { return nil }
-        let summary = summarize(toolName: toolName, toolInput: toolInput)
+        guard let toolInput else { return nil }
+        let toolName = toolName ?? ""
+        let summary = toolName.isEmpty ? nil : summarize(toolName: toolName, toolInput: toolInput)
         // `_omelette_truncated` is the helper's own flag (`shrinkingToolInput`), set
         // on the whole shrunken payload rather than on the field we happened to read.
         guard toolInput["_omelette_truncated"] as? Bool == true else { return summary }
-        return summary.map(markingTruncated)
+        return markingTruncated(summary ?? showingNothing(toolName: toolName, toolInput: toolInput))
+    }
+
+    private static func showingNothing(toolName: String, toolInput: [String: Any]) -> ToolSummary {
+        var summary = ToolSummary(headline: "", detail: nil, attention: nil)
+        if toolName == "Bash" { summary.runMarks = runMarks(toolInput) }
+        return summary
     }
 
     /// The notice is added to the detail rather than taken out of it: the text the

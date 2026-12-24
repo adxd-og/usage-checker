@@ -325,6 +325,40 @@ final class AgentToolSummaryTests: XCTestCase {
         XCTAssertEqual(summary.detail, Self.notice, "the notice is the whole detail rather than nothing at all")
     }
 
+    /// Release 4.5 fix list, 9: the 4,096 characters that arrived show nothing, and what was cut
+    /// after them runs.
+    func testACutCallThatShowsNothingStillSaysItWasCut() throws {
+        let blanks = String(repeating: " ", count: AgentToolSummary.maxDetailLength)
+        let calls: [(tool: String?, input: [String: Any])] = [
+            ("Bash", ["command": blanks]), ("Grep", ["pattern": " "]), ("apply_patch", ["command": blanks]),
+            ("SomethingNew", [:]), (nil, [:]),
+        ]
+        for (tool, input) in calls {
+            let cut = input.merging(["_omelette_truncated": true]) { $1 }
+            let summary = try XCTUnwrap(AgentToolSummary.make(toolName: tool, toolInput: cut), tool ?? "no name")
+            XCTAssertTrue(summary.truncated)
+            XCTAssertEqual(summary.headline, "")
+            XCTAssertEqual(summary.detail, Self.notice)
+            XCTAssertNil(summary.attention)
+            XCTAssertFalse(summary.headlineIsDescription)
+            XCTAssertNil(AgentToolSummary.make(toolName: tool, toolInput: input), "it arrived whole")
+        }
+    }
+
+    func testACutCallThatShowsNothingKeepsWhatChangesHowItRuns() {
+        let summary = AgentToolSummary.make(
+            toolName: "Bash",
+            toolInput: ["command": " ", "dangerouslyDisableSandbox": true, "_omelette_truncated": true]
+        )
+        XCTAssertEqual(summary?.runMarks.words, "Sandbox off")
+    }
+
+    /// The helper gives a payload without `tool_input` no flag.
+    func testAPayloadWithoutAnInputHasNoSummaryAndNoNotice() {
+        XCTAssertNil(AgentToolSummary.make(toolName: "Bash", toolInput: nil))
+        XCTAssertNil(AgentToolSummary.make(toolName: nil, toolInput: nil))
+    }
+
     func testAQuestionAlsoSaysWhenItsOptionsWereCut() throws {
         let summary = try XCTUnwrap(AgentToolSummary.make(
             toolName: "AskUserQuestion",

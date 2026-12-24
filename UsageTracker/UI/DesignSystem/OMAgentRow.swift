@@ -156,7 +156,8 @@ enum AgentRowText {
     /// agent's description of it, which can say anything. The tool's name goes in front only where
     /// the words do not say what is being done, and what is not read out is said to be there. The
     /// text's first line is the call where the headline is not: under a description, where the
-    /// headline only opens the text, and where a name shows nothing of it.
+    /// headline only opens the text, and where a name shows nothing of it. The notice alone is no
+    /// call: it is read out after the tool's name as what is not there.
     static func heldCall(_ held: PendingPermission?) -> String {
         let tool = AgentToolSummary.legibleName(AgentToolSummary.trimmedName(held?.toolName))
         let headline = AgentToolSummary.trimmedName(held?.toolSummary)
@@ -166,12 +167,14 @@ enum AgentRowText {
         var call = isDescribed ? "" : words
         var rest = ""
         let textIsTheCall = isDescribed || headline.isEmpty || AgentToolSummary.headline(headline, opens: held?.detail)
-        if let first = lines.first, textIsTheCall {
+        if textIsTheCall, lines == [AgentToolSummary.truncationNotice] {
+            rest = ", \(AgentToolSummary.truncationNotice)"
+        } else if let first = lines.first, textIsTheCall {
             call = String(first.prefix(maxSpokenCall))
             if first.count > maxSpokenCall { rest += ", the line goes on" }
             if lines.count > 1 { rest += ", more lines follow" }
         }
-        guard !call.isEmpty else { return tool.isEmpty ? "this tool call" : tool }
+        guard !call.isEmpty else { return (tool.isEmpty ? "this tool call" : tool) + rest }
         let saysItself = tool.isEmpty || tool == "apply_patch"
             || AgentToolSummary.mcpParts(tool) != nil || call.hasPrefix("\(tool) ")
         return (saysItself ? call : "\(tool): \(call)") + rest

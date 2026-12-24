@@ -42,13 +42,17 @@ final class AgentToolSummaryVerification2Tests: XCTestCase {
         XCTAssertFalse(summary.truncated)
     }
 
-    func testTruncatedFlagOnATailWithNilDetailProducesNoSummaryAtAll() {
-        // A tool whose rule yields nil (nothing to say) stays nil even when the
-        // truncation flag is set — there is no summary to mark.
-        XCTAssertNil(AgentToolSummary.make(
+    func testTruncatedFlagOnATailThatShowsNothingCarriesTheNoticeAlone() throws {
+        // Ruled 2026-12-24 (the release's list, item 9): a call the helper cut can run, so one whose
+        // kept part shows nothing still says that it was cut. Until then this test pinned nil.
+        let summary = try XCTUnwrap(AgentToolSummary.make(
             toolName: "Grep",
             toolInput: ["pattern": "   ", "_omelette_truncated": true]
         ))
+        XCTAssertEqual(summary.headline, "")
+        XCTAssertEqual(summary.detail, AgentToolSummary.truncationNotice)
+        XCTAssertTrue(summary.truncated)
+        XCTAssertNil(AgentToolSummary.make(toolName: "Grep", toolInput: ["pattern": "   "]), "arrived whole: nothing to say")
     }
 
     // MARK: - Item 7: `plain()`'s suffix rule, exercised directly via Bash's description/command split

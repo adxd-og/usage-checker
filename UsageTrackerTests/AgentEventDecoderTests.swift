@@ -25,6 +25,20 @@ final class AgentEventDecoderTests: XCTestCase {
         XCTAssertEqual(try decode(AgentFixture.userPromptSubmit).kind, .promptSubmitted)
     }
 
+    /// The notice is for the request beside Allow. The row's own line, which `status.json` and the
+    /// "finished" banner carry too, has nothing to say of such a call.
+    func testACutCallThatShowsNothingCarriesTheNoticeAndNoActivityLine() throws {
+        let extra = #""tool_name":"Bash","tool_input":{"command":"  ","_omelette_truncated":true}"#
+        for event in [
+            try decode(AgentFixture.claude("PermissionRequest", extra: extra)),
+            try decodeCodexHook(AgentFixture.codexHook("PermissionRequest", extra: extra)),
+        ] {
+            XCTAssertNil(event.toolSummary)
+            XCTAssertEqual(event.toolDetail, AgentToolSummary.truncationNotice)
+        }
+        XCTAssertNil(try decode(AgentFixture.stop).toolDetail, "no tool, no notice")
+    }
+
     func testPreToolUseCarriesTheToolSummary() throws {
         let event = try decode(AgentFixture.preToolUseBash)
         XCTAssertEqual(event.kind, .toolStarted)
