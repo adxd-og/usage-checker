@@ -108,7 +108,7 @@ struct ProjectNameField: View {
             if let failure {
                 Text(ProjectAliasCopy.failure(failure))
                     .font(.system(size: OMKeyValueRow.captionSize))
-                    .foregroundStyle(.om(SettingsRowRules.errorToken))
+                    .foregroundStyle(.omWords(SettingsRowRules.errorToken))
                     .fixedSize(horizontal: false, vertical: true)
             }
         }

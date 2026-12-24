@@ -153,7 +153,7 @@ struct OverviewRingsCard: View {
                 if let status = OverviewRingsRules.status(for: service, finalWarning: finalWarning, now: now) {
                     Text(status.text)
                         .font(.system(size: OverviewRingsRules.statusSize, weight: .semibold))
-                        .foregroundStyle(.om(status.token))
+                        .foregroundStyle(.omWords(status.token))
                 }
             }
             .padding(.bottom, OverviewRingsRules.legendTitleBottomPadding)
@@ -204,7 +204,7 @@ struct OverviewRingsCard: View {
             HStack(alignment: .firstTextBaseline, spacing: 12) {
                 Text(footer.text)
                     .font(.system(size: OverviewRingsRules.footerSize))
-                    .foregroundStyle(.om(footer.token))
+                    .foregroundStyle(.omWords(footer.token))
                 Spacer(minLength: 0)
                 if let link {
                     Button(link.title) { onLink(link) }

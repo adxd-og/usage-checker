@@ -286,7 +286,7 @@ struct SettingsCaptionText: View {
     var body: some View {
         Text(caption.text)
             .font(.system(size: SettingsRowRules.captionSize))
-            .foregroundStyle(.om(caption.token))
+            .foregroundStyle(.omWords(caption.token))
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -301,7 +301,7 @@ struct SettingsErrorText: View {
     var body: some View {
         Text(message)
             .font(.system(size: SettingsRowRules.captionSize))
-            .foregroundStyle(.om(SettingsRowRules.errorToken))
+            .foregroundStyle(.omWords(SettingsRowRules.errorToken))
             .lineLimit(nil)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -555,7 +555,7 @@ struct SettingsStepper: View {
 }
 
 /// A row's button: the popover's small capsule on control-track glass, dimmed while
-/// disabled. `Button { } label: { Text("Reset").foregroundStyle(.om(.critical)) }` keeps
+/// disabled. `Button { } label: { Text("Reset").foregroundStyle(.omWords(.critical)) }` keeps
 /// its own colour: the label's style is the innermost.
 struct SettingsButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {

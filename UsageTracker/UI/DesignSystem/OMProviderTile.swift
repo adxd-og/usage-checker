@@ -113,7 +113,7 @@ struct OMProviderTile: View {
                     if let subtitle = Self.subtitle(for: service) {
                         Text(subtitle.text)
                             .font(.system(size: Self.subtitleSize))
-                            .foregroundStyle(.om(subtitle.token))
+                            .foregroundStyle(.omWords(subtitle.token))
                     }
                 }
                 .lineLimit(1)

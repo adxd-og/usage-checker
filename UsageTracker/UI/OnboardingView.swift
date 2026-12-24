@@ -232,7 +232,7 @@ struct OnboardingView: View {
                 if case .failed(let message) = keychain.phase {
                     Text(message)
                         .font(OMFont.caption)
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(.omWords(.warning))
                         .textSelection(.enabled)
                 }
             }
@@ -292,7 +292,7 @@ struct OnboardingView: View {
                 if let agentHooksError {
                     Text(agentHooksError)
                         .font(OMFont.caption)
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(.omWords(.warning))
                         .textSelection(.enabled)
                 }
 
@@ -483,7 +483,7 @@ struct OnboardingView: View {
                 HStack(spacing: OMSpacing.s) {
                     Text(line)
                         .font(OMFont.caption)
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(.omWords(.warning))
                         .fixedSize(horizontal: false, vertical: true)
                     Spacer()
                     if LoginItemRules.note(loginItem.status) != nil {

@@ -62,7 +62,7 @@ enum IslandEarRules {
     /// The dot that stands in for the head with the pet off.
     static let neutralDotSize: CGFloat = 8
     /// The number's colour on the black (prototype v9's amber; plan OWNER 5).
-    static let numberToken: OMColorToken = .warning
+    static let numberToken: OMColorToken = .warningText
 
     static func ears(_ input: IslandEarInput, now: Date, calendar: Calendar, locale: Locale) -> IslandEars {
         guard input.showsEars else { return .none }

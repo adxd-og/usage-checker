@@ -264,7 +264,7 @@ struct AdvancedSettingsView: View {
                         showsDeleteKeyConfirmation = true
                     } label: {
                         Text(AdvancedSettingsCopy.deleteButton)
-                            .foregroundStyle(.om(SettingsRowRules.destructiveLabel))
+                            .foregroundStyle(.omWords(SettingsRowRules.destructiveLabel))
                     }
                     .buttonStyle(.settings)
                     .disabled(!AdvancedSettingsCopy.canDelete(isAsking: keychainAccess.isAsking))
@@ -358,7 +358,7 @@ struct AdvancedSettingsView: View {
                     showsKeepAwakeResetConfirmation = true
                 } label: {
                     Text(AdvancedSettingsCopy.keepAwakeResetButton)
-                        .foregroundStyle(.om(SettingsRowRules.destructiveLabel))
+                        .foregroundStyle(.omWords(SettingsRowRules.destructiveLabel))
                 }
                 .buttonStyle(.settings)
                 .disabled(keepAwake.isWorking)
@@ -380,7 +380,7 @@ struct AdvancedSettingsView: View {
                     showsResetConfirmation = true
                 } label: {
                     Text(AdvancedSettingsCopy.resetButton)
-                        .foregroundStyle(.om(SettingsRowRules.destructiveLabel))
+                        .foregroundStyle(.omWords(SettingsRowRules.destructiveLabel))
                 }
                 .buttonStyle(.settings)
                 .confirmationDialog(

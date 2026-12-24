@@ -400,6 +400,24 @@ struct OMColor: ShapeStyle {
 
 extension ShapeStyle where Self == OMColor {
     static func om(_ token: OMColorToken) -> OMColor { OMColor(token) }
+
+    /// `token` painting words: `.foregroundStyle(.omWords(caption.token))`. A mark beside them, an
+    /// icon or a dot, keeps `.om(_:)`.
+    static func omWords(_ token: OMColorToken) -> OMColor { OMColor(token.inWords) }
+}
+
+extension OMColorToken {
+    /// The ink a tone is written in: 4.5:1 or better on black, on a card and on the window
+    /// (`OMContrastTests`). Every other token is its own.
+    var inWords: OMColorToken {
+        switch self {
+        case .ok: .okText
+        case .warning: .warningText
+        case .critical: .criticalText
+        case .accent: .accentText
+        default: self
+        }
+    }
 }
 
 // MARK: - 3.0 window backdrop (spec § Tokens, "window background")

@@ -1401,7 +1401,7 @@ private struct ServiceStateLabel: View {
         HStack(spacing: 3) {
             Text(label.text)
                 .font(.system(size: 12.5, weight: .semibold))
-                .foregroundStyle(.om(label.token))
+                .foregroundStyle(.omWords(label.token))
             if showsChevron {
                 Image(systemName: "chevron.right")
                     .font(.system(size: 9, weight: .bold))
@@ -1491,7 +1491,7 @@ private struct ServiceStateLabel: View {
             if let result = AdvancedSettingsCopy.keychainNote(keychainAccess.phase) {
                 Text(result.text)
                     .font(.caption)
-                    .foregroundStyle(.om(result.token))
+                    .foregroundStyle(.omWords(result.token))
                     .fixedSize(horizontal: false, vertical: true)
             }
         case .noAction:
@@ -1500,7 +1500,7 @@ private struct ServiceStateLabel: View {
         if let note = help.note {
             Text(note)
                 .font(.caption)
-                .foregroundStyle(.om(help.noteIsFailure ? .warning : .secondary))
+                .foregroundStyle(.omWords(help.noteIsFailure ? .warning : .secondary))
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
