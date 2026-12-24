@@ -24,7 +24,7 @@ final class LimitsRowsVerificationTests: XCTestCase {
 
     private func chatRows(_ chats: [ChatShare], showsAll: Bool = false, zone: String = "UTC") -> LimitsRankedRows {
         LimitsRules.chatRows(
-            of: Fixture.limitShare(window: week, chats: chats), serviceID: "claude", showsAll: showsAll,
+            of: Fixture.limitShare(window: week, chats: chats), serviceID: "claude", aliases: .none, showsAll: showsAll,
             calendar: calendar(zone), locale: locale, projectName: names
         )
     }
@@ -62,7 +62,7 @@ final class LimitsRowsVerificationTests: XCTestCase {
     func testNineChatsNameAndFormatOnlyTheEightShown() {
         var asked = 0
         let capped = LimitsRules.chatRows(
-            of: Fixture.limitShare(window: week, chats: chats(9)), serviceID: "claude", showsAll: false,
+            of: Fixture.limitShare(window: week, chats: chats(9)), serviceID: "claude", aliases: .none, showsAll: false,
             calendar: calendar("UTC"), locale: locale
         ) { _, slug in
             asked += 1
@@ -88,7 +88,7 @@ final class LimitsRowsVerificationTests: XCTestCase {
     func testOnlyTheShownProjectsAreNamedAndFormatted() {
         let share = Fixture.limitShare(window: week, chats: chats(9, project: { "project-\($0)" }))
         var asked: [String] = []
-        let capped = LimitsRules.projectRows(of: share, serviceID: "codex", showsAll: false) { provider, slug in
+        let capped = LimitsRules.projectRows(of: share, serviceID: "codex", aliases: .none, showsAll: false) { provider, slug in
             asked.append("\(provider)/\(slug)")
             return slug
         }
@@ -130,7 +130,7 @@ final class LimitsRowsVerificationTests: XCTestCase {
             chat("c3", project: "p-dear", points: 2, cost: 9),
             chat("c4", project: "p-big", points: 3, cost: 1),
         ])
-        let rows = LimitsRules.projectRows(of: share, serviceID: "claude", showsAll: true, projectName: names)
+        let rows = LimitsRules.projectRows(of: share, serviceID: "claude", aliases: .none, showsAll: true, projectName: names)
         XCTAssertEqual(rows.rows.map(\.id), ["p-big", "p-dear", "p-a", "p-b"])
     }
 
@@ -141,7 +141,7 @@ final class LimitsRowsVerificationTests: XCTestCase {
         XCTAssertEqual(LimitsCopy.chatCount(1_000), "1,000 chats")
         let share = Fixture.limitShare(window: week, chats: chats(1_000))
         XCTAssertEqual(
-            LimitsRules.projectRows(of: share, serviceID: "claude", showsAll: false, projectName: names).rows.map(\.subtitle),
+            LimitsRules.projectRows(of: share, serviceID: "claude", aliases: .none, showsAll: false, projectName: names).rows.map(\.subtitle),
             ["1,000 chats"]
         )
     }

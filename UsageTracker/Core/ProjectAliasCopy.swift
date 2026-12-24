@@ -8,6 +8,12 @@ enum ProjectAliasCopy {
         "Folder: \(AgentToolSummary.legibleName(SettingsCopy.tildePath(path, home: home)))"
     }
 
+    /// What VoiceOver adds to a row that has no words of its own for it; nothing for a project that
+    /// goes by its own name.
+    static func hint(folder path: String?, home: String = NSHomeDirectory()) -> String {
+        path.map { folder($0, home: home) } ?? ""
+    }
+
     /// A row's tooltip, with the folder behind the name you gave. `path` is nil for a project that
     /// goes by its own name.
     static func help(_ words: String, folder path: String?, home: String = NSHomeDirectory()) -> String {

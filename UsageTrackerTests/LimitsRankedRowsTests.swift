@@ -27,7 +27,7 @@ final class LimitsRankedRowsTests: XCTestCase {
 
     private func rows(_ chats: [ChatShare], serviceID: String = "claude", showsAll: Bool = false) -> LimitsRankedRows {
         LimitsRules.chatRows(
-            of: Fixture.limitShare(window: week, chats: chats), serviceID: serviceID, showsAll: showsAll,
+            of: Fixture.limitShare(window: week, chats: chats), serviceID: serviceID, aliases: .none, showsAll: showsAll,
             calendar: calendar, locale: locale, projectName: decoded
         )
     }
@@ -55,7 +55,7 @@ final class LimitsRankedRowsTests: XCTestCase {
             points: 3, cost: 20, lastAt: now
         )
         let named = LimitsRules.chatRows(
-            of: Fixture.limitShare(window: week, chats: [chat]), serviceID: "codex", showsAll: false,
+            of: Fixture.limitShare(window: week, chats: [chat]), serviceID: "codex", aliases: .none, showsAll: false,
             calendar: calendar, locale: locale,
             projectName: { providerID, slug in "\(providerID): \(slug)" }
         )
@@ -82,7 +82,7 @@ final class LimitsRankedRowsTests: XCTestCase {
         let share = Fixture.limitShare(window: week, chats: chats)
         var asked = 0
         let capped = LimitsRules.chatRows(
-            of: share, serviceID: "claude", showsAll: false, calendar: calendar, locale: locale,
+            of: share, serviceID: "claude", aliases: .none, showsAll: false, calendar: calendar, locale: locale,
             projectName: { _, _ in
                 asked += 1
                 return "alpha"
@@ -97,7 +97,7 @@ final class LimitsRankedRowsTests: XCTestCase {
         XCTAssertEqual(LimitsCopy.showAll(count: capped.total, expanded: true), "Show fewer")
 
         let all = LimitsRules.chatRows(
-            of: share, serviceID: "claude", showsAll: true, calendar: calendar, locale: locale,
+            of: share, serviceID: "claude", aliases: .none, showsAll: true, calendar: calendar, locale: locale,
             projectName: { _, _ in "alpha" }
         )
         XCTAssertEqual(all.rows.count, 2_000)

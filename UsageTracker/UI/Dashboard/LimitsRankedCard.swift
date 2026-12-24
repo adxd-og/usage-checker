@@ -23,6 +23,8 @@ struct LimitsRankedCard: View {
     @Binding var grouping: LimitsGrouping
 
     @State private var showsAll = false
+    /// The names you gave your projects.
+    @ObservedObject private var projects = ProjectAliasModel.shared
     /// The rows on screen, formatted; nil until the first build.
     @State private var ranked: LimitsRankedRows?
     /// The chats open on their stretches. Per card: a new provider, window, period or
@@ -54,7 +56,8 @@ struct LimitsRankedCard: View {
         .dashboardCard(padding: 0)
         .task(id: rowsKey) {
             ranked = LimitsRules.rows(
-                of: load.share, grouping: grouping, serviceID: load.serviceID, showsAll: showsAll
+                of: load.share, grouping: grouping, serviceID: load.serviceID, aliases: projects.aliases,
+                showsAll: showsAll
             )
         }
         .task(id: stretchRowsKey) {
@@ -69,10 +72,13 @@ struct LimitsRankedCard: View {
         let share: LimitShare
         let showsAll: Bool
         let grouping: LimitsGrouping
+        let aliases: ProjectAliases
     }
 
     private var rowsKey: RowsKey {
-        RowsKey(query: load.query, share: load.share, showsAll: showsAll, grouping: grouping)
+        RowsKey(
+            query: load.query, share: load.share, showsAll: showsAll, grouping: grouping, aliases: projects.aliases
+        )
     }
 
     /// What the stretch rows are built from: the load's stretches and which chats are
@@ -200,8 +206,9 @@ struct LimitsRankedCard: View {
             figures(row)
         }
         .padding(.vertical, LimitsLayout.rowVerticalPadding)
-        .help(row.title)
+        .help(ProjectAliasCopy.help(row.title, folder: row.folder))
         .accessibilityElement(children: .combine)
+        .accessibilityHint(ProjectAliasCopy.hint(folder: row.folder))
     }
 
     /// Earlier this month and Outside this Mac: what each stands for under its name at any

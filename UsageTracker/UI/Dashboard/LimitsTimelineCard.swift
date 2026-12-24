@@ -19,6 +19,14 @@ struct LimitsTimelineCard: View {
     @State private var timeline: LimitsTimeline?
     /// The bar under the pointer.
     @State private var hovered: LimitsTimelineBar?
+    /// The names you gave your projects.
+    @ObservedObject private var projects = ProjectAliasModel.shared
+
+    /// What the timeline is built again for: the share, and a rename.
+    private struct BuildKey: Equatable {
+        let card: LimitsCardKey
+        let aliases: ProjectAliases
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: LimitsLayout.timelineCardSpacing) {
@@ -31,7 +39,7 @@ struct LimitsTimelineCard: View {
         }
         .padding(LimitsLayout.timelineCardPadding)
         .dashboardCard(padding: 0)
-        .task(id: load.cardKey) {
+        .task(id: BuildKey(card: load.cardKey, aliases: projects.aliases)) {
             await build()
         }
     }
@@ -41,8 +49,9 @@ struct LimitsTimelineCard: View {
     private func build() async {
         let share = load.share
         let serviceID = load.serviceID
+        let aliases = projects.aliases
         let built = await Task.detached(priority: .userInitiated) {
-            LimitsRules.timeline(of: share, serviceID: serviceID)
+            LimitsRules.timeline(of: share, serviceID: serviceID, aliases: aliases)
         }.value
         guard !Task.isCancelled else { return }
         timeline = built
@@ -185,8 +194,9 @@ struct LimitsTimelineCard: View {
                         .foregroundStyle(.om(.secondary))
                         .lineLimit(1)
                         .truncationMode(.tail)
+                        .accessibilityHint(ProjectAliasCopy.hint(folder: series.folder))
                 }
-                .help(series.name)
+                .help(ProjectAliasCopy.help(series.name, folder: series.folder))
             }
         }
     }

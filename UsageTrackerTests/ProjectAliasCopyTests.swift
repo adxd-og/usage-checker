@@ -55,6 +55,11 @@ final class ProjectAliasCopyTests: XCTestCase {
         XCTAssertEqual(ProjectAliasCopy.folder("/srv/shop", home: home), "Folder: /srv/shop")
     }
 
+    func testWithoutAFolderThereIsNoHint() {
+        XCTAssertEqual(ProjectAliasCopy.hint(folder: nil, home: home), "")
+        XCTAssertEqual(ProjectAliasCopy.hint(folder: "/Users/me/shop", home: home), "Folder: ~/shop")
+    }
+
     func testWithoutAFolderTheTooltipIsItsOwnWords() {
         XCTAssertEqual(ProjectAliasCopy.help("Storefront", folder: nil, home: home), "Storefront")
         XCTAssertEqual(ProjectAliasCopy.help("Storefront", folder: "/srv/shop", home: home), "Storefront. Folder: /srv/shop")
