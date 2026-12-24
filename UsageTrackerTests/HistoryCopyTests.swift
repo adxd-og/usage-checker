@@ -159,6 +159,16 @@ final class HistoryCopyOpenChatTests: XCTestCase {
         XCTAssertEqual(HistoryCopy.agentCaption(main), "282 turns · 80.9M")
     }
 
+    func testACutModelNameIsWholeInItsTooltip() {
+        func columns(effort: String?) -> SessionModelColumns {
+            SessionModelColumns(
+                id: "m", model: "Gemini 3.8 Flash Preview", effort: effort, turns: "3", tokens: "4k", cost: "$0.10"
+            )
+        }
+        XCTAssertEqual(HistoryCopy.modelName(columns(effort: "xhigh")), "Gemini 3.8 Flash Preview xhigh")
+        XCTAssertEqual(HistoryCopy.modelName(columns(effort: nil)), "Gemini 3.8 Flash Preview")
+    }
+
     func testATablesRowIsReadInOneLineWithoutItsDashes() {
         XCTAssertEqual(
             HistoryCopy.tableRowSpoken(["planner", "Opus 5.5", "xhigh"], turns: "87", tokens: "31.9M", cost: "$15.37"),

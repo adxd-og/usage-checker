@@ -377,6 +377,7 @@ struct InsightsView: View {
                     .font(.system(size: InsightsMetrics.legendTextSize))
                     .foregroundStyle(.om(.secondary))
                     .lineLimit(1)
+                    .help(share.model)
                 Text(MoneyCopy.cents(share.cost))
                     .font(OMFont.numerals(size: InsightsMetrics.legendTextSize, weight: .semibold))
                     .foregroundStyle(.om(.text))

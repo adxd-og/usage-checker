@@ -114,6 +114,11 @@ extension HistoryCopy {
     static let agentColumns = ["Agent", "Model", "Effort", "Turns", "Tokens", "Cost"]
     static let dayColumns = ["Day", "Turns", "Tokens", "Cost"]
 
+    /// A model with its effort: the tooltip of a name the table cut.
+    static func modelName(_ columns: SessionModelColumns) -> String {
+        [columns.model, columns.effort].compactMap { $0 }.joined(separator: " ")
+    }
+
     /// A sub-agent row in a narrow list: the columns after the name, blanks dropped.
     static func agentCaption(_ row: HistoryAgentRow) -> String {
         [row.model, row.effort, turns(figure: row.turns), row.tokens]

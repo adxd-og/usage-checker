@@ -235,6 +235,8 @@ private struct HistorySessionRow: View {
             // selecting a figure there never folds the row.
             .contentShape(Rectangle())
             .onTapGesture(perform: toggle)
+            // Inside the element below, whose hint is what a press does and not the name again.
+            .help(SessionCopy.rowTooltip(session, expanded: isExpanded, aliases: aliases))
             // One stop: the row in a sentence, pressed like the one button it holds.
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(spokenLine)
@@ -297,7 +299,6 @@ private struct HistorySessionRow: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .help(SessionCopy.rowHelp(session, expanded: isExpanded, aliases: aliases))
     }
 
     /// The chat's name over its project line. The name is the one thing on the row with
@@ -376,6 +377,13 @@ private struct HistorySessionRow: View {
     /// sub-agents.
     private var detailBlock: some View {
         VStack(alignment: .leading, spacing: HistoryLayout.panelSectionSpacing) {
+            // The name in full: the row above cuts it at its column. VoiceOver has just read it.
+            Text(chatTitle)
+                .font(.system(size: HistoryLayout.rowTitleSize, weight: .semibold))
+                .foregroundStyle(.om(.text))
+                .fixedSize(horizontal: false, vertical: true)
+                .textSelection(.enabled)
+                .accessibilityHidden(true)
             moneySection
             if !detail.modelRows.isEmpty || !detail.dayRows.isEmpty {
                 ViewThatFits(in: .horizontal) {
@@ -553,6 +561,7 @@ private struct HistorySessionRow: View {
                     .lineLimit(1)
             }
         }
+        .help(HistoryCopy.modelName(columns))
     }
 
     private func title(_ titles: [String], _ index: Int) -> String {
@@ -658,11 +667,13 @@ private struct HistorySessionRow: View {
                         .font(.system(size: 13, weight: agent.isMain ? .semibold : .medium))
                         .foregroundStyle(.om(.text))
                         .lineLimit(1)
+                        .help(agent.name)
                         .frame(minWidth: HistoryLayout.panelNameMinWidth, maxWidth: .infinity, alignment: .leading)
                     Text(agent.model)
                         .font(.system(size: HistoryLayout.cardCaptionSize))
                         .foregroundStyle(.om(.secondary))
                         .lineLimit(1)
+                        .help(agent.model)
                         .frame(width: HistoryLayout.agentModelWidth, alignment: .trailing)
                     Text(agent.effort)
                         .font(.system(size: HistoryLayout.cardCaptionSize))
@@ -689,6 +700,7 @@ private struct HistorySessionRow: View {
                             .font(.system(size: 13, weight: agent.isMain ? .semibold : .medium))
                             .foregroundStyle(.om(.text))
                             .lineLimit(1)
+                            .help(agent.name)
                         Spacer()
                         Text(agent.cost)
                             .font(OMFont.numerals(size: 13, weight: .semibold))

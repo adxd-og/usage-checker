@@ -243,8 +243,17 @@ extension SessionCopy {
         providerID == "codex" ? "Codex writes session logs from 0.146 on" : nil
     }
 
-    /// The tooltip of a chat's row and VoiceOver's hint on it: what a click does, and the folder of a
-    /// project you renamed.
+    /// The tooltip of a chat's row: the name in full, which the row cuts, over what a click does.
+    static func rowTooltip(
+        _ session: SessionSummary, expanded: Bool, aliases: ProjectAliases, home: String = NSHomeDirectory(),
+        calendar: Calendar = .current, locale: Locale = .current
+    ) -> String {
+        let name = rowTitle(session, aliases: aliases, calendar: calendar, locale: locale)
+        return "\(name)\n\(rowHelp(session, expanded: expanded, aliases: aliases, home: home))"
+    }
+
+    /// VoiceOver's hint on a chat's row, and its tooltip's second line: what a click does, and the
+    /// folder of a project you renamed.
     static func rowHelp(
         _ session: SessionSummary, expanded: Bool, aliases: ProjectAliases, home: String = NSHomeDirectory()
     ) -> String {

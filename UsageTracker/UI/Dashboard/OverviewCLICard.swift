@@ -185,6 +185,7 @@ struct OverviewCLICard: View {
                         .foregroundStyle(.om(.secondary))
                         .lineLimit(1)
                         .truncationMode(.middle)
+                        .help(OverviewCopy.modelLine(row))
                 }
             }
             .accessibilityElement(children: .combine)
