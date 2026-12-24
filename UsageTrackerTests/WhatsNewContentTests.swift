@@ -35,7 +35,7 @@ final class WhatsNewContentTests: XCTestCase {
         XCTAssertEqual(cards(ReleaseVersion(4, 5)).map(\.text), [
             "A Claude Code row says when its turn hit a limit, failed, was interrupted or waits for background agents, and a row shows its chat's name beside the project.",
             "Brioche tells you once, for a weekly limit too, and \"Warn when a limit is burning fast\" now covers weekly limits as well.",
-            "⌃⌥⌘↩ allows and ⌃⌥⌘⌫ denies the one request that waits, whatever app is in front.",
+            "⌃⌥⌘↩ allows and ⌃⌥⌘⌫ denies the one request that waits, from any app but the agent's own terminal.",
             "Overview's cost card has calendar months, and Insights has \"Where the tokens went\", both at API list prices.",
         ])
         XCTAssertEqual(cards(ReleaseVersion(4, 4)).map(\.text), [
