@@ -161,15 +161,23 @@ enum IslandEventRules {
     /// follows the closing rule: swallowed when `closingSwallows` (a plain key aimed at a closing
     /// island), else it goes on (⌘Q, ⌘C / ⌘V in a field).
     /// While a field is being edited (`isEditing`), Esc leaves it first (spec 2026-12-23 UX pass
-    /// § U3, O29).
+    /// § U3, O29), and ⌘ digits do nothing: another page would take what is typed with it (features
+    /// 4.5 § F8).
     static func keyRoute(
         _ key: NavigationKey?, isOpen: Bool, closingSwallows: Bool, isEditing: Bool = false
     ) -> KeyRoute {
         if let key {
             guard isOpen else { return .swallow }
-            return key == .escape && isEditing ? .endEditing : .navigate(key.input)
+            guard isEditing else { return .navigate(key.input) }
+            return key == .escape ? .endEditing : .swallow
         }
         return closingSwallows ? .swallow : .pass
+    }
+
+    /// Whether a scroll counts for the swipe that goes Back: over the island's shape, and with no
+    /// field being typed in.
+    static func swipeIsInside(shape: Bool, isEditing: Bool) -> Bool {
+        shape && !isEditing
     }
 
     /// What a local event monitor hands back to AppKit: the handler's answer, nil included,
