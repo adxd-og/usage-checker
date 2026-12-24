@@ -218,6 +218,17 @@ sessions you already have running.
   Idle*, with the project, the chat's own name when it has one (yours, or
   the one the CLI made up) and what it's doing. The longest wait is on top, and
   no row moves up or shrinks while the pointer is over the list
+- **Project names**: *Rename project…* in a live row's context menu gives the
+  project a name of your own, up to 40 characters; Settings → General → Project
+  names → **Add…** does it for any folder. Brioche, its notifications,
+  `brioche status --json` and the MCP server use it for every chat started in
+  that folder, wherever the agent goes from there. A folder inside it is a
+  project of its own. The folder is not touched and stays in the tooltip; an
+  empty name takes yours back
+- **A name hides nothing**: the folder can still show in a row's or a banner's
+  command and file path, on a locked screen too, in a chat's own title and in
+  the rows of chats started in a folder inside it. In `status.json` the value of
+  `project` is then your word, and no key says so
 - **What ended a turn** (Claude Code): a row says "Usage limit · back 14:00"
   ("back since 14:00" once that hour has passed), "Stopped: server error" or
   "Interrupted" instead of staying *Working*, and "Waiting for 2 background
@@ -515,7 +526,8 @@ A sidebar window with seven tabs.
   Island on displays without a notch, the key that opens the island, a "Count
   down remaining instead of used" switch that turns every ring, bar and percent
   around, refresh interval, the
-  keep-awake battery and heat switches, automatic updates and Check now, the
+  keep-awake battery and heat switches, the names you gave your projects with
+  Add… and a Remove for each, automatic updates and Check now, the
   version and the GitHub link
 - **Menu bar**: Show in menu bar, then what the icon shows: the percentage
   mode, which providers, agents
@@ -645,8 +657,9 @@ keep their tokens.
   Brioche, prompts and tool input included, over a local Unix socket that only
   your account can open (0600, 64 KB cap: a larger event goes shortened,
   without its prompt and with its tool input cut). Brioche itself sends none of it off
-  your Mac. In memory it keeps what its rows and banners show and which
-  terminal to jump to. In `~/Library/Application Support/UsageTracker/` it
+  your Mac. In memory it keeps what its rows and banners show, which
+  terminal to jump to, the folder the chat started in and the one its log is in.
+  In `~/Library/Application Support/UsageTracker/` it
   writes:
   - `status.json` (below), for the sessions listed there: the session's id, the
     project's name, the chat's own name when it has one, the state and one
@@ -656,8 +669,14 @@ keep their tokens.
     `limitBack`, `interrupted`, `background`, or `error` with its kind)
   - `worktrees.json`: the full path of a git worktree a session ran in, with
     the same folder in its repository, kept 366 days after its last use
-  - `agent-sessions.jsonl`: of a finished session, the agent, its id, the
-    project's name, start and end, turns and how often it waited for you; each
+  - `project-aliases.json`: the full path of each folder you gave a name, and
+    the name, at most 200 (a longer list is cut). Edit it by hand while Brioche
+    is closed: it is read at launch. A damaged file is kept once, as
+    `project-aliases.damaged.json`, when a name next changes. A link or a folder
+    in its place is left alone, and no name is saved then
+  - `agent-sessions.jsonl`: of a finished session, the agent, its id, the name
+    of the project's folder (not yours for it), start and end, turns and how
+    often it waited for you; each
     start of Brioche drops what is older than 90 days
 
   A banner, filed with macOS under the session's or the request's id, shows the
