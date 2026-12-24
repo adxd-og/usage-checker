@@ -504,10 +504,10 @@ enum AgentRowText {
     }
 
     /// The 3 pt halo a live dot wears: the accent at 28 % (the mockups'
-    /// `color-mix(accent 28%)`, the focus-ring value) and the working blue at 25 %.
+    /// `color-mix(accent 28%)`) and the working blue at 25 %.
     static func haloToken(_ state: AgentState) -> OMColorToken? {
         switch state {
-        case .needsYou: .focusRing
+        case .needsYou: .accentHalo
         case .working: .workingHalo
         case .done, .idle: nil
         }

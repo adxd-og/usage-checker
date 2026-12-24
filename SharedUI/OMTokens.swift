@@ -238,7 +238,10 @@ enum OMColorToken: CaseIterable, Sendable {
     /// The agent working dot and the 3 px halo around it.
     case working
     case workingHalo
-    /// Keyboard focus on a ring, a legend row or a control (`OMFocusRing.width` wide).
+    /// The 3 pt halo round the dot of an agent that needs you.
+    case accentHalo
+    /// Keyboard focus on a tile, a row or a control (`OMFocusRing.width` wide). Opaque, and at least
+    /// 3:1 on the island, on a card and on the window: the yolk itself in dark, a darker one in light.
     case focusRing
     /// Overview rings.
     case seriesSession
@@ -317,7 +320,8 @@ enum OMPalette {
         case .okText: return (OMRGBA(hex: 0x7FE3A8), OMRGBA(hex: 0x19773F))
         case .working: return (OMRGBA(hex: 0x6EA8FF), OMRGBA(hex: 0x2F7BF5))
         case .workingHalo: return (OMRGBA(hex: 0x6EA8FF, opacity: 0.25), OMRGBA(hex: 0x2F7BF5, opacity: 0.25))
-        case .focusRing: return (OMRGBA(hex: 0xF2B544, opacity: 0.28), OMRGBA(hex: 0xF2B544, opacity: 0.28))
+        case .accentHalo: return (OMRGBA(hex: 0xF2B544, opacity: 0.28), OMRGBA(hex: 0xF2B544, opacity: 0.28))
+        case .focusRing: return (OMRGBA(hex: 0xF2B544), OMRGBA(hex: 0xA07A2E))
         case .seriesSession: return (OMRGBA(hex: 0x6FD99A), OMRGBA(hex: 0x2FB36A))
         case .seriesAllModels: return (OMRGBA(hex: 0x7AA2FF), OMRGBA(hex: 0x4C7EF3))
         case .seriesPerModel: return (OMRGBA(hex: 0xC79BFF), OMRGBA(hex: 0x9A66EE))

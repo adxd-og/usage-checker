@@ -59,7 +59,7 @@ final class AgentRowLookTests: XCTestCase {
     }
 
     func testLiveDotsWearAHaloAndFinishedOnesDoNot() {
-        XCTAssertEqual(AgentRowText.haloToken(.needsYou), .focusRing)
+        XCTAssertEqual(AgentRowText.haloToken(.needsYou), .accentHalo)
         XCTAssertEqual(AgentRowText.haloToken(.working), .workingHalo)
         XCTAssertNil(AgentRowText.haloToken(.done))
         XCTAssertNil(AgentRowText.haloToken(.idle))

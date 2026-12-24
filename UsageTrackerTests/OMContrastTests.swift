@@ -52,4 +52,13 @@ final class OMContrastTests: XCTestCase {
         XCTAssertEqual(ratio(.warning, on: .lightCard), 2.15, accuracy: 0.01)
         XCTAssertEqual(ratio(.critical, on: .lightCard), 3.46, accuracy: 0.01)
     }
+
+    // MARK: - S5
+
+    /// 3:1 is WCAG's floor for a mark that says something, a focus ring among them.
+    func testTheFocusRingShowsOnEveryGround() {
+        for ground in Ground.allCases {
+            XCTAssertGreaterThanOrEqual(ratio(.focusRing, on: ground), 3, "\(ground)")
+        }
+    }
 }
