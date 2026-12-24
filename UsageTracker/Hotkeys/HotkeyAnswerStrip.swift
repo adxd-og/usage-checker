@@ -54,11 +54,11 @@ private struct HotkeyAnswerView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(line.title)
-                .font(.system(size: 13, weight: .semibold))
+                .font(OMFont.title)
                 .foregroundStyle(.om(.text))
                 .lineLimit(1)
             Text(line.text)
-                .font(.system(size: 12))
+                .font(OMFont.body)
                 .foregroundStyle(.om(.secondary))
                 .lineLimit(2)
         }

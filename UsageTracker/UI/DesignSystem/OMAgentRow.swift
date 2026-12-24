@@ -777,7 +777,7 @@ struct OMAgentRow: View {
     private func detailBlock(_ detail: String, inset: CGFloat) -> some View {
         ScrollView(.vertical) {
             Text(detail)
-                .font(.system(size: 11, design: .monospaced))
+                .font(OMFont.code)
                 .foregroundStyle(.om(.secondary))
                 .textSelection(.enabled)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -800,7 +800,7 @@ struct OMAgentRow: View {
     /// colour because it is the part to read. The chevron swaps it for the whole text.
     private func excerptBlock(_ excerpt: String) -> some View {
         Text(excerpt)
-            .font(.system(size: 11, design: .monospaced))
+            .font(OMFont.code)
             .foregroundStyle(.om(.text))
             .lineLimit(AgentToolSummary.excerptLines)
             .truncationMode(.tail)
