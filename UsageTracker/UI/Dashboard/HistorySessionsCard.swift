@@ -142,6 +142,8 @@ struct HistorySessionsCard: View {
                 }
             }
         }
+        // Every row names its own figures.
+        .accessibilityHidden(true)
         .font(.system(size: HistoryLayout.columnTitleSize, weight: .semibold))
         .foregroundStyle(.om(.secondary))
         .padding(.bottom, 8)
@@ -197,6 +199,19 @@ private struct HistorySessionRow: View {
 
     private var session: SessionSummary { row.session }
     private var chatTitle: String { SessionCopy.rowTitle(session, aliases: aliases) }
+    private var subtitle: String {
+        HistoryCopy.sessionSubtitle(
+            project: aliases.name(providerID: session.providerID, slug: session.projectSlug),
+            isTop: row.isTop,
+            origin: session.origin
+        )
+    }
+    private var spokenLine: String {
+        HistoryCopy.chatSpoken(
+            title: chatTitle, subtitle: subtitle, lastActive: lastActiveText,
+            turns: session.turns, tokens: session.tokens.total, cost: SessionCopy.cost(session.tokens.cost?.total)
+        )
+    }
 
     @State private var detail = HistorySessionDetail.empty
     @State private var showsAllAgents = false
@@ -220,11 +235,18 @@ private struct HistorySessionRow: View {
             // selecting a figure there never folds the row.
             .contentShape(Rectangle())
             .onTapGesture(perform: toggle)
-            if isExpanded { detailBlock }
+            // One stop: the row in a sentence, pressed like the one button it holds.
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(spokenLine)
+            .accessibilityHint(SessionCopy.rowHelp(session, expanded: isExpanded, aliases: aliases))
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction { toggle() }
+            if isExpanded {
+                detailBlock
+                    .accessibilityElement(children: .contain)
+                    .accessibilityLabel(chatTitle)
+            }
         }
-        // A group named after the chat; the hint is on `rowToggle`, the one control.
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(chatTitle)
         .task(id: detailKey) {
             guard isExpanded else {
                 detail = .empty
@@ -264,8 +286,8 @@ private struct HistorySessionRow: View {
             .frame(width: HistoryLayout.chevronWidth, height: HistoryLayout.chevronWidth)
     }
 
-    /// The chevron and the chat's name, as the row's one control: Tab reaches it and
-    /// VoiceOver can press it, which a tap gesture on the row cannot offer.
+    /// The chevron and the chat's name, as the row's one control: Tab reaches it, which a tap
+    /// gesture on the row cannot offer. VoiceOver has the row itself.
     private func rowToggle<Title: View>(_ title: Title) -> some View {
         Button(action: toggle) {
             HStack(spacing: HistoryLayout.columnGap) {
@@ -275,8 +297,6 @@ private struct HistorySessionRow: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(chatTitle)
-        .accessibilityHint(SessionCopy.rowHelp(session, expanded: isExpanded, aliases: aliases))
         .help(SessionCopy.rowHelp(session, expanded: isExpanded, aliases: aliases))
     }
 
@@ -290,14 +310,10 @@ private struct HistorySessionRow: View {
                 .foregroundStyle(.om(.text))
                 .lineLimit(1)
                 .truncationMode(.tail)
-            Text(HistoryCopy.sessionSubtitle(
-                project: aliases.name(providerID: session.providerID, slug: session.projectSlug),
-                isTop: row.isTop,
-                origin: session.origin
-            ))
-            .font(.system(size: HistoryLayout.rowSubtitleSize))
-            .foregroundStyle(.om(.secondary))
-            .lineLimit(1)
+            Text(subtitle)
+                .font(.system(size: HistoryLayout.rowSubtitleSize))
+                .foregroundStyle(.om(.secondary))
+                .lineLimit(1)
         }
     }
 
@@ -468,6 +484,7 @@ private struct HistorySessionRow: View {
                 }
             }
         }
+        .accessibilityElement(children: .combine)
     }
 
     @ViewBuilder
@@ -479,7 +496,7 @@ private struct HistorySessionRow: View {
                     tableHeader(SessionCopy.modelColumnTitles)
                     ForEach(detail.modelRows) { columns in
                         shareRow(
-                            name: modelName(columns),
+                            name: modelName(columns), spokenName: [columns.model, columns.effort ?? ""],
                             share: detail.modelShares[columns.id] ?? 0,
                             turns: columns.turns, tokens: columns.tokens, cost: columns.cost,
                             isLast: columns.id == detail.modelRows.last?.id
@@ -507,6 +524,7 @@ private struct HistorySessionRow: View {
                             name: Text(columns.day)
                                 .font(.system(size: 13, weight: columns.id == detail.todayDayID ? .bold : .semibold))
                                 .foregroundStyle(.om(.text)),
+                            spokenName: [columns.day],
                             share: detail.dayShares[columns.id] ?? 0,
                             turns: columns.turns, tokens: columns.tokens, cost: columns.cost,
                             isLast: columns.id == detail.dayRows.last?.id
@@ -549,6 +567,7 @@ private struct HistorySessionRow: View {
             Text(title(titles, 2)).frame(width: HistoryLayout.panelTokensWidth, alignment: .trailing)
             Text(title(titles, 3)).frame(width: HistoryLayout.panelCostWidth, alignment: .trailing)
         }
+        .accessibilityHidden(true)
         .font(.system(size: 11.5, weight: .semibold))
         .foregroundStyle(.om(.secondary))
         .padding(.bottom, 8)
@@ -558,7 +577,7 @@ private struct HistorySessionRow: View {
     /// A By model or By day row: the name over a bar of its share of the table's most
     /// expensive row, then the three figures.
     private func shareRow<Name: View>(
-        name: Name, share: Double, turns: String, tokens: String, cost: String, isLast: Bool
+        name: Name, spokenName: [String], share: Double, turns: String, tokens: String, cost: String, isLast: Bool
     ) -> some View {
         HStack(spacing: HistoryLayout.panelColumnGap) {
             VStack(alignment: .leading, spacing: 5) {
@@ -581,6 +600,8 @@ private struct HistorySessionRow: View {
         }
         .padding(.vertical, HistoryLayout.panelRowVerticalPadding)
         .overlay(alignment: .bottom) { if !isLast { panelHairline } }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(HistoryCopy.tableRowSpoken(spokenName, turns: turns, tokens: tokens, cost: cost))
     }
 
     private func shareBar(_ share: Double) -> some View {
@@ -622,6 +643,7 @@ private struct HistorySessionRow: View {
             Text(title(titles, 4)).frame(width: HistoryLayout.agentTokensWidth, alignment: .trailing)
             Text(title(titles, 5)).frame(width: HistoryLayout.agentCostWidth, alignment: .trailing)
         }
+        .accessibilityHidden(true)
         .font(.system(size: 11.5, weight: .semibold))
         .foregroundStyle(.om(.secondary))
         .padding(.bottom, 8)
@@ -680,6 +702,10 @@ private struct HistorySessionRow: View {
         }
         .padding(.vertical, HistoryLayout.panelRowVerticalPadding)
         .overlay(alignment: .bottom) { if !isLast { panelHairline } }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(HistoryCopy.tableRowSpoken(
+            [agent.name, agent.model, agent.effort], turns: agent.turns, tokens: agent.tokens, cost: agent.cost
+        ))
     }
 
     /// "Show all 23 sub-agents": accent text with no chevron, as the mockup draws it

@@ -73,6 +73,27 @@ extension HistoryCopy {
             .joined(separator: " · ")
     }
 
+    /// A chat's row as VoiceOver reads it: the cells in their order, each figure with its unit.
+    static func chatSpoken(
+        title: String, subtitle: String, lastActive: String, turns: Int, tokens: Int, cost: String
+    ) -> String {
+        rowSpoken(
+            [title] + subtitle.components(separatedBy: " · ") + [lastActive, Self.turns(turns)],
+            tokens: TokenFormat.formatTokens(tokens), cost: cost
+        )
+    }
+
+    /// The same for a row of an open chat's tables: a day, a model with its effort, a sub-agent with
+    /// both. The figures come written, as the cells hold them.
+    static func tableRowSpoken(_ names: [String], turns: String, tokens: String, cost: String) -> String {
+        rowSpoken(names + [Self.turns(figure: turns)], tokens: tokens, cost: cost)
+    }
+
+    /// An empty cell and a dash are nothing to say.
+    private static func rowSpoken(_ words: [String], tokens: String, cost: String) -> String {
+        (words + ["\(tokens) tokens", cost]).filter { !$0.isEmpty && $0 != "—" }.joined(separator: ", ")
+    }
+
     /// What VoiceOver calls the Recent/Cost switch of the whole list.
     static let sortPickerLabel = "Sort"
 }

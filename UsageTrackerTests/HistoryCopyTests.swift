@@ -112,6 +112,23 @@ final class HistoryCopySessionsTests: XCTestCase {
         )
     }
 
+    /// Spec 2026-12-23 UX pass § U6, S18: "a Sessions row is one element with a spoken line".
+    func testAChatIsReadInOneLineWithItsUnits() {
+        XCTAssertEqual(
+            HistoryCopy.chatSpoken(
+                title: "Fix the release script", subtitle: "Usage tracker · top spend", lastActive: "Today 14:05",
+                turns: 1_742, tokens: 10_200_000, cost: "$38.10"
+            ),
+            "Fix the release script, Usage tracker, top spend, Today 14:05, 1,742 turns, 10.2M tokens, $38.10"
+        )
+        XCTAssertEqual(
+            HistoryCopy.chatSpoken(
+                title: "Checkout", subtitle: "alpha", lastActive: "Tue 09:12", turns: 1, tokens: 800, cost: "—"
+            ),
+            "Checkout, alpha, Tue 09:12, 1 turn, 800 tokens", "a chat without a price speaks no dash"
+        )
+    }
+
     func testTheSortSwitchIsCalledSort() {
         XCTAssertEqual(HistoryCopy.sortPickerLabel, "Sort")
     }
@@ -140,6 +157,21 @@ final class HistoryCopyOpenChatTests: XCTestCase {
             turns: "282", tokens: "80.9M", cost: "$65.89", isMain: true
         )
         XCTAssertEqual(HistoryCopy.agentCaption(main), "282 turns · 80.9M")
+    }
+
+    func testATablesRowIsReadInOneLineWithoutItsDashes() {
+        XCTAssertEqual(
+            HistoryCopy.tableRowSpoken(["planner", "Opus 5.5", "xhigh"], turns: "87", tokens: "31.9M", cost: "$15.37"),
+            "planner, Opus 5.5, xhigh, 87 turns, 31.9M tokens, $15.37"
+        )
+        XCTAssertEqual(
+            HistoryCopy.tableRowSpoken(["explore", "Haiku 4.5", "—"], turns: "1", tokens: "4k", cost: "—"),
+            "explore, Haiku 4.5, 1 turn, 4k tokens"
+        )
+        XCTAssertEqual(
+            HistoryCopy.tableRowSpoken(["Main thread", "", ""], turns: "282", tokens: "80.9M", cost: "$65.89"),
+            "Main thread, 282 turns, 80.9M tokens, $65.89"
+        )
     }
 
     func testASubAgentOfOneTurnSaysOneTurn() {
