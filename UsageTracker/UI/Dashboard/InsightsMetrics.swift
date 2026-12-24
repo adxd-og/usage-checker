@@ -26,8 +26,6 @@ enum InsightsMetrics {
     /// mockup's.
     static let valueMinimumScale: CGFloat = 0.6
 
-    static let stripVerticalPadding: CGFloat = 20
-    static let stripHorizontalPadding: CGFloat = 24
     /// Each side of the hairline between two strip figures: the grid's `gap: 24px`, then
     /// the next column's `padding-left: 24px`.
     static let stripColumnGap: CGFloat = 24

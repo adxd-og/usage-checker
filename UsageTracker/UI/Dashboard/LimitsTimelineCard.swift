@@ -29,7 +29,7 @@ struct LimitsTimelineCard: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: LimitsLayout.timelineCardSpacing) {
+        VStack(alignment: .leading, spacing: DashboardCardLayout.chartSpacing) {
             header
             if let timeline {
                 chart(timeline)
@@ -37,7 +37,7 @@ struct LimitsTimelineCard: View {
                 legend(timeline)
             }
         }
-        .padding(LimitsLayout.timelineCardPadding)
+        .padding(DashboardCardLayout.chartPadding)
         .dashboardCard(padding: 0)
         .task(id: BuildKey(card: load.cardKey, aliases: projects.aliases)) {
             await build()

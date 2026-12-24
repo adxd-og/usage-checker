@@ -14,8 +14,8 @@ struct AgentsStatsCard: View {
                 column(cell)
             }
         }
-        .padding(.vertical, AgentsLayout.cardVerticalPadding)
-        .padding(.horizontal, AgentsLayout.cardHorizontalPadding)
+        .padding(.vertical, DashboardCardLayout.verticalPadding)
+        .padding(.horizontal, DashboardCardLayout.horizontalPadding)
         .dashboardCard(padding: 0)
     }
 

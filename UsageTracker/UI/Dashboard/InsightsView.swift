@@ -119,8 +119,8 @@ struct InsightsView: View {
             if let use = dashboard.tokenUse {
                 TokenUseCard(use: use)
                     .insightsCard(
-                        vertical: InsightsMetrics.stripVerticalPadding,
-                        horizontal: InsightsMetrics.stripHorizontalPadding
+                        vertical: DashboardCardLayout.verticalPadding,
+                        horizontal: DashboardCardLayout.horizontalPadding
                     )
             }
             // Once per page, under everything: what the dollars are, or why a provider
@@ -207,8 +207,8 @@ struct InsightsView: View {
         }
         .fixedSize(horizontal: false, vertical: true)
         .insightsCard(
-            vertical: InsightsMetrics.stripVerticalPadding,
-            horizontal: InsightsMetrics.stripHorizontalPadding
+            vertical: DashboardCardLayout.verticalPadding,
+            horizontal: DashboardCardLayout.horizontalPadding
         )
     }
 

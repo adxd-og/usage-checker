@@ -48,9 +48,6 @@ extension LimitsLayout {
 // MARK: - The ranked list
 
 extension LimitsLayout {
-    /// `padding: 20px 24px 8px`.
-    static var rankedCardPadding: EdgeInsets { EdgeInsets(top: 20, leading: 24, bottom: 8, trailing: 24) }
-    static let cardHorizontalPadding: CGFloat = 24
     /// A row `padding: 10px 0`; Outside's `11px 0`; a name over its project `gap: 2px`.
     static let rowVerticalPadding: CGFloat = 10
     static let tailRowVerticalPadding: CGFloat = 11
@@ -81,7 +78,7 @@ extension LimitsLayout {
     /// card's own padding come off.
     static func rowsWidth(detailWidth: CGFloat) -> CGFloat {
         detailWidth - DashboardShellLayout.columnLeading - DashboardShellLayout.columnTrailing
-            - 2 * cardHorizontalPadding
+            - 2 * DashboardCardLayout.horizontalPadding
     }
 
     /// Whether a row gives the project its own column. Below this the project goes under
@@ -117,9 +114,6 @@ extension LimitsLayout {
 // MARK: - Timeline
 
 extension LimitsLayout {
-    /// `padding: 20px 24px 14px; gap: 10px`.
-    static var timelineCardPadding: EdgeInsets { EdgeInsets(top: 20, leading: 24, bottom: 14, trailing: 24) }
-    static let timelineCardSpacing: CGFloat = 10
     /// The chart's 176 px.
     static let timelineHeight: CGFloat = 176
     /// The y axis' 11 px; the dates' 11.5 px, 500.

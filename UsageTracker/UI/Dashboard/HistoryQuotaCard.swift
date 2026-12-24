@@ -30,7 +30,7 @@ struct HistoryQuotaCard: View {
                     .frame(height: HistoryLayout.quotaChartHeight)
             }
         }
-        .padding(HistoryLayout.chartCardPadding)
+        .padding(DashboardCardLayout.chartPadding)
         .dashboardCard(padding: 0)
     }
 

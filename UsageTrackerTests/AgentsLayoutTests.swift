@@ -8,12 +8,7 @@ final class AgentsLayoutTests: XCTestCase {
         XCTAssertEqual(AgentsLayout.headerControlsSpacing, 12)
     }
 
-    // MARK: Cards and the stats row
-
-    func testACardIsPaddedTwentyPointsTopAndBottomAndTwentyFourAtTheSides() {
-        XCTAssertEqual(AgentsLayout.cardVerticalPadding, 20)
-        XCTAssertEqual(AgentsLayout.cardHorizontalPadding, 24)
-    }
+    // MARK: The stats row
 
     func testTheStatsColumnsAreTwentyFourPointsApart() {
         XCTAssertEqual(AgentsLayout.statColumnGap, 24)
@@ -28,15 +23,14 @@ final class AgentsLayoutTests: XCTestCase {
 
     // MARK: Live card
 
-    func testTheLiveCardIsPaddedEightPointsAtTheBottomWithSixUnderItsHeader() {
-        XCTAssertEqual(AgentsLayout.liveBottomPadding, 8)
+    func testTheLiveRowsStartSixPointsUnderTheirHeader() {
         XCTAssertEqual(AgentsLayout.liveHeaderGap, 6)
     }
 
     func testLiveRowsLineUpWithTheTitleAndKeepTheMockupsFourteenPointPadding() {
         // The row pads 14 pt at the sides and 11 pt above and below at either size; the card adds the rest.
         XCTAssertEqual(AgentsLayout.liveRowsInset, 10)
-        XCTAssertEqual(AgentsLayout.liveRowsInset + OMAgentRow.horizontalPadding, AgentsLayout.cardHorizontalPadding)
+        XCTAssertEqual(AgentsLayout.liveRowsInset + OMAgentRow.horizontalPadding, DashboardCardLayout.horizontalPadding)
         XCTAssertEqual(AgentsLayout.liveRowPadding, 14)
         XCTAssertEqual(AgentsLayout.liveRowOuterPadding, 3)
         XCTAssertEqual(AgentsLayout.liveRowOuterPadding + OMAgentRow.verticalPadding, AgentsLayout.liveRowPadding)

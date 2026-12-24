@@ -34,3 +34,16 @@ extension DashboardCardLayout {
     /// Under the title line of a list of chats (`padding-bottom: 12px`).
     static let headerBottom: CGFloat = 12
 }
+
+// MARK: - A card's padding (`padding: 20px 24px`)
+
+extension DashboardCardLayout {
+    static let verticalPadding: CGFloat = 20
+    static let horizontalPadding: CGFloat = 24
+    /// Under a list, whose last row has a padding of its own (`padding: 20px 24px 8px`).
+    static let listBottomPadding: CGFloat = 8
+    static var listPadding: EdgeInsets { EdgeInsets(top: verticalPadding, leading: horizontalPadding, bottom: listBottomPadding, trailing: horizontalPadding) }
+    /// Around a chart, and between its title line and the plot (`padding: 20px 24px 14px; gap: 10px`).
+    static var chartPadding: EdgeInsets { EdgeInsets(top: verticalPadding, leading: horizontalPadding, bottom: 14, trailing: horizontalPadding) }
+    static let chartSpacing: CGFloat = 10
+}

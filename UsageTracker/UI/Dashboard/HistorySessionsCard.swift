@@ -64,7 +64,7 @@ struct HistorySessionsCard: View {
                 }
             }
         }
-        .padding(HistoryLayout.sessionsCardPadding)
+        .padding(DashboardCardLayout.listPadding)
         .dashboardCard(padding: 0)
         // Provider or range changed: the link's "Show all 34" and any open row are about
         // a list that no longer exists.

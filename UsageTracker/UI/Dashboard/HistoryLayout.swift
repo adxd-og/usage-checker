@@ -9,9 +9,6 @@ enum HistoryLayout {}
 // MARK: - Cards and the chat list
 
 extension HistoryLayout {
-    /// The Sessions card: `padding: 20px 24px 8px`.
-    static var sessionsCardPadding: EdgeInsets { EdgeInsets(top: 20, leading: 24, bottom: 8, trailing: 24) }
-    static let cardHorizontalPadding: CGFloat = 24
     /// Column titles 12 px semibold; a row `padding: 11px 0`; the name 13.5 px, the
     /// project 12 px, the cost 14.5 px bold.
     static let columnTitleSize: CGFloat = 12
@@ -42,7 +39,7 @@ extension HistoryLayout {
     /// card's own padding come off.
     static func listWidth(detailWidth: CGFloat) -> CGFloat {
         detailWidth - DashboardShellLayout.columnLeading - DashboardShellLayout.columnTrailing
-            - 2 * cardHorizontalPadding
+            - 2 * DashboardCardLayout.horizontalPadding
     }
 
     /// Whether the chat list draws its five columns. The page measures it once, for the
@@ -93,9 +90,7 @@ extension HistoryLayout {
 // MARK: - Chart card
 
 extension HistoryLayout {
-    /// The chart cards: `padding: 20px 24px 14px; gap: 10px`; a 210 pt plot.
-    static var chartCardPadding: EdgeInsets { EdgeInsets(top: 20, leading: 24, bottom: 14, trailing: 24) }
-    static let chartCardSpacing: CGFloat = 10
+    /// A 210 pt plot.
     static let chartHeight: CGFloat = 210
     /// A bar is half its day's slot (54.4 of 108.7 pt).
     static let barWidthRatio: Double = 0.5

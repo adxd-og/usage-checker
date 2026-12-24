@@ -26,7 +26,7 @@ struct HistoryChartCard: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: HistoryLayout.chartCardSpacing) {
+        VStack(alignment: .leading, spacing: DashboardCardLayout.chartSpacing) {
             header
             if days.isEmpty {
                 placeholder
@@ -35,7 +35,7 @@ struct HistoryChartCard: View {
                     .frame(height: HistoryLayout.chartHeight)
             }
         }
-        .padding(HistoryLayout.chartCardPadding)
+        .padding(DashboardCardLayout.chartPadding)
         .dashboardCard(padding: 0)
     }
 

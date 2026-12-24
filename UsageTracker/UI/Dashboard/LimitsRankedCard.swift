@@ -52,7 +52,7 @@ struct LimitsRankedCard: View {
                     .padding(.vertical, LimitsLayout.rowVerticalPadding)
             }
         }
-        .padding(LimitsLayout.rankedCardPadding)
+        .padding(DashboardCardLayout.listPadding)
         .dashboardCard(padding: 0)
         .task(id: rowsKey) {
             ranked = LimitsRules.rows(

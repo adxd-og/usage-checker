@@ -46,8 +46,6 @@ final class InsightsLookTests: XCTestCase {
         XCTAssertEqual(InsightsMetrics.sessionCardHorizontalPadding, 26)
         XCTAssertEqual(InsightsMetrics.figureCardVerticalPadding, 22)
         XCTAssertEqual(InsightsMetrics.figureCardHorizontalPadding, 24)
-        XCTAssertEqual(InsightsMetrics.stripVerticalPadding, 20)
-        XCTAssertEqual(InsightsMetrics.stripHorizontalPadding, 24)
         XCTAssertEqual(InsightsMetrics.stripColumnGap, 24)
         XCTAssertEqual(InsightsMetrics.stripDividerWidth, 1)
     }

@@ -20,4 +20,12 @@ final class DashboardCardLayoutTests: XCTestCase {
         XCTAssertEqual(DashboardCardLayout.titleSpacing, 12)
         XCTAssertEqual(DashboardCardLayout.headerBottom, 12)
     }
+
+    /// The two paddings are made of `verticalPadding`, `horizontalPadding` and `listBottomPadding`,
+    /// so this pins those three too.
+    func testTheSharedPaddingIsTwentyByTwentyFourAndLessUnderAListOrAChart() {
+        XCTAssertEqual(DashboardCardLayout.listPadding, EdgeInsets(top: 20, leading: 24, bottom: 8, trailing: 24))
+        XCTAssertEqual(DashboardCardLayout.chartPadding, EdgeInsets(top: 20, leading: 24, bottom: 14, trailing: 24))
+        XCTAssertEqual(DashboardCardLayout.chartSpacing, 10)
+    }
 }

@@ -61,15 +61,15 @@ struct AgentsLiveCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             header
-                .padding(.horizontal, AgentsLayout.cardHorizontalPadding)
+                .padding(.horizontal, DashboardCardLayout.horizontalPadding)
             Color.clear
                 .frame(height: AgentsLayout.liveHeaderGap)
                 .accessibilityHidden(true)
             list
                 .padding(.horizontal, AgentsLayout.liveRowsInset)
         }
-        .padding(.top, AgentsLayout.cardVerticalPadding)
-        .padding(.bottom, AgentsLayout.liveBottomPadding)
+        .padding(.top, DashboardCardLayout.verticalPadding)
+        .padding(.bottom, DashboardCardLayout.listBottomPadding)
         .dashboardCard(padding: 0)
     }
 
