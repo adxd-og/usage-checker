@@ -27,4 +27,16 @@ final class SessionAliasCopyTests: XCTestCase {
         XCTAssertEqual(title(SessionFixture.session(id: "s1", title: "Checkout")), "Checkout")
         XCTAssertTrue(title(SessionFixture.session(id: "s2", title: nil)).hasPrefix("Storefront · "))
     }
+
+    /// Spec 2026-12-23 UX pass § U6, S26: "a chat's full title is its row's help".
+    func testTheTooltipOpensWithTheChatsWholeName() {
+        let name = "Fix the release script so that the image holds the app alone and the feed follows the rebuilt file"
+        XCTAssertEqual(
+            SessionCopy.rowTooltip(
+                SessionFixture.session(id: "s1", title: name), expanded: false, aliases: aliases, home: "/Users/tester",
+                calendar: SessionFixture.calendar, locale: SessionFixture.locale
+            ),
+            "\(name)\nShow this chat's breakdown. Folder: ~/Projects/alpha"
+        )
+    }
 }

@@ -54,11 +54,14 @@ struct PopoverView: View {
     /// The navigation's destination when the reveal was asked for (All after the click's own
     /// Back): a newer move drops the reveal (`PetActionRules.revealStillWanted`).
     @State private var revealAskedOn: IslandNavigation.Page = .all
+    /// The page whose title VoiceOver is on, set as a move ends (`IslandDrill.pageToFocus`).
+    @AccessibilityFocusState private var titleFocus: IslandNavigation.Page?
 
     @Environment(\.openSettings) private var openSettings
     @Environment(\.openWindow) private var openWindow
     /// The island's nearly transparent surfaces, or the panel's: the growing tile wears them.
     @Environment(\.popoverSurfaceOnIsland) private var surfaceOnIsland
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     // MARK: - Metrics (§ 3.3 tokens)
 
@@ -144,6 +147,12 @@ struct PopoverView: View {
         .onChange(of: providerIDs, initial: true) { _, ids in
             navigation.request(.providersChanged, providers: ids)
         }
+        // The tile or the logo that was pressed is gone, and VoiceOver's focus with it. After this
+        // pass: the page can take it only once it is drawn as the one shown.
+        .onChange(of: navigation.frame) { old, new in
+            guard let page = IslandDrill.pageToFocus(from: old, to: new) else { return }
+            Task { @MainActor in titleFocus = page }
+        }
     }
 
     /// The agents' CPU and memory every 5 s while the island is open (spec 2026-11-19 agent
@@ -214,7 +223,7 @@ struct PopoverView: View {
 
     private func dismissHooksPrompt() {
         SettingsStore.shared.agentsHooksPromptDismissed = true
-        withAnimation(.smooth(duration: 0.2)) { hooksPromptVisible = false }
+        OMMotion.write(.smooth(duration: 0.2), reduceMotion: reduceMotion) { hooksPromptVisible = false }
     }
 
     private func openAgentsSettings() {
@@ -257,10 +266,14 @@ struct PopoverView: View {
     nonisolated static let groupPadding: CGFloat = 14
     nonisolated static let groupSpacing: CGFloat = 14
 
-    /// A window nobody has touched keeps its row, so the list stays in order, but
-    /// dims — as its ring did.
-    nonisolated static func limitRowOpacity(_ bucket: UsageBucket) -> Double {
-        bucket.clampedPercent == 0 ? 0.55 : 1
+    /// How strong a limit's bar and figure are drawn. A last-known window gives way by its own
+    /// reading: one that Claude Code's status line feeds stands live beside one that nobody does. So
+    /// does a window nobody has touched, which keeps its row so that the list stays in order. Its
+    /// name and its caption keep their strength.
+    nonisolated static func limitRowOpacity(
+        _ bucket: UsageBucket, of service: ServiceSnapshot, now: Date = Date()
+    ) -> Double {
+        OMDimming.strength(dimmed: bucket.clampedPercent == 0 || service.isLastKnown(bucket, now: now))
     }
 
     /// Whether a weekly-limits row folds behind "N unused windows": only a model-specific
@@ -271,26 +284,10 @@ struct PopoverView: View {
         bucket.kind == .modelSpecific && bucket.clampedPercent < 0.05
     }
 
-    /// How strong a provider's page draws a part of itself: the tile's dimming for what is last known.
+    /// How strong a provider's page draws a gauge or a figure: the tile's dimming for what is last
+    /// known. Handed on through `omFigureStrength`, never to a line of words.
     nonisolated static func readingOpacity(isLastKnown: Bool) -> Double {
-        isLastKnown ? OMProviderTile.retainedOpacity : 1
-    }
-
-    /// How strong the limits card is drawn: dimmed whole while every window in it is last known, as
-    /// the rest of a closed provider's page.
-    nonisolated static func limitsOpacity(
-        _ windows: [UsageBucket], of service: ServiceSnapshot, now: Date = Date()
-    ) -> Double {
-        readingOpacity(isLastKnown: service.isRetained && windows.allSatisfy { service.isLastKnown($0, now: now) })
-    }
-
-    /// One row's own dimming in that card: a last-known window beside one that Claude Code's status
-    /// line feeds. None in a card that is dimmed whole.
-    nonisolated static func rowOpacity(
-        _ bucket: UsageBucket, in windows: [UsageBucket], of service: ServiceSnapshot, now: Date = Date()
-    ) -> Double {
-        guard limitsOpacity(windows, of: service, now: now) == 1 else { return 1 }
-        return readingOpacity(isLastKnown: service.isLastKnown(bucket, now: now))
+        OMDimming.strength(dimmed: isLastKnown)
     }
 
     /// Where a window's pace mark goes on a provider's page; nil for none. A last-known window has no
@@ -311,8 +308,8 @@ struct PopoverView: View {
         return hasHero && ProviderGridRules.weekRow(for: service, week: week) != nil
     }
 
-    /// How strong a page draws the week's row and the note under the dollars: full for a figure of
-    /// now, else as the rest of what the provider said.
+    /// How strong a page draws the week's dollars: full for a figure of now, else as the rest of
+    /// what the provider said.
     nonisolated static func weekOpacity(_ row: ProviderGridRules.WeekRow?, isRetained: Bool) -> Double {
         row?.isCurrent == true ? 1 : readingOpacity(isLastKnown: isRetained)
     }
@@ -384,6 +381,7 @@ struct PopoverView: View {
         return HStack(spacing: 0) {
             ZStack(alignment: .leading) {
                 stripTitle
+                    .accessibilityFocused($titleFocus, equals: .all)
                     .opacity(1 - fade)
                     .accessibilityHidden(shown)
                 backButton(rowHeight: rowHeight)
@@ -411,8 +409,7 @@ struct PopoverView: View {
 
     private var stripTitle: some View {
         Text(PopoverCopy.appName)
-            .font(.system(size: Self.stripTitleSize, weight: .semibold))
-            .foregroundStyle(.om(.text))
+            .dashboardCardTitle(.system(size: Self.stripTitleSize, weight: .semibold))
             .lineLimit(1)
     }
 
@@ -693,6 +690,8 @@ struct PopoverView: View {
         return VStack(alignment: .leading, spacing: OMSpacing.m) {
             if IslandNavigation.isDrilledIn(.provider(service.id), providers: providerIDs) {
                 metaLine(service: service)
+                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityFocused($titleFocus, equals: .provider(service.id))
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             // This page's own burn rate, not the dashboard's selection.
@@ -952,8 +951,7 @@ struct PopoverView: View {
     private var nothingOn: some View {
         VStack(alignment: .leading, spacing: OMSpacing.xs) {
             Text(NothingOnCopy.title)
-                .font(.system(size: 12.5, weight: .semibold))
-                .foregroundStyle(.om(.text))
+                .dashboardCardTitle(.system(size: 12.5, weight: .semibold))
             Text(NothingOnCopy.hint)
                 .font(.system(size: 12.5))
                 .foregroundStyle(.om(.secondary))
@@ -1142,6 +1140,7 @@ private struct ProviderDetail: View {
     var antigravityInstalled: Bool = false
 
     @State private var showUnusedWindows = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var weeklyBuckets: [UsageBucket] { service.buckets.filter { $0.kind == .weekly || $0.kind == .modelSpecific } }
     /// The session window when the service has one: "can I keep working right
@@ -1156,9 +1155,7 @@ private struct ProviderDetail: View {
         ProviderGridRules.weeklyRows(for: service, hero: hero, showsUnused: showUnusedWindows)
     }
     private var nothingToShow: Bool { PopoverView.nothingToShow(service) }
-    /// Every window of the limits card, the folded ones with them: what its dimming asks.
-    private var cardWindows: [UsageBucket] { sessionRows + weeklyBuckets.filter { $0.id != hero?.id } }
-    /// What the provider said about itself and not about one window: its allowance, its dollars.
+    /// What the provider said about itself and not about one window: its dollars.
     private var readingOpacity: Double { PopoverView.readingOpacity(isLastKnown: service.isRetained) }
     private var weekRow: ProviderGridRules.WeekRow? { ProviderGridRules.weekRow(for: service, week: week) }
     private var weekOpacity: Double { PopoverView.weekOpacity(weekRow, isRetained: service.isRetained) }
@@ -1198,7 +1195,7 @@ private struct ProviderDetail: View {
     }
 
     /// The hero ring, the limits card (`Popover-Claude.dc.html`: weekly limits as bars) and the
-    /// spend card. What is old is dimmed, and a window is old by its own reading
+    /// spend card. The figures and gauges of what is old are dimmed, and a window is old by its own reading
     /// (`ServiceSnapshot.isLastKnown`): Claude Code's status line may feed Claude's session while
     /// Claude's own fetch fails. The week's dollars come from the logs and are dimmed only while no
     /// gather has read them.
@@ -1216,20 +1213,18 @@ private struct ProviderDetail: View {
                     muted: isLastKnown,
                     verdict: BurnVerdict.make(burn: burn, for: service)
                 )
-                .opacity(PopoverView.readingOpacity(isLastKnown: isLastKnown))
+                .omFigureStrength(PopoverView.readingOpacity(isLastKnown: isLastKnown))
             }
             if !sessionRows.isEmpty || !weeklyRows.shown.isEmpty || weeklyRows.showsToggle {
                 limitsGroup
-                    .opacity(PopoverView.limitsOpacity(cardWindows, of: service))
             }
             // A window counted in dollars says how many (spec 2026-11-10 Mistral provider
-            // § Windows): the provider's own count, dimmed with the rest when retained.
+            // § Windows): the provider's own count, in a line of words, which no state dims.
             if let allowance = AllowanceCopy.caption(for: service) {
                 Text(allowance)
                     .font(.system(size: 11))
                     .foregroundStyle(.om(.secondary))
                     .fixedSize(horizontal: false, vertical: true)
-                    .opacity(readingOpacity)
             }
             if PopoverView.showsSpendGroup(service: service, hasHero: hero != nil, week: week) {
                 spendGroup
@@ -1256,7 +1251,7 @@ private struct ProviderDetail: View {
                     pace: PopoverView.pace(for: bucket, isLastKnown: service.isLastKnown(bucket)),
                     help: Self.resetTooltip(bucket)
                 )
-                .opacity(PopoverView.rowOpacity(bucket, in: cardWindows, of: service))
+                .omFigureStrength(PopoverView.limitRowOpacity(bucket, of: service))
             }
             if !weeklyRows.shown.isEmpty {
                 OMSectionHeader(title: PopoverCopy.limitsHeader(for: weeklyRows.shown), trailing: weeklyReset)
@@ -1273,7 +1268,7 @@ private struct ProviderDetail: View {
                         valueStyle: .figure,
                         accessibilityText: OMRingRow.accessibilityLabel(for: bucket, mode: mode)
                     )
-                    .opacity(PopoverView.limitRowOpacity(bucket) * PopoverView.rowOpacity(bucket, in: cardWindows, of: service))
+                    .omFigureStrength(PopoverView.limitRowOpacity(bucket, of: service))
                 }
             }
             unusedToggle
@@ -1292,7 +1287,7 @@ private struct ProviderDetail: View {
                 // Pay-as-you-go without windows: the 7-day spend is the headline — live,
                 // or last known and dimmed with the rest of this block.
                 OMKeyValueRow(label: OverviewCopy.lastSevenDays, value: MoneyCopy.cents(cost), valueStyle: .figure)
-                    .opacity(readingOpacity)
+                    .omFigureStrength(readingOpacity)
             }
             if let extra = service.extraUsage, extra.isEnabled {
                 OMKeyValueRow(
@@ -1301,7 +1296,7 @@ private struct ProviderDetail: View {
                     barUsedPercent: extra.utilization,
                     barMode: mode
                 )
-                .opacity(readingOpacity)
+                .omFigureStrength(readingOpacity)
             }
             // A prepaid credit pool is money the account has, not a limit: its dollars
             // sit next to extra usage and never among the weekly limits.
@@ -1313,18 +1308,17 @@ private struct ProviderDetail: View {
                     barMode: mode,
                     help: PopoverView.creditRowHelp(pool)
                 )
-                .opacity(readingOpacity)
+                .omFigureStrength(readingOpacity)
             }
             if let weekRow {
                 OMKeyValueRow(label: OverviewCopy.lastSevenDays, value: MoneyCopy.cents(weekRow.dollars), valueStyle: .figure)
-                    .opacity(weekOpacity)
+                    .omFigureStrength(weekOpacity)
             }
             if let caption = ProviderGridRules.spendCaption(for: service, week: week) {
                 Text(caption)
                     .font(.system(size: 11))
                     .foregroundStyle(.om(.secondary))
                     .fixedSize(horizontal: false, vertical: true)
-                    .opacity(weekOpacity)
             }
         }
         .padding(PopoverView.groupPadding)
@@ -1351,7 +1345,7 @@ private struct ProviderDetail: View {
     private var unusedToggle: some View {
         if weeklyRows.showsToggle {
             Button {
-                withAnimation(.smooth(duration: 0.2)) { showUnusedWindows.toggle() }
+                OMMotion.write(.smooth(duration: 0.2), reduceMotion: reduceMotion) { showUnusedWindows.toggle() }
             } label: {
                 HStack(spacing: 5) {
                     Image(systemName: "chevron.right")
@@ -1361,7 +1355,7 @@ private struct ProviderDetail: View {
                         .font(.system(size: 11.5))
                 }
                 .foregroundStyle(.om(.secondary))
-                .frame(minHeight: 22)
+                .frame(minHeight: OMHitTarget.minimum)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -1401,7 +1395,7 @@ private struct ServiceStateLabel: View {
         HStack(spacing: 3) {
             Text(label.text)
                 .font(.system(size: 12.5, weight: .semibold))
-                .foregroundStyle(.om(label.token))
+                .foregroundStyle(.omWords(label.token))
             if showsChevron {
                 Image(systemName: "chevron.right")
                     .font(.system(size: 9, weight: .bold))
@@ -1491,7 +1485,7 @@ private struct ServiceStateLabel: View {
             if let result = AdvancedSettingsCopy.keychainNote(keychainAccess.phase) {
                 Text(result.text)
                     .font(.caption)
-                    .foregroundStyle(.om(result.token))
+                    .foregroundStyle(.omWords(result.token))
                     .fixedSize(horizontal: false, vertical: true)
             }
         case .noAction:
@@ -1500,7 +1494,7 @@ private struct ServiceStateLabel: View {
         if let note = help.note {
             Text(note)
                 .font(.caption)
-                .foregroundStyle(.om(help.noteIsFailure ? .warning : .secondary))
+                .foregroundStyle(.omWords(help.noteIsFailure ? .warning : .secondary))
                 .fixedSize(horizontal: false, vertical: true)
         }
     }

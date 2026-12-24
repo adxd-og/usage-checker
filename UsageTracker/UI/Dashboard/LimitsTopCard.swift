@@ -13,10 +13,8 @@ struct LimitsTopCard: View {
         VStack(alignment: .leading, spacing: LimitsLayout.topCardSpacing) {
             HStack(alignment: .firstTextBaseline, spacing: LimitsLayout.titleSpacing) {
                 Text(text.title)
-                    .font(.system(size: LimitsLayout.cardTitleSize, weight: .semibold))
-                    .foregroundStyle(.om(.text))
+                    .dashboardCardTitle(.system(size: LimitsLayout.cardTitleSize, weight: .semibold))
                     .lineLimit(1)
-                    .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: LimitsLayout.titleSpacing)
                 Text(text.trailing)
                     .font(.system(size: LimitsLayout.cardCaptionSize))

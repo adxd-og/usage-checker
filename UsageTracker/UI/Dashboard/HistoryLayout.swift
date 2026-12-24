@@ -136,6 +136,8 @@ extension HistoryLayout {
     static let quotaCardSpacing: CGFloat = 12
     static let quotaLegendItemWidth: CGFloat = 150
     static let quotaLineWidth: CGFloat = 2
+    /// The legend's sample of a line under Differentiate Without Colour: the longest pattern whole.
+    static let quotaKeyWidth: CGFloat = 28
 }
 
 // MARK: - Notes
@@ -167,6 +169,9 @@ extension HistoryLayout {
     static let calendarTotalSize: CGFloat = 17
     static let calendarLegendSize: CGFloat = 11.5
     static let todayRingWidth: CGFloat = 1.5
+    /// A square's mark under Differentiate Without Colour, inside its 13 pt.
+    static let calendarDotSize: CGFloat = 4
+    static let calendarCrossSize: CGFloat = 7
     /// The grid scrolls in a clipping view and today sits in its last column (and, on
     /// the week's last day, its last row). The ring's path runs half its width past the
     /// square and the stroke is centred on that path, so the drawing reaches a full ring

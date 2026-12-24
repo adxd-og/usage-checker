@@ -34,6 +34,26 @@ final class IslandNavigationModelTests: XCTestCase {
         XCTAssertFalse(model.isMoving)
     }
 
+    /// Spec 2026-12-23 UX pass § U6, S17.
+    func testVoiceOverGoesToThePageAMoveEndsOn() {
+        let model = IslandNavigationModel()
+        func focus(_ step: () -> Void) -> IslandNavigation.Page? {
+            let before = model.frame
+            step()
+            return IslandDrill.pageToFocus(from: before, to: model.frame)
+        }
+        XCTAssertNil(focus { model.apply(.tile("codex"), providers: four, reduceMotion: false, at: 0) }, "it has only set off")
+        XCTAssertNil(focus { model.advance(to: 0.1) }, "the page is still hidden from VoiceOver")
+        XCTAssertEqual(focus { model.advance(to: 2) }, codex)
+        XCTAssertNil(focus { model.advance(to: 3) }, "once")
+        model.apply(.back, providers: four, reduceMotion: true, at: 4)
+        XCTAssertEqual(focus { model.advance(to: 6) }, .all)
+        XCTAssertNil(
+            focus { model.apply(.open(subject: "codex"), providers: four, reduceMotion: false, at: 7) },
+            "an open is a new window, which VoiceOver finds itself"
+        )
+    }
+
     func testEscInAPageGoesBackAndEscAtAllCloses() {
         let model = IslandNavigationModel()
         model.apply(.tile("codex"), providers: four, reduceMotion: false, at: 0)

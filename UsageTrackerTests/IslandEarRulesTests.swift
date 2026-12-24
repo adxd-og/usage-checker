@@ -131,6 +131,20 @@ final class IslandEarRulesTests: XCTestCase {
         XCTAssertEqual(shown.right?.mark, .number(lines: ["92%"]))
     }
 
+    /// Spec 2026-12-23 UX pass § U6, S21: "the dot is tinted by reason (accent for an agent, warning
+    /// for a limit, critical for a sign-in)".
+    func testTheDotIsColouredByWhyItIsThere() {
+        let signedOut = Fixture.snapshot(id: "claude", displayName: "Claude", state: .notSignedIn, at: now)
+        XCTAssertEqual(ears(input(sessions: [waiting("a")], pet: false)).left?.dotToken, .accent)
+        XCTAssertEqual(ears(input(services: [claude(week: 92)], pet: false)).left?.dotToken, .warning)
+        XCTAssertEqual(ears(input(services: [signedOut], pet: false)).left?.dotToken, .critical)
+        XCTAssertEqual(
+            ears(input(sessions: [waiting("a")], services: [claude(week: 92)], pet: false)).left?.dotToken, .accent,
+            "the agent comes first, as in the ear's words"
+        )
+        XCTAssertNil(ears(input(services: [claude(week: 92)], pet: false)).right?.dotToken, "the right ear has no dot")
+    }
+
     func testTheEarsOffShowNothing() {
         XCTAssertEqual(
             ears(input(
@@ -164,6 +178,8 @@ final class IslandEarRulesTests: XCTestCase {
 
     func testEveryEarHasItsOwnWordsForVoiceOver() {
         XCTAssertEqual(ears(input(sessions: [waiting("a")])).left?.label, "Usage tracker needs you, go to it")
+        let dirty = ears(input(sessions: [waiting("a", project: "pay\u{202E}roll")])).left?.label
+        XCTAssertEqual(dirty, #"pay\u{202E}roll needs you, go to it"#, "the label is the ear's tooltip too")
         XCTAssertEqual(ears(input(sessions: [waiting("a"), waiting("b")])).left?.label, "2 agents need you, open Brioche")
         XCTAssertEqual(
             ears(input(services: [ServiceSnapshot.notSignedIn(reason: .notFound, message: "Signed out.", at: now)])).left?.label,

@@ -70,22 +70,38 @@ final class WidgetLookTests: XCTestCase {
 
     // MARK: - Last known
 
+    /// Spec 2026-12-23 UX pass § U6, S4: the dollars of an account without windows are set in the
+    /// secondary ink, which dimmed cannot be read; old, they take the app's own ink for such a figure.
+    func testOldDollarsInTheSecondaryInkTakeTheTextInk() {
+        let dollars: [WidgetText] = [.spend, .compactSpend]
+        for text in WidgetText.allCases {
+            XCTAssertEqual(text.ink(dimmed: false), text.ink, "\(text)")
+            XCTAssertEqual(text.ink(dimmed: true), dollars.contains(text) ? WidgetInk.text : text.ink, "\(text)")
+        }
+        for text in dollars {
+            XCTAssertEqual(
+                OMFigureInk(token: WidgetInk.textToken, strength: text.opacity(dimmed: true)),
+                OMDimming.secondaryFigure(strength: OMDimming.lastKnown), "\(text)"
+            )
+        }
+    }
+
     func testOnlyFiguresGiveWayWhenTheNumbersAreOld() {
         let figures: [WidgetText] = [
             .smallPercent, .smallSpend, .windowFigure, .compactWindowFigure, .spend, .compactSpend,
         ]
         for text in WidgetText.allCases {
             XCTAssertEqual(text.opacity(dimmed: false), 1, "\(text)")
-            let old = figures.contains(text) ? WidgetLook.lastKnownOpacity : 1
+            let old = figures.contains(text) ? OMDimming.lastKnown : 1
             XCTAssertEqual(text.opacity(dimmed: true), old, "\(text)")
         }
         // A ring, a bar.
-        XCTAssertEqual(WidgetLook.figureOpacity(dimmed: true), WidgetLook.lastKnownOpacity)
+        XCTAssertEqual(WidgetLook.figureOpacity(dimmed: true), OMDimming.lastKnown)
         XCTAssertEqual(WidgetLook.figureOpacity(dimmed: false), 1)
     }
 
-    func testTheDimmingIsTheTilesOwn() {
-        XCTAssertEqual(WidgetLook.lastKnownOpacity, OMProviderTile.retainedOpacity)
+    func testTheDimmingIsTheAppsOwn() {
+        XCTAssertEqual(WidgetLook.figureOpacity(dimmed: true), PopoverView.readingOpacity(isLastKnown: true))
     }
 
     // MARK: - The small widget's ring

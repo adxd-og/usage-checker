@@ -56,11 +56,21 @@ enum WidgetText: CaseIterable {
     func opacity(dimmed: Bool) -> Double {
         isFigure ? WidgetLook.figureOpacity(dimmed: dimmed) : 1
     }
+
+    /// The colour, live or old. Dollars in the secondary ink take the text ink once they are old:
+    /// dimmed, secondary is 2.6:1 on a light ground (`OMDimming.secondaryFigure`).
+    func ink(dimmed: Bool) -> WidgetInk {
+        isFigure && ink == .secondary && dimmed ? .text : ink
+    }
 }
 
-/// The widget's two text colours.
+/// The widget's text colours.
 enum WidgetInk: Equatable, Sendable {
     case primary, secondary
+    /// The app's text ink: an old figure's, where its live one is secondary.
+    case text
+
+    static let textToken: OMColorToken = OMDimming.secondaryFigure(strength: OMDimming.lastKnown).token
 
     /// The app's secondary and not the system's: at 10 pt on a light ground the system's is
     /// 3.9:1, this one 4.9:1 (`WidgetLookTests` holds it to 4.5:1).
@@ -70,6 +80,7 @@ enum WidgetInk: Equatable, Sendable {
         switch self {
         case .primary: AnyShapeStyle(HierarchicalShapeStyle.primary)
         case .secondary: AnyShapeStyle(OMColor(Self.secondaryToken))
+        case .text: AnyShapeStyle(OMColor(Self.textToken))
         }
     }
 }
@@ -78,20 +89,17 @@ extension View {
     /// A line's colour, and its dimming where its number is old, from their rules: a view that
     /// picked its own would pass every test.
     func widgetInk(_ text: WidgetText, dimmed: Bool = false) -> some View {
-        foregroundStyle(text.ink.style)
+        foregroundStyle(text.ink(dimmed: dimmed).style)
             .opacity(text.opacity(dimmed: dimmed))
     }
 }
 
 /// The widget's other measures.
 enum WidgetLook {
-    /// Last known, not current: the app's own dimming (`OMProviderTile.retainedOpacity`, which
-    /// the extension cannot see; a test holds the two together).
-    static let lastKnownOpacity: Double = 0.55
-
-    /// A figure's, a ring's or a bar's. Never a container's: the words inside would go with it.
+    /// A figure's, a ring's or a bar's: the app's own dimming. Never a container's: the words
+    /// inside would go with it.
     static func figureOpacity(dimmed: Bool) -> Double {
-        dimmed ? lastKnownOpacity : 1
+        OMDimming.strength(dimmed: dimmed)
     }
 
     /// Between the three lines inside the small widget's ring.

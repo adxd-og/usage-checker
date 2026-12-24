@@ -6,6 +6,11 @@ struct OMSegmentItem: Identifiable, Equatable {
     var serviceID: String? = nil
     var sfFallback: String = "sparkles"
     var showsDot: Bool = false
+    /// The name in full where the title is a short form ("Last 7 days" for "7d").
+    var spoken: String? = nil
+
+    /// What VoiceOver reads and the tooltip says.
+    var fullName: String { spoken ?? title }
 }
 
 /// The two sizes the 3.0 mockups draw the control at. Built on demand (the weights make
@@ -71,6 +76,7 @@ struct OMSegmentedControl: View {
     /// Whether the user is moving through the control with the keyboard: on with Tab or
     /// an arrow key, or when a key press moved focus in; off with a click.
     @State private var keyboardNavigation = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(
         items: [OMSegmentItem],
@@ -177,7 +183,7 @@ struct OMSegmentedControl: View {
         )
         let hasIcon = item.serviceID != nil
         Button {
-            withAnimation(.smooth(duration: 0.2)) { selection = item.id }
+            OMMotion.write(.smooth(duration: 0.2), reduceMotion: reduceMotion) { selection = item.id }
         } label: {
             HStack(spacing: metrics.iconTitleSpacing) {
                 if let serviceID = item.serviceID {
@@ -221,8 +227,8 @@ struct OMSegmentedControl: View {
             }
         }
         .modifier(SegmentShortcut(index: index, enabled: keyboardShortcuts))
-        .help(item.title)
-        .accessibilityLabel("\(item.title) tab")
+        .help(item.fullName)
+        .accessibilityLabel(item.fullName)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }

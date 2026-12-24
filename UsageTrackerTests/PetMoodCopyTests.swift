@@ -46,6 +46,12 @@ final class PetMoodCopyTests: XCTestCase {
         XCTAssertEqual(line(.needsYou([waiting("  ")])), "An agent needs you")
     }
 
+    /// A folder's name comes from the agent's hook: what it cannot show is written out, as beside Allow.
+    func testAWaitingAgentsFolderNameIsWrittenOutAsBesideAllow() {
+        XCTAssertEqual(line(.needsYou([waiting("pay\u{202E}roll\nallow")])), #"pay\u{202E}roll allow needs you"#)
+        XCTAssertEqual(line(.needsYou([waiting("\n\t")])), "An agent needs you", "nothing but breaks is no name")
+    }
+
     func testASignedOutClaudeSaysItsSignInLine() {
         for recovery in [ClaudeRecovery.signIn, .install, .keychainAccess, .noAction] {
             XCTAssertEqual(line(.claudeSignedOut(recovery)), ClaudeSignInCopy.petLine(recovery), "\(recovery)")

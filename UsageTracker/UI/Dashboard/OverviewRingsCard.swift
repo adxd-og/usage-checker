@@ -12,7 +12,7 @@ struct OverviewRings: View {
     /// One per window; a ring past the end of the list draws at full strength.
     let opacities: [Double]
     let centre: OverviewRingsRules.Centre?
-    /// How strong the middle is drawn: as the window it speaks for.
+    /// How strong the middle's figure is drawn: as the window it speaks for.
     let centreStrength: Double
     let now: Date
 
@@ -37,7 +37,7 @@ struct OverviewRings: View {
                         .lineLimit(2)
                 }
                 .frame(width: OverviewRingsRules.centreWidth)
-                .opacity(centreStrength)
+                .omFigureStrength(centreStrength)
                 .allowsHitTesting(false)
             }
         }
@@ -134,7 +134,7 @@ struct OverviewRingsCard: View {
             }
             legend(windows, lastKnown: lastKnown, opacities: opacities, now: now)
         }
-        .animation(.easeInOut(duration: OverviewRingsRules.emphasisAnimation), value: opacities)
+        .omAnimation(.easeInOut(duration: OverviewRingsRules.emphasisAnimation), value: opacities)
         .padding(.vertical, OverviewRingsRules.cardVerticalPadding)
         .padding(.horizontal, OverviewRingsRules.cardHorizontalPadding)
         .frame(maxHeight: .infinity, alignment: .center)
@@ -147,18 +147,17 @@ struct OverviewRingsCard: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(OverviewCopy.legendTitle)
-                    .font(.system(size: OverviewRingsRules.legendTitleSize, weight: .semibold))
-                    .foregroundStyle(.om(.text))
+                    .dashboardCardTitle(.system(size: OverviewRingsRules.legendTitleSize, weight: .semibold))
                 Spacer(minLength: 0)
                 if let status = OverviewRingsRules.status(for: service, finalWarning: finalWarning, now: now) {
                     Text(status.text)
                         .font(.system(size: OverviewRingsRules.statusSize, weight: .semibold))
-                        .foregroundStyle(.om(status.token))
+                        .foregroundStyle(.omWords(status.token))
                 }
             }
             .padding(.bottom, OverviewRingsRules.legendTitleBottomPadding)
             VStack(alignment: .leading, spacing: 0) {
-                // A last-known window dims its row and the separator over it.
+                // A last-known window dims its figure, not its name nor its reset.
                 ForEach(Array(windows.enumerated()), id: \.element.id) { index, window in
                     Group {
                         if index > 0 {
@@ -169,7 +168,7 @@ struct OverviewRingsCard: View {
                         row(window, index: index, now: now)
                             .opacity(index < opacities.count ? opacities[index] : 1)
                     }
-                    .opacity(OverviewRingsRules.strength(isLastKnown: lastKnown[index]))
+                    .omFigureStrength(OverviewRingsRules.strength(isLastKnown: lastKnown[index]))
                 }
                 // The dollar rows after the windows (extra usage, then each credit pool):
                 // dollars where a window shows its percent, no ring, and no part in the
@@ -184,7 +183,7 @@ struct OverviewRingsCard: View {
                         }
                         dollarRow(dollars)
                     }
-                    .opacity(OverviewRingsRules.strength(isLastKnown: service.isRetained))
+                    .omFigureStrength(OverviewRingsRules.strength(isLastKnown: service.isRetained))
                 }
             }
             // The ring follows the input, as on the segmented control and the sidebar: Tab
@@ -204,7 +203,7 @@ struct OverviewRingsCard: View {
             HStack(alignment: .firstTextBaseline, spacing: 12) {
                 Text(footer.text)
                     .font(.system(size: OverviewRingsRules.footerSize))
-                    .foregroundStyle(.om(footer.token))
+                    .foregroundStyle(.omWords(footer.token))
                 Spacer(minLength: 0)
                 if let link {
                     Button(link.title) { onLink(link) }

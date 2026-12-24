@@ -34,9 +34,7 @@ struct TokenUseCard: View {
     private var header: some View {
         HStack(alignment: .firstTextBaseline, spacing: InsightsMetrics.sessionHeaderSpacing) {
             Text(TokenUseCopy.title)
-                .font(.system(size: InsightsMetrics.sessionTitleSize, weight: .semibold))
-                .foregroundStyle(.om(.text))
-                .accessibilityAddTraits(.isHeader)
+                .dashboardCardTitle(.system(size: InsightsMetrics.sessionTitleSize, weight: .semibold))
             Spacer(minLength: InsightsMetrics.sessionHeaderSpacing)
             Text(TokenUseCopy.period)
                 .font(.system(size: InsightsMetrics.sessionTrailingSize))

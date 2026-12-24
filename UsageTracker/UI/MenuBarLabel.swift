@@ -49,8 +49,7 @@ struct MenuBarLabel: View {
         }
         .padding(.horizontal, 2)
         .frame(height: 18)
-        .opacity(isStale ? 0.6 : 1.0)
-        .animation(.easeInOut(duration: 0.45), value: snapshot.headlinePercent)
+        .omAnimation(.easeInOut(duration: 0.45), value: snapshot.headlinePercent)
     }
 
     /// Whether a pill's number is last known: by the window behind it, not by its provider. A session
@@ -59,8 +58,19 @@ struct MenuBarLabel: View {
         service.headlineLastKnownAt(now: now) != nil
     }
 
-    /// Whether the whole label fades: every provider failed and no pill shown has a window that is
-    /// current all the same.
+    /// How strong a pill's bar and number are drawn: the app's one dimming, once, whichever of the
+    /// two reasons there is. The agents' pill beside them is live and never dimmed.
+    nonisolated static func strength(isLastKnown: Bool, isStale: Bool) -> Double {
+        OMDimming.strength(dimmed: isLastKnown || isStale)
+    }
+
+    /// A number's ink: its bar's tone while it is live, plain text once it is last known.
+    nonisolated static func numberToken(used: Double, isLastKnown: Bool) -> OMColorToken {
+        isLastKnown ? .text : usageStatusColor(used).inWords
+    }
+
+    /// Whether every number on the label is last known: every provider failed and no pill shown has
+    /// a window that is current all the same.
     nonisolated static func isStale(_ snapshot: UsageSnapshot, shown: [ServiceSnapshot], now: Date) -> Bool {
         snapshot.isStale && !shown.contains { $0.isRetained && !isLastKnown($0, now: now) }
     }
@@ -149,9 +159,8 @@ private struct MiniCostPill: View {
         Text(MenuBarLabel.costPillFigure(for: service, weekCost: weekCost))
             .font(OMFont.menuNumeral)
             .monospacedDigit()
-            .foregroundStyle(isStale ? Color.secondary : Color.primary)
-            // Last known, not current: the 55% every retained number gets.
-            .opacity(service.isRetained ? 0.55 : 1)
+            .foregroundStyle(.om(.text))
+            .opacity(MenuBarLabel.strength(isLastKnown: service.isRetained, isStale: isStale))
             .accessibilityLabel(MenuBarLabel.costPillText(for: service, weekCost: weekCost))
     }
 }
@@ -172,14 +181,13 @@ private struct MiniServiceBar: View {
     private var used: Double { service.headlinePercent }
     /// How much bar to draw, and what the digits say.
     private var shown: Double { PercentDisplay.shown(used, mode: mode) }
-    private var barColor: Color { usageStatusColor(used) }
+    private var barToken: OMColorToken { usageStatusColor(used) }
     private var shouldPulse: Bool {
         MenuBarLabel.pulses(
             used: used, finalWarning: finalWarning, isRetained: isLastKnown, reduceMotion: reduceMotion
         )
     }
-    /// Last-known numbers read at the same strength as live ones without this.
-    private var retainedDim: Double { isLastKnown ? 0.55 : 1 }
+    private var strength: Double { MenuBarLabel.strength(isLastKnown: isLastKnown, isStale: isStale) }
 
     var body: some View {
         // TimelineView(.animation) is a continuous redraw loop, so it only exists
@@ -205,20 +213,20 @@ private struct MiniServiceBar: View {
                     .fill(.quaternary)
                     .frame(width: 22, height: 8)
                 Capsule(style: .continuous)
-                    .fill(barColor)
+                    .fill(.om(barToken))
                     .frame(width: max(2, 22 * shown / 100), height: 8)
             }
-            .opacity(pulse * retainedDim)
+            .opacity(pulse * strength)
 
             if showsNumber {
                 Text(PercentDisplay.bareNumber(used, mode: mode))
                     .font(OMFont.menuNumeral)
                     .monospacedDigit()
-                    .foregroundStyle(isStale ? Color.secondary : barColor)
-                    .opacity(pulse * retainedDim)
+                    .foregroundStyle(.om(MenuBarLabel.numberToken(used: used, isLastKnown: isLastKnown || isStale)))
+                    .opacity(pulse * strength)
             }
         }
-        .animation(.easeInOut(duration: 0.4), value: shown)
+        .omAnimation(.easeInOut(duration: 0.4), value: shown)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(MenuBarLabel.text(for: service, mode: mode))
     }

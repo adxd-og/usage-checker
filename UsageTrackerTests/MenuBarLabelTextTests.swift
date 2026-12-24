@@ -125,7 +125,26 @@ final class MenuBarLabelTextTests: XCTestCase {
         XCTAssertFalse(pulses(Fixture.claudeFedByTheStatusLine(minutesAgo: 61, now: evening)))
     }
 
-    /// With every provider failing the whole label fades; not over a number that is current.
+    /// Spec 2026-12-23 UX pass § U6, S4: one dimming, however many reasons there are for it.
+    func testALastKnownPillIsDimmedOnce() {
+        XCTAssertEqual(MenuBarLabel.strength(isLastKnown: false, isStale: false), 1)
+        XCTAssertEqual(MenuBarLabel.strength(isLastKnown: true, isStale: false), OMDimming.lastKnown)
+        XCTAssertEqual(MenuBarLabel.strength(isLastKnown: false, isStale: true), OMDimming.lastKnown)
+        XCTAssertEqual(MenuBarLabel.strength(isLastKnown: true, isStale: true), OMDimming.lastKnown)
+    }
+
+    /// A live number wears its bar's tone, as an ink that can be read. A last-known one is plain text:
+    /// a warning dimmed is too faint, and yesterday's 96% warns of nothing.
+    func testALiveNumberWearsItsToneAndALastKnownOneIsPlainText() {
+        XCTAssertEqual(MenuBarLabel.numberToken(used: 40, isLastKnown: false), .okText)
+        XCTAssertEqual(MenuBarLabel.numberToken(used: 75, isLastKnown: false), .warningText)
+        XCTAssertEqual(MenuBarLabel.numberToken(used: 96, isLastKnown: false), .criticalText)
+        for used in [40.0, 75, 96] {
+            XCTAssertEqual(MenuBarLabel.numberToken(used: used, isLastKnown: true), .text)
+        }
+    }
+
+    /// With every provider failing every number is last known; not beside one that is current.
     func testTheLabelFadesOnlyWhileNoNumberOnItIsCurrent() {
         func fades(_ shown: [ServiceSnapshot], isStale: Bool = true) -> Bool {
             MenuBarLabel.isStale(

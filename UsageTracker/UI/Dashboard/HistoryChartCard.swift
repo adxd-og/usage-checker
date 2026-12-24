@@ -42,8 +42,7 @@ struct HistoryChartCard: View {
     private var header: some View {
         HStack(alignment: .center, spacing: 12) {
             Text(HistoryCopy.chartTitle(mode: mode))
-                .font(.system(size: HistoryLayout.cardTitleSize, weight: .semibold))
-                .foregroundStyle(.om(.text))
+                .dashboardCardTitle(.system(size: HistoryLayout.cardTitleSize, weight: .semibold))
             Spacer(minLength: 12)
             if mode == .tokens {
                 legend
@@ -146,6 +145,7 @@ struct HistoryChartCard: View {
         .chartOverlay { proxy in
             hoverLayer(proxy, dayCount: dayCount)
         }
+        .omChartSpeech(HistoryTooltipRules.chartSpeech(days: days, mode: mode, range: range, now: now, calendar: calendar))
     }
 
     /// The pointer picks the day under it; its tooltip sits beside that day's bar, on

@@ -54,10 +54,8 @@ enum OMButtonRules {
         return .black(isPressed ? 0.10 : 0.05)
     }
 
-    /// How long the highlight fades in and out; nil under Reduce Motion, where it switches.
-    static func hoverFade(reduceMotion: Bool) -> Double? {
-        reduceMotion ? nil : 0.12
-    }
+    /// How long the highlight fades in and out. Under Reduce Motion it switches (`OMMotion`).
+    static let hoverFade: Double = 0.12
 
     /// A link has no chrome: its highlight is a capsule this much past its words on each
     /// side, drawn over them so they do not move.
@@ -70,9 +68,32 @@ enum OMButtonRules {
     }
 }
 
+/// How large a small mark's click area is (spec 2026-12-23 UX pass § U6, S34).
+enum OMHitTarget {
+    static let minimum: CGFloat = 24
+
+    /// How far past a mark of `side` points its area reaches on each side.
+    static func outset(around side: CGFloat) -> CGSize {
+        let reach = max(0, (minimum - side) / 2)
+        return CGSize(width: reach, height: reach)
+    }
+}
+
+extension View {
+    /// Answers a click `outset` past its frame on each side, and takes no more room for it.
+    func omHitOutset(_ outset: CGSize) -> some View {
+        self
+            .padding(.horizontal, outset.width)
+            .padding(.vertical, outset.height)
+            .contentShape(Rectangle())
+            .padding(.horizontal, -outset.width)
+            .padding(.vertical, -outset.height)
+    }
+}
+
 /// The hover state layer (`OMButtonRules.hoverOverlay`) in `shape` over a button, `outset`
-/// past its frame. Reads the pointer, the button's enabled state, the scheme and Reduce
-/// Motion itself, so every style applies it with one line. `isActive` false keeps it off
+/// past its frame. Reads the pointer, the button's enabled state and the scheme itself, so
+/// every style applies it with one line. `isActive` false keeps it off
 /// whatever the pointer does (a selected item, `OMButtonRules.showsHoverWhenSelectable`)
 /// without taking the modifier out, so the control keeps its view identity.
 struct OMHoverHighlight<S: Shape>: ViewModifier {
@@ -84,7 +105,6 @@ struct OMHoverHighlight<S: Shape>: ViewModifier {
     @State private var isHovered = false
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
         let overlay = isActive
@@ -100,10 +120,7 @@ struct OMHoverHighlight<S: Shape>: ViewModifier {
                     .padding(.vertical, -outset.height)
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
-                    .animation(
-                        OMButtonRules.hoverFade(reduceMotion: reduceMotion).map { .easeOut(duration: $0) },
-                        value: overlay
-                    )
+                    .omAnimation(.easeOut(duration: OMButtonRules.hoverFade), value: overlay)
             }
             .onHover { isHovered = $0 }
     }

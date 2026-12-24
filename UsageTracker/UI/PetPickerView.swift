@@ -88,9 +88,7 @@ struct PetPickerView: View {
             ForEach(PetPickerRules.columns(library: assets.library, selected: selected)) { column in
                 VStack(spacing: 2) {
                     Text(column.name)
-                        .font(.system(size: Self.labelSize, weight: .semibold))
-                        .foregroundStyle(.om(.text))
-                        .accessibilityAddTraits(.isHeader)
+                        .dashboardCardTitle(.system(size: Self.labelSize, weight: .semibold))
                     if let manifest = assets.library.manifests[column.animal] {
                         ForEach(column.cells) { cell in
                             cellView(cell, manifest: manifest, sprites: assets.sprites)

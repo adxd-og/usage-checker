@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 @testable import Omelette
 
@@ -5,6 +6,47 @@ import XCTest
 /// range in whole weeks of the Mac's calendar, and cost squares climb the mockup's
 /// five-step yolk ramp.
 final class HistoryCalendarRulesTests: XCTestCase {
+    // MARK: - Differentiate Without Colour (spec 2026-12-23 UX pass § U6, S7)
+
+    func testAQuotaDayNearItsLimitHasAMarkByItsTone() {
+        func mark(_ percent: Double) -> HistoryCalendarMark? {
+            HistoryCalendarRules.mark(percent: percent, isQuota: true, differentiates: true)
+        }
+        XCTAssertNil(mark(0))
+        XCTAssertNil(mark(69.9))
+        XCTAssertEqual(mark(70), .dot, "where the square turns orange")
+        XCTAssertEqual(mark(89.9), .dot)
+        XCTAssertEqual(mark(90), .cross, "where it turns red")
+        XCTAssertEqual(mark(100), .cross)
+    }
+
+    func testNoSquareIsMarkedWithTheSettingOffNorOnTheCostCalendar() {
+        for percent in [0.0, 75, 100] {
+            XCTAssertNil(HistoryCalendarRules.mark(percent: percent, isQuota: true, differentiates: false))
+            XCTAssertNil(HistoryCalendarRules.mark(percent: percent, isQuota: false, differentiates: true))
+        }
+    }
+
+    /// The square is its tone at the ramp's strength over the card.
+    func testAMarkShowsOnItsSquareInBothAppearances() {
+        for scheme in [ColorScheme.dark, .light] {
+            let window = OMPalette.rgba(.windowTint, scheme: scheme)
+                .composited(over: OMPalette.rgba(.windowBase, scheme: scheme))
+            let card = OMPalette.rgba(.contentFill, scheme: scheme).composited(over: window)
+            for percent in [70.0, 89, 90, 100] {
+                let fill = OMPalette.rgba(
+                    ActivityGridView.cellBase(intensity: percent / 100, usesStatusColor: true, unobserved: false),
+                    scheme: scheme
+                )
+                let square = fill
+                    .withOpacity(ActivityGridView.cellOpacity(intensity: percent / 100, unobserved: false))
+                    .composited(over: card)
+                let ink = OMPalette.rgba(HistoryCalendarRules.markToken, scheme: scheme)
+                XCTAssertGreaterThanOrEqual(OMRGBA.contrastRatio(ink, square), 3, "\(percent) % in \(scheme)")
+            }
+        }
+    }
+
     /// 2026-09-06 12:00 UTC, a Sunday.
     private let now = Date(timeIntervalSince1970: 1_788_696_000)
 

@@ -118,25 +118,14 @@ enum OMSurface {
     static let hairline = AnyShapeStyle(.separator.opacity(0.5))
 }
 
-/// Agent states (phase 2 uses them; defined now so no tokens are added later).
-enum OMAgentColor {
-    static let needsYou = Color.orange
-    static let working = Color.blue
-    static let done = Color.green
-    static let idle = Color.secondary
+/// Battery-style status colour for a usage percentage: green while comfortable, amber when high,
+/// red when critical, as the token to paint a gauge with. Every gauge in the app draws these: the
+/// menu bar's, the widget's and the calendar's too.
+func usageStatusColor(_ percent: Double) -> OMColorToken {
+    OMGaugeTone.forUsed(percent).fill
 }
 
-/// Battery-style status colour for a usage percentage: green while comfortable,
-/// amber when high, red when critical. Shared by every gauge in the app.
-func usageStatusColor(_ percent: Double) -> Color {
-    if percent >= 90 { return .red }
-    if percent >= 70 { return .orange }
-    return .green
-}
-
-/// The band a gauge is in, decided on the used value: `usageStatusColor`'s three
-/// bands (under 70, 70–89, 90 and over) as 3.0 tokens. The 2.x gauges and the widget
-/// keep `usageStatusColor`.
+/// The band a gauge is in, decided on the used value: under 70, 70–89, 90 and over.
 enum OMGaugeTone: CaseIterable, Sendable {
     case ok, warning, critical
 
@@ -159,8 +148,8 @@ enum OMGaugeTone: CaseIterable, Sendable {
     var text: OMColorToken {
         switch self {
         case .ok: .okText
-        case .warning: .warning
-        case .critical: .critical
+        case .warning: .warningText
+        case .critical: .criticalText
         }
     }
 }
@@ -249,7 +238,10 @@ enum OMColorToken: CaseIterable, Sendable {
     /// The agent working dot and the 3 px halo around it.
     case working
     case workingHalo
-    /// Keyboard focus on a ring, a legend row or a control (`OMFocusRing.width` wide).
+    /// The 3 pt halo round the dot of an agent that needs you.
+    case accentHalo
+    /// Keyboard focus on a tile, a row or a control (`OMFocusRing.width` wide). Opaque, and at least
+    /// 3:1 on the island, on a card and on the window: the yolk itself in dark, a darker one in light.
     case focusRing
     /// Overview rings.
     case seriesSession
@@ -280,12 +272,16 @@ enum OMColorToken: CaseIterable, Sendable {
     case paceMarker
     /// A label on an accent fill (Allow).
     case onAccent
-    /// Gauges and state text at 70–89 % used, and a provider that wants signing in.
+    /// Gauges and marks at 70–89 % used, and a provider that wants signing in.
     /// The spec's table has no amber: this is the system orange the 2.x gauges draw.
     case warning
-    /// Gauges and state text at 90 % used and over, and a provider in error: the
-    /// system red.
+    /// A warning in words: the orange itself in dark, a darker one in light, where the orange is
+    /// 2.15:1 on a card (spec 2026-12-23 UX pass § U6, S3).
+    case warningText
+    /// Gauges and marks at 90 % used and over, and a provider in error: the system red.
     case critical
+    /// An error in words: the red itself in dark, a darker one in light.
+    case criticalText
     /// The Overview CLI card's bars for the seven days "Last 7 days" counts: the track at
     /// twice its strength (`Dashboard-Overview(-Light).dc.html`).
     case barRecent
@@ -321,10 +317,11 @@ enum OMPalette {
         case .track: return (.white(0.10), .black(0.08))
         case .hairline: return (.white(0.07), .black(0.08))
         case .ok: return (OMRGBA(hex: 0x6FD99A), OMRGBA(hex: 0x2FB36A))
-        case .okText: return (OMRGBA(hex: 0x7FE3A8), OMRGBA(hex: 0x1E8A4F))
+        case .okText: return (OMRGBA(hex: 0x7FE3A8), OMRGBA(hex: 0x19773F))
         case .working: return (OMRGBA(hex: 0x6EA8FF), OMRGBA(hex: 0x2F7BF5))
         case .workingHalo: return (OMRGBA(hex: 0x6EA8FF, opacity: 0.25), OMRGBA(hex: 0x2F7BF5, opacity: 0.25))
-        case .focusRing: return (OMRGBA(hex: 0xF2B544, opacity: 0.28), OMRGBA(hex: 0xF2B544, opacity: 0.28))
+        case .accentHalo: return (OMRGBA(hex: 0xF2B544, opacity: 0.28), OMRGBA(hex: 0xF2B544, opacity: 0.28))
+        case .focusRing: return (OMRGBA(hex: 0xF2B544), OMRGBA(hex: 0xA07A2E))
         case .seriesSession: return (OMRGBA(hex: 0x6FD99A), OMRGBA(hex: 0x2FB36A))
         case .seriesAllModels: return (OMRGBA(hex: 0x7AA2FF), OMRGBA(hex: 0x4C7EF3))
         case .seriesPerModel: return (OMRGBA(hex: 0xC79BFF), OMRGBA(hex: 0x9A66EE))
@@ -342,7 +339,9 @@ enum OMPalette {
         case .paceMarker: return (.white(0.75), OMRGBA(hex: 0x1D1D1F, opacity: 0.60))
         case .onAccent: return (OMRGBA(hex: 0x231704), OMRGBA(hex: 0x231704))
         case .warning: return (OMRGBA(hex: 0xFF9F0A), OMRGBA(hex: 0xFF9500))
+        case .warningText: return (OMRGBA(hex: 0xFF9F0A), OMRGBA(hex: 0x985600))
         case .critical: return (OMRGBA(hex: 0xFF453A), OMRGBA(hex: 0xFF3B30))
+        case .criticalText: return (OMRGBA(hex: 0xFF453A), OMRGBA(hex: 0xC62B20))
         case .barRecent: return (.white(0.20), .black(0.16))
         case .seriesQuota: return (OMRGBA(hex: 0xFF7A7A), OMRGBA(hex: 0xE85555))
         case .calendarEmpty: return (.white(0.06), .black(0.06))
@@ -394,6 +393,24 @@ struct OMColor: ShapeStyle {
 
 extension ShapeStyle where Self == OMColor {
     static func om(_ token: OMColorToken) -> OMColor { OMColor(token) }
+
+    /// `token` painting words: `.foregroundStyle(.omWords(caption.token))`. A mark beside them, an
+    /// icon or a dot, keeps `.om(_:)`.
+    static func omWords(_ token: OMColorToken) -> OMColor { OMColor(token.inWords) }
+}
+
+extension OMColorToken {
+    /// The ink a tone is written in: 4.5:1 or better on black, on a card and on the window
+    /// (`OMContrastTests`). Every other token is its own.
+    var inWords: OMColorToken {
+        switch self {
+        case .ok: .okText
+        case .warning: .warningText
+        case .critical: .criticalText
+        case .accent: .accentText
+        default: self
+        }
+    }
 }
 
 // MARK: - 3.0 window backdrop (spec § Tokens, "window background")

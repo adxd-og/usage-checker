@@ -43,17 +43,31 @@ final class OMPaletteTests: XCTestCase {
         XCTAssertEqual(dark(.ok), OMRGBA(hex: 0x6FD99A))
         XCTAssertEqual(light(.ok), OMRGBA(hex: 0x2FB36A))
         XCTAssertEqual(dark(.okText), OMRGBA(hex: 0x7FE3A8))
-        XCTAssertEqual(light(.okText), OMRGBA(hex: 0x1E8A4F))
+        XCTAssertEqual(light(.okText), OMRGBA(hex: 0x19773F))
         XCTAssertEqual(dark(.working), OMRGBA(hex: 0x6EA8FF))
         XCTAssertEqual(light(.working), OMRGBA(hex: 0x2F7BF5))
         XCTAssertEqual(dark(.workingHalo), OMRGBA(hex: 0x6EA8FF, opacity: 0.25))
         XCTAssertEqual(light(.workingHalo), OMRGBA(hex: 0x2F7BF5, opacity: 0.25))
     }
 
-    func testTheFocusRingIsYolkAt28PercentThreePointsWide() {
-        XCTAssertEqual(dark(.focusRing), OMRGBA(hex: 0xF2B544, opacity: 0.28))
-        XCTAssertEqual(light(.focusRing), OMRGBA(hex: 0xF2B544, opacity: 0.28))
+    func testAWarningInWordsIsTheToneInDarkAndADarkerOneInLight() {
+        XCTAssertEqual(dark(.warningText), dark(.warning))
+        XCTAssertEqual(dark(.criticalText), dark(.critical))
+        XCTAssertEqual(light(.warningText), OMRGBA(hex: 0x985600))
+        XCTAssertEqual(light(.criticalText), OMRGBA(hex: 0xC62B20))
+    }
+
+    /// The mockups' ring was the yolk at 28 %, which is 1.17:1 on a light card (spec 2026-12-23 UX
+    /// pass § U6, S5). The halo keeps that value.
+    func testTheFocusRingIsAnOpaqueYolkThreePointsWide() {
+        XCTAssertEqual(dark(.focusRing), dark(.accent))
+        XCTAssertEqual(light(.focusRing), OMRGBA(hex: 0xA07A2E))
         XCTAssertEqual(OMFocusRing.width, 3)
+    }
+
+    func testTheHaloOfAnAgentThatNeedsYouIsYolkAt28Percent() {
+        XCTAssertEqual(dark(.accentHalo), OMRGBA(hex: 0xF2B544, opacity: 0.28))
+        XCTAssertEqual(light(.accentHalo), OMRGBA(hex: 0xF2B544, opacity: 0.28))
     }
 
     func testOverviewSeriesAreGreenBlueAndViolet() {

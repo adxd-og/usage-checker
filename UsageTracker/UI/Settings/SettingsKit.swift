@@ -198,10 +198,8 @@ struct SettingsPage<Content: View>: View {
         ScrollView {
             VStack(alignment: .leading, spacing: SettingsWindowLayout.sectionSpacing) {
                 Text(tab.rawValue)
-                    .font(.system(size: SettingsWindowLayout.titleSize, weight: .bold))
                     .tracking(SettingsWindowLayout.titleTracking)
-                    .foregroundStyle(.om(.text))
-                    .accessibilityAddTraits(.isHeader)
+                    .dashboardCardTitle(.system(size: SettingsWindowLayout.titleSize, weight: .bold))
                 content()
             }
             .padding(.top, SettingsWindowLayout.columnTop)
@@ -239,10 +237,8 @@ struct SettingsSection<Content: View>: View {
         VStack(alignment: .leading, spacing: SettingsRowRules.sectionSpacing) {
             if let header {
                 Text(header)
-                    .font(.system(size: SettingsRowRules.headerSize, weight: .semibold))
-                    .foregroundStyle(.om(.text))
+                    .dashboardCardTitle(.system(size: SettingsRowRules.headerSize, weight: .semibold))
                     .padding(.horizontal, SettingsRowRules.headerInset)
-                    .accessibilityAddTraits(.isHeader)
             }
             VStack(spacing: 0) {
                 Group(subviews: content()) { rows in
@@ -286,7 +282,7 @@ struct SettingsCaptionText: View {
     var body: some View {
         Text(caption.text)
             .font(.system(size: SettingsRowRules.captionSize))
-            .foregroundStyle(.om(caption.token))
+            .foregroundStyle(.omWords(caption.token))
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -301,7 +297,7 @@ struct SettingsErrorText: View {
     var body: some View {
         Text(message)
             .font(.system(size: SettingsRowRules.captionSize))
-            .foregroundStyle(.om(SettingsRowRules.errorToken))
+            .foregroundStyle(.omWords(SettingsRowRules.errorToken))
             .lineLimit(nil)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -394,6 +390,7 @@ struct SettingsHelpButton: View {
             Image(systemName: SettingsHelpRules.symbol)
                 .font(.system(size: SettingsHelpRules.symbolSize))
                 .foregroundStyle(.om(.secondary))
+                .omHitOutset(OMHitTarget.outset(around: SettingsHelpRules.symbolSize))
         }
         .buttonStyle(.plain)
         .accessibilityLabel(SettingsHelpRules.label(title))
@@ -457,6 +454,8 @@ struct SettingsSwitch: View {
 /// statuses only; a failure goes under its row as `SettingsErrorText`.
 struct SettingsStatusLabel: View {
     let status: SettingsStatus
+    /// The floating window's header passes its caption size.
+    var size: CGFloat = SettingsRowRules.valueSize
 
     var body: some View {
         HStack(spacing: SettingsRowRules.statusSpacing) {
@@ -465,7 +464,7 @@ struct SettingsStatusLabel: View {
                 .frame(width: SettingsRowRules.statusDotSize, height: SettingsRowRules.statusDotSize)
                 .accessibilityHidden(true)
             Text(status.text)
-                .font(.system(size: SettingsRowRules.valueSize))
+                .font(.system(size: size))
                 .foregroundStyle(.om(.secondary))
                 .lineLimit(1)
         }
@@ -555,7 +554,7 @@ struct SettingsStepper: View {
 }
 
 /// A row's button: the popover's small capsule on control-track glass, dimmed while
-/// disabled. `Button { } label: { Text("Reset").foregroundStyle(.om(.critical)) }` keeps
+/// disabled. `Button { } label: { Text("Reset").foregroundStyle(.omWords(.critical)) }` keeps
 /// its own colour: the label's style is the innermost.
 struct SettingsButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {

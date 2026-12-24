@@ -15,6 +15,8 @@ final class RestingNotchPanel: NSPanel {
             defer: false
         )
         panel.configureAsOverlay()
+        // The ears' tooltips: another app is nearly always in front when the pointer comes.
+        panel.allowsToolTipsWhenApplicationIsInactive = true
         return panel
     }
 

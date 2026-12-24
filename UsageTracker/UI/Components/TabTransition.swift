@@ -63,7 +63,7 @@ struct OMTabTransitionContainer<Selection: Hashable, Content: View>: View {
                 .id(selection)
                 .transition(Self.transition(motion: motion, offset: offset, axis: axis))
         }
-        .animation(motion.map { .easeOut(duration: $0.duration) }, value: selection)
+        .omAnimation(motion.map { .easeOut(duration: $0.duration) }, value: selection)
         .onAppear { shown = selection }
         .onChange(of: selection) { _, new in shown = new }
     }

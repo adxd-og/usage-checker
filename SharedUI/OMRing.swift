@@ -79,7 +79,7 @@ struct OMRing: View {
     /// 0…1 fraction of the window already elapsed. Mirrored for `remaining` inside
     /// `geometry`, never here.
     var pace: Double? = nil
-    var color: Color? = nil
+    var color: OMColorToken? = nil
     /// The widget draws its own centre stack over the ring; `false` stops OMRing
     /// from stacking a second numeral underneath it.
     var showsLabel: Bool = true
@@ -87,19 +87,20 @@ struct OMRing: View {
     var style: Style = .classic
     /// Slim only: last-known numbers — the arc in the muted token and no pace dot.
     var muted: Bool = false
+    @Environment(\.omFigureStrength) private var strength
 
     /// Everything the ring draws, decided in one place: the arc, its colour, the
     /// centre label, where the pace dot sits and what VoiceOver says.
     struct Geometry: Equatable {
         let trim: Double
-        let color: Color
+        let color: OMColorToken
         let label: String
         let pace: Double?
         let accessibilityValue: String
     }
 
     nonisolated static func geometry(
-        used: Double?, mode: PercentDisplay.Mode, pace: Double? = nil, color: Color? = nil
+        used: Double?, mode: PercentDisplay.Mode, pace: Double? = nil, color: OMColorToken? = nil
     ) -> Geometry {
         guard let used else {
             return Geometry(trim: 0, color: color ?? .secondary, label: "—",
@@ -160,13 +161,17 @@ struct OMRing: View {
         let g = Self.geometry(used: used, mode: mode, pace: pace, color: color)
         let m = Self.metrics(size: size, style: style)
         return ZStack {
-            switch style {
-            case .classic: classicRing(g, m)
-            case .slim: slimRing(g, m)
+            Group {
+                switch style {
+                case .classic: classicRing(g, m)
+                case .slim: slimRing(g, m)
+                }
             }
+            .opacity(strength)
+            figure(g, m)
         }
         .frame(width: m.diameter, height: m.diameter)
-        .animation(.smooth(duration: 0.35), value: g.trim)
+        .omAnimation(.smooth(duration: 0.35), value: g.trim)
         .accessibilityElement(children: .ignore)
         .accessibilityValue(g.accessibilityValue)
     }
@@ -178,7 +183,7 @@ struct OMRing: View {
             .stroke(.quaternary, lineWidth: m.lineWidth)
         Circle()
             .trim(from: 0, to: g.trim)
-            .stroke(g.color, style: StrokeStyle(lineWidth: m.lineWidth, lineCap: m.lineCap))
+            .stroke(.om(g.color), style: StrokeStyle(lineWidth: m.lineWidth, lineCap: m.lineCap))
             .rotationEffect(.degrees(-90))
         if let pace = g.pace, Self.paceMarkerVisible(pace) {
             Circle()
@@ -187,10 +192,23 @@ struct OMRing: View {
                 .offset(y: -Self.arcRadius(m))
                 .rotationEffect(.degrees(pace * 360))
         }
-        if showsLabel, let font = size.labelFont {
-            Text(g.label)
-                .font(font)
-                .monospacedDigit()
+    }
+
+    /// The number in the middle: 2.x's, or a 3.0 figure, which takes its strength itself.
+    @ViewBuilder
+    private func figure(_ g: Geometry, _ m: Metrics) -> some View {
+        switch style {
+        case .classic:
+            if showsLabel, let font = size.labelFont {
+                Text(g.label)
+                    .font(font)
+                    .monospacedDigit()
+                    .opacity(strength)
+            }
+        case .slim:
+            if showsLabel, let labelSize = m.labelSize, let unitSize = m.unitSize {
+                OMFigureText(text: g.label, size: labelSize, unitSize: unitSize)
+            }
         }
     }
 
@@ -212,15 +230,11 @@ struct OMRing: View {
                 .offset(y: -Self.arcRadius(m))
                 .rotationEffect(.degrees(pace * 360))
         }
-        if showsLabel, let labelSize = m.labelSize, let unitSize = m.unitSize {
-            OMFigureText(text: g.label, size: labelSize, unitSize: unitSize)
-        }
     }
 
     /// An explicit `color` still wins, as on the classic ring; otherwise the tone token.
-    private var slimArcStyle: AnyShapeStyle {
-        if let color { return AnyShapeStyle(color) }
-        return AnyShapeStyle(OMColor(Self.slimArcToken(used: used, muted: muted)))
+    private var slimArcStyle: OMColor {
+        OMColor(color ?? Self.slimArcToken(used: used, muted: muted))
     }
 }
 

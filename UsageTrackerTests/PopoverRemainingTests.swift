@@ -54,11 +54,13 @@ final class PopoverRemainingTests: XCTestCase {
         let hero = Fixture.bucket(id: "antigravity_gemini", label: "Gemini models", percent: 62)
         let service = Fixture.snapshot(
             id: "antigravity", displayName: "Antigravity", buckets: [hero],
-            state: .notRunning, stateMessage: "Antigravity isn't running"
+            state: .notRunning, stateMessage: "Antigravity isn't running", at: now
         )
         XCTAssertEqual(
-            OMProviderTile.accessibilityText(for: service, hero: hero, mode: .remaining),
-            "Antigravity, Gemini models 38 percent left, last known, Not running"
+            OMProviderTile.accessibilityText(
+                for: service, hero: hero, mode: .remaining, now: now, calendar: calendar, locale: locale
+            ),
+            "Antigravity, Gemini models 38 percent left, last known 11:20, Not running"
         )
     }
 

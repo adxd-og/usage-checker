@@ -84,7 +84,7 @@ struct KeepAwakeSection: View {
                 if let failure = model.failure {
                     Text(KeepAwakeFailureCopy.text(failure))
                         .font(.system(size: 11.5))
-                        .foregroundStyle(.om(.critical))
+                        .foregroundStyle(.omWords(.critical))
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -154,7 +154,7 @@ struct KeepAwakeSection: View {
                 if let heat = KeepAwakeCopy.heatLine(status, level: model.thermal) {
                     Text(heat)
                         .font(.system(size: 11.5))
-                        .foregroundStyle(.om(.warning))
+                        .foregroundStyle(.omWords(.warning))
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 if let pending = KeepAwakeCopy.guardPendingLine(status, helperGuard: model.helperThermalGuard, settingOn: thermalGuardSetting) {
@@ -206,7 +206,7 @@ struct KeepAwakeSection: View {
             if let notice = KeepAwakeCopy.entryNotice(days: parts.days, hours: parts.hours, minutes: parts.minutes) {
                 Text(notice)
                     .font(.system(size: 11.5))
-                    .foregroundStyle(.om(.warning))
+                    .foregroundStyle(.omWords(.warning))
                     .fixedSize(horizontal: false, vertical: true)
             }
         }

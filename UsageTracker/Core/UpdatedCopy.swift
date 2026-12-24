@@ -11,14 +11,6 @@ enum UpdatedStatus: Equatable, Sendable {
     case never
 }
 
-/// What the footnote's dot is painted with.
-enum UpdatedDot: Equatable, Sendable {
-    /// A 3.0 colour role.
-    case token(OMColorToken)
-    /// `Color.orange`, as the popover's "Can't refresh" notice.
-    case systemOrange
-}
-
 /// "Updated 7s ago" and its status dot: the dashboard sidebar's footnote (liquid-glass
 /// spec § Removals) and the age in the popover header's meta line
 /// (`PopoverCopy.metaLine`), one rule for both surfaces.
@@ -36,14 +28,13 @@ enum UpdatedCopy {
         return snapshot.isStale ? .stale : .live
     }
 
-    /// The dot: the ok green while polls land (the mockups' dot), the system orange of
-    /// the popover's stale notice when none did (session ruling R3; 3.0 has no warning
-    /// role), secondary before the first reading.
-    static func dot(for status: UpdatedStatus) -> UpdatedDot {
+    /// The dot: the ok green while polls land (the mockups' dot), the warning of the popover's
+    /// stale notice when none did, secondary before the first reading.
+    static func dot(for status: UpdatedStatus) -> OMColorToken {
         switch status {
-        case .live: return .token(.ok)
-        case .stale: return .systemOrange
-        case .never: return .token(.secondary)
+        case .live: .ok
+        case .stale: .warning
+        case .never: .secondary
         }
     }
 

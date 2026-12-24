@@ -73,6 +73,27 @@ extension HistoryCopy {
             .joined(separator: " · ")
     }
 
+    /// A chat's row as VoiceOver reads it: the cells in their order, each figure with its unit.
+    static func chatSpoken(
+        title: String, subtitle: String, lastActive: String, turns: Int, tokens: Int, cost: String
+    ) -> String {
+        rowSpoken(
+            [title] + subtitle.components(separatedBy: " · ") + [lastActive, Self.turns(turns)],
+            tokens: TokenFormat.formatTokens(tokens), cost: cost
+        )
+    }
+
+    /// The same for a row of an open chat's tables: a day, a model with its effort, a sub-agent with
+    /// both. The figures come written, as the cells hold them.
+    static func tableRowSpoken(_ names: [String], turns: String, tokens: String, cost: String) -> String {
+        rowSpoken(names + [Self.turns(figure: turns)], tokens: tokens, cost: cost)
+    }
+
+    /// An empty cell and a dash are nothing to say.
+    private static func rowSpoken(_ words: [String], tokens: String, cost: String) -> String {
+        (words + ["\(tokens) tokens", cost]).filter { !$0.isEmpty && $0 != "—" }.joined(separator: ", ")
+    }
+
     /// What VoiceOver calls the Recent/Cost switch of the whole list.
     static let sortPickerLabel = "Sort"
 }
@@ -92,6 +113,11 @@ extension HistoryCopy {
     static let subAgentsTitle = "Sub-agents"
     static let agentColumns = ["Agent", "Model", "Effort", "Turns", "Tokens", "Cost"]
     static let dayColumns = ["Day", "Turns", "Tokens", "Cost"]
+
+    /// A model with its effort: the tooltip of a name the table cut.
+    static func modelName(_ columns: SessionModelColumns) -> String {
+        [columns.model, columns.effort].compactMap { $0 }.joined(separator: " ")
+    }
 
     /// A sub-agent row in a narrow list: the columns after the name, blanks dropped.
     static func agentCaption(_ row: HistoryAgentRow) -> String {
@@ -212,6 +238,51 @@ extension HistoryCopy {
     static let noQuotaHint = "Windows are recorded on every successful poll — this fills in as the app runs."
 }
 
+// MARK: - The charts for VoiceOver (spec 2026-12-23 UX pass § U6, S11)
+
+extension HistoryCopy {
+    /// The axes in a chart's details; a cost or a tokens axis is named by its unit.
+    static let timeAxis = "Time"
+    static let usedAxis = "Used"
+
+    /// "Cost per day, last 7 days".
+    static func chartName(mode: HistoryChartMode, range: TimeRange) -> String {
+        "\(chartTitle(mode: mode)), \(rangePhrase(range))"
+    }
+
+    /// The day that cost most, under a header that has said the range's total: "Highest on Wed, 2 Sep,
+    /// $1,352.28". Empty with one day of dollars or none: the total is that day's.
+    static func highestSpoken(_ days: [HistoryDay], calendar: Calendar = .current, locale: Locale = .current) -> String {
+        let spent = days.filter { $0.cost > 0 }
+        guard spent.count > 1, let highest = spent.max(by: { $0.cost < $1.cost }) else { return "" }
+        return "Highest on \(tooltipTitle(highest.day, calendar: calendar, locale: locale)), \(dollars(highest.cost))"
+    }
+
+    /// A chart's dollars where no header has said them: "$1,352.28, 49 active days".
+    static func costSpoken(_ summary: HistoryRangeSummary) -> String {
+        "\(dollars(summary.cost)), \(activeDays(summary.activeDays))"
+    }
+
+    /// "7 days, 350.9M tokens".
+    static func tokensSpoken(dayCount days: Int, tokens: Int) -> String {
+        "\(dayCount(days)), \(TokenFormat.formatTokens(tokens)) tokens"
+    }
+
+    /// "Claude limits, last 7 days".
+    static func quotaChartName(provider: String, range: TimeRange) -> String {
+        "\(provider) limits, \(rangePhrase(range))"
+    }
+
+    /// Where each window's line ends and how high it went: "Current session 42%, highest 97%; …".
+    static func quotaSpoken(_ series: [HistoryQuotaSeries]) -> String {
+        series.compactMap { window in
+            guard let last = window.points.last, let highest = window.points.map(\.percent).max() else { return nil }
+            return "\(window.bucket.label) \(percent(last.percent)), highest \(percent(highest))"
+        }
+        .joined(separator: "; ")
+    }
+}
+
 // MARK: - Quota-only note
 
 extension HistoryCopy {
@@ -242,6 +313,12 @@ extension HistoryCopy {
         }
     }
 
+    /// "Last 7 days": the range picker's "7d" in words.
+    static func rangeName(_ range: TimeRange) -> String {
+        let phrase = rangePhrase(range)
+        return phrase.prefix(1).uppercased() + phrase.dropFirst()
+    }
+
     /// "Cost per day, last year"; a quota-only provider's squares are daily peaks.
     static func calendarTitle(range: TimeRange, showsQuota: Bool) -> String {
         "\(showsQuota ? "Daily peak" : "Cost per day"), \(rangePhrase(range))"
@@ -259,6 +336,13 @@ extension HistoryCopy {
 
     static func activeDays(_ n: Int) -> String {
         n == 1 ? "1 active day" : "\(count(n)) active days"
+    }
+
+    /// What the calendar says under its header: a cost one its highest day, a quota one nothing.
+    static func calendarSpoken(
+        _ days: [HistoryDay], showsQuota: Bool, calendar: Calendar = .current, locale: Locale = .current
+    ) -> String {
+        showsQuota ? "" : highestSpoken(days, calendar: calendar, locale: locale)
     }
 
     /// "3 of 28 days at limit"; nil before anything was recorded in the range.

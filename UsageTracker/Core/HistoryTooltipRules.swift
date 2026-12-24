@@ -7,6 +7,12 @@ struct HistoryTooltip: Equatable, Sendable {
     let title: String
     let headline: String?
     let rows: [HistoryTooltipRow]
+
+    /// The bubble in one line, for VoiceOver.
+    var spoken: String {
+        let heading = [title.replacingOccurrences(of: " · ", with: ", "), headline].compactMap { $0 }
+        return (heading + rows.map { "\($0.label) \($0.value)" }).joined(separator: ", ")
+    }
 }
 
 struct HistoryTooltipRow: Equatable, Sendable {
@@ -53,6 +59,38 @@ enum HistoryTooltipRules {
             )
         }
         return HistoryTooltip(title: title, headline: TokenFormat.formatTokens(day.tokens), rows: rows)
+    }
+
+    /// The Cost or the Tokens chart for VoiceOver: a point a day, in its bubble's words.
+    static func chartSpeech(
+        days: [HistoryDay], mode: HistoryChartMode, range: TimeRange, now: Date,
+        calendar: Calendar = .current, locale: Locale = .current
+    ) -> ChartSpeech {
+        let value: (HistoryDay) -> Double = { mode == .tokens ? Double($0.tokens) : $0.cost }
+        return ChartSpeech(
+            title: HistoryCopy.chartName(mode: mode, range: range),
+            label: HistoryViewMode.chart.displayName,
+            // The Cost card prints the range's total; the Tokens card prints no figure.
+            summary: mode == .tokens
+                ? HistoryCopy.tokensSpoken(
+                    dayCount: HistoryRules.dayCount(range: range, now: now, calendar: calendar),
+                    tokens: days.reduce(0) { TokenBreakdown.saturating($0, $1.tokens) }
+                )
+                : HistoryCopy.highestSpoken(days, calendar: calendar, locale: locale),
+            domain: HistoryRules.xDomain(range: range, now: now, calendar: calendar),
+            valueTitle: mode.displayName,
+            valueRange: ChartSpeech.range(upTo: days.map(value)),
+            isLine: false,
+            dateText: { HistoryCopy.tooltipTitle($0, calendar: calendar, locale: locale) },
+            valueText: { mode == .tokens ? HistoryCopy.tokenAxisLabel($0) : HistoryCopy.dollars($0) },
+            series: {
+                [ChartSpeech.Series(name: mode.displayName, points: days.map {
+                    ChartSpeech.Point(
+                        x: $0.day, y: value($0), text: text(for: $0, mode: mode, calendar: calendar, locale: locale).spoken
+                    )
+                })]
+            }
+        )
     }
 
     /// Where the bubble starts, in plot coordinates: `clearance` right of `anchorX`
@@ -112,14 +150,54 @@ extension HistoryTooltipRules {
                 $0.point.percent == $1.point.percent ? $0.order < $1.order : $0.point.percent > $1.point.percent
             }
         guard let top = hits.first else { return nil }
-        let withTime = range == .oneDay || range == .fiveHours
         let tooltip = HistoryTooltip(
-            title: HistoryCopy.tooltipTitle(time, withTime: withTime, calendar: calendar, locale: locale),
+            title: quotaTitle(at: time, range: range, calendar: calendar, locale: locale),
             headline: nil,
             rows: hits.prefix(maxQuotaRows).map {
                 HistoryTooltipRow(label: $0.series.bucket.label, value: HistoryCopy.percent($0.point.percent))
             }
         )
         return HistoryQuotaHover(tooltip: tooltip, seriesID: top.series.id, point: top.point)
+    }
+
+    /// A moment on the quota chart; one of a day or less names the time too.
+    static func quotaTitle(
+        at time: Date, range: TimeRange, calendar: Calendar = .current, locale: Locale = .current
+    ) -> String {
+        HistoryCopy.tooltipTitle(
+            time, withTime: range == .oneDay || range == .fiveHours, calendar: calendar, locale: locale
+        )
+    }
+
+    /// The quota chart for VoiceOver: a line a window, under the window's name, a reading a point. Its
+    /// card has no header, so the chart is named in full.
+    static func quotaSpeech(
+        series: [HistoryQuotaSeries], domain: ClosedRange<Date>, range: TimeRange, provider: String,
+        calendar: Calendar = .current, locale: Locale = .current
+    ) -> ChartSpeech {
+        let name = HistoryCopy.quotaChartName(provider: provider, range: range)
+        return ChartSpeech(
+            title: name,
+            label: name,
+            summary: HistoryCopy.quotaSpoken(series),
+            domain: domain,
+            valueTitle: HistoryCopy.usedAxis,
+            valueRange: 0...100,
+            isLine: true,
+            dateText: { quotaTitle(at: $0, range: range, calendar: calendar, locale: locale) },
+            valueText: { HistoryCopy.percent($0) },
+            series: {
+                series.map { window in
+                    ChartSpeech.Series(name: window.bucket.label, points: window.points.map { point in
+                        let tooltip = HistoryTooltip(
+                            title: quotaTitle(at: point.time, range: range, calendar: calendar, locale: locale),
+                            headline: nil,
+                            rows: [HistoryTooltipRow(label: window.bucket.label, value: HistoryCopy.percent(point.percent))]
+                        )
+                        return ChartSpeech.Point(x: point.time, y: point.percent, text: tooltip.spoken)
+                    })
+                }
+            }
+        )
     }
 }

@@ -176,10 +176,8 @@ struct LimitsRankedCard: View {
     private var titleBlock: some View {
         HStack(alignment: .firstTextBaseline, spacing: LimitsLayout.rankedTitleSpacing) {
             Text(title)
-                .font(.system(size: LimitsLayout.cardTitleSize, weight: .semibold))
-                .foregroundStyle(.om(.text))
+                .dashboardCardTitle(.system(size: LimitsLayout.cardTitleSize, weight: .semibold))
                 .lineLimit(1)
-                .accessibilityAddTraits(.isHeader)
             Text(trailing)
                 .font(.system(size: LimitsLayout.cardCaptionSize))
                 .foregroundStyle(.om(.secondary))

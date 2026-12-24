@@ -14,6 +14,7 @@ struct ActivityGridView: View {
     @State private var cache: GridCache?
     @State private var quotaSummary: HistoryCalendarQuotaSummary?
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityDifferentiateWithoutColor) private var differentiates
 
     private let cellSize = HistoryLayout.calendarCellSize
     private let spacing = HistoryLayout.calendarCellSpacing
@@ -105,21 +106,22 @@ struct ActivityGridView: View {
         quotaSummary = summary
     }
 
-    /// The same days and the same sum as the Chart card's header (`HistoryRules`).
+    /// The Chart card's days (`HistoryRules`); none for a provider without a cost log.
+    private func costDays(now: Date) -> [HistoryDay] {
+        HistoryRules.days(daily: dashboard.cliBreakdown?.daily ?? [], range: range, now: now, calendar: .current)
+    }
+
+    /// The same sum as the Chart card's header.
     private var costSummary: HistoryRangeSummary {
         let now = Date()
-        let days = HistoryRules.days(
-            daily: dashboard.cliBreakdown?.daily ?? [], range: range, now: now, calendar: .current
-        )
-        return HistoryRules.summary(days, range: range, now: now, calendar: .current)
+        return HistoryRules.summary(costDays(now: now), range: range, now: now, calendar: .current)
     }
 
     /// Title, the range's one figure, and the legend on the right.
     private func header(_ c: GridCache) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
             Text(HistoryCopy.calendarTitle(range: range, showsQuota: showsQuota))
-                .font(.system(size: HistoryLayout.cardTitleSize, weight: .semibold))
-                .foregroundStyle(.om(.text))
+                .dashboardCardTitle(.system(size: HistoryLayout.cardTitleSize, weight: .semibold))
             if showsQuota {
                 if let summary = quotaSummary,
                    let text = HistoryCopy.daysAtLimit(summary.daysAtLimit, of: summary.daysObserved) {
@@ -195,6 +197,15 @@ struct ActivityGridView: View {
             .padding(.trailing, HistoryLayout.calendarGridEdgeInset)
         }
         .defaultScrollAnchor(.trailing)
+        // One stop under the header, named by its kind; its days are inside it.
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(HistoryViewMode.calendar.displayName)
+        .accessibilityValue(HistoryCopy.calendarSpoken(costDays(now: Date()), showsQuota: showsQuota))
+        .accessibilityChildren {
+            ForEach(c.spokenDays, id: \.self) { day in
+                Text(day)
+            }
+        }
     }
 
     private func monthLabels(_ c: GridCache, column: CGFloat) -> some View {
@@ -236,12 +247,12 @@ struct ActivityGridView: View {
         if day.isBlank {
             fill = .clear
         } else if cache.usesStatusColor {
-            fill = Self.cellBase(intensity: intensity, usesStatusColor: true, unobserved: unobserved)
-                .opacity(Self.cellOpacity(intensity: intensity, unobserved: unobserved))
+            fill = quotaFill(intensity: intensity, unobserved: unobserved)
         } else {
             fill = costFill(level: HistoryCalendarRules.costLevel(intensity: intensity))
         }
         return square(fill)
+            .overlay { mark(percent: day.value, cache: cache) }
             .overlay {
                 if day.date == cache.today {
                     RoundedRectangle(
@@ -262,6 +273,23 @@ struct ActivityGridView: View {
             .frame(width: cellSize, height: cellSize)
     }
 
+    /// The square's mark, for a user who asked not to be told by colour alone.
+    @ViewBuilder
+    private func mark(percent: Double, cache: GridCache) -> some View {
+        switch HistoryCalendarRules.mark(percent: percent, isQuota: cache.usesStatusColor, differentiates: differentiates) {
+        case .dot:
+            Circle()
+                .fill(.om(HistoryCalendarRules.markToken))
+                .frame(width: HistoryLayout.calendarDotSize, height: HistoryLayout.calendarDotSize)
+        case .cross:
+            Image(systemName: "xmark")
+                .font(.system(size: HistoryLayout.calendarCrossSize, weight: .heavy))
+                .foregroundStyle(.om(HistoryCalendarRules.markToken))
+        case nil:
+            EmptyView()
+        }
+    }
+
     /// A cost square: the empty wash at step 0, then yolk at the step's strength.
     private func costFill(level: Int) -> Color {
         guard level > 0 else { return OMPalette.rgba(.calendarEmpty, scheme: colorScheme).color }
@@ -274,6 +302,7 @@ struct ActivityGridView: View {
             Text(c.legendLow)
             ForEach(HistoryCalendarRules.legendLevels, id: \.self) { level in
                 square(legendFill(level: level, cache: c))
+                    .overlay { mark(percent: Double(level) / 4 * 100, cache: c) }
             }
             Text(c.legendHigh)
         }
@@ -283,19 +312,24 @@ struct ActivityGridView: View {
 
     private func legendFill(level: Int, cache c: GridCache) -> Color {
         guard c.usesStatusColor else { return costFill(level: level) }
-        let intensity = Double(level) / 4
-        return Self.cellBase(intensity: intensity, usesStatusColor: true, unobserved: false)
-            .opacity(Self.cellOpacity(intensity: intensity, unobserved: false))
+        return quotaFill(intensity: Double(level) / 4, unobserved: false)
+    }
+
+    /// A quota square: its token at the ramp's strength.
+    private func quotaFill(intensity: Double, unobserved: Bool) -> Color {
+        OMPalette.rgba(
+            Self.cellBase(intensity: intensity, usesStatusColor: true, unobserved: unobserved), scheme: colorScheme
+        ).color.opacity(Self.cellOpacity(intensity: intensity, unobserved: unobserved))
     }
 
     /// The colour a square is built from. Dollars have no "too much" level, so cost
     /// stays on one accent ramp; a quota square *is* a utilisation, so it gets the
     /// battery colours and a day that ran at 95 % reads red.
-    nonisolated static func cellBase(intensity: Double, usesStatusColor: Bool, unobserved: Bool) -> Color {
+    nonisolated static func cellBase(intensity: Double, usesStatusColor: Bool, unobserved: Bool) -> OMColorToken {
         if unobserved { return .secondary }
         let clamped = max(0, min(1, intensity))
         if clamped == 0 { return .secondary }
-        return usesStatusColor ? usageStatusColor(clamped * 100) : .accentColor
+        return usesStatusColor ? usageStatusColor(clamped * 100) : .accent
     }
 
     /// A ghost for a day nothing was recorded, the empty-square grey for an observed
@@ -493,6 +527,12 @@ struct GridCache: Sendable {
             }
         }
         return nil
+    }
+
+    /// The days with something on them, oldest first, each in its square's tooltip: the calendar's
+    /// children for VoiceOver.
+    var spokenDays: [String] {
+        weeksMatrix.joined().filter { $0.hasReading && !$0.isBlank && !$0.tooltip.isEmpty }.map(\.tooltip)
     }
 
     // MARK: Quota

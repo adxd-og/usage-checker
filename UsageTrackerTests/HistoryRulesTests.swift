@@ -178,6 +178,37 @@ final class HistoryRulesChartLookTests: XCTestCase {
 /// Liquid-glass spec § Screens, "History · quota-only provider" (`Dashboard-Quota-History`):
 /// one coloured line per window on a fixed 0–100 % axis.
 final class HistoryRulesQuotaTests: XCTestCase {
+    // MARK: - Differentiate Without Colour (spec 2026-12-23 UX pass § U6, S7)
+
+    func testWithTheSettingOffEveryLineIsSolid() {
+        for index in 0..<8 {
+            XCTAssertEqual(HistoryRules.quotaDash(index: index, count: 8, differentiates: false), [])
+        }
+    }
+
+    func testWithTheSettingOnEachWindowsLineHasAPatternOfItsOwn() {
+        let dashes = (0..<6).map { HistoryRules.quotaDash(index: $0, count: 6, differentiates: true) }
+        XCTAssertEqual(dashes.first, [], "the first line stays solid")
+        XCTAssertEqual(Set(dashes).count, 6)
+        XCTAssertEqual(HistoryRules.quotaDash(index: 0, count: 1, differentiates: true), [], "one line needs no telling apart")
+    }
+
+    /// The seventh window starts the colours again, so it must not start the patterns with them. Six
+    /// of each tell thirty-six windows apart; the thirty-seventh looks like the first.
+    func testNoTwoOfThirtySixWindowsShareBothAColourAndAPattern() {
+        let count = 36
+        let looks = (0..<count).map { index in
+            "\(HistoryRules.quotaSeriesToken(index: index)) \(HistoryRules.quotaDash(index: index, count: count, differentiates: true))"
+        }
+        XCTAssertEqual(Set(looks).count, count)
+    }
+
+    func testTheLegendsSampleShowsAWholePattern() {
+        for dash in HistoryRules.quotaDashes {
+            XCTAssertLessThan(dash.reduce(0, +), HistoryLayout.quotaKeyWidth, "\(dash)")
+        }
+    }
+
     func testTheLinesTakeTheMockupsColoursInTheProvidersOrder() {
         XCTAssertEqual(
             HistoryRules.quotaSeriesTokens,

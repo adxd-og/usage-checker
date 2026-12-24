@@ -179,19 +179,19 @@ final class UpdatedCopyVerificationTests: XCTestCase {
         // bullet ("secondary before the first reading").
         XCTAssertTrue(UsageSnapshot.empty.isStale)
         XCTAssertEqual(UpdatedCopy.status(of: .empty), .never)
-        XCTAssertEqual(UpdatedCopy.dot(for: .never), .token(.secondary))
+        XCTAssertEqual(UpdatedCopy.dot(for: .never), .secondary)
     }
 
     func testAStaleSnapshotWithARealFetchDateIsStaleNotNever() {
         let snap = snapshot(fetchedAt: fetched, isStale: true)
         XCTAssertEqual(UpdatedCopy.status(of: snap), .stale)
-        XCTAssertEqual(UpdatedCopy.dot(for: .stale), .systemOrange)
+        XCTAssertEqual(UpdatedCopy.dot(for: .stale), .warning)
     }
 
     func testALiveSnapshotIsLiveWithTheOkGreenDot() {
         let snap = snapshot(fetchedAt: fetched, isStale: false)
         XCTAssertEqual(UpdatedCopy.status(of: snap), .live)
-        XCTAssertEqual(UpdatedCopy.dot(for: .live), .token(.ok))
+        XCTAssertEqual(UpdatedCopy.dot(for: .live), .ok)
     }
 
     func testOnlyTheStaleStatusAddsTheCantRefreshSuffix() {
@@ -201,13 +201,10 @@ final class UpdatedCopyVerificationTests: XCTestCase {
                        "Updated 3m ago, can't refresh")
     }
 
-    /// Ruling R3: "no new token" for the stale dot — it must reuse the popover's exact
-    /// system orange, not a 3.0 colour role that could drift from it independently.
-    func testTheStaleDotIsPlainSystemOrangeNotA3PointOColourRole() {
-        XCTAssertEqual(UpdatedCopy.dot(for: .stale), .systemOrange)
-        if case .token = UpdatedCopy.dot(for: .stale) {
-            XCTFail("ruling R3 says the stale dot has no new token; it must be .systemOrange")
-        }
+    /// Spec 2026-12-23 UX pass § U6, S39, in place of ruling R3: the island's "Can't refresh" notice
+    /// and this dot are one token, so neither can drift from the other.
+    func testTheStaleDotIsTheStaleNoticesToken() {
+        XCTAssertEqual(UpdatedCopy.dot(for: .stale), PopoverView.staleNoticeToken)
     }
 }
 

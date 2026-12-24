@@ -180,8 +180,7 @@ struct TokensTodayCard: View {
 
     private var titleText: some View {
         Text(Self.title)
-            .font(.system(size: Self.titleSize, weight: .semibold))
-            .foregroundStyle(.om(.text))
+            .dashboardCardTitle(.system(size: Self.titleSize, weight: .semibold))
     }
 
     private func captionText(_ caption: String) -> some View {

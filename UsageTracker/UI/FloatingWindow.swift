@@ -200,12 +200,10 @@ struct FloatingMiniContent: View {
                     .foregroundStyle(.tint)
                     .frame(width: 14)
                 if FloatingMiniLayout.showsState(of: service, over: content) {
-                    // The tile's chip, word for word. Which plan this is can wait; "this
+                    // The tile's word for the state. Which plan this is can wait; "this
                     // number stopped at 14:05" cannot, and the panel has no spare row.
-                    OMChip(
-                        text: RetainedCopy.chipText(for: service.state),
-                        tint: OMProviderTile.chipTint(for: service.state)
-                    )
+                    SettingsStatusLabel(status: FloatingMiniLayout.status(of: service), size: FloatingMiniLayout.statusSize)
+                        .layoutPriority(1)
                     if let suffix = FloatingMiniLayout.stampText(content) {
                         Text(suffix)
                             .font(OMFont.caption)
@@ -229,12 +227,12 @@ struct FloatingMiniContent: View {
             if let agents {
                 HStack(spacing: OMSpacing.xs) {
                     Circle()
-                        .fill(agents.dot)
+                        .fill(.om(agents.dot))
                         .frame(width: 6, height: 6)
                     Text(agents.text)
                         .font(OMFont.menuNumeral)
                         .monospacedDigit()
-                        .foregroundStyle(agents.textColor)
+                        .foregroundStyle(.om(agents.textColor))
                         .lineLimit(1)
                 }
                 .accessibilityElement(children: .ignore)
@@ -242,11 +240,13 @@ struct FloatingMiniContent: View {
             }
             Button(action: onClose) {
                 Image(systemName: "xmark")
-                    .font(.system(size: 9, weight: .bold))
+                    .font(.system(size: FloatingMiniLayout.closeSize, weight: .bold))
                     .foregroundStyle(.secondary)
+                    .omHitOutset(OMHitTarget.outset(around: FloatingMiniLayout.closeSize))
             }
-            .buttonStyle(.borderless)
-            .accessibilityLabel("Close")
+            // Plain, as the app's other bare marks: its label's content shape is what answers.
+            .buttonStyle(.plain)
+            .accessibilityLabel(FloatingMiniLayout.closeLabel)
         }
     }
 
@@ -267,7 +267,7 @@ struct FloatingMiniContent: View {
             }
             Spacer(minLength: 0)
         }
-        .opacity(FloatingMiniLayout.numbersOpacity(for: hero, in: content))
+        .omFigureStrength(FloatingMiniLayout.numbersOpacity(for: hero, in: content))
         .accessibilityElement(children: .combine)
         .accessibilityLabel(FloatingMiniLayout.heroAccessibilityLabel(hero, mode: mode))
     }
@@ -289,9 +289,10 @@ struct FloatingMiniContent: View {
             Text(FloatingMiniLayout.rowPercentText(bucket, mode: mode))
                 .font(OMFont.caption.weight(.semibold))
                 .monospacedDigit()
+                .opacity(FloatingMiniLayout.numbersOpacity(for: bucket, in: content))
                 .frame(width: 32, alignment: .trailing)
         }
-        .opacity(FloatingMiniLayout.numbersOpacity(for: bucket, in: content))
+        .omFigureStrength(FloatingMiniLayout.numbersOpacity(for: bucket, in: content))
         .accessibilityElement(children: .combine)
         .accessibilityLabel(FloatingMiniLayout.rowAccessibilityLabel(bucket, mode: mode))
     }

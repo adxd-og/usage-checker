@@ -85,7 +85,7 @@ final class WidgetRemainingTests: XCTestCase {
         let headline = try XCTUnwrap(service.headlineBucket)
         XCTAssertEqual(PercentDisplay.percentText(headline.percent, mode: .remaining), "58%")
         XCTAssertEqual(OMRing.geometry(used: headline.percent, mode: .remaining).trim, 0.58, accuracy: 0.0001)
-        XCTAssertEqual(OMRing.geometry(used: headline.percent, mode: .remaining).color, .green)
+        XCTAssertEqual(OMRing.geometry(used: headline.percent, mode: .remaining).color, .ok)
     }
 
     func testAPayAsYouGoWidgetHasAnEmptyRingRatherThanAFullOne() {

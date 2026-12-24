@@ -51,11 +51,15 @@ final class OMProviderTileLookTests: XCTestCase {
         XCTAssertEqual(OMProviderTile.subtitle(for: open), OMColoredText(text: "Needs agy", token: .secondary))
     }
 
-    /// The floating panel's chip, over the same state.
-    @MainActor
-    func testTheFloatingPanelsChipIsGreyForItToo() {
-        XCTAssertEqual(OMProviderTile.chipTint(for: .unavailable), OMProviderTile.chipTint(for: .notRunning))
-        XCTAssertNotEqual(OMProviderTile.chipTint(for: .unavailable), OMProviderTile.chipTint(for: .error))
+    /// The floating panel's status: the tile's word, and Settings' dot for the same state.
+    func testTheFloatingPanelsStatusIsTheTilesWordWithADot() {
+        func status(_ state: ServiceState) -> SettingsStatus {
+            FloatingMiniLayout.status(of: Fixture.snapshot(id: "antigravity", buckets: [session], state: state))
+        }
+        XCTAssertEqual(status(.unavailable), SettingsStatus(text: "Needs agy", dot: .muted))
+        XCTAssertEqual(status(.notRunning), SettingsStatus(text: "Not running", dot: .muted))
+        XCTAssertEqual(status(.notSignedIn), SettingsStatus(text: "Sign in needed", dot: .warning))
+        XCTAssertEqual(status(.error), SettingsStatus(text: "Error", dot: .critical))
     }
 
     func testTheBarUnderTheRingIsLabelledWeekWithItsFigure() {
@@ -109,6 +113,10 @@ final class OMProviderTileLookTests: XCTestCase {
             OMProviderTile.heroCaption(for: service, hero: hero, now: noon, calendar: utc, locale: gb),
             OMTileCaption(title: "Limit reached", value: "$1,560 of $1,500")
         )
+        XCTAssertEqual(
+            OMProviderTile.accessibilityText(for: service, hero: hero, mode: .used, now: noon, calendar: utc, locale: gb),
+            "Claude, Spend limit 100 percent used, limit reached, $1,560 of $1,500"
+        )
     }
 
     /// Prepaid credits are not a window: spent, they do not come "back" on the day they expire.
@@ -125,7 +133,7 @@ final class OMProviderTileLookTests: XCTestCase {
         )
         XCTAssertEqual(
             OMProviderTile.accessibilityText(for: service, hero: hero, mode: .used, now: noon, calendar: utc, locale: gb),
-            "Claude, Cloud session credits 100 percent used"
+            "Claude, Cloud session credits 100 percent used, 30d left"
         )
     }
 
@@ -140,11 +148,52 @@ final class OMProviderTileLookTests: XCTestCase {
         )
         XCTAssertEqual(
             OMProviderTile.accessibilityText(for: closed, hero: hero, mode: .used, now: noon, calendar: utc, locale: gb),
-            "Claude, Current session 100 percent used, last known, Error"
+            "Claude, Current session 100 percent used, last known 10:50, Error"
         )
     }
 
+    /// Spec 2026-12-23 UX pass § U6, S4: the date is words, which say how old the figures are.
+    func testALastKnownTilesDateKeepsItsStrengthAndItsFiguresGiveWay() throws {
+        let closed = usedUpClaude(state: .error)
+        let hero = try XCTUnwrap(WindowRanking.tileHero(for: closed))
+        let dated = OMProviderTile.heroCaption(for: closed, hero: hero, now: noon, calendar: utc, locale: gb)
+        XCTAssertEqual(OMProviderTile.captionStrength(dated, figures: OMDimming.lastKnown), 1)
+        let dollars = OMTileCaption(title: "Last 7 days · as of 12:50", value: "$6.41")
+        XCTAssertEqual(OMProviderTile.captionStrength(dollars, figures: OMDimming.lastKnown), OMDimming.lastKnown)
+        XCTAssertEqual(OMProviderTile.captionStrength(dollars, figures: 1), 1)
+    }
+
     // MARK: - A window is last known by its own reading (spec 2026-12-23 UX pass § U2, S8)
+
+    /// § U6, S2: "a tile with a window appends its reset". Once: a used-up window has just said when
+    /// it is back.
+    func testATileSaysWhenItsWindowResets() throws {
+        let claude = Fixture.snapshot(id: "claude", displayName: "Claude", buckets: [
+            Fixture.bucket(id: "five_hour", label: "Current session", percent: 42,
+                           resetsAt: noon.addingTimeInterval(100 * 60), kind: .session),
+            weekly,
+        ], at: noon)
+        let hero = try XCTUnwrap(WindowRanking.tileHero(for: claude))
+        XCTAssertEqual(
+            OMProviderTile.accessibilityText(
+                for: claude, hero: hero, mode: .remaining, waiting: true, now: noon, calendar: utc, locale: gb
+            ),
+            "Claude, Current session 58 percent left, resets in 1h 40m (13:00), an agent needs you"
+        )
+        let spent = usedUpClaude()
+        XCTAssertEqual(
+            OMProviderTile.captionSpoken(for: spent, hero: spent.buckets[0], now: noon, calendar: utc, locale: gb),
+            "limit reached, back at 13:00"
+        )
+        // Past the moment, before the next poll: the tile says "Limit reached / resets now".
+        XCTAssertEqual(
+            OMProviderTile.captionSpoken(
+                for: spent, hero: spent.buckets[0], now: noon.addingTimeInterval(101 * 60), calendar: utc, locale: gb
+            ),
+            "limit reached, resets now"
+        )
+        XCTAssertNil(OMProviderTile.captionSpoken(for: claude, hero: weekly, now: noon, calendar: utc, locale: gb))
+    }
 
     func testATileCountsDownAWindowClaudeCodeFeedsWhileClaudesOwnFetchFails() throws {
         let claude = Fixture.claudeFedByTheStatusLine(minutesAgo: 1, now: noon)
@@ -155,7 +204,7 @@ final class OMProviderTileLookTests: XCTestCase {
         )
         XCTAssertEqual(
             OMProviderTile.accessibilityText(for: claude, hero: hero, mode: .used, now: noon, calendar: utc, locale: gb),
-            "Claude, Current session 99 percent used, Error"
+            "Claude, Current session 99 percent used, resets in 1h 40m (13:00), Error"
         )
         let spent = Fixture.claudeFedByTheStatusLine(minutesAgo: 1, now: noon, session: 100)
         XCTAssertEqual(
@@ -176,7 +225,7 @@ final class OMProviderTileLookTests: XCTestCase {
         )
         XCTAssertEqual(
             OMProviderTile.accessibilityText(for: claude, hero: hero, mode: .used, now: noon, calendar: utc, locale: gb),
-            "Claude, Current session 99 percent used, last known, Error"
+            "Claude, Current session 99 percent used, last known 10:19, Error"
         )
     }
 
@@ -184,8 +233,8 @@ final class OMProviderTileLookTests: XCTestCase {
         func strengths(_ service: ServiceSnapshot) -> [Double] {
             service.buckets.map { OMProviderTile.windowOpacity($0, of: service, now: noon) }
         }
-        XCTAssertEqual(strengths(Fixture.claudeFedByTheStatusLine(minutesAgo: 1, now: noon)), [1, 0.55])
-        XCTAssertEqual(strengths(Fixture.claudeFedByTheStatusLine(minutesAgo: 61, now: noon)), [0.55, 0.55])
+        XCTAssertEqual(strengths(Fixture.claudeFedByTheStatusLine(minutesAgo: 1, now: noon)), [1, OMDimming.lastKnown])
+        XCTAssertEqual(strengths(Fixture.claudeFedByTheStatusLine(minutesAgo: 61, now: noon)), [OMDimming.lastKnown, OMDimming.lastKnown])
         XCTAssertEqual(strengths(Fixture.claudeFedByTheStatusLine(minutesAgo: 61, now: noon, state: .ok)), [1, 1])
     }
 
@@ -212,6 +261,5 @@ final class OMProviderTileLookTests: XCTestCase {
         XCTAssertEqual(OMProviderTile.nameSize, 13)
         XCTAssertEqual(OMProviderTile.subtitleSize, 11)
         XCTAssertEqual(OMProviderTile.barHeight, 4)
-        XCTAssertEqual(OMProviderTile.retainedOpacity, 0.55)
     }
 }

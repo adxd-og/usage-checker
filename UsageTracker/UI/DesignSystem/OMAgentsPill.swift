@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Menu-bar capsule for agent sessions: a dot plus a count, amber and spelled out
+/// Menu-bar capsule for agent sessions: a dot plus a count, in the accent and spelled out
 /// while a session waits for you (approved mockup, option B).
 ///
 /// Deliberately static in every state. The status item's hosting view never leaves
@@ -23,12 +23,12 @@ struct OMAgentsPill: View {
            let look = Appearance.make(needsYou: needsYou, working: working, total: total) {
             HStack(spacing: 4) {
                 Circle()
-                    .fill(look.dot)
+                    .fill(.om(look.dot))
                     .frame(width: 6, height: 6)
                 Text(look.text)
                     .font(OMFont.menuNumeral)
                     .monospacedDigit()
-                    .foregroundStyle(look.textColor)
+                    .foregroundStyle(.om(look.textColor))
             }
             .padding(.horizontal, 6)
             .frame(height: 15)
@@ -43,8 +43,10 @@ extension OMAgentsPill {
     /// The pill's entire appearance as data, so the selection rule is testable
     /// without a view hierarchy.
     struct Appearance: Equatable {
-        let dot: Color
-        let textColor: Color
+        /// The agent rows' own dot (`AgentRowText.dotToken`).
+        let dot: OMColorToken
+        /// The words' ink.
+        let textColor: OMColorToken
         let text: String
         let accessibilityLabel: String
 
@@ -58,22 +60,22 @@ extension OMAgentsPill {
             let label = accessibilityText(needsYou: needsYou, total: total)
             if needsYou > 0 {
                 return Appearance(
-                    dot: OMAgentColor.needsYou,
-                    textColor: OMAgentColor.needsYou,
+                    dot: AgentRowText.dotToken(.needsYou),
+                    textColor: AgentRowText.dotToken(.needsYou).inWords,
                     text: NeedsYouCopy.count(needsYou),
                     accessibilityLabel: label
                 )
             }
             if working > 0 {
                 return Appearance(
-                    dot: OMAgentColor.working,
-                    textColor: .primary,
+                    dot: AgentRowText.dotToken(.working),
+                    textColor: .text,
                     text: "\(working)",
                     accessibilityLabel: label
                 )
             }
             return Appearance(
-                dot: OMAgentColor.idle,
+                dot: AgentRowText.dotToken(.idle),
                 textColor: .secondary,
                 text: "\(total)",
                 accessibilityLabel: label
@@ -96,7 +98,7 @@ extension OMAgentsPill {
     VStack(alignment: .leading, spacing: 10) {
         OMAgentsPill(needsYou: 0, working: 0, total: 3)   // grey "3"
         OMAgentsPill(needsYou: 0, working: 2, total: 4)   // blue "2"
-        OMAgentsPill(needsYou: 1, working: 2, total: 4)   // amber "1 needs you"
+        OMAgentsPill(needsYou: 1, working: 2, total: 4)   // yolk "1 needs you"
         OMAgentsPill(needsYou: 0, working: 0, total: 0)   // nothing
     }
     .padding()

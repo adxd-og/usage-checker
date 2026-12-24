@@ -20,7 +20,7 @@ struct OMColoredText: Equatable, Sendable {
 /// they never overflow.
 ///
 /// A provider that can't report right now keeps whatever it last reported: the ring
-/// stays, muted and dimmed, the line under the name says why ("Not running"), and the
+/// stays, muted, with its figures dimmed, the line under the name says why ("Not running"), and the
 /// ring's caption dates the numbers ("Last known 12:50"). A window that is current all the
 /// same (`ServiceSnapshot.isLastKnown`) is drawn live beside that line. A provider with
 /// nothing to show is its name and its state in colour. No chips (spec § Principles 2).
@@ -40,12 +40,11 @@ struct OMProviderTile: View {
     @State private var hovering = false
     /// The tile holds keyboard focus (Tab through the grid, § 3.8).
     @FocusState private var focused: Bool
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var hero: UsageBucket? { WindowRanking.tileHero(for: service) }
     private var secondary: UsageBucket? { WindowRanking.secondaryBucket(for: service) }
-    /// What the provider says of itself, its name, its state and its dollars; each window has a
-    /// strength of its own (`windowOpacity`).
+    /// How strong the provider's dollars are drawn; each window has a strength of its own
+    /// (`windowOpacity`). Its name, its state and every caption keep theirs (`omFigureStrength`).
     private var providerOpacity: Double { PopoverView.readingOpacity(isLastKnown: service.isRetained) }
 
     // MARK: - Metrics (`Main.dc.html`)
@@ -63,8 +62,6 @@ struct OMProviderTile: View {
     nonisolated static let captionUnitSize: CGFloat = 11.5
     nonisolated static let barLabelSize: CGFloat = 11.5
     nonisolated static let barHeight: CGFloat = 4
-    /// A retained tile's name line and numbers (`Main.dc.html`'s Antigravity).
-    nonisolated static let retainedOpacity: Double = 0.55
     /// The bar row (notch-island spec § 3.3): label, bar and figure, this far apart; the
     /// figure takes `barValueWidth`.
     nonisolated static let barGap: CGFloat = 8
@@ -91,10 +88,12 @@ struct OMProviderTile: View {
         .buttonStyle(TileButtonStyle())
         .focusEffectDisabled()
         .focused($focused)
+        // Inside the tile's edge: the island clips its stage.
+        .omFocusRing(OMCornerShape(Self.surface.corner), isFocused: focused)
         .onHover { hovering = $0 }
         // Rises under the pointer; under Reduce Motion it switches without easing.
         .offset(y: Self.liftOffset(hovering: hovering))
-        .animation(OMButtonRules.hoverFade(reduceMotion: reduceMotion).map { .easeOut(duration: $0) }, value: hovering)
+        .omAnimation(.easeOut(duration: OMButtonRules.hoverFade), value: hovering)
         .accessibilityElement(children: .combine)
         .accessibilityLabel(Self.accessibilityText(for: service, hero: hero, mode: mode, waiting: showsWaitingDot))
         .accessibilityHint(IslandNavigationCopy.tileHint)
@@ -113,14 +112,11 @@ struct OMProviderTile: View {
                     if let subtitle = Self.subtitle(for: service) {
                         Text(subtitle.text)
                             .font(.system(size: Self.subtitleSize))
-                            .foregroundStyle(.om(subtitle.token))
+                            .foregroundStyle(.omWords(subtitle.token))
                     }
                 }
                 .lineLimit(1)
             }
-            // A retained provider dims its name; a waiting session is live news, so the dot
-            // keeps full strength.
-            .opacity(providerOpacity)
             Spacer(minLength: 0)
             if showsWaitingDot {
                 Circle()
@@ -146,19 +142,21 @@ struct OMProviderTile: View {
                     used: hero.clampedPercent, mode: mode, size: .medium,
                     pace: hero.elapsedFraction(), style: .slim, muted: service.isLastKnown(hero)
                 )
-                captionStack(caption)
+                captionStack(caption, figures: Self.windowOpacity(hero, of: service))
                 Spacer(minLength: 0)
             }
-            .opacity(Self.windowOpacity(hero, of: service))
+            .omFigureStrength(Self.windowOpacity(hero, of: service))
         } else if let cost = service.spendHeadline {
             // Pay-as-you-go without windows: live, or last known and dimmed like any
             // retained number, dated by its title.
-            captionStack(OMTileCaption(title: Self.spendTitle(for: service), value: MoneyCopy.cents(cost)))
-                .opacity(providerOpacity)
+            captionStack(
+                OMTileCaption(title: Self.spendTitle(for: service), value: MoneyCopy.cents(cost)),
+                figures: providerOpacity
+            )
         }
     }
 
-    private func captionStack(_ caption: OMTileCaption) -> some View {
+    private func captionStack(_ caption: OMTileCaption, figures strength: Double) -> some View {
         VStack(alignment: .leading, spacing: 1) {
             Text(caption.title)
                 .font(.system(size: Self.captionTitleSize))
@@ -171,6 +169,7 @@ struct OMProviderTile: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
                     .truncationMode(.tail)
+                    .omFigureStrength(Self.captionStrength(caption, figures: strength))
             }
         }
     }
@@ -193,10 +192,11 @@ struct OMProviderTile: View {
                 Text(line.value ?? "")
                     .font(OMFont.numerals(size: Self.barLabelSize, weight: .semibold))
                     .foregroundStyle(.om(.text))
+                    .opacity(Self.windowOpacity(secondary, of: service))
                     .lineLimit(1)
                     .frame(width: Self.barValueWidth, alignment: .trailing)
             }
-            .opacity(Self.windowOpacity(secondary, of: service))
+            .omFigureStrength(Self.windowOpacity(secondary, of: service))
         }
     }
 
@@ -231,6 +231,12 @@ struct OMProviderTile: View {
         _ bucket: UsageBucket, of service: ServiceSnapshot, now: Date = Date()
     ) -> Double {
         PopoverView.readingOpacity(isLastKnown: service.isLastKnown(bucket, now: now))
+    }
+
+    /// How strong a caption's second line is drawn: a figure as the window or the dollars it belongs
+    /// to, the date of a last-known number at full strength.
+    nonisolated static func captionStrength(_ caption: OMTileCaption, figures strength: Double) -> Double {
+        caption.title == RetainedCopy.lastKnownTitle ? 1 : strength
     }
 
     /// A state's colour as text: amber when signing in would fix it, red for an error,
@@ -271,17 +277,6 @@ struct OMProviderTile: View {
         return "Last 7 days \(suffix)"
     }
 
-    /// The state chip's colour. Shared with the floating panel, which puts the same chip
-    /// over the same retained numbers.
-    static func chipTint(for state: ServiceState) -> Color {
-        switch state {
-        case .notSignedIn: .orange
-        case .notRunning, .unavailable: .secondary
-        case .error: .red
-        case .ok: .secondary
-        }
-    }
-
     /// Pure so the wording is unit-tested: VoiceOver can't see that the ring is
     /// dimmed, so the label has to say its number is last known; nor the needs-you dot,
     /// so the label says an agent waits (§ 3.8). A failed provider's state comes last, beside a
@@ -294,16 +289,48 @@ struct OMProviderTile: View {
         let text: String
         if let hero {
             let reading = "\(hero.label) \(PercentDisplay.spoken(hero.clampedPercent, mode: mode))"
-            let standing = service.isLastKnown(hero, now: now)
-                ? "last known"
-                : LimitStatusCopy.usedUpSpoken(for: hero, now: now, calendar: calendar, locale: locale)
-            text = [service.displayName, reading, standing, service.isRetained ? state : nil]
+            let caption = captionSpoken(for: service, hero: hero, now: now, calendar: calendar, locale: locale)
+            text = [service.displayName, reading, caption, service.isRetained ? state : nil]
                 .compactMap { $0 }
                 .joined(separator: ", ")
+        } else if let cost = service.spendHeadline {
+            // The figure the tile shows in a window's place, old exactly when the provider is.
+            let stamp = RetainedCopy.lastKnownStamp(for: service, now: now, calendar: calendar, locale: locale)
+            text = [
+                service.displayName, CostCopy.lastSevenDays(cost),
+                stamp.map(RetainedCopy.spokenStamp), service.isRetained ? state : nil,
+            ]
+            .compactMap { $0 }
+            .joined(separator: ", ")
         } else {
             text = "\(service.displayName), \(state)"
         }
         return waiting ? "\(text), \(IslandNavigationCopy.waitingPhrase)" : text
+    }
+
+    /// The line beside the ring (`heroCaption`) for VoiceOver, after the percent: when a live window
+    /// resets, or that it is used up and when it is back; a pool's days left; a spend limit's dollars;
+    /// when a last-known number was true. nil where the tile shows the window's name alone.
+    nonisolated static func captionSpoken(
+        for service: ServiceSnapshot, hero: UsageBucket, now: Date, calendar: Calendar, locale: Locale
+    ) -> String? {
+        if let stamp = RetainedCopy.lastKnownStamp(for: hero, of: service, now: now, calendar: calendar, locale: locale) {
+            return RetainedCopy.spokenStamp(stamp)
+        }
+        let usedUp = LimitStatusCopy.usedUpSpoken(for: hero, now: now, calendar: calendar, locale: locale)
+        let rest: String?
+        if hero.isBonusPool {
+            rest = WindowRanking.remainingText(until: hero.resetsAt, now: now)
+        } else if hero.id == WindowRanking.extraUsageBucketID(for: service) {
+            rest = SpendLimitCopy.caption(service.extraUsage, compact: true)
+        } else if usedUp != nil, hero.resetsAt > now {
+            // "back at 13:00" has just named the moment.
+            rest = nil
+        } else {
+            rest = ResetCopy.both(resetsAt: hero.resetsAt, now: now, isRetained: false, calendar: calendar, locale: locale)
+        }
+        let said = [usedUp, rest].compactMap { $0 }
+        return said.isEmpty ? nil : said.joined(separator: ", ")
     }
 
     /// Up by `hoverLift` under the pointer, in place otherwise.

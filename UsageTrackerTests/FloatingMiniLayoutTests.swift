@@ -85,7 +85,7 @@ final class FloatingMiniLayoutTests: XCTestCase {
             Fixture.agentSession(sessionID: "b", state: .working),
             Fixture.agentSession(sessionID: "c", state: .idle),
         ])
-        XCTAssertEqual(look?.dot, OMAgentColor.working)
+        XCTAssertEqual(look?.dot, .working)
         XCTAssertEqual(look?.text, "2")
     }
 
@@ -94,7 +94,7 @@ final class FloatingMiniLayoutTests: XCTestCase {
             Fixture.agentSession(sessionID: "a", state: .needsYou),
             Fixture.agentSession(sessionID: "b", state: .working),
         ])
-        XCTAssertEqual(look?.dot, OMAgentColor.needsYou)
+        XCTAssertEqual(look?.dot, .accent)
         XCTAssertEqual(look?.text, "1 needs you")
     }
 
@@ -103,7 +103,7 @@ final class FloatingMiniLayoutTests: XCTestCase {
             Fixture.agentSession(sessionID: "a", state: .idle),
             Fixture.agentSession(sessionID: "b", state: .done),
         ])
-        XCTAssertEqual(look?.dot, OMAgentColor.idle)
+        XCTAssertEqual(look?.dot, .muted)
         XCTAssertEqual(look?.text, "2")
     }
 

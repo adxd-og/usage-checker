@@ -59,4 +59,10 @@ final class OMSegmentedControlMetricsTests: XCTestCase {
             "Time range"
         )
     }
+
+    /// Spec 2026-12-23 UX pass § U6, S29.
+    func testASegmentSpeaksItsTitleUnlessItHasALongerName() {
+        XCTAssertEqual(OMSegmentItem(id: "claude", title: "Claude", serviceID: "claude").fullName, "Claude")
+        XCTAssertEqual(OMSegmentItem(id: "7d", title: "7d", spoken: "Last 7 days").fullName, "Last 7 days")
+    }
 }

@@ -49,9 +49,7 @@ struct WhatsNewView: View {
                 VStack(alignment: .leading, spacing: SettingsWindowLayout.sectionSpacing) {
                     if let newest = releases.first {
                         Text(WhatsNewCopy.heading(newest.version))
-                            .font(OMFont.screenTitle)
-                            .foregroundStyle(.om(.text))
-                            .accessibilityAddTraits(.isHeader)
+                            .dashboardCardTitle(OMFont.screenTitle)
                     }
                     ForEach(releases) { release in
                         SettingsSection(
@@ -153,10 +151,8 @@ private struct WhatsNewCardView: View {
         VStack(alignment: .leading, spacing: SettingsRowRules.captionSpacing) {
             Text(card.title)
                 // `OMFont` has no role of this size.
-                .font(.system(size: SettingsRowRules.titleSize, weight: .semibold))
-                .foregroundStyle(.om(.text))
+                .dashboardCardTitle(.system(size: SettingsRowRules.titleSize, weight: .semibold))
                 .fixedSize(horizontal: false, vertical: true)
-                .accessibilityAddTraits(.isHeader)
             VStack(alignment: .leading, spacing: SettingsRowRules.captionSpacing) {
                 SettingsCaptionText(caption: SettingsCaption(text: card.text, token: .secondary))
                 if let note = state.note {

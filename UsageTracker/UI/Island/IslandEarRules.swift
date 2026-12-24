@@ -27,8 +27,10 @@ struct IslandEars: Equatable, Sendable {
     struct Ear<Mark: Equatable & Sendable>: Equatable, Sendable {
         let mark: Mark
         let action: IslandEarAction
-        /// What VoiceOver reads.
+        /// What VoiceOver reads, and the tooltip.
         let label: String
+        /// The left ear's dot by why the ear is there; a head keeps its own colours.
+        var dotToken: OMColorToken? = nil
     }
 
     let left: Ear<LeftMark>?
@@ -62,7 +64,7 @@ enum IslandEarRules {
     /// The dot that stands in for the head with the pet off.
     static let neutralDotSize: CGFloat = 8
     /// The number's colour on the black (prototype v9's amber; plan OWNER 5).
-    static let numberToken: OMColorToken = .warning
+    static let numberToken: OMColorToken = .warningText
 
     static func ears(_ input: IslandEarInput, now: Date, calendar: Calendar, locale: Locale) -> IslandEars {
         guard input.showsEars else { return .none }
@@ -138,19 +140,22 @@ enum IslandEarRules {
             return IslandEars.Ear(
                 mark: mark,
                 action: waiting.count == 1 ? .jump(sessionID: waiting[0].id) : .open(subject: nil, reveal: .agents),
-                label: IslandEarCopy.waiting(waiting)
+                label: IslandEarCopy.waiting(waiting),
+                dotToken: .accent
             )
         case .claudeSignedOut(let recovery):
             return IslandEars.Ear(
                 mark: mark,
                 action: .open(subject: ClaudeOAuthProvider.serviceID, reveal: nil),
-                label: IslandEarCopy.signedOut(recovery)
+                label: IslandEarCopy.signedOut(recovery),
+                dotToken: .critical
             )
         case .alert(let alert):
             return IslandEars.Ear(
                 mark: mark,
                 action: .open(subject: alert.serviceID, reveal: nil),
-                label: IslandEarCopy.alert(alert, mode: input.mode, now: now, calendar: calendar, locale: locale)
+                label: IslandEarCopy.alert(alert, mode: input.mode, now: now, calendar: calendar, locale: locale),
+                dotToken: .warning
             )
         case .keepAwakeNight, .working, .nothingOn, .idle:
             return nil

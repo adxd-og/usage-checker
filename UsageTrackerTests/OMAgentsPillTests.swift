@@ -17,7 +17,7 @@ final class OMAgentsPillAppearanceTests: XCTestCase {
 
     func testQuietSessionsAreGreyAndShowTheTotal() {
         let look = make(total: 3)
-        XCTAssertEqual(look?.dot, OMAgentColor.idle)
+        XCTAssertEqual(look?.dot, AgentRowText.dotToken(.idle))
         XCTAssertEqual(look?.text, "3")
     }
 
@@ -25,14 +25,15 @@ final class OMAgentsPillAppearanceTests: XCTestCase {
         // Four sessions, two of them busy. The number worth a glance is how many
         // are running, not how many exist.
         let look = make(working: 2, total: 4)
-        XCTAssertEqual(look?.dot, OMAgentColor.working)
+        XCTAssertEqual(look?.dot, AgentRowText.dotToken(.working))
         XCTAssertEqual(look?.text, "2")
     }
 
     func testOneWaitingSessionOutranksNineWorkingOnes() {
         let look = make(needsYou: 1, working: 9, total: 10)
-        XCTAssertEqual(look?.dot, OMAgentColor.needsYou)
-        XCTAssertEqual(look?.textColor, OMAgentColor.needsYou)
+        XCTAssertEqual(look?.dot, AgentRowText.dotToken(.needsYou))
+        XCTAssertEqual(look?.dot, .accent, "one yolk for \"needs you\" everywhere")
+        XCTAssertEqual(look?.textColor, .accentText)
         XCTAssertEqual(look?.text, "1 needs you")
     }
 

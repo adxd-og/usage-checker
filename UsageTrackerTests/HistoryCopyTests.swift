@@ -112,6 +112,23 @@ final class HistoryCopySessionsTests: XCTestCase {
         )
     }
 
+    /// Spec 2026-12-23 UX pass § U6, S18: "a Sessions row is one element with a spoken line".
+    func testAChatIsReadInOneLineWithItsUnits() {
+        XCTAssertEqual(
+            HistoryCopy.chatSpoken(
+                title: "Fix the release script", subtitle: "Usage tracker · top spend", lastActive: "Today 14:05",
+                turns: 1_742, tokens: 10_200_000, cost: "$38.10"
+            ),
+            "Fix the release script, Usage tracker, top spend, Today 14:05, 1,742 turns, 10.2M tokens, $38.10"
+        )
+        XCTAssertEqual(
+            HistoryCopy.chatSpoken(
+                title: "Checkout", subtitle: "alpha", lastActive: "Tue 09:12", turns: 1, tokens: 800, cost: "—"
+            ),
+            "Checkout, alpha, Tue 09:12, 1 turn, 800 tokens", "a chat without a price speaks no dash"
+        )
+    }
+
     func testTheSortSwitchIsCalledSort() {
         XCTAssertEqual(HistoryCopy.sortPickerLabel, "Sort")
     }
@@ -140,6 +157,31 @@ final class HistoryCopyOpenChatTests: XCTestCase {
             turns: "282", tokens: "80.9M", cost: "$65.89", isMain: true
         )
         XCTAssertEqual(HistoryCopy.agentCaption(main), "282 turns · 80.9M")
+    }
+
+    func testACutModelNameIsWholeInItsTooltip() {
+        func columns(effort: String?) -> SessionModelColumns {
+            SessionModelColumns(
+                id: "m", model: "Gemini 3.8 Flash Preview", effort: effort, turns: "3", tokens: "4k", cost: "$0.10"
+            )
+        }
+        XCTAssertEqual(HistoryCopy.modelName(columns(effort: "xhigh")), "Gemini 3.8 Flash Preview xhigh")
+        XCTAssertEqual(HistoryCopy.modelName(columns(effort: nil)), "Gemini 3.8 Flash Preview")
+    }
+
+    func testATablesRowIsReadInOneLineWithoutItsDashes() {
+        XCTAssertEqual(
+            HistoryCopy.tableRowSpoken(["planner", "Opus 5.5", "xhigh"], turns: "87", tokens: "31.9M", cost: "$15.37"),
+            "planner, Opus 5.5, xhigh, 87 turns, 31.9M tokens, $15.37"
+        )
+        XCTAssertEqual(
+            HistoryCopy.tableRowSpoken(["explore", "Haiku 4.5", "—"], turns: "1", tokens: "4k", cost: "—"),
+            "explore, Haiku 4.5, 1 turn, 4k tokens"
+        )
+        XCTAssertEqual(
+            HistoryCopy.tableRowSpoken(["Main thread", "", ""], turns: "282", tokens: "80.9M", cost: "$65.89"),
+            "Main thread, 282 turns, 80.9M tokens, $65.89"
+        )
     }
 
     func testASubAgentOfOneTurnSaysOneTurn() {
@@ -279,6 +321,23 @@ final class HistoryCopyCalendarTests: XCTestCase {
         XCTAssertEqual(HistoryCopy.calendarTitle(range: .sevenDays, showsQuota: false), "Cost per day, last 7 days")
         XCTAssertEqual(HistoryCopy.calendarTitle(range: .oneDay, showsQuota: false), "Cost per day, last 24 hours")
         XCTAssertEqual(HistoryCopy.calendarTitle(range: .thirtyDays, showsQuota: true), "Daily peak, last 30 days")
+    }
+
+    /// Spec 2026-12-23 UX pass § U6, S11: the header has said the total and the active days, or how
+    /// many days stood at the limit.
+    func testTheCalendarSaysItsHighestDayAndAQuotaOneNothingMore() {
+        let days = [12, 1_352.28].enumerated().map {
+            HistoryDay(
+                day: SessionFixture.at(daysBefore: Double(4 - $0.offset)), cost: $0.element, tokens: 0, turns: 1, breakdown: .zero
+            )
+        }
+        func spoken(showsQuota: Bool) -> String {
+            HistoryCopy.calendarSpoken(
+                days, showsQuota: showsQuota, calendar: SessionFixture.calendar, locale: SessionFixture.locale
+            )
+        }
+        XCTAssertEqual(spoken(showsQuota: false), "Highest on Thu, 3 Sep, $1,352.28")
+        XCTAssertEqual(spoken(showsQuota: true), "")
     }
 
     func testActiveDaysCountsDaysWithDollars() {

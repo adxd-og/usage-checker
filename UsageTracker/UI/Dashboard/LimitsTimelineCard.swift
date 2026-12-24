@@ -60,9 +60,7 @@ struct LimitsTimelineCard: View {
     private var header: some View {
         HStack(alignment: .firstTextBaseline, spacing: LimitsLayout.titleSpacing) {
             Text(LimitsCopy.timelineTitle)
-                .font(.system(size: LimitsLayout.cardTitleSize, weight: .semibold))
-                .foregroundStyle(.om(.text))
-                .accessibilityAddTraits(.isHeader)
+                .dashboardCardTitle(.system(size: LimitsLayout.cardTitleSize, weight: .semibold))
             Spacer(minLength: LimitsLayout.titleSpacing)
             Text(LimitsCopy.timelineCaption)
                 .font(.system(size: LimitsLayout.cardCaptionSize))
@@ -129,6 +127,7 @@ struct LimitsTimelineCard: View {
         .chartOverlay { proxy in
             hoverLayer(proxy, timeline: timeline)
         }
+        .omChartSpeech(LimitsRules.timelineSpeech(timeline, window: load.share.window, now: Date(), calendar: calendar))
     }
 
     /// The pointer picks the bar under it; its tooltip sits beside the bar, on the side

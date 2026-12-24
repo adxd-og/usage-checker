@@ -514,6 +514,16 @@ extension LimitsCopy {
     /// The projects past the five largest, in the legend and the tooltip.
     static let otherProjects = "Other"
 
+    /// The bars' axis in VoiceOver's chart details: percent points of the limit.
+    static let timelineAxis = "Points"
+
+    /// What the bars come to, for VoiceOver: "The limit rose in 12 half hours, +38% in all".
+    static func timelineSpoken(halfHours: Int, points: Double) -> String {
+        guard halfHours > 0 else { return "The limit did not move" }
+        let steps = halfHours == 1 ? "1 half hour" : "\(HistoryCopy.count(halfHours)) half hours"
+        return "The limit rose in \(steps), \(binRise(points)) in all"
+    }
+
     /// "3%" on the y axis.
     static func timelineAxisLabel(_ points: Double) -> String {
         PercentDisplay.wholePercent(points)

@@ -20,11 +20,12 @@ struct BarSegment: View {
     /// 0...1 fraction of the rate-limit window already elapsed. nil hides the tick.
     var pace: Double? = nil
     var style: Style = .classic
+    @Environment(\.omFigureStrength) private var strength
 
     /// Everything the bar draws. Same split, and same reason, as `OMRing.Geometry`.
     struct Geometry: Equatable {
         let fillFraction: Double
-        let color: Color
+        let color: OMColorToken
         let label: String
         /// The label goes coloured near the limit — the same warning the fill gives,
         /// so it is decided on the used value whichever way the number counts.
@@ -88,13 +89,14 @@ struct BarSegment: View {
                 }
             }
             .frame(height: height)
-            .animation(.smooth(duration: 0.35), value: g.fillFraction)
+            .omAnimation(.smooth(duration: 0.35), value: g.fillFraction)
+            .opacity(strength)
 
             if showsLabel {
                 Text(g.label)
                     .font(.caption.weight(.semibold))
                     .monospacedDigit()
-                    .foregroundStyle(g.labelIsColored ? AnyShapeStyle(g.color) : AnyShapeStyle(.secondary))
+                    .foregroundStyle(g.labelIsColored ? AnyShapeStyle(OMColor(g.color.inWords)) : AnyShapeStyle(.secondary))
                     .frame(width: 36, alignment: .trailing)
             }
         }
@@ -106,8 +108,8 @@ struct BarSegment: View {
         style == .slim ? AnyShapeStyle(OMColor(.track)) : AnyShapeStyle(.quaternary)
     }
 
-    private func fillStyle(_ g: Geometry) -> AnyShapeStyle {
-        style == .slim ? AnyShapeStyle(OMColor(Self.slimFillToken(used: used))) : AnyShapeStyle(g.color)
+    private func fillStyle(_ g: Geometry) -> OMColor {
+        OMColor(style == .slim ? Self.slimFillToken(used: used) : g.color)
     }
 
     private var tickStyle: AnyShapeStyle {

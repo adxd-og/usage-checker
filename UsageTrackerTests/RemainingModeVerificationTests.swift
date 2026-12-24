@@ -123,7 +123,7 @@ final class RemainingModeVerificationTests: XCTestCase {
     func testOMRingGeometryTurnsRedByUsedEvenWhenTheNumberShownIsSmall() {
         let almostGone = OMRing.geometry(used: 95, mode: .remaining) // "5% left"
         XCTAssertEqual(almostGone.label, "5%")
-        XCTAssertEqual(almostGone.color, .red, "5% left is 95% used, which is red")
+        XCTAssertEqual(almostGone.color, .critical, "5% left is 95% used, which is red")
     }
 
     /// Spec: "`OMRing.used` is optional and nil draws an empty ring."

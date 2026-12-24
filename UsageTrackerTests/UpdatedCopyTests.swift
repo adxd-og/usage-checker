@@ -38,25 +38,23 @@ final class UpdatedCopyTests: XCTestCase {
     func testWhileAnyProviderAnswersTheDotIsTheOkGreen() {
         let status = UpdatedCopy.status(of: snapshot(isStale: false))
         XCTAssertEqual(status, .live)
-        XCTAssertEqual(UpdatedCopy.dot(for: status), .token(.ok))
+        XCTAssertEqual(UpdatedCopy.dot(for: status), .ok)
     }
 
     func testWhenEveryProviderFailedTheDotIsThePopoversStaleOrange() {
         let status = UpdatedCopy.status(of: snapshot(isStale: true))
         XCTAssertEqual(status, .stale)
-        XCTAssertEqual(UpdatedCopy.dot(for: status), .systemOrange)
+        XCTAssertEqual(UpdatedCopy.dot(for: status), .warning)
     }
 
     func testBeforeTheFirstReadingTheDotIsSecondary() {
         let status = UpdatedCopy.status(of: .empty)
         XCTAssertEqual(status, .never)
-        XCTAssertEqual(UpdatedCopy.dot(for: status), .token(.secondary))
+        XCTAssertEqual(UpdatedCopy.dot(for: status), .secondary)
     }
 
     func testTheLiveDotIsTheMockupsGreenInBothThemes() {
-        guard case .token(let token) = UpdatedCopy.dot(for: .live) else {
-            return XCTFail("the live dot is a 3.0 colour role")
-        }
+        let token = UpdatedCopy.dot(for: .live)
         XCTAssertEqual(OMPalette.rgba(token, scheme: .dark), OMRGBA(hex: 0x6FD99A))
         XCTAssertEqual(OMPalette.rgba(token, scheme: .light), OMRGBA(hex: 0x2FB36A))
     }
