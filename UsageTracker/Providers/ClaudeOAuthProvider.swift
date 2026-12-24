@@ -265,12 +265,23 @@ final class ClaudeOAuthProvider: UsageProvider, Sendable {
         now: @escaping @Sendable () -> Date = { Date() }
     ) {
         self.http = http
-        self.betaHeader = betaHeader
+        self.betaHeader = Self.sentBetaHeader(stored: betaHeader)
         self.cache = cache
         self.sources = sources
         self.renewal = renewal
         self.accountReader = accountReader
         self.now = now
+    }
+
+    /// The `anthropic-beta` header a request carries beside the person's token, from the value kept
+    /// in Settings: 256 characters of visible ASCII and spaces at the most go out as they stand, an
+    /// empty value as an empty header. Anything else (a line break, a long text) is not sent, and
+    /// the default header is.
+    nonisolated static func sentBetaHeader(stored: String) -> String {
+        guard stored.utf8.count <= 256, stored.utf8.allSatisfy({ (0x20...0x7E).contains($0) }) else {
+            return SettingsStore.Defaults.anthropicBetaHeader
+        }
+        return stored
     }
 
     func fetch() async -> ServiceSnapshot {
