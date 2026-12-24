@@ -5,7 +5,8 @@ import Foundation
 /// Lifted out of `AgentHooksInstaller` when a second and a third installer needed the
 /// same four guarantees: a missing file reads as empty, a file we cannot parse is a
 /// refusal rather than an overwrite, the original is copied to `.omelette-backup`
-/// before the first edit, and every write is atomic.
+/// before the first edit, and every write is atomic. A file that is a symbolic link is written
+/// through the link.
 enum SettingsFile {
     enum Error: Swift.Error, Equatable {
         /// The file exists but is not the format it claims to be.
@@ -107,18 +108,39 @@ enum SettingsFile {
     // MARK: - Shared
 
     /// One-time safety copy next to the file. Never overwritten, so it always holds the
-    /// file as it was before Omelette first edited it.
+    /// file as it was before Omelette first edited it. Taken from the file a link leads to: copying
+    /// the link would make a second link to the content the write is about to change.
     private static func backupOnce(_ url: URL) throws {
         let backup = backupURL(for: url)
         let fm = FileManager.default
         guard fm.fileExists(atPath: url.path), !fm.fileExists(atPath: backup.path) else { return }
-        try fm.copyItem(at: url, to: backup)
+        try fm.copyItem(at: writtenFile(for: url), to: backup)
     }
 
     /// Foundation's `.atomic` is exactly "write a temp file in the same directory, then
     /// rename": a crash or a full disk leaves the previous config intact instead of a
-    /// half-written one.
+    /// half-written one. A rename over a symbolic link would replace the link, so it goes over the
+    /// file the link leads to.
     private static func writeAtomically(_ data: Data, to url: URL) throws {
-        try data.write(to: url, options: [.atomic])
+        try data.write(to: writtenFile(for: url), options: [.atomic])
+    }
+
+    /// The file a write to `url` belongs in: `url` itself, or where a symbolic link, or a chain of
+    /// them, leads, whether or not a file is there yet. A dotfiles folder keeps its files this way.
+    private static func writtenFile(for url: URL) throws -> URL {
+        let fm = FileManager.default
+        guard var destination = try? fm.destinationOfSymbolicLink(atPath: url.path) else { return url }
+        var path = url.path
+        // As many links as the system itself follows; more is a circle.
+        for _ in 0..<MAXSYMLINKS {
+            // A relative link leads from the folder it is in. The path is joined and not tidied: when
+            // that folder is itself reached through a link, only the system knows what ".." is there.
+            path = destination.hasPrefix("/")
+                ? destination
+                : (path as NSString).deletingLastPathComponent + "/" + destination
+            guard let next = try? fm.destinationOfSymbolicLink(atPath: path) else { return URL(fileURLWithPath: path) }
+            destination = next
+        }
+        throw CocoaError(.fileWriteUnknown, userInfo: [NSFilePathErrorKey: url.path])
     }
 }
