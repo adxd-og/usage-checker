@@ -229,12 +229,12 @@ struct FloatingMiniContent: View {
             if let agents {
                 HStack(spacing: OMSpacing.xs) {
                     Circle()
-                        .fill(agents.dot)
+                        .fill(.om(agents.dot))
                         .frame(width: 6, height: 6)
                     Text(agents.text)
                         .font(OMFont.menuNumeral)
                         .monospacedDigit()
-                        .foregroundStyle(agents.textColor)
+                        .foregroundStyle(.om(agents.textColor))
                         .lineLimit(1)
                 }
                 .accessibilityElement(children: .ignore)

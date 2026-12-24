@@ -118,14 +118,6 @@ enum OMSurface {
     static let hairline = AnyShapeStyle(.separator.opacity(0.5))
 }
 
-/// Agent states (phase 2 uses them; defined now so no tokens are added later).
-enum OMAgentColor {
-    static let needsYou = Color.orange
-    static let working = Color.blue
-    static let done = Color.green
-    static let idle = Color.secondary
-}
-
 /// Battery-style status colour for a usage percentage: green while comfortable, amber when high,
 /// red when critical, as the token to paint a gauge with. Every gauge in the app draws these: the
 /// menu bar's, the widget's and the calendar's too.
