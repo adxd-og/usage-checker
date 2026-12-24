@@ -353,6 +353,29 @@ final class UsageNotifierDayKeyTests: XCTestCase {
     }
 }
 
+/// Release 4.5 fix list § G2, item 59: how long before a limit runs out the pace alert speaks. The
+/// stored minutes can be any number (`defaults write`, a damaged file), and none may trap.
+final class PaceAlertLeadTests: XCTestCase {
+    func testAStoredLeadIsReadBetweenFiveMinutesAndADay() {
+        let cases: [(stored: Int, minutes: Double)] = [
+            (.min, 5), (-1, 5), (0, 5), (4, 5), (5, 5), (6, 6), (45, 45),
+            (1_439, 1_439), (1_440, 1_440), (1_441, 1_440), (.max / 60 + 1, 1_440), (.max, 1_440),
+        ]
+        for (stored, minutes) in cases {
+            XCTAssertEqual(UsageNotifier.paceAlertLead(storedMinutes: stored), minutes * 60, "\(stored)")
+        }
+    }
+
+    func testEveryLeadSettingsOffersIsTakenAsItStands() {
+        XCTAssertFalse(NotificationsSettingsCopy.leadOptions.isEmpty)
+        for option in NotificationsSettingsCopy.leadOptions {
+            XCTAssertEqual(
+                UsageNotifier.paceAlertLead(storedMinutes: option.minutes), Double(option.minutes) * 60, option.label
+            )
+        }
+    }
+}
+
 /// Which shape of "needs you" banner a session gets. The notification centre is out
 /// of reach here, so what is tested is the choice and the words, not the delivery.
 final class AgentNeedsYouBannerTests: XCTestCase {

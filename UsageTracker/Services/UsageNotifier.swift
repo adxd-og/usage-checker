@@ -219,6 +219,13 @@ final class UsageNotifier: NSObject {
 
     // MARK: - Pace and reset
 
+    /// How long before a session window runs out the pace alert may speak, in seconds: the stored
+    /// minutes, five at the least and a day at the most. The menu stores 15 to 60; `defaults write`
+    /// can store any number, and one that is not bounded traps when it is multiplied.
+    nonisolated static func paceAlertLead(storedMinutes: Int) -> TimeInterval {
+        TimeInterval(min(1_440, max(5, storedMinutes)) * 60)
+    }
+
     /// Two nudges a percentage can't express: "at this pace the window runs out before it
     /// resets" and "the window you're squeezed against is about to start over".
     ///
@@ -230,7 +237,7 @@ final class UsageNotifier: NSObject {
         let wantsReset = SettingsStore.shared.resetAlertsEnabled
         guard wantsPace || wantsReset else { return }
 
-        let lead = TimeInterval(max(5, SettingsStore.shared.paceAlertLeadMinutes) * 60)
+        let lead = Self.paceAlertLead(storedMinutes: SettingsStore.shared.paceAlertLeadMinutes)
         let highWaterMark = Double(SettingsStore.shared.firstWarning)
         // Fetched lazily and at most once per provider: most polls have no session
         // window worth predicting, and history is per service now.
