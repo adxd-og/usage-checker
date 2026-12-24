@@ -66,6 +66,20 @@ enum FloatingMiniLayout {
         )
     }
 
+    /// The line under the hero's name: "2h 15m left" while the window is current, nil when it never
+    /// resets. A last-known one says what the tile says beside its ring, on one line ("Last known
+    /// 12:50"): its countdown would read "resets now" for as long as the provider stays away.
+    static func heroLine(
+        for service: ServiceSnapshot, hero: UsageBucket, now: Date,
+        calendar: Calendar = .current, locale: Locale = .current
+    ) -> String? {
+        guard service.isLastKnown(hero, now: now) else {
+            return WindowRanking.remainingText(until: hero.resetsAt, now: now)
+        }
+        let caption = OMProviderTile.heroCaption(for: service, hero: hero, now: now, calendar: calendar, locale: locale)
+        return [caption.title, caption.value].compactMap { $0 }.joined(separator: " ")
+    }
+
     /// The number at the end of one bar row: "76%" / "24%".
     static func rowPercentText(_ bucket: UsageBucket, mode: PercentDisplay.Mode) -> String {
         PercentDisplay.percentText(bucket.clampedPercent, mode: mode)

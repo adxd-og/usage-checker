@@ -38,10 +38,10 @@ enum PetMoodCopy {
     }
 
     /// "Usage tracker needs you"; a session with no project name is "An agent". A folder's name is
-    /// an agent's text and is written as beside Allow (`AgentToolSummary.legibleName`): the ear's
+    /// an agent's text and is written as beside Allow (`AgentToolSummary.shownProject`): the ear's
     /// tooltip is drawn over other apps, and VoiceOver says the line aloud.
     static func waitingLine(project: String) -> String {
-        let name = AgentToolSummary.legibleName(project).trimmingCharacters(in: .whitespacesAndNewlines)
+        let name = AgentToolSummary.shownProject(project).trimmingCharacters(in: .whitespacesAndNewlines)
         return "\(name.isEmpty ? "An agent" : name) needs you"
     }
 

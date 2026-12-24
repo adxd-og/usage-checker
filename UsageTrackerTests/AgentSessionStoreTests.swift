@@ -1098,4 +1098,74 @@ final class AgentSessionStoreTests: XCTestCase {
         XCTAssertEqual(store.sessions.first?.activity, "Warm the cache")
         XCTAssertEqual(store.sessions.first?.activityDetail, "swift build")
     }
+
+    // MARK: - A call the helper cut that shows nothing (release 4.5 fix list, 9)
+
+    private func cutCall(_ kind: AgentEvent.Kind) -> AgentEvent {
+        event(kind, toolName: "Bash", toolDetail: AgentToolSummary.truncationNotice)
+    }
+
+    /// Everything the app says of the store's one session outside a held request.
+    private func words(_ store: AgentSessionStore) throws -> [String] {
+        let session = try XCTUnwrap(store.sessions.first)
+        return [
+            UsageNotifier.needsYouBanner(for: session).body,
+            AgentRowText.rowSubtitle(for: session, providerTab: false, now: at(9)),
+            AgentRowText.badgedSubtitle(for: session, now: at(9)),
+            AgentRowText.accessibilityLabel(for: session, now: at(9)),
+        ]
+    }
+
+    /// Also when the wait is told by a `Notification`, which names no tool.
+    func testASessionThatWaitsOnACutCallSaysItWasCutAndNotTheCallBefore() throws {
+        for asks in [cutCall(.permissionRequested), event(.notificationPermission)] {
+            let store = makeStore()
+            store.apply(event(.toolStarted, toolName: "Bash", toolSummary: "npm test", toolDetail: "npm test -q"), now: t0)
+            store.apply(cutCall(.toolStarted), now: at(1))
+            store.apply(asks, now: at(2))
+            for line in try words(store) {
+                XCTAssertTrue(line.contains(AgentToolSummary.truncationNotice), line)
+                XCTAssertFalse(line.contains("npm test"), line)
+            }
+            let published = StatusFileWriter.AgentSummary(sessions: store.sessions).sessions
+            XCTAssertEqual(published.map(\.activity), [nil], "status.json says neither the notice nor the call before")
+        }
+    }
+
+    func testTheNoticeOfACutCallIsGoneWhenTheAgentWorksAgain() throws {
+        let next: [(AgentEvent, activity: String?)] = [
+            (event(.toolStarted, toolName: "Grep", toolSummary: "Grep AgentEvent"), "Grep AgentEvent"),
+            (event(.toolFinished, toolName: "Bash", toolSummary: "npm test"), "npm test"),
+            (event(.toolStarted, toolName: "SomethingNew"), nil),
+            (event(.toolFinished, toolName: "SomethingNew"), nil),
+        ]
+        for (event, activity) in next {
+            let store = makeStore()
+            store.apply(cutCall(.permissionRequested), now: t0)
+            store.apply(event, now: at(1))
+            let session = try XCTUnwrap(store.sessions.first)
+            XCTAssertEqual(session.state, .working)
+            XCTAssertEqual(session.activity, activity)
+            XCTAssertNil(session.activityDetail)
+            XCTAssertEqual(AgentRowText.rowSubtitle(for: session, providerTab: false, now: at(1)), activity ?? "Working")
+        }
+    }
+
+    /// The next call shows nothing and arrived whole: the notice is not about it.
+    func testTheNoticeOfACutCallDoesNotStandUnderTheNextRequest() throws {
+        let store = makeStore()
+        store.apply(cutCall(.permissionRequested), now: t0)
+        store.apply(event(.permissionRequested, toolName: "SomethingNew"), now: at(1))
+        XCTAssertEqual(try words(store).first, "Waiting for your approval.")
+        XCTAssertNil(store.sessions.first?.activityDetail)
+    }
+
+    /// `PostToolUse` is cut for what the call gave back too, when the call itself was short.
+    func testACallCutAtItsEndLeavesTheRowAsItIs() {
+        let store = makeStore()
+        store.apply(event(.toolStarted, toolName: "Bash", toolSummary: "npm test", toolDetail: "npm test -q"), now: t0)
+        store.apply(cutCall(.toolFinished), now: at(1))
+        XCTAssertEqual(store.sessions.first?.activity, "npm test")
+        XCTAssertEqual(store.sessions.first?.activityDetail, "npm test -q")
+    }
 }

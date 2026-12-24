@@ -196,7 +196,7 @@ struct StatusSnapshot: Codable, Equatable, Sendable {
         /// not measured yet. Optional and last: a file written before them decodes as it did, a
         /// reader that does not know them ignores them, and neither is a new `currentVersion`.
         var memoryBytes: Int? = nil
-        /// The session's own name: the one you gave it, else the one its CLI did, at most 80
+        /// The chat's name: the one you gave it, else the one its CLI made up, at most 80
         /// characters, and never its first prompt. Absent when it has none. Optional and last like
         /// the two above, and no new `currentVersion` (spec 2026-12-23 features 4.5 § F4).
         var title: String? = nil

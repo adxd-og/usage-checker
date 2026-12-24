@@ -19,7 +19,7 @@ final class HotkeyCopyTests: XCTestCase {
         )
         XCTAssertEqual(
             HotkeyCopy.answersHelp,
-            "Control-Option-Command-Return allows and Control-Option-Command-Delete denies, whatever app is in front. What will run is in the island, and on the notification when Brioche sends one; a line at the top of the screen then says what was answered. While a request waits the two combinations go to Brioche and not to the app in front; the rest of the time they are other apps'. In the half second after a request comes or goes nothing is answered and Brioche says so. The keys do nothing while the screen is locked, or while this login is not the one on screen."
+            "Control-Option-Command-Return allows and Control-Option-Command-Delete denies, whatever app is in front. What will run is in the island, and on the notification when Brioche sends one; a line at the top of the screen then says what was answered. While a request waits the two combinations go to Brioche and not to the app in front; the rest of the time they are other apps'. In the half second after a request comes, or one of several goes, nothing is answered and Brioche says so. The keys do nothing while the screen is locked, or while this login is not the one on screen."
         )
     }
 

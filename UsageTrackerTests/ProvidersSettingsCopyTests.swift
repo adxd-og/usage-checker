@@ -63,7 +63,7 @@ final class ProvidersSettingsCopyTests: XCTestCase {
         XCTAssertEqual(ProvidersSettingsCopy.rows(services: []).map(\.source), [
             "Claude Code sign-in",
             "Local Codex CLI, needs codex login",
-            "agy CLI; app or IDE before 2.34",
+            "agy CLI; IDE, or app before 2.34",
             "Local Grok CLI, grok.com fallback",
             "API key from the vibe CLI",
         ])

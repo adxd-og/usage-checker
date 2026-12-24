@@ -11,7 +11,7 @@ enum AgentHooksPrompt {
     /// installed, and the prompt was not dismissed.
     ///
     /// `.outdated` and `.installed` never prompt — the hooks are already there and
-    /// Settings → Agents owns the update — and neither does `.conflict`, where a
+    /// Settings › Integrations owns the update — and neither does `.conflict`, where a
     /// one-click install would fail anyway.
     static func shouldShow(claudePresent: Bool, status: HookInstallStatus, dismissed: Bool) -> Bool {
         claudePresent && status == .notInstalled && !dismissed

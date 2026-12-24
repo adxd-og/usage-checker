@@ -87,7 +87,7 @@ struct ProjectNameField: View {
     var body: some View {
         // The buttons stand under the field: a row in the island can be 220 points wide.
         VStack(alignment: .leading, spacing: OMSpacing.s) {
-            TextField(ProjectAliasCopy.fieldLabel, text: $text, prompt: Text(ProjectName.display(path: folder)))
+            TextField(ProjectAliasCopy.fieldLabel, text: $text, prompt: Text(ProjectAliasCopy.fieldPrompt(folder)))
                 .textFieldStyle(.roundedBorder)
                 .font(.system(size: OMKeyValueRow.captionSize))
                 .focused($focus, equals: .name)

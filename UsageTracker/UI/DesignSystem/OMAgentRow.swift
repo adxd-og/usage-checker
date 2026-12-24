@@ -30,7 +30,7 @@ struct AgentRowFoot: Equatable, Sendable {
 /// Needs you" (spec 2026-12-23 features 4.5 § F4).
 struct AgentRowTitle: Equatable, Sendable {
     let project: String
-    /// The session's own name.
+    /// The chat's name (`AgentNameRules.name`).
     let name: String?
     /// "Needs you", in the dashboard's row only.
     let badge: String?
@@ -51,7 +51,7 @@ enum AgentRowText {
     /// inferred from file mtimes, not reported by a hook, and the row should not
     /// pretend otherwise.
     static func subtitle(for session: AgentSession, showsState: Bool = false) -> String {
-        let activity = session.activity?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let activity = session.shownActivity?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         let text: String
         if activity.isEmpty {
             text = statePhrase(session.state)
@@ -156,21 +156,25 @@ enum AgentRowText {
     /// agent's description of it, which can say anything. The tool's name goes in front only where
     /// the words do not say what is being done, and what is not read out is said to be there. The
     /// text's first line is the call where the headline is not: under a description, where the
-    /// headline only opens the text, and where a name shows nothing of it.
+    /// headline only opens the text, and where a name shows nothing of it. The notice alone is no
+    /// call: it is read out after the tool's name as what is not there.
     static func heldCall(_ held: PendingPermission?) -> String {
         let tool = AgentToolSummary.legibleName(AgentToolSummary.trimmedName(held?.toolName))
         let headline = AgentToolSummary.trimmedName(held?.toolSummary)
         let isDescribed = held?.summaryIsDescription == true
-        var call = isDescribed ? "" : AgentToolSummary.legibleName(headline)
-        var rest = ""
         let lines = AgentToolSummary.leadingLines(held?.detail, limit: 2)
+        let words = lines.isEmpty ? AgentToolSummary.legibleCall(headline) : AgentToolSummary.legibleName(headline)
+        var call = isDescribed ? "" : words
+        var rest = ""
         let textIsTheCall = isDescribed || headline.isEmpty || AgentToolSummary.headline(headline, opens: held?.detail)
-        if let first = lines.first, textIsTheCall {
+        if textIsTheCall, lines == [AgentToolSummary.truncationNotice] {
+            rest = ", \(AgentToolSummary.truncationNotice)"
+        } else if let first = lines.first, textIsTheCall {
             call = String(first.prefix(maxSpokenCall))
             if first.count > maxSpokenCall { rest += ", the line goes on" }
             if lines.count > 1 { rest += ", more lines follow" }
         }
-        guard !call.isEmpty else { return tool.isEmpty ? "this tool call" : tool }
+        guard !call.isEmpty else { return (tool.isEmpty ? "this tool call" : tool) + rest }
         let saysItself = tool.isEmpty || tool == "apply_patch"
             || AgentToolSummary.mcpParts(tool) != nil || call.hasPrefix("\(tool) ")
         return (saysItself ? call : "\(tool): \(call)") + rest
@@ -180,7 +184,7 @@ enum AgentRowText {
     /// agent's.
     static func answerLabel(_ verb: String, held: PendingPermission?, project: String) -> String {
         let marks = held?.runMarks.words.map { ", \($0)" } ?? ""
-        let label = "\(verb) \(heldCall(held))\(marks), in \(AgentToolSummary.legibleName(project))"
+        let label = "\(verb) \(heldCall(held))\(marks), in \(AgentToolSummary.shownProject(project))"
         guard let held, held.summaryIsDescription else { return label }
         let words = AgentToolSummary.legibleName(AgentToolSummary.trimmedName(held.toolSummary))
         return words.isEmpty ? label : "\(label); in its own words, \(words)"
@@ -343,14 +347,17 @@ enum AgentRowText {
         guard session.attention == nil else {
             return naming(session, before: "Click to go to the terminal and answer")
         }
-        return "Jump to \(SessionCopy.liveLabel(project: session.projectName, name: session.name))"
+        return "Jump to \(liveLabel(session))"
     }
 
     /// A tooltip that says neither the project nor the name gets both in front once the session has
     /// a name: a row can have no room for it, and two rows of one project look alike without it.
     private static func naming(_ session: AgentSession, before sentence: String) -> String {
-        guard let name = session.name else { return sentence }
-        return "\(SessionCopy.liveLabel(project: session.projectName, name: name)). \(sentence)"
+        session.name == nil ? sentence : "\(liveLabel(session)). \(sentence)"
+    }
+
+    private static func liveLabel(_ session: AgentSession) -> String {
+        SessionCopy.liveLabel(project: AgentToolSummary.shownProject(session.projectName), name: session.name)
     }
 
     /// One sentence carrying everything the row shows visually: project, the session's name,
@@ -360,9 +367,9 @@ enum AgentRowText {
         for session: AgentSession, now: Date = Date(), resources: String? = nil, look: AgentHeldLook? = nil,
         calendar: Calendar = .current, locale: Locale = .current
     ) -> String {
-        var parts = [session.projectName, session.name, sourceName(session.source), statePhrase(session.state)]
-            .compactMap { $0 }
-        let activity = session.activity?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let project = AgentToolSummary.shownProject(session.projectName)
+        var parts = [project, session.name, sourceName(session.source), statePhrase(session.state)].compactMap { $0 }
+        let activity = session.shownActivity?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         if let look {
             parts.append(look.spokenSummary)
         } else if let end = session.turnEnd {
@@ -392,7 +399,7 @@ enum AgentRowText {
     /// What the title says and in which order. How much of it there is room for is `titleWidths`'.
     static func title(for session: AgentSession, metrics: OMAgentRowMetrics) -> AgentRowTitle {
         AgentRowTitle(
-            project: session.projectName, name: session.name,
+            project: AgentToolSummary.shownProject(session.projectName), name: session.name,
             badge: titleBadge(session.state, metrics: metrics)
         )
     }
@@ -458,7 +465,7 @@ enum AgentRowText {
     static func badgedSubtitle(for session: AgentSession, look: AgentHeldLook? = nil, now: Date = Date()) -> String {
         if let look { return look.summary }
         if let reason = reasonPhrase(for: session, now: now) { return reason }
-        let activity = session.activity?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let activity = session.shownActivity?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         return activity.isEmpty ? "" : subtitle(for: session, showsState: false)
     }
 
@@ -477,7 +484,7 @@ enum AgentRowText {
     ) -> String {
         if let look { return look.summary }
         if let reason = reasonPhrase(for: session, now: now) { return reason }
-        let activity = session.activity?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let activity = session.shownActivity?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         if session.state == .needsYou, activity.isEmpty { return needsYouReason(session.attention) }
         return subtitle(for: session, showsState: providerTab && titleBadge(session.state) == nil)
     }

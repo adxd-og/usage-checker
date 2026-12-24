@@ -1,6 +1,6 @@
 import Foundation
 
-/// Read side for Settings → Agents (package 3): the live server's counters.
+/// Read side for Settings › Integrations (package 3): the live server's counters.
 /// Main-actor isolated so the static is concurrency-safe under Swift 6.
 @MainActor
 enum AgentDiagnostics {

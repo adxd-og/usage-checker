@@ -49,7 +49,7 @@ final class PermissionBroker: ObservableObject {
     /// Newest first.
     @Published private(set) var pending: [PendingPermission] = []
 
-    /// Diagnostics (Settings → Agents, package 2).
+    /// Diagnostics (Settings › Integrations, package 2).
     private(set) var answeredCount = 0
     private(set) var expiredCount = 0
     private(set) var releasedForPresenceCount = 0
@@ -104,7 +104,7 @@ final class PermissionBroker: ObservableObject {
     /// (`timeout: 5`, which reads `.outdated`) has the agent kill the helper after
     /// five seconds, and a five-second Allow/Deny banner that vanishes on its own is
     /// worse than the terminal prompt. Four small file reads per request — the same
-    /// checks Settings → Agents polls every 2 s.
+    /// checks Settings › Integrations polls every 2 s.
     static func featureIsUsable() -> Bool {
         featureIsUsable(
             settingEnabled: SettingsStore.shared.agentsAnswerPermissions,

@@ -182,9 +182,10 @@ enum AgyCommand {
         return ([homeDirectory + "/.local/bin/agy"] + inFolders("agy")).first(where: isAgy)
     }
 
-    /// Whether a path, its links resolved, lies in an application bundle (`….app/Contents/…`).
+    /// Whether a path, its links resolved, lies in an application bundle (`….app/Contents/…`), in
+    /// any case: the Mac's file system finds the same file by `….APP/contents/…`.
     static func isInsideAnApplication(_ path: String) -> Bool {
-        path.contains(".app/Contents/")
+        path.range(of: ".app/Contents/", options: .caseInsensitive) != nil
     }
 }
 

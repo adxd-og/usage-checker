@@ -9,8 +9,8 @@ import XCTest
 /// writes through it. Code that goes round `AppDefaults` does not see it, and the test ends there: a
 /// red run leaves the installed app's preferences as they were. Code that read through `AppDefaults`
 /// and wrote round it would leave one value there, so a test here writes only what costs nothing
-/// astray: a mark or a view's choice, never what a request, an alert, the helper or money is made
-/// from, and only a value the app itself could have stored.
+/// astray: a mark, whether the menu bar shows a number, or a view's choice, never what a request, an
+/// alert, the helper or money is made from, and only a value the app itself could have stored.
 ///
 /// The app's own preferences are only ever read, and only under the key the test writes, since the
 /// installed app may be running and writes keys of its own.

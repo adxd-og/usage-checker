@@ -60,7 +60,7 @@ final class AgentEventServer: @unchecked Sendable {
     /// is no longer ours and must survive our `stop()`.
     private var boundIdentity: FileIdentity?
 
-    /// Diagnostics (Settings → Agents). Main queue only. `rejectedPeerCount` is the
+    /// Diagnostics (Settings › Integrations). Main queue only. `rejectedPeerCount` is the
     /// subset of `droppedCount` that failed the uid check.
     private(set) var receivedCount = 0
     private(set) var droppedCount = 0

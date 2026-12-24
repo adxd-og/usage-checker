@@ -78,6 +78,45 @@ final class AgentHeldLookTests: XCTestCase {
         XCTAssertNil(silent.excerpt)
     }
 
+    // MARK: A call the helper had to cut (release 4.5 fix list, 9)
+
+    private func cutBash(_ input: [String: Any] = [:]) -> PendingPermission {
+        let blanks = String(repeating: " ", count: AgentToolSummary.maxDetailLength)
+        return held("Bash", input.merging(["command": blanks, "_omelette_truncated": true]) { $1 })
+    }
+
+    func testACutCallThatShowsNothingSaysSoOverTheButtonsAndOnTheBanner() {
+        let look = AgentRowText.heldLook(of: cutBash())
+        XCTAssertEqual(look.summary, "Wants to run Bash")
+        XCTAssertEqual(look.excerpt, AgentToolSummary.truncationNotice)
+        let banner = AgentNotificationRules.permissionBanner(for: cutBash(), projectName: "alpha", source: .claude)
+        XCTAssertEqual(banner.body, AgentToolSummary.truncationNotice)
+    }
+
+    func testTheNoticeStandsUnderTheAgentsWordsForACutCall() {
+        let request = cutBash(["description": "Clean up"])
+        XCTAssertEqual(AgentRowText.heldLook(of: request).summary, "“Clean up”")
+        XCTAssertEqual(AgentRowText.heldLook(of: request).excerpt, AgentToolSummary.truncationNotice)
+        let banner = AgentNotificationRules.permissionBanner(for: request, projectName: "alpha", source: .claude)
+        XCTAssertEqual(banner.body, "“Clean up”\n\(AgentToolSummary.truncationNotice)")
+    }
+
+    /// The notice is no command: it stands where "more lines follow" does, not after "Bash: ".
+    func testTheButtonsLabelNamesNoCommandForACutCall() {
+        XCTAssertEqual(
+            AgentRowText.answerLabel("Allow", held: cutBash(), project: "alpha"),
+            "Allow Bash, \(AgentToolSummary.truncationNotice), in alpha"
+        )
+        XCTAssertEqual(
+            AgentRowText.answerLabel("Allow", held: cutBash(["description": "Clean up"]), project: "alpha"),
+            "Allow Bash, \(AgentToolSummary.truncationNotice), in alpha; in its own words, Clean up"
+        )
+        XCTAssertEqual(
+            AgentRowText.heldCall(held("Bash", ["command": "npm test\nls", "_omelette_truncated": true])),
+            "Bash: npm test, more lines follow", "a command that shows is named as before"
+        )
+    }
+
     // MARK: The first three lines
 
     func testThreeLinesShowAndTheMarkSaysThereAreMore() {

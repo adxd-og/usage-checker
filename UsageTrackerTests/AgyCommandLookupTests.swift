@@ -152,6 +152,32 @@ final class AgyCommandLookupTests: XCTestCase {
         )
     }
 
+    /// Release 4.5 fix list § G2, item 81: the Mac's file system finds the same file whatever the
+    /// case of its path.
+    func testAPathIntoAnApplicationIsOneWhateverItsCase() {
+        for path in [
+            "/Applications/Antigravity.app/Contents/Resources/bin/agy",
+            "/Applications/Antigravity.APP/contents/Resources/bin/agy",
+            "/Applications/x.App/CONTENTS/MacOS/agy",
+        ] {
+            XCTAssertTrue(AgyCommand.isInsideAnApplication(path), path)
+        }
+        for path in [
+            "/opt/homebrew/bin/agy", "/home/omelette/.local/bin/agy",
+            "/opt/myapp/Contents/agy", "/opt/MYAPP/CONTENTS/agy",
+        ] {
+            XCTAssertFalse(AgyCommand.isInsideAnApplication(path), path)
+        }
+    }
+
+    func testALauncherInAnApplicationSpeltInAnotherCaseIsSkipped() {
+        XCTAssertNil(AgyCommand.executablePath(
+            environment: [:], homeDirectory: home,
+            isExecutable: { $0 == "/opt/homebrew/bin/agy" },
+            resolvingLinks: { _ in "/Applications/Antigravity.APP/contents/Resources/bin/agy" }
+        ))
+    }
+
     /// A full path in `AGY_BIN` is the user's word. A bare name is looked up, so it is not.
     func testAnExplicitPathIsTakenAsGivenWhateverItLeadsTo() {
         func found(_ bin: String, at place: String) -> String? {

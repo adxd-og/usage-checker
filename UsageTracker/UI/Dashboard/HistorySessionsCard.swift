@@ -81,7 +81,7 @@ struct HistorySessionsCard: View {
         }
     }
 
-    /// "Sessions  4 of 103" on the left, "Show all 103 ›" on the right (`-Cost`), and the
+    /// "Chats  4 of 103" on the left, "Show all 103 ›" on the right (`-Cost`), and the
     /// sort once the whole list is out.
     private func header(shown: Int) -> some View {
         let total = dashboard.sessions.count

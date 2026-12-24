@@ -37,7 +37,7 @@ struct KeepAwakeMachine: Sendable {
 }
 
 /// The daemon's core (spec 2026-10-26, § Helper): it feeds the engine, applies each decision
-/// to the machine and checks it took. Every input starts by reading the steady clock (rule 15)
+/// to the machine and checks it took. Every input but the two rule 15 names reads the steady clock
 /// and the lid, once, before the flag is applied (`beginInput`); the engine gets the lid as closed
 /// **and** causing sleep (plan D5).
 ///
@@ -133,7 +133,8 @@ struct KeepAwakeMachine: Sendable {
 ///    theirs (rule 2). For the rest it is an input like the others at the apply step: a mode
 ///    past its deadline ends there, and a flag or a sleep still owed is retried (rules 2, 5).
 /// 15. Time (backlog closure spec 2026-12-23, P2 K8). Every input feeds the engine a clock nobody
-///    can set, so within one helper lifetime an armed mode ends at its wall deadline or once the
+///    can set, except a power notification without a reading and a thermal one while nothing is
+///    armed. So within one helper lifetime an armed mode ends at its wall deadline or once the
 ///    armed duration has passed, whichever comes first: a clock set back does not extend it. The
 ///    next tick is the earlier of the two (rule 7). Neither the reply nor the file carries the
 ///    reading, and a start resumes no armed mode (rule 11), so nothing outlives the helper.
@@ -324,8 +325,8 @@ actor KeepAwakeService {
         return apply(output, stateBefore: before, now: now, lidSleeps: lidSleeps, force: false)
     }
 
-    /// What every input reads before anything else: the clock nobody can set, for the engine
-    /// (rule 15), and the lid, returned as closed and causing sleep. The only place the lid is
+    /// What every input but the two rule 15 names reads before it feeds the engine: the clock
+    /// nobody can set, and the lid, returned as closed and causing sleep. The only place the lid is
     /// read (rule 16).
     private func beginInput() -> Bool {
         engine.readSteadyClock(machine.steadyClock())

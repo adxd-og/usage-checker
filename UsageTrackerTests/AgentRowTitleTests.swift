@@ -9,9 +9,9 @@ final class AgentRowTitleTests: XCTestCase {
     private let now = Date(timeIntervalSince1970: 1_800_000_000)
     private let iTerm = AgentHostInfo(pid: 4242, bundleID: "com.googlecode.iterm2", tty: "/dev/ttys004")
 
-    private func row(name: String?, state: AgentState = .working) -> AgentSession {
+    private func row(project: String = "Usage tracker", name: String?, state: AgentState = .working) -> AgentSession {
         var row = Fixture.agentSession(
-            projectName: "Usage tracker", state: state, stateSince: now.addingTimeInterval(-300), host: iTerm
+            projectName: project, state: state, stateSince: now.addingTimeInterval(-300), host: iTerm
         )
         row.name = name
         return row
@@ -39,6 +39,40 @@ final class AgentRowTitleTests: XCTestCase {
         )
         XCTAssertEqual(SessionCopy.liveLabel(project: "Usage tracker", name: nil), "Usage tracker")
         XCTAssertEqual(SessionCopy.liveLabel(project: "Usage tracker", name: ""), "Usage tracker", "another writer's file")
+    }
+
+    // MARK: A folder's name
+
+    private let folders = [
+        (name: "al\u{202E}pha", shown: #"al\u{202E}pha"#), ("al\npha", "al pha"), ("\u{200D}", #"\u{200D}"#),
+        ("Usage tracker", "Usage tracker"), ("résumé-site", "résumé-site"), ("проект", "проект"),
+    ]
+
+    func testAFoldersNameIsOneLegibleLineInTheTitle() {
+        for (name, shown) in folders {
+            XCTAssertEqual(AgentRowText.title(for: row(project: name, name: "auth"), metrics: .popover).project, shown)
+        }
+    }
+
+    func testAFoldersNameIsOneLegibleLineForVoiceOver() {
+        for (name, shown) in folders {
+            XCTAssertEqual(
+                AgentRowText.accessibilityLabel(for: row(project: name, name: "auth"), now: now),
+                "\(shown), auth, Claude Code, Working, for 5 minutes"
+            )
+        }
+    }
+
+    func testAFoldersNameIsOneLegibleLineInTheTooltips() {
+        for (name, shown) in folders {
+            XCTAssertEqual(AgentRowText.jumpHelp(for: row(project: name, name: nil)), "Jump to \(shown)")
+            XCTAssertEqual(AgentRowText.jumpHelp(for: row(project: name, name: "auth")), "Jump to \(shown) · auth")
+            var asking = row(project: name, name: "auth", state: .needsYou)
+            asking.attention = .plan
+            XCTAssertEqual(
+                AgentRowText.jumpHelp(for: asking), "\(shown) · auth. Click to go to the terminal and answer"
+            )
+        }
     }
 
     func testVoiceOverSaysTheNameAfterTheProject() {

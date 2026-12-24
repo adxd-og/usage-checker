@@ -69,7 +69,7 @@ enum AgentNotificationRules {
     /// is a whole sentence pushes the project name out of the banner, and the project
     /// is the part that says *which* agent this is.
     static func permissionTitle(projectName: String, source: AgentSource) -> String {
-        "\(AgentToolSummary.legibleName(projectName)) · \(AgentRowText.sourceName(source))"
+        "\(AgentToolSummary.shownProject(projectName)) · \(AgentRowText.sourceName(source))"
     }
 
     /// The agent's name as a banner says it. `AgentRowText.sourceName` says the same
@@ -116,7 +116,8 @@ enum AgentNotificationRules {
     /// line with "⏎" where it breaks and nowhere else. Whatever does not fit is marked "…", because
     /// a banner carries Allow and Allow runs all of it. A description is in quotation marks: those
     /// are the agent's words, the line under them is what runs, and the marks take nothing from its
-    /// room. A headline is one line, so nothing in it can stand where that line does. With no
+    /// room. A headline is one line, so nothing in it can stand where that line does; one that is
+    /// all there is to run is written as the row writes it (`AgentToolSummary.legibleCall`). With no
     /// headline, or one a name shows nothing of (a command of carriage returns alone), the lines
     /// of the full text stand alone, and the sentence only where there are none.
     static func permissionBody(headline: String?, detail: String?, isDescription: Bool = false) -> String {
@@ -125,12 +126,15 @@ enum AgentNotificationRules {
             return AgentToolSummary.oneLine(detail).map { truncate($0, limit: maxPermissionBodyLength) }
                 ?? "Waiting for your approval."
         }
-        let words = AgentToolSummary.legibleName(AgentToolSummary.writingOutMarks(head))
+        let opening = AgentToolSummary.openingLine(detail)
+        let marked = AgentToolSummary.writingOutMarks(head)
+        let isAllThereIs = !isDescription && opening == nil
+        let words = isAllThereIs ? AgentToolSummary.legibleCall(marked) : AgentToolSummary.legibleName(marked)
         if !isDescription, AgentToolSummary.headline(head, opens: detail) {
             return truncate(AgentToolSummary.oneLine(detail) ?? words, limit: maxPermissionBodyLength)
         }
         var lines = [isDescription ? AgentRowText.quoted(words) : words]
-        if let opening = AgentToolSummary.openingLine(detail) { lines.append(opening) }
+        if let opening { lines.append(opening) }
         return truncate(lines.joined(separator: "\n"), limit: maxPermissionBodyLength + (isDescription ? 2 : 0))
     }
 
@@ -192,11 +196,11 @@ enum AgentNotificationRules {
 
     /// "Usage tracker needs you": the state's one name. The body says what for.
     static func title(for session: AgentSession) -> String {
-        "\(session.projectName) needs you"
+        "\(AgentToolSummary.shownProject(session.projectName)) needs you"
     }
 
     static func doneTitle(for session: AgentSession) -> String {
-        "\(session.projectName) finished"
+        "\(AgentToolSummary.shownProject(session.projectName)) finished"
     }
 
     // MARK: - Questions and plans
@@ -204,7 +208,7 @@ enum AgentNotificationRules {
     /// The same shape as the permission banner, because it is the same interruption
     /// without the two buttons: this one can only be answered in the terminal.
     static func attentionTitle(for session: AgentSession) -> String {
-        "\(session.projectName) · \(AgentRowText.sourceName(session.source))"
+        "\(AgentToolSummary.shownProject(session.projectName)) · \(AgentRowText.sourceName(session.source))"
     }
 
     static func attentionSubtitle(_ attention: AgentAttention) -> String {
@@ -223,6 +227,10 @@ enum AgentNotificationRules {
     /// The subtitle above has already said "Plan ready for review" / "Has a question
     /// for you", so the headline's own version of those words comes off first — a
     /// banner is three short lines and none of them can afford to say it twice.
+    ///
+    /// The words are the agent's: which lines stand here is decided on them as they came, and each
+    /// is then written as on the banner with Allow, the lead as its headline is (`attentionLead`)
+    /// and a line of the text as its text is (`legibleLine`).
     static func attentionBody(headline: String?, detail: String?, attention: AgentAttention) -> String {
         let head = attentionLead(headline: headline, attention: attention)
         let lines = (detail ?? "").split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
@@ -238,15 +246,23 @@ enum AgentNotificationRules {
                     .prefix(2)
             )
         }
-        let body = ([head] + extra).filter { !$0.isEmpty }.joined(separator: "\n")
+        let body = ([head] + extra.map(legibleLine)).filter { !$0.isEmpty }.joined(separator: "\n")
         guard !body.isEmpty else { return "Waiting for your answer in the terminal." }
         return truncate(body, limit: maxPermissionBodyLength)
+    }
+
+    /// `AgentToolSummary.legible`, but for a line of spaces and nothing else, which stays as it is:
+    /// beside Allow it is written out because it could run, and nothing under this banner runs.
+    private static func legibleLine(_ line: String) -> String {
+        let isBlank = line.unicodeScalars.allSatisfy { $0.properties.generalCategory == .spaceSeparator }
+        return isBlank ? line : AgentToolSummary.legible(line)
     }
 
     /// The headline with the words the subtitle already said taken off: "Plan ready
     /// for review: Rework the ring" → "Rework the ring", "3 questions: Tabs or
     /// spaces?" → "Tabs or spaces?". A headline that was *only* those words leaves
-    /// nothing, and the body starts with the lines under it instead.
+    /// nothing, and the body starts with the lines under it instead. What is left is one legible
+    /// line (`AgentToolSummary.legibleName`).
     static func attentionLead(headline: String?, attention: AgentAttention) -> String {
         let head = AgentToolSummary.trimmedName(headline)
         guard !head.isEmpty else { return "" }
@@ -261,17 +277,19 @@ enum AgentNotificationRules {
             bare = ["Question for you", "\(count) questions for you"]
         }
         for prefix in prefixes where head.hasPrefix(prefix) {
-            return String(head.dropFirst(prefix.count))
+            return AgentToolSummary.legibleName(String(head.dropFirst(prefix.count)))
         }
-        return bare.contains(head) ? "" : head
+        return bare.contains(head) ? "" : AgentToolSummary.legibleName(head)
     }
 
     /// The tool the session is blocked on — "Bash: xcodegen generate". A needsYou
     /// that arrived as a `Notification` hook rather than `PermissionRequest` has no
-    /// tool input, hence the fallback sentence. A limit that is back is blocked on nothing but Enter.
+    /// tool input, hence the fallback sentence. A call that was cut and shows nothing says that it was
+    /// cut (`AgentSession.shownActivity`). A limit that is back is blocked on nothing but Enter.
+    /// The words are the tool's or the agent's, so they are one legible line, here and in `doneBody`.
     static func body(for session: AgentSession) -> String {
         if session.turnEnd?.reason == .limitBack { return TurnEndCopy.limitBack }
-        return truncate(session.activity ?? "Waiting for your approval.")
+        return truncate(session.shownActivity.map(AgentToolSummary.legibleName) ?? "Waiting for your approval.")
     }
 
     /// What the turn did and how many turns the session took. The number stands only when the
@@ -282,7 +300,7 @@ enum AgentNotificationRules {
     static func doneBody(for session: AgentSession) -> String {
         let counted = session.startWasSeen ? session.turns : 0
         let turns: String? = counted < 1 ? nil : counted == 1 ? "1 turn" : "\(counted) turns"
-        switch (session.activity, turns) {
+        switch (session.activity.map(AgentToolSummary.legibleName), turns) {
         case let (activity?, turns?): return truncate("\(activity) · \(turns)")
         case let (activity?, nil): return truncate(activity)
         case let (nil, turns?): return turns

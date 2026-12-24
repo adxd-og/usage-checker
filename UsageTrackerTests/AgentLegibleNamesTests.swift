@@ -58,6 +58,17 @@ final class AgentLegibleNamesTests: XCTestCase {
         }
     }
 
+    /// The rule every surface that names a project goes through. An ordinary name, the folder's or
+    /// one you gave it, stays as it is.
+    func testAProjectsNameIsWrittenByOneRule() {
+        XCTAssertEqual(AgentToolSummary.shownProject("al\u{202E}pha\none"), #"al\u{202E}pha one"#)
+        XCTAssertEqual(AgentToolSummary.shownProject("\u{200D}"), #"\u{200D}"#)
+        for name in ["Usage tracker", "résumé-site", "проект", "Orion Gate / mobile"] {
+            XCTAssertEqual(ProjectAliasRules.cleaned(name), name)
+            XCTAssertEqual(AgentToolSummary.shownProject(name), name)
+        }
+    }
+
     // MARK: Whatever follows the break
 
     /// Foundation's search takes a break and the mark after it for one character. After the space
@@ -159,6 +170,17 @@ final class AgentLegibleNamesTests: XCTestCase {
         XCTAssertEqual(body(request), "Edit notes .md\nnotes\\u{D}.md")
         XCTAssertEqual(AgentRowText.heldLook(of: request).summary, "Edit notes .md")
         XCTAssertEqual(AgentRowText.heldLook(of: request).excerpt, #"notes\u{D}.md"#)
+    }
+
+    /// Breaks among the blanks are part of the run. With the path under it a headline is no longer
+    /// all there is, and keeps its blanks.
+    func testAHeadlineThatIsAllThereIsToRunHasItsRunsOfBlanksJoinedInTheBodyAndTheLabel() {
+        let whole = held("Edit", ["file_path": "notes.md \n\t .env"])
+        XCTAssertEqual(body(whole), "Edit notes.md .env")
+        XCTAssertEqual(AgentRowText.heldCall(whole), "Edit notes.md .env")
+        let withPath = held("Edit", ["file_path": "~/alpha/notes.md  .env"])
+        XCTAssertEqual(body(withPath), "Edit notes.md  .env\n~/alpha/notes.md .env")
+        XCTAssertEqual(AgentRowText.heldCall(withPath), "Edit notes.md  .env")
     }
 
     func testAnMCPCallsNamesAreOneLineOfTheBannersBody() {

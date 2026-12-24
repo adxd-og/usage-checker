@@ -245,7 +245,7 @@ sessions you already have running.
   errors and limits, 2.1.145 for the agents, 2.1.234 for a limit that is back
   and a turn that goes on after it, 2.1.335 for interrupts. Kept in memory
   only: after a relaunch of Brioche the row comes back without it
-- **CPU and memory per session**: what each session running in a terminal
+- **CPU and memory per agent**: what each agent running in a terminal
   costs the Mac, its tools' builds and tests included. The island adds
   "212% · 3.4 GB" to a row from 50% of one core or 4 GB up, but not to a row that
   needs you; the Agents tab shows both for every such session. 100% is one
@@ -270,12 +270,12 @@ sessions you already have running.
   requests from the keyboard**, off by default. **⌃⌥⌘↩** allows and **⌃⌥⌘⌫**
   denies the one request that waits, from any app; a line under the notch says
   what was answered. With several waiting, either key opens the island and
-  answers nothing. In the half second after a request comes or goes nothing is
-  answered and Brioche says so; while the screen is locked the keys do nothing.
-  macOS asks for no permission. The keys are Brioche's only while a request
-  waits: another app that uses one of the combinations does not get it
-  meanwhile. One that has reserved it for itself keeps it, and Settings says so
-  beside the switch
+  answers nothing. In the half second after a request comes, or one of several
+  goes, nothing is answered and Brioche says so; while the screen is locked the
+  keys do nothing. macOS asks for no permission. The keys are Brioche's only
+  while a request waits: another app that uses one of the combinations does not
+  get it meanwhile. One that has reserved it for itself keeps it, and Settings
+  says so beside the switch
 - **Hooks for both CLIs**: Claude Code hooks in `~/.claude/settings.json` (for
   eight events, nine from Claude Code 2.1.78 on, ten from 2.1.335 on), hooks for
   seven Codex events in `~/.codex/hooks.json`,

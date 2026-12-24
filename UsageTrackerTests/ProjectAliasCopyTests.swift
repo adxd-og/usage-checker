@@ -67,6 +67,16 @@ final class ProjectAliasCopyTests: XCTestCase {
 
     // MARK: The field
 
+    /// Empty, the field shows the name the folder has without yours.
+    func testTheEmptyFieldShowsTheFoldersNameOnOneLegibleLine() {
+        XCTAssertEqual(ProjectAliasCopy.fieldPrompt("/srv/al\u{202E}pha"), #"srv / al\u{202E}pha"#)
+        XCTAssertEqual(ProjectAliasCopy.fieldPrompt("/srv/al\npha"), "srv / al pha")
+        XCTAssertEqual(ProjectAliasCopy.fieldPrompt("/al\u{200D}pha"), #"al\u{200D}pha"#)
+        for name in ["Usage tracker", "résumé-site", "проект"] {
+            XCTAssertEqual(ProjectAliasCopy.fieldPrompt("/\(name)"), name)
+        }
+    }
+
     func testTheFieldSaysWhichFolderAndHowToTakeTheNameBack() {
         XCTAssertEqual(ProjectAliasCopy.menuItem, "Rename project…")
         XCTAssertEqual(
