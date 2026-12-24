@@ -173,7 +173,7 @@ final class ServerReadingRulesTests: XCTestCase {
                 at: now
             ))
             let written = try StatusFile.encoder.encode(
-                StatusFileWriter.build(services: [claude, codex], costs: [:], agents: .none, now: now)
+                StatusFileWriter.build(aliases: .none, services: [claude, codex], costs: [:], agents: .none, now: now)
             )
 
             let read = try StatusFile.decoder.decode(StatusSnapshot.self, from: written)

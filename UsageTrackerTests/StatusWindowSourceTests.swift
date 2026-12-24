@@ -26,7 +26,7 @@ final class StatusWindowSourceTests: XCTestCase {
             at: now
         )
 
-        let snapshot = StatusFileWriter.build(services: [claude], costs: [:], agents: .none, now: now)
+        let snapshot = StatusFileWriter.build(aliases: .none, services: [claude], costs: [:], agents: .none, now: now)
 
         XCTAssertEqual(snapshot.version, 2, "added keys are not a new version")
         XCTAssertEqual(snapshot.services.first?.windows.map(\.source), ["statusLine", nil])

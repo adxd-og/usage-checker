@@ -64,7 +64,8 @@ enum AgentEventDecoder {
     }
 
     // A payload key read here, in `codexEvent` or in `codexNotifyEvent` must also be in
-    // `HookMain.keptPayloadKeys` (HookHelper/main.swift), or an oversized payload loses it.
+    // `HookMain.keptPayloadKeys` (HookHelper/main.swift), or an oversized payload loses it. One is
+    // not, `transcript_path`: the row keeps the log an earlier event or the scan named.
     private static func claudeEvent(payload: [String: Any], host: AgentHostInfo, receivedAt: Date, requestID: String?) throws -> AgentEvent {
         guard let name = payload["hook_event_name"] as? String else { throw Error.missingField("hook_event_name") }
         guard let sessionID = payload["session_id"] as? String, !sessionID.isEmpty else { throw Error.missingField("session_id") }
@@ -117,8 +118,17 @@ enum AgentEventDecoder {
             sessionTitle: kind == .sessionStart || kind == .promptSubmitted
                 ? SessionTitle.clean(payload["session_title"] as? String) : nil,
             turnError: kind == .turnFailed ? TurnEndRules.errorKind(payload["error"] as? String) : nil,
-            backgroundTasks: kind == .stop ? TurnEndRules.taskCounts(payload["background_tasks"]) : [:]
+            backgroundTasks: kind == .stop ? TurnEndRules.taskCounts(payload["background_tasks"]) : [:],
+            logSlug: logSlug(payload["transcript_path"] as? String)
         )
+    }
+
+    /// `…/projects/<slug>/<session id>.jsonl` → `<slug>`. Words only: no file is opened.
+    private static func logSlug(_ transcriptPath: String?) -> String? {
+        guard let transcriptPath, transcriptPath.hasSuffix(".jsonl") else { return nil }
+        let parts = transcriptPath.split(separator: "/").suffix(3)
+        guard parts.count == 3, parts.first == "projects" else { return nil }
+        return parts.dropFirst().first.map(String.init)
     }
 
     /// Codex reaches us two ways. `transport == "hook"` is a `~/.codex/hooks.json`

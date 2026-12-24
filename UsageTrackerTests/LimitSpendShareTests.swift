@@ -172,7 +172,7 @@ final class LimitSpendShareTests: XCTestCase {
             let share = try XCTUnwrap(LimitShareRules.share(for: request, log: log, readings: []))
             XCTAssertEqual(LimitsCopy.rankedTrailing(mode: request.mode, percent: share.percent), one.trailing, one.sent)
 
-            let timeline = LimitsRules.timeline(of: share, serviceID: "claude", projectName: { $1 })
+            let timeline = LimitsRules.timeline(of: share, serviceID: "claude", aliases: .none, projectName: { $1 })
             XCTAssertEqual(timeline.bars.count, one.bars, one.sent)
             XCTAssertEqual(timeline.axis.last.map(LimitsCopy.timelineAxisLabel), one.topLabel, one.sent)
         }

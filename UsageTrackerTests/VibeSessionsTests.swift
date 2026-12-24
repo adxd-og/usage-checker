@@ -140,11 +140,11 @@ final class VibeSessionsTests: XCTestCase {
         let list = try await chats([VibeFixture.pruned(), untitled], calendar: utc, from: nov6)
         let pruned = try XCTUnwrap(list.first { $0.id == VibeFixture.pruned().id })
         XCTAssertEqual(SessionCopy.projectName(providerID: pruned.providerID, projectSlug: pruned.projectSlug), "Vibe Fixtures / movie app")
-        XCTAssertEqual(SessionCopy.rowTitle(pruned, calendar: utc, locale: Locale(identifier: "en_US")), "Fixture title")
+        XCTAssertEqual(SessionCopy.rowTitle(pruned, aliases: .none, calendar: utc, locale: Locale(identifier: "en_US")), "Fixture title")
         let nameless = try XCTUnwrap(list.first { $0.id == untitled.id })
         XCTAssertNil(nameless.title)
         XCTAssertTrue(
-            SessionCopy.rowTitle(nameless, calendar: utc, locale: Locale(identifier: "en_US")).hasPrefix("Vibe Fixtures / probe · ")
+            SessionCopy.rowTitle(nameless, aliases: .none, calendar: utc, locale: Locale(identifier: "en_US")).hasPrefix("Vibe Fixtures / probe · ")
         )
     }
 }

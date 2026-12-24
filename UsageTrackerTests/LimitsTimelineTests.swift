@@ -55,7 +55,7 @@ final class LimitsTimelineTests: XCTestCase {
             chats: Dictionary(uniqueKeysWithValues: (1...7).map { ("c\($0)", 1.0) }),
             outside: 1
         )
-        let timeline = LimitsRules.timeline(of: share(chats, bins: [bin]), serviceID: "claude", projectName: named)
+        let timeline = LimitsRules.timeline(of: share(chats, bins: [bin]), serviceID: "claude", aliases: .none, projectName: named)
         XCTAssertEqual(timeline.series.map(\.id), ["p1", "p2", "p3", "p4", "p5", "other", "outside"])
         XCTAssertEqual(timeline.series.map(\.name), ["P1", "P2", "P3", "P4", "P5", "Other", "Outside this Mac"])
         XCTAssertEqual(
@@ -72,7 +72,7 @@ final class LimitsTimelineTests: XCTestCase {
     func testAChatsPointsGoToItsProject() throws {
         let chats = [chat("c1", project: "p1", points: 3), chat("c2", project: "p1", points: 1)]
         let bin = LimitBinShare(start: week.start, delta: 0.75, chats: ["c1": 0.5, "c2": 0.25], outside: 0)
-        let timeline = LimitsRules.timeline(of: share(chats, bins: [bin]), serviceID: "claude", projectName: named)
+        let timeline = LimitsRules.timeline(of: share(chats, bins: [bin]), serviceID: "claude", aliases: .none, projectName: named)
         XCTAssertEqual(timeline.series.map(\.id), ["p1"], "no Other and no Outside in this window")
         let bar = try XCTUnwrap(timeline.bars.first)
         XCTAssertEqual(bar.parts.map(\.seriesID), ["p1"])
@@ -85,7 +85,7 @@ final class LimitsTimelineTests: XCTestCase {
             LimitBinShare(start: week.start, delta: 0, chats: [:], outside: 0),
             LimitBinShare(start: week.start.addingTimeInterval(1_800), delta: 1, chats: ["c1": 1], outside: 0),
         ]
-        let timeline = LimitsRules.timeline(of: share(chats, bins: bins), serviceID: "claude", projectName: named)
+        let timeline = LimitsRules.timeline(of: share(chats, bins: bins), serviceID: "claude", aliases: .none, projectName: named)
         XCTAssertEqual(timeline.bars.map(\.start), [week.start.addingTimeInterval(1_800)])
     }
 
@@ -97,7 +97,7 @@ final class LimitsTimelineTests: XCTestCase {
             LimitBinShare(start: short.start.addingTimeInterval(1_800), delta: 1, chats: ["c1": 1], outside: 0),
         ]
         let timeline = LimitsRules.timeline(
-            of: share(chats, bins: bins, window: short), serviceID: "claude", projectName: named
+            of: share(chats, bins: bins, window: short), serviceID: "claude", aliases: .none, projectName: named
         )
         guard timeline.bars.count == 2 else { return XCTFail("expected two bars, got \(timeline.bars.count)") }
         XCTAssertEqual(timeline.bars.map(\.end), [short.start.addingTimeInterval(1_800), short.end])
@@ -119,7 +119,7 @@ final class LimitsTimelineTests: XCTestCase {
         let bin = LimitBinShare(start: at("2026-10-13T14:00:00Z"), delta: 1, chats: ["c1": 0.7, "c2": 0.3], outside: 0)
         let names = [movie: "Movie app", fleet: "omelette / fleet"]
         let timeline = LimitsRules.timeline(
-            of: share(chats, bins: [bin]), serviceID: "claude", projectName: { _, slug in names[slug] ?? slug }
+            of: share(chats, bins: [bin]), serviceID: "claude", aliases: .none, projectName: { _, slug in names[slug] ?? slug }
         )
         let bar = try XCTUnwrap(timeline.bars.first)
         XCTAssertEqual(
@@ -171,7 +171,7 @@ final class LimitsTimelineTests: XCTestCase {
             of: share([chat("c1", project: "p1", points: 0.25)], bins: [
                 LimitBinShare(start: week.start, delta: 0.25, chats: ["c1": 0.25], outside: 0),
             ]),
-            serviceID: "claude", projectName: named
+            serviceID: "claude", aliases: .none, projectName: named
         )
         let tooltip = LimitsRules.timelineTooltip(
             for: try XCTUnwrap(timeline.bars.first), in: timeline, now: at("2026-10-16T12:00:00Z"),
@@ -205,7 +205,7 @@ final class LimitsTimelineTests: XCTestCase {
             LimitBinShare(start: week.start, delta: .infinity, chats: ["c1": .infinity, "c2": 1], outside: 0),
             LimitBinShare(start: week.start.addingTimeInterval(1_800), delta: 2, chats: ["c2": 2], outside: 0),
         ]
-        let timeline = LimitsRules.timeline(of: share(chats, bins: bins), serviceID: "claude", projectName: named)
+        let timeline = LimitsRules.timeline(of: share(chats, bins: bins), serviceID: "claude", aliases: .none, projectName: named)
         XCTAssertEqual(timeline.bars.map(\.start), [week.start.addingTimeInterval(1_800)])
         XCTAssertEqual(timeline.axis, [0, 1, 2])
     }

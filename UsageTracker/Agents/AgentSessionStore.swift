@@ -75,6 +75,9 @@ final class AgentSessionStore: ObservableObject {
     /// When Claude's used-up limit is back, as of the last snapshot (`applyLimitReset`). Kept beside
     /// the rows: a turn can stop before the poll that reads the window full, and after it.
     private var limitResetsAt: Date?
+    /// The names you gave your projects (`applyAliases`). Kept beside the rows: a session can start
+    /// after the rename.
+    private var aliases = ProjectAliases.none
     /// `AgentSession.id` → when the helper stamped the event that ended its last turn. Claude Code's
     /// rows only; the next prompt forgets it.
     private var turnEndedAt: [String: Date] = [:]
@@ -182,13 +185,15 @@ final class AgentSessionStore: ObservableObject {
 
         if let cwd = event.cwd, !cwd.isEmpty {
             session.cwd = cwd
-            session.projectName = ProjectName.display(path: cwd)
+            session.startFolder = session.startFolder ?? cwd
+            session.folderName = ProjectName.display(path: cwd)
         }
+        if let logSlug = event.logSlug { session.logSlug = logSlug }
         if event.host.pid != nil || event.host.bundleID != nil || event.host.tty != nil {
             session.host = event.host
         }
         if let title = event.sessionTitle { hookNames[id] = title }
-        session = named(session)
+        session = aliased(named(session))
         // Hooks are async: a prompt can overtake its own start, so the start may find a row that
         // an earlier event of the same session made.
         if event.vouchesForTurns(afterAFinishedTurn: session.hasFinishedATurn) {
@@ -354,7 +359,7 @@ final class AgentSessionStore: ObservableObject {
             guard existing.isApproximate else {
                 let reading = scannedByID[existing.id]
                 let settled = settledIfTheScanWentQuiet(existing, reading, now: now)
-                merged.append(upgradedIfCodexIsWorking(settled, reading, now: now))
+                merged.append(started(upgradedIfCodexIsWorking(settled, reading, now: now), as: reading))
                 continue
             }
             guard var fresh = scannedByID[existing.id] else { continue } // gone from the scan
@@ -370,7 +375,7 @@ final class AgentSessionStore: ObservableObject {
         for fresh in scanned where !known.contains(fresh.id) && endedIDs[fresh.id] == nil {
             merged.append(fresh)
         }
-        merged = merged.map(named)
+        merged = merged.map { aliased(named($0)) }
 
         for row in merged { heardAt[row.id] = row.lastEventAt }
         // The poll runs every few seconds and almost always finds the same files, a few bytes
@@ -416,6 +421,21 @@ final class AgentSessionStore: ObservableObject {
         return row
     }
 
+    /// The names you gave your projects, as they are now. Like a chat's name, one is no news of the
+    /// session: nothing is notified and no time moves (spec 2026-12-23 features 4.5 § F8).
+    func applyAliases(_ aliases: ProjectAliases) {
+        self.aliases = aliases
+        let rows = sessions.map(aliased)
+        guard Self.showsAChange(from: sessions, to: rows) else { return }
+        publish(rows)
+    }
+
+    private func aliased(_ row: AgentSession) -> AgentSession {
+        var row = row
+        row.alias = aliases.project(source: row.source, logSlug: row.logSlug, startFolder: row.startFolder)
+        return row
+    }
+
     /// Drops sessions that have gone quiet for `staleAfter` and whose host process is
     /// no longer running, and sessions quiet for `ghostAfter` whose tty nothing holds
     /// any more. A session whose tab is still open is kept however quiet it is — the
@@ -438,6 +458,16 @@ final class AgentSessionStore: ObservableObject {
             archive(session, endedAt: session.lastEventAt)
         }
         publish(kept)
+    }
+
+    /// Where a hook's row began, by the head of its log: Brioche can have met the chat halfway, after
+    /// a relaunch. The log a hook named stands.
+    private func started(_ session: AgentSession, as scanned: AgentSession?) -> AgentSession {
+        guard let scanned else { return session }
+        var session = session
+        session.startFolder = scanned.startFolder ?? session.startFolder
+        session.logSlug = session.logSlug ?? scanned.logSlug
+        return session
     }
 
     /// Codex only: a scan that saw the rollout written after the row last changed
@@ -663,7 +693,8 @@ final class AgentSessionStore: ObservableObject {
         let record = AgentSessionRecord(
             id: session.id,
             source: session.source,
-            project: session.projectName,
+            // The folder's name, not yours for it.
+            project: session.folderName,
             startedAt: session.startedAt,
             endedAt: endedAt,
             turns: session.turns,

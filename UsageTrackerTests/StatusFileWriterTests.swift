@@ -42,7 +42,7 @@ final class StatusFileWriterTests: XCTestCase {
             resetsAt: now.addingTimeInterval(100 * 60), kind: .session
         )
         let snapshot = StatusFileWriter.build(
-            services: [claude(buckets: [session])],
+            aliases: .none, services: [claude(buckets: [session])],
             costs: ["claude": .init(todayCost: 4.2, weekCost: 31.7, todayTokens: 1_234_567)],
             agents: .none,
             now: now
@@ -72,7 +72,7 @@ final class StatusFileWriterTests: XCTestCase {
         // `.distantFuture` is how the app spells "the provider didn't say"; a CLI that
         // printed "resets in 3653 days" would be quoting a placeholder at the user.
         let snapshot = StatusFileWriter.build(
-            services: [claude(buckets: [Fixture.bucket(id: "weekly", percent: 18, kind: .weekly)])],
+            aliases: .none, services: [claude(buckets: [Fixture.bucket(id: "weekly", percent: 18, kind: .weekly)])],
             costs: [:], agents: .none, now: now
         )
         XCTAssertNil(snapshot.services.first?.windows.first?.resetsAt)
@@ -81,7 +81,7 @@ final class StatusFileWriterTests: XCTestCase {
     func testASpendLimitIsAWindowLikeTheWidgetMakesItOne() {
         let extra = ExtraUsage(isEnabled: true, monthlyLimit: 100, usedCredits: 12, utilization: 12)
         let snapshot = StatusFileWriter.build(
-            services: [claude(buckets: [], extraUsage: extra, plan: "Claude Enterprise")],
+            aliases: .none, services: [claude(buckets: [], extraUsage: extra, plan: "Claude Enterprise")],
             costs: [:], agents: .none, now: now
         )
 
@@ -95,7 +95,7 @@ final class StatusFileWriterTests: XCTestCase {
     func testADisabledSpendLimitIsNotAWindow() {
         let extra = ExtraUsage(isEnabled: false, monthlyLimit: 100, usedCredits: 0, utilization: 0)
         let snapshot = StatusFileWriter.build(
-            services: [claude(buckets: [], extraUsage: extra)], costs: [:], agents: .none, now: now
+            aliases: .none, services: [claude(buckets: [], extraUsage: extra)], costs: [:], agents: .none, now: now
         )
         XCTAssertTrue(snapshot.services.first?.windows.isEmpty == true)
     }
@@ -106,7 +106,7 @@ final class StatusFileWriterTests: XCTestCase {
             buckets: [Fixture.bucket(id: "antigravity_gemini", percent: 62)],
             state: .notRunning, at: now.addingTimeInterval(-3600)
         )
-        let snapshot = StatusFileWriter.build(services: [stale], costs: [:], agents: .none, now: now)
+        let snapshot = StatusFileWriter.build(aliases: .none, services: [stale], costs: [:], agents: .none, now: now)
 
         XCTAssertEqual(snapshot.services.first?.retained, true)
         XCTAssertEqual(snapshot.services.first?.retainedAt, now.addingTimeInterval(-3600))
@@ -117,7 +117,7 @@ final class StatusFileWriterTests: XCTestCase {
         // The widget drops it — there is nothing to draw. The CLI prints "Sign in
         // needed", which is the whole answer to "why is Codex missing?".
         let snapshot = StatusFileWriter.build(
-            services: [Fixture.snapshot(id: "codex", buckets: [], state: .notSignedIn, at: now)],
+            aliases: .none, services: [Fixture.snapshot(id: "codex", buckets: [], state: .notSignedIn, at: now)],
             costs: [:], agents: .none, now: now
         )
         XCTAssertEqual(snapshot.services.map(\.id), ["codex"])
@@ -129,7 +129,7 @@ final class StatusFileWriterTests: XCTestCase {
     /// string to every reader, so a CLI that does not know the word still reads the file.
     func testAnOpenAppThatCannotBeReadIsUnavailableInTheFile() throws {
         let snapshot = StatusFileWriter.build(
-            services: [Fixture.snapshot(id: "antigravity", buckets: [], state: .unavailable, at: now)],
+            aliases: .none, services: [Fixture.snapshot(id: "antigravity", buckets: [], state: .unavailable, at: now)],
             costs: [:], agents: .none, now: now
         )
         XCTAssertEqual(snapshot.services.first?.state, "unavailable")
@@ -144,7 +144,7 @@ final class StatusFileWriterTests: XCTestCase {
         let payg = claude(buckets: [], weekCost: 31.7, plan: "Claude Enterprise")
         XCTAssertTrue(StatusFileWriter.isPayAsYouGo(payg))
 
-        let snapshot = StatusFileWriter.build(services: [payg], costs: [:], agents: .none, now: now)
+        let snapshot = StatusFileWriter.build(aliases: .none, services: [payg], costs: [:], agents: .none, now: now)
         XCTAssertEqual(snapshot.services.first?.apiEquivalent, false)
         XCTAssertEqual(snapshot.services.first?.weekCost, 31.7)
     }
@@ -159,7 +159,7 @@ final class StatusFileWriterTests: XCTestCase {
         let payg = claude(buckets: [budget], weekCost: 31.7)
 
         XCTAssertTrue(StatusFileWriter.isPayAsYouGo(payg))
-        let snapshot = StatusFileWriter.build(services: [payg], costs: [:], agents: .none, now: now)
+        let snapshot = StatusFileWriter.build(aliases: .none, services: [payg], costs: [:], agents: .none, now: now)
         XCTAssertEqual(snapshot.services.first?.apiEquivalent, false)
     }
 
@@ -211,7 +211,7 @@ final class StatusFileWriterTests: XCTestCase {
     func testTheWriteLandsAsReadableJSONWithATrailingNewline() async throws {
         let url = directory.appendingPathComponent("nested/status.json")
         let writer = StatusFileWriter(fileURL: url, minimumInterval: 0)
-        let built = StatusFileWriter.build(services: [claude()], costs: [:], agents: .none, now: now)
+        let built = StatusFileWriter.build(aliases: .none, services: [claude()], costs: [:], agents: .none, now: now)
 
         let wrote = await writer.write(built, now: now)
         XCTAssertTrue(wrote)
@@ -224,8 +224,8 @@ final class StatusFileWriterTests: XCTestCase {
     func testASecondWriteInsideTheWindowIsRefused() async throws {
         let url = directory.appendingPathComponent("status.json")
         let writer = StatusFileWriter(fileURL: url)
-        let first = StatusFileWriter.build(services: [claude()], costs: [:], agents: .none, now: now)
-        let second = StatusFileWriter.build(services: [], costs: [:], agents: .none, now: now.addingTimeInterval(1))
+        let first = StatusFileWriter.build(aliases: .none, services: [claude()], costs: [:], agents: .none, now: now)
+        let second = StatusFileWriter.build(aliases: .none, services: [], costs: [:], agents: .none, now: now.addingTimeInterval(1))
 
         let wroteFirst = await writer.write(first, now: now)
         XCTAssertTrue(wroteFirst)

@@ -271,7 +271,7 @@ final class InsightsRulesTests: XCTestCase {
             project("subagents", cost: 164.31, turns: 1_523),
             project("test / blender test", cost: 0.98, turns: 6),
             project("Usage tracker", cost: 34.24, turns: 112)
-        ])
+        ], providerID: "claude", aliases: .none)
 
         XCTAssertEqual(rows.map(\.name), ["subagents", "scratchpad", "Usage tracker", "test / blender test"])
         guard rows.count == 4 else { return XCTFail("four rows expected") }
@@ -288,14 +288,14 @@ final class InsightsRulesTests: XCTestCase {
         let rows = InsightsRules.projectRows([
             project("a", cost: 6), project("b", cost: 5), project("c", cost: 4),
             project("d", cost: 3), project("e", cost: 2), project("f", cost: 1)
-        ])
+        ], providerID: "claude", aliases: .none)
 
         XCTAssertEqual(InsightsRules.projectRowLimit, 5)
         XCTAssertEqual(rows.map(\.name), ["a", "b", "c", "d", "e"])
     }
 
     func testWithoutSpendNoBarIsDrawn() {
-        let rows = InsightsRules.projectRows([project("a", cost: 0), project("b", cost: 0)])
+        let rows = InsightsRules.projectRows([project("a", cost: 0), project("b", cost: 0)], providerID: "claude", aliases: .none)
 
         XCTAssertEqual(rows.map(\.fraction), [0, 0])
     }

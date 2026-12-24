@@ -69,7 +69,7 @@ final class MistralStatusFileTests: XCTestCase {
     func testStatusJSONCarriesThemAsAnAPIEquivalentWithEachChatsFolder() async throws {
         let gathered = await StatusCosts.gather(serviceIDs: ["mistral"], now: now, vibe: vibe())
         let file = StatusFileWriter.build(
-            services: [try mistral()], costs: gathered.costs, sessions: gathered.sessions,
+            aliases: .none, services: [try mistral()], costs: gathered.costs, sessions: gathered.sessions,
             agents: .none, now: now, calendar: utc, locale: locale
         )
         XCTAssertEqual(file.version, 2)
@@ -92,7 +92,7 @@ final class MistralStatusFileTests: XCTestCase {
         let gathered = await StatusCosts.gather(serviceIDs: ["mistral"], now: now, vibe: vibe())
         let snapshot = try mistral()
         let file = StatusFileWriter.build(
-            services: [snapshot], costs: gathered.costs, sessions: gathered.sessions,
+            aliases: .none, services: [snapshot], costs: gathered.costs, sessions: gathered.sessions,
             agents: .none, now: now, calendar: utc, locale: locale
         )
         let service = try XCTUnwrap(file.service(id: "mistral"))

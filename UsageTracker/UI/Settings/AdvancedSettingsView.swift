@@ -56,7 +56,7 @@ enum AdvancedSettingsCopy {
 
     static var resetConfirmMessage: String {
         let categories = SettingsResetCategory.allCases.map(\.rawValue).joined(separator: ", ")
-        return "These go back to their defaults: \(categories). Launch at login, update checks, the integrations, where the windows are and the Dashboard's other view choices stay as they are. Your saved Admin API key is not touched."
+        return "These go back to their defaults: \(categories). Launch at login, update checks, the integrations, the names you gave your projects, where the windows are and the Dashboard's other view choices stay as they are. Your saved Admin API key is not touched."
     }
 
     static let keepAwakeResetTitle = "Reset keep awake"

@@ -49,7 +49,7 @@ final class GeminiRemovalStatusAndCLIVerificationTests: XCTestCase {
 
     func testStatusTextForClaudeAndAntigravityHasNoStrayGeminiBesidesTheBucketLabel() {
         let snapshot = StatusFileWriter.build(
-            services: [claude(), antigravity()], costs: [:], agents: .none, now: now
+            aliases: .none, services: [claude(), antigravity()], costs: [:], agents: .none, now: now
         )
         let rendered = StatusText.render(snapshot: snapshot, now: now)
 
@@ -63,7 +63,7 @@ final class GeminiRemovalStatusAndCLIVerificationTests: XCTestCase {
     }
 
     func testStatusTextForClaudeAloneHasNoGeminiAtAll() {
-        let snapshot = StatusFileWriter.build(services: [claude()], costs: [:], agents: .none, now: now)
+        let snapshot = StatusFileWriter.build(aliases: .none, services: [claude()], costs: [:], agents: .none, now: now)
         let rendered = StatusText.render(snapshot: snapshot, now: now)
         XCTAssertFalse(rendered.localizedCaseInsensitiveContains("gemini"), rendered)
     }
@@ -75,7 +75,7 @@ final class GeminiRemovalStatusAndCLIVerificationTests: XCTestCase {
     /// window (the 31% Gemini pool or the 12% Claude & GPT pool) ends up the headline".
     func testStatusLineTextForAntigravityHasNoGeminiWhicheverWindowLeads() {
         let snapshot = StatusFileWriter.build(
-            services: [claude(), antigravity()], costs: [:], agents: .none, now: now
+            aliases: .none, services: [claude(), antigravity()], costs: [:], agents: .none, now: now
         )
         XCTAssertTrue(snapshot.isFresh(now: now))
         let rendered = StatusLineText.render(snapshot: snapshot, provider: "antigravity", now: now, colour: false)
@@ -87,7 +87,7 @@ final class GeminiRemovalStatusAndCLIVerificationTests: XCTestCase {
 
     func testMCPUsageSummaryHasNoStrayGeminiBesidesTheLowercasedBucketLabel() {
         let snapshot = StatusFileWriter.build(
-            services: [claude(), antigravity()], costs: [:], agents: .none, now: now
+            aliases: .none, services: [claude(), antigravity()], costs: [:], agents: .none, now: now
         )
         let rendered = MCPSummary.usage(snapshot: snapshot, now: now)
 
@@ -101,7 +101,7 @@ final class GeminiRemovalStatusAndCLIVerificationTests: XCTestCase {
     }
 
     func testMCPUsageSummaryForClaudeAloneHasNoGeminiAtAll() {
-        let snapshot = StatusFileWriter.build(services: [claude()], costs: [:], agents: .none, now: now)
+        let snapshot = StatusFileWriter.build(aliases: .none, services: [claude()], costs: [:], agents: .none, now: now)
         let rendered = MCPSummary.usage(snapshot: snapshot, now: now)
         XCTAssertFalse(rendered.localizedCaseInsensitiveContains("gemini"), rendered)
     }

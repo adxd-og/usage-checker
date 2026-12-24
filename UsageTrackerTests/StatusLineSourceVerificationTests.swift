@@ -145,7 +145,7 @@ final class StatusLineSourceVerificationTests: XCTestCase {
         )
         claude.isCarriedOver = true
 
-        let file = StatusFileWriter.build(services: [claude], costs: [:], agents: .none, now: now)
+        let file = StatusFileWriter.build(aliases: .none, services: [claude], costs: [:], agents: .none, now: now)
         let object = try XCTUnwrap(JSONSerialization.jsonObject(with: StatusFile.encoder.encode(file)) as? [String: Any])
         let service = try XCTUnwrap((object["services"] as? [[String: Any]])?.first)
         let windows = try XCTUnwrap(service["windows"] as? [[String: Any]])

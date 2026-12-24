@@ -28,7 +28,7 @@ final class MistralAPIEquivalentTests: XCTestCase {
 
     private func fileEntry(_ service: ServiceSnapshot) -> StatusSnapshot.Service? {
         StatusFileWriter.build(
-            services: [service],
+            aliases: .none, services: [service],
             costs: [service.id: StatusFileWriter.CostEntry(todayCost: 0.18, weekCost: 3.9, todayTokens: 885_057)],
             agents: .none, now: now, calendar: utc, locale: locale
         ).service(id: service.id)

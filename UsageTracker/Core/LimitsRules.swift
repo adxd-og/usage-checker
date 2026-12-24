@@ -262,6 +262,8 @@ struct LimitsRow: Equatable, Identifiable, Sendable {
     let share: String
     /// Empty for Outside this Mac, which has no local dollars.
     let dollars: String
+    /// The folder of a project you renamed, for the tooltip.
+    var folder: String? = nil
 }
 
 /// The ranked list as drawn: the rows on screen, formatted, and how many the share ranks
@@ -283,6 +285,7 @@ extension LimitsRules {
     nonisolated static func chatRows(
         of share: LimitShare,
         serviceID: String,
+        aliases: ProjectAliases,
         showsAll: Bool,
         calendar: Calendar = .current,
         locale: Locale = .current,
@@ -290,7 +293,7 @@ extension LimitsRules {
     ) -> LimitsRankedRows {
         let shown = showsAll ? share.chats[...] : share.chats.prefix(rowCap)
         let rows = shown.map { chat in
-            let project = projectName(serviceID, chat.projectSlug)
+            let project = aliases.name(providerID: serviceID, slug: chat.projectSlug, decoded: projectName)
             return LimitsRow(
                 id: chat.id,
                 title: SessionCopy.rowTitle(
@@ -299,7 +302,8 @@ extension LimitsRules {
                 ),
                 subtitle: project,
                 share: LimitsCopy.share(chat.points),
-                dollars: LimitsCopy.dollars(chat.cost)
+                dollars: LimitsCopy.dollars(chat.cost),
+                folder: aliases.folder(providerID: serviceID, slug: chat.projectSlug)
             )
         }
         return LimitsRankedRows(rows: rows, total: share.chats.count)
@@ -390,6 +394,7 @@ extension LimitsRules {
     nonisolated static func projectRows(
         of share: LimitShare,
         serviceID: String,
+        aliases: ProjectAliases,
         showsAll: Bool,
         projectName: (_ providerID: String, _ slug: String) -> String = SessionCopy.projectName(providerID:projectSlug:)
     ) -> LimitsRankedRows {
@@ -397,10 +402,11 @@ extension LimitsRules {
         let rows = shown.map { project in
             LimitsRow(
                 id: project.id,
-                title: projectName(serviceID, project.id),
+                title: aliases.name(providerID: serviceID, slug: project.id, decoded: projectName),
                 subtitle: LimitsCopy.chatCount(project.chats),
                 share: LimitsCopy.share(project.points),
-                dollars: LimitsCopy.dollars(project.cost)
+                dollars: LimitsCopy.dollars(project.cost),
+                folder: aliases.folder(providerID: serviceID, slug: project.id)
             )
         }
         return LimitsRankedRows(rows: rows, total: share.projects.count)
@@ -411,6 +417,7 @@ extension LimitsRules {
         of share: LimitShare,
         grouping: LimitsGrouping,
         serviceID: String,
+        aliases: ProjectAliases,
         showsAll: Bool,
         calendar: Calendar = .current,
         locale: Locale = .current,
@@ -419,11 +426,13 @@ extension LimitsRules {
         switch grouping {
         case .chats:
             return chatRows(
-                of: share, serviceID: serviceID, showsAll: showsAll,
+                of: share, serviceID: serviceID, aliases: aliases, showsAll: showsAll,
                 calendar: calendar, locale: locale, projectName: projectName
             )
         case .projects:
-            return projectRows(of: share, serviceID: serviceID, showsAll: showsAll, projectName: projectName)
+            return projectRows(
+                of: share, serviceID: serviceID, aliases: aliases, showsAll: showsAll, projectName: projectName
+            )
         }
     }
 }
@@ -572,6 +581,8 @@ struct LimitsTimelineSeries: Equatable, Sendable, Identifiable {
     let id: String
     let name: String
     let token: OMColorToken
+    /// The folder of a project you renamed, for the tooltip.
+    var folder: String? = nil
 }
 
 /// One half hour's bar.
@@ -632,6 +643,7 @@ extension LimitsRules {
     nonisolated static func timeline(
         of share: LimitShare,
         serviceID: String,
+        aliases: ProjectAliases,
         projectName: (_ providerID: String, _ slug: String) -> String = SessionCopy.projectName(providerID:projectSlug:)
     ) -> LimitsTimeline {
         let projectIDs = Array(
@@ -671,7 +683,10 @@ extension LimitsRules {
             ))
         }
         var series = projectIDs.enumerated().map { index, id in
-            LimitsTimelineSeries(id: id, name: projectName(serviceID, id), token: timelineProjectTokens[index])
+            LimitsTimelineSeries(
+                id: id, name: aliases.name(providerID: serviceID, slug: id, decoded: projectName),
+                token: timelineProjectTokens[index], folder: aliases.folder(providerID: serviceID, slug: id)
+            )
         }
         if hasOther {
             series.append(LimitsTimelineSeries(id: otherSeriesID, name: LimitsCopy.otherProjects, token: otherSeriesToken))

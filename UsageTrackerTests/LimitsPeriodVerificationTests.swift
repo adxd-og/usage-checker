@@ -246,7 +246,7 @@ final class LimitsPeriodVerificationTests: XCTestCase {
         }
         let readings = (1...11).map { LimitReading(time: start.addingTimeInterval(Double($0) * 30 * 60), percent: Double($0) * 1.5) }
         let share = LimitShareRules.share(window: window, series: readings, log: TurnCostLog(turns: turns))
-        let timeline = LimitsRules.timeline(of: share, serviceID: "claude", projectName: { $1 })
+        let timeline = LimitsRules.timeline(of: share, serviceID: "claude", aliases: .none, projectName: { $1 })
 
         XCTAssertEqual(timeline.bars.map(\.total).reduce(0, +), share.bins.map(\.delta).reduce(0, +), accuracy: 1e-9)
         XCTAssertLessThanOrEqual(timeline.series.count, 7)
@@ -270,7 +270,7 @@ final class LimitsPeriodVerificationTests: XCTestCase {
             bins: [LimitBinShare(start: start, delta: 15, chats: Dictionary(uniqueKeysWithValues: chats.map { ($0.id, $0.points) }), outside: 0)],
             cost: 50, tokens: 5_000, price: nil, costByModel: [:], unbinnedOutside: 0, earlier: nil
         )
-        XCTAssertEqual(LimitsRules.timeline(of: share, serviceID: "claude", projectName: { $1 }).series.map(\.id), ["p0", "p1", "p2", "p3", "p4"])
+        XCTAssertEqual(LimitsRules.timeline(of: share, serviceID: "claude", aliases: .none, projectName: { $1 }).series.map(\.id), ["p0", "p1", "p2", "p3", "p4"])
         for top in stride(from: 0.0, through: 120.0, by: 0.37) {
             let axis = LimitsRules.timelineAxis(top: top)
             XCTAssertEqual(axis.first, 0)

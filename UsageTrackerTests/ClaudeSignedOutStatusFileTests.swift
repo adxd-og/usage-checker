@@ -33,7 +33,7 @@ final class ClaudeSignedOutStatusFileTests: XCTestCase {
     }
 
     private func file(_ service: ServiceSnapshot) -> StatusSnapshot {
-        StatusFileWriter.build(services: [service], costs: [:], agents: .none, now: now, calendar: calendar, locale: locale)
+        StatusFileWriter.build(aliases: .none, services: [service], costs: [:], agents: .none, now: now, calendar: calendar, locale: locale)
     }
 
     func testTheFileIsTheSameWhateverTheReason() throws {

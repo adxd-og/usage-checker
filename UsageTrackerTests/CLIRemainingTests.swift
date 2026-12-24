@@ -80,7 +80,7 @@ final class CLIRemainingTests: XCTestCase {
         let url = directory.appendingPathComponent("status.json")
         let writer = StatusFileWriter(fileURL: url, minimumInterval: 0)
         let built = StatusFileWriter.build(
-            services: [Fixture.snapshot(
+            aliases: .none, services: [Fixture.snapshot(
                 id: "claude",
                 buckets: [Fixture.bucket(id: "five_hour", label: "Session", percent: 42, kind: .session)]
             )],
@@ -97,7 +97,7 @@ final class CLIRemainingTests: XCTestCase {
 
     func testTheWriterDefaultsToCountingUp() {
         let built = StatusFileWriter.build(
-            services: [Fixture.snapshot(id: "claude", buckets: [])],
+            aliases: .none, services: [Fixture.snapshot(id: "claude", buckets: [])],
             costs: [:], agents: .none, now: now
         )
         XCTAssertFalse(built.showsRemaining)

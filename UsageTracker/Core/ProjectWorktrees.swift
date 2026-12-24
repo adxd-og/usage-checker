@@ -85,7 +85,7 @@ extension ProjectWorktrees {
 
     /// `path` as the file system has it (`realpath(3)`): links followed, each name in its
     /// stored form. nil when it does not exist.
-    private static func onDisk(_ path: String) -> String? {
+    static func onDisk(_ path: String) -> String? {
         guard let resolved = realpath(path, nil) else { return nil }
         defer { free(resolved) }
         return String(cString: resolved)

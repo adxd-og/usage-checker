@@ -129,9 +129,13 @@ actor StatusFileWriter {
     /// only next to the window it was cut for. It needs `weeklyBudgetUSD` because the
     /// budget decides whether a pay-as-you-go account publishes a share at all.
     ///
+    /// `aliases` are the names you gave your projects: the value of a chat's `project`, and of its
+    /// `title` when nobody named it. An agent's row brings its own (`AgentSession.projectName`).
+    ///
     /// `resources` holds the figures each agent session shows, by session id, as the file last
     /// took them from `AgentResourceMonitor.bySession` (`agentSessions(_:resources:)`).
     nonisolated static func build(
+        aliases: ProjectAliases,
         services: [ServiceSnapshot],
         costs: [String: CostEntry],
         sessions: [String: [SessionSummary]] = [:],
@@ -153,7 +157,7 @@ actor StatusFileWriter {
                 let week = cost?.weekCost ?? service.weekCost
                 let hasDollars = today != nil || week != nil
                 let chats = sessionEntries(
-                    sessions[service.id] ?? [],
+                    sessions[service.id] ?? [], aliases: aliases,
                     shares: shares[service.id].map {
                         PublishedShareRules.current(
                             $0, for: service, weeklyBudgetUSD: weeklyBudgetUSD, now: now, calendar: calendar
@@ -208,6 +212,7 @@ actor StatusFileWriter {
     /// from `shares`, keyed by chat id, where it has any.
     nonisolated static func sessionEntries(
         _ sessions: [SessionSummary],
+        aliases: ProjectAliases,
         shares: [String: ChatShareFields] = [:],
         calendar: Calendar = .current,
         locale: Locale = .current
@@ -217,12 +222,14 @@ actor StatusFileWriter {
             .map { row in
                 let session = row.session
                 let share = shares[session.id]
+                let project = aliases.name(providerID: session.providerID, slug: session.projectSlug)
                 return StatusSnapshot.SessionEntry(
                     id: session.id,
-                    title: SessionCopy.rowTitle(session, calendar: calendar, locale: locale),
-                    project: SessionCopy.projectName(
-                        providerID: session.providerID, projectSlug: session.projectSlug
+                    title: SessionCopy.rowTitle(
+                        title: session.title, project: project, firstAt: session.firstAt,
+                        calendar: calendar, locale: locale
                     ),
+                    project: project,
                     lastAt: session.lastAt,
                     turns: session.turns,
                     tokens: session.tokens.total,

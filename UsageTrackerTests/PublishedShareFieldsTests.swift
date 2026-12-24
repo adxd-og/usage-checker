@@ -120,7 +120,7 @@ final class PublishedShareFieldsTests: XCTestCase {
             )
 
             let written = try StatusFile.encoder.encode(StatusFileWriter.build(
-                services: [claude, codex], costs: [:], sessions: ["claude": [SessionFixture.session(id: "chat-a")]],
+                aliases: .none, services: [claude, codex], costs: [:], sessions: ["claude": [SessionFixture.session(id: "chat-a")]],
                 shares: ["claude": shares], agents: .none, now: now, calendar: utc
             ))
 

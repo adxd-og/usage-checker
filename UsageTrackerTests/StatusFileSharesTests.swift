@@ -57,7 +57,7 @@ final class StatusFileSharesTests: XCTestCase {
         weeklyBudgetUSD: Double = 0
     ) -> [String: [StatusSnapshot.SessionEntry]] {
         let file = StatusFileWriter.build(
-            services: services,
+            aliases: .none, services: services,
             costs: [:],
             sessions: sessions,
             shares: shares,
@@ -184,7 +184,7 @@ final class StatusFileSharesTests: XCTestCase {
     /// three share keys and the keys it always had, and the file stays version 2.
     func testTheFileCarriesTheSharesUnderTheirThreeKeysAndNothingOfTheirWindows() throws {
         let file = StatusFileWriter.build(
-            services: [claudeMax()], costs: [:], sessions: ["claude": chats],
+            aliases: .none, services: [claudeMax()], costs: [:], sessions: ["claude": chats],
             shares: ["claude": subscriptionShares],
             agents: .none, now: now, calendar: SessionFixture.calendar, locale: SessionFixture.locale
         )

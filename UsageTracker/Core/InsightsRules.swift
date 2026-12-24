@@ -21,9 +21,13 @@ struct InsightsDailyAverage: Equatable, Sendable {
 
 /// One row of the session window's "By project" list.
 struct InsightsProjectRow: Equatable, Sendable, Identifiable {
-    /// The project's slug, which is also the row's tooltip.
+    /// The project's slug.
     let id: String
     let name: String
+    /// The folder of a project you renamed.
+    let folder: String?
+    /// The tooltip: that folder, else the slug.
+    var help: String { folder.map { ProjectAliasCopy.folder($0) } ?? id }
     let cost: Double
     let turns: Int
     /// The bar's length against the dearest project shown, from
@@ -279,7 +283,10 @@ enum InsightsRules {
 
     /// The session window's dearest projects, each with its bar against the dearest.
     /// Ties go alphabetically, so the order holds between polls.
-    static func projectRows(_ projects: [ProjectSummary], limit: Int = projectRowLimit) -> [InsightsProjectRow] {
+    /// `providerID`: whose slugs these are.
+    static func projectRows(
+        _ projects: [ProjectSummary], providerID: String, aliases: ProjectAliases, limit: Int = projectRowLimit
+    ) -> [InsightsProjectRow] {
         let shown = projects
             .sorted { $0.totalCost != $1.totalCost ? $0.totalCost > $1.totalCost : $0.displayName < $1.displayName }
             .prefix(limit)
@@ -287,7 +294,8 @@ enum InsightsRules {
         return shown.map { project in
             InsightsProjectRow(
                 id: project.slug,
-                name: project.displayName,
+                name: aliases.name(providerID: providerID, slug: project.slug, decoded: { _, _ in project.displayName }),
+                folder: aliases.folder(providerID: providerID, slug: project.slug),
                 cost: project.totalCost,
                 turns: project.turns,
                 fraction: dearest > 0 ? max(minimumProjectBarFraction, project.totalCost / dearest) : 0

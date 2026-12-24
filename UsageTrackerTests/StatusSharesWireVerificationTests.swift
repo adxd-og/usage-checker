@@ -45,7 +45,7 @@ final class StatusSharesWireVerificationTests: XCTestCase {
             ]
         )
         return StatusFileWriter.build(
-            services: [claudeMax()],
+            aliases: .none, services: [claudeMax()],
             costs: ["claude": StatusFileWriter.CostEntry(todayCost: 4.2, weekCost: 31.7, todayTokens: 1_234_567)],
             sessions: ["claude": [
                 SessionFixture.simple(id: "s1", hoursAgo: 1, cost: 10),

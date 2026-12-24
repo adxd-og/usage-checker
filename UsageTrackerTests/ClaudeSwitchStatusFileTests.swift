@@ -46,7 +46,7 @@ final class ClaudeSwitchStatusFileTests: XCTestCase {
     /// Claude off: the poll returned Codex alone.
     private func claudeOff(agents: StatusFileWriter.AgentSummary = .none) -> StatusSnapshot {
         StatusFileWriter.build(
-            services: [codex()],
+            aliases: .none, services: [codex()],
             costs: [
                 "claude": .init(todayCost: 12.5, weekCost: 80, todayTokens: 900_000),
                 "codex": .init(todayCost: 2.25, weekCost: 9, todayTokens: 40_000),
@@ -58,7 +58,7 @@ final class ClaudeSwitchStatusFileTests: XCTestCase {
 
     /// Everything off: the poll returned nothing.
     private func everythingOff(agents: StatusFileWriter.AgentSummary = .none) -> StatusSnapshot {
-        StatusFileWriter.build(services: [], costs: [:], agents: agents, now: now, calendar: calendar, locale: locale)
+        StatusFileWriter.build(aliases: .none, services: [], costs: [:], agents: agents, now: now, calendar: calendar, locale: locale)
     }
 
     private func call(_ tool: String, arguments: String = "{}", snapshot: StatusSnapshot) throws -> [String: Any] {

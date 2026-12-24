@@ -32,7 +32,7 @@ final class CloudCreditsPublishedVerificationTests: XCTestCase {
     }
 
     private func build(_ services: [ServiceSnapshot]) -> StatusSnapshot {
-        StatusFileWriter.build(services: services, costs: [:], agents: .none, now: now, calendar: calendar, locale: locale)
+        StatusFileWriter.build(aliases: .none, services: services, costs: [:], agents: .none, now: now, calendar: calendar, locale: locale)
     }
 
     private func claudeSnapshot(_ buckets: [UsageBucket]) -> ServiceSnapshot {

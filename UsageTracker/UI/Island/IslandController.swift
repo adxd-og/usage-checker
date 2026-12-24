@@ -491,13 +491,7 @@ final class IslandController: NSObject {
         let closingSwallows = transition.swallowsKey(
             inIsland: event.window === window, command: flags.contains(.command)
         )
-        // The island opens with its content as first responder (`makeKey`), so an editable field
-        // editor is there only after a click or Tab into a field.
-        let editor = window.firstResponder as? NSText
-        let isEditing = IslandEventRules.isTyping(
-            isFieldEditor: editor?.isFieldEditor == true, isEditable: editor?.isEditable == true
-        )
-        switch IslandEventRules.keyRoute(key, isOpen: isOpen, closingSwallows: closingSwallows, isEditing: isEditing) {
+        switch IslandEventRules.keyRoute(key, isOpen: isOpen, closingSwallows: closingSwallows, isEditing: isTyping) {
         case .navigate(let input):
             navigate(input)
             return nil
@@ -509,6 +503,16 @@ final class IslandController: NSObject {
         case .pass:
             return event
         }
+    }
+
+    /// A field of the island has the keyboard. The island opens with its content as first responder
+    /// (`makeKey`), so an editable field editor is there only after a click or Tab into a field, or
+    /// once a field has asked for it.
+    private var isTyping: Bool {
+        let editor = window.firstResponder as? NSText
+        return IslandEventRules.isTyping(
+            isFieldEditor: editor?.isFieldEditor == true, isEditable: editor?.isEditable == true
+        )
     }
 
     /// Every scroll while the island is open feeds the swipe, with whether the pointer is inside
@@ -523,7 +527,7 @@ final class IslandController: NSObject {
                 scrollingDeltaX: event.scrollingDeltaX, invertedFromDevice: event.isDirectionInvertedFromDevice
             ),
             deltaY: event.scrollingDeltaY,
-            inside: isInsideShape(event)
+            inside: IslandEventRules.swipeIsInside(shape: isInsideShape(event), isEditing: isTyping)
         )
         if swiped {
             navigate(.back)

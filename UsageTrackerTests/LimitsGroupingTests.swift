@@ -45,7 +45,7 @@ final class LimitsGroupingTests: XCTestCase {
             Fixture.chatShare(id: "chat-c", title: "C", project: "-Users-tester-Projects-beta",
                               points: 0.5, cost: 31, lastAt: now),
         ])
-        XCTAssertEqual(LimitsRules.projectRows(of: share, serviceID: "claude", showsAll: false, projectName: decoded),
+        XCTAssertEqual(LimitsRules.projectRows(of: share, serviceID: "claude", aliases: .none, showsAll: false, projectName: decoded),
                        LimitsRankedRows(rows: [
                            LimitsRow(
                                id: "-Users-tester-Projects-alpha", title: "alpha",
@@ -64,12 +64,12 @@ final class LimitsGroupingTests: XCTestCase {
             chats: [Fixture.chatShare(id: "chat-a", title: "A", points: 3, cost: 186, lastAt: now)]
         )
         XCTAssertEqual(
-            LimitsRules.rows(of: share, grouping: .chats, serviceID: "claude", showsAll: false, projectName: decoded),
-            LimitsRules.chatRows(of: share, serviceID: "claude", showsAll: false, projectName: decoded)
+            LimitsRules.rows(of: share, grouping: .chats, serviceID: "claude", aliases: .none, showsAll: false, projectName: decoded),
+            LimitsRules.chatRows(of: share, serviceID: "claude", aliases: .none, showsAll: false, projectName: decoded)
         )
         XCTAssertEqual(
-            LimitsRules.rows(of: share, grouping: .projects, serviceID: "claude", showsAll: false, projectName: decoded),
-            LimitsRules.projectRows(of: share, serviceID: "claude", showsAll: false, projectName: decoded)
+            LimitsRules.rows(of: share, grouping: .projects, serviceID: "claude", aliases: .none, showsAll: false, projectName: decoded),
+            LimitsRules.projectRows(of: share, serviceID: "claude", aliases: .none, showsAll: false, projectName: decoded)
         )
     }
 

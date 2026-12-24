@@ -110,7 +110,7 @@ final class MistralSurfacesTests: XCTestCase {
     }
 
     func testBriocheStatusTheStatusLineAndGetUsageReadMistralsWindows() throws {
-        let status = StatusFileWriter.build(services: [try mistral()], costs: [:], agents: .none, now: now)
+        let status = StatusFileWriter.build(aliases: .none, services: [try mistral()], costs: [:], agents: .none, now: now)
         XCTAssertEqual(status.version, 2)
         let service = try XCTUnwrap(status.service(id: "mistral"))
         XCTAssertEqual(service.windows.map(\.id), ["mistral_vibe", "mistral_api"])

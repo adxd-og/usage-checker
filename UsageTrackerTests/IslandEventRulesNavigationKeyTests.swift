@@ -114,7 +114,11 @@ final class IslandEventRulesNavigationKeyTests: XCTestCase {
         XCTAssertEqual(IslandEventRules.keyRoute(.escape, isOpen: true, closingSwallows: false, isEditing: false), .navigate(.escape))
         XCTAssertEqual(
             IslandEventRules.keyRoute(.digit(1), isOpen: true, closingSwallows: false, isEditing: true),
-            .navigate(.shortcut(1)), "⌘1 is not typing"
+            .swallow, "another page would take what is typed with it (features 4.5 § F8)"
+        )
+        XCTAssertEqual(
+            IslandEventRules.keyRoute(.digit(1), isOpen: true, closingSwallows: false, isEditing: false),
+            .navigate(.shortcut(1))
         )
         XCTAssertEqual(IslandEventRules.keyRoute(.escape, isOpen: false, closingSwallows: true, isEditing: true), .swallow)
         XCTAssertEqual(IslandEventRules.keyRoute(nil, isOpen: true, closingSwallows: false, isEditing: true), .pass)
@@ -126,5 +130,12 @@ final class IslandEventRulesNavigationKeyTests: XCTestCase {
         XCTAssertFalse(IslandEventRules.isTyping(isFieldEditor: true, isEditable: false))
         XCTAssertFalse(IslandEventRules.isTyping(isFieldEditor: false, isEditable: true), "a text view of its own")
         XCTAssertFalse(IslandEventRules.isTyping(isFieldEditor: false, isEditable: false))
+    }
+
+    /// Spec 2026-12-23 features 4.5 § F8: a swipe goes Back, and Back would take the field away.
+    func testASwipeDoesNothingWhileAFieldIsTypedIn() {
+        XCTAssertTrue(IslandEventRules.swipeIsInside(shape: true, isEditing: false))
+        XCTAssertFalse(IslandEventRules.swipeIsInside(shape: true, isEditing: true))
+        XCTAssertFalse(IslandEventRules.swipeIsInside(shape: false, isEditing: false))
     }
 }

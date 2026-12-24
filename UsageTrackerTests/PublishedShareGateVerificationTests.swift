@@ -53,7 +53,7 @@ final class PublishedShareGateVerificationTests: XCTestCase {
         calendar: Calendar? = nil
     ) -> StatusSnapshot {
         StatusFileWriter.build(
-            services: services,
+            aliases: .none, services: services,
             costs: [:],
             sessions: Dictionary(uniqueKeysWithValues: services.map { service in
                 (service.id, chats.map { chat in

@@ -248,7 +248,7 @@ final class ProjectWorktreesVerificationTests: XCTestCase {
             cost: 300, tokens: 2_000, price: nil, costByModel: [:], unbinnedOutside: 0, earlier: nil
         )
         func series(_ share: LimitShare) -> [String] {
-            LimitsRules.timeline(of: share, serviceID: "claude", projectName: { $1 }).series.map(\.id)
+            LimitsRules.timeline(of: share, serviceID: "claude", aliases: .none, projectName: { $1 }).series.map(\.id)
         }
         XCTAssertEqual(series(share), [wt, main])
         XCTAssertEqual(series(LimitShareRules.foldingProjects(share, into: [wt: main])), [main])

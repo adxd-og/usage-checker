@@ -69,6 +69,7 @@ struct GeneralSettingsView: View {
             percentages
             refresh
             if keepAwakeModel.isShown { keepAwake }
+            ProjectNamesSection()
             updates
         }
     }

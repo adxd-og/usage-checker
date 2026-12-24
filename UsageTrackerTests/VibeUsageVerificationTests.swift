@@ -685,7 +685,7 @@ final class VibeUsageVerificationTests: XCTestCase {
         try VibeFixture.write(VibeFixture.medium(), under: root)
         let gathered = await StatusCosts.gather(serviceIDs: ["mistral"], now: now, vibe: aggregator(utc, persisted: false))
         let file = StatusFileWriter.build(
-            services: [MistralProvider.snapshot(result: nil, now: now)], costs: gathered.costs, sessions: gathered.sessions,
+            aliases: .none, services: [MistralProvider.snapshot(result: nil, now: now)], costs: gathered.costs, sessions: gathered.sessions,
             agents: .none, now: now, calendar: utc, locale: Locale(identifier: "en_US")
         )
         let service = try XCTUnwrap(file.service(id: "mistral"))
