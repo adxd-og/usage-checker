@@ -86,6 +86,15 @@ enum OMFont {
     static let body = Font.system(size: 12)
     static let bodyStrong = Font.system(size: 12, weight: .semibold)
     static let caption = Font.system(size: 11)
+    /// The line under a row, a notice: half a point over `caption`. The strong one titles the
+    /// columns of an open chat's tables.
+    static let footnote = Font.system(size: 11.5)
+    static let footnoteStrong = Font.system(size: 11.5, weight: .semibold)
+    /// A sentence or a link of its own, where `title` would be too loud: half a point over `body`.
+    static let label = Font.system(size: 12.5)
+    static let labelStrong = Font.system(size: 12.5, weight: .semibold)
+    /// A command, a file or an agent's own words, character for character.
+    static let code = Font.system(size: 11, design: .monospaced)
     /// The 2.x uppercase label (`.textCase(.uppercase)`, `.tracking(0.6)` at the use site).
     /// 3.0 section titles are sentence case (`OMSectionHeader`).
     static let micro = Font.system(size: 10, weight: .semibold)
@@ -94,6 +103,7 @@ enum OMFont {
     static let screenTitle = Font.system(size: 22, weight: .semibold)
     static let heroNumeral = Font.system(size: 21, weight: .bold, design: .rounded)
     static let numeral = Font.system(size: 13, weight: .bold, design: .rounded)
+    static let smallNumeral = Font.system(size: 11, weight: .bold, design: .rounded)
     static let menuNumeral = Font.system(size: 11, weight: .semibold, design: .rounded)
 
     /// Every 3.0 figure: SF Pro Rounded with tabular digits (spec § Tokens, "Numerals").
