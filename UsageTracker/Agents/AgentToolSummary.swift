@@ -38,8 +38,8 @@ struct ToolSummary: Equatable, Sendable {
         self.headlineIsDescription = headlineIsDescription
     }
 
-    /// The headline as a session's activity: nil when there is none, so the row keeps its last one
-    /// and `status.json` gets no empty line.
+    /// The headline as a session's activity: nil when there is none, so `status.json` gets no empty
+    /// line. What the row does then is `AgentSessionStore.applyActivity`'s.
     var activity: String? { headline.isEmpty ? nil : headline }
 }
 

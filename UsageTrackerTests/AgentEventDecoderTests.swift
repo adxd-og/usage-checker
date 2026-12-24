@@ -25,8 +25,8 @@ final class AgentEventDecoderTests: XCTestCase {
         XCTAssertEqual(try decode(AgentFixture.userPromptSubmit).kind, .promptSubmitted)
     }
 
-    /// The notice is for the request beside Allow. The row's own line, which `status.json` and the
-    /// "finished" banner carry too, has nothing to say of such a call.
+    /// The notice is the call's detail and never its headline, which `status.json` and the "finished"
+    /// banner carry. The row and the needs-you banner read it there (`AgentSession.shownActivity`).
     func testACutCallThatShowsNothingCarriesTheNoticeAndNoActivityLine() throws {
         let extra = #""tool_name":"Bash","tool_input":{"command":"  ","_omelette_truncated":true}"#
         for event in [

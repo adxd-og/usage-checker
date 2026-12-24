@@ -632,10 +632,18 @@ final class AgentSessionStore: ObservableObject {
 
     /// `activity` and `activityDetail` move as a pair, or not at all: a headline from
     /// one tool over the detail of another would expand into a lie. `PostToolUse`
-    /// usually carries no summary, and then the one from `PreToolUse` stays up.
+    /// usually carries no summary, and then the one from `PreToolUse` stays up. A call that was cut
+    /// and shows nothing takes the place of the one before it, with no headline and the notice for
+    /// its detail (`AgentSession.shownActivity`), until the next call that arrives whole. Not at a
+    /// call's end: a short call is cut there too, for what it gave back.
     private static func applyActivity(_ event: AgentEvent, to session: inout AgentSession) {
-        guard let summary = event.toolSummary else { return }
-        session.activity = summary
+        if event.toolSummary == nil {
+            let isCutCall = event.toolDetail != nil
+            if isCutCall, event.kind == .toolFinished { return }
+            let endsACutCall = event.toolName != nil && session.activity == nil
+            guard isCutCall || endsACutCall else { return }
+        }
+        session.activity = event.toolSummary
         session.activityDetail = event.toolDetail
     }
 

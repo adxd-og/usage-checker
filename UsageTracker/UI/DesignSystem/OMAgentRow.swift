@@ -51,7 +51,7 @@ enum AgentRowText {
     /// inferred from file mtimes, not reported by a hook, and the row should not
     /// pretend otherwise.
     static func subtitle(for session: AgentSession, showsState: Bool = false) -> String {
-        let activity = session.activity?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let activity = session.shownActivity?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         let text: String
         if activity.isEmpty {
             text = statePhrase(session.state)
@@ -369,7 +369,7 @@ enum AgentRowText {
     ) -> String {
         let project = AgentToolSummary.shownProject(session.projectName)
         var parts = [project, session.name, sourceName(session.source), statePhrase(session.state)].compactMap { $0 }
-        let activity = session.activity?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let activity = session.shownActivity?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         if let look {
             parts.append(look.spokenSummary)
         } else if let end = session.turnEnd {
@@ -465,7 +465,7 @@ enum AgentRowText {
     static func badgedSubtitle(for session: AgentSession, look: AgentHeldLook? = nil, now: Date = Date()) -> String {
         if let look { return look.summary }
         if let reason = reasonPhrase(for: session, now: now) { return reason }
-        let activity = session.activity?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let activity = session.shownActivity?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         return activity.isEmpty ? "" : subtitle(for: session, showsState: false)
     }
 
@@ -484,7 +484,7 @@ enum AgentRowText {
     ) -> String {
         if let look { return look.summary }
         if let reason = reasonPhrase(for: session, now: now) { return reason }
-        let activity = session.activity?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let activity = session.shownActivity?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         if session.state == .needsYou, activity.isEmpty { return needsYouReason(session.attention) }
         return subtitle(for: session, showsState: providerTab && titleBadge(session.state) == nil)
     }

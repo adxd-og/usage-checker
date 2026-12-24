@@ -207,8 +207,17 @@ struct AgentSession: Identifiable, Equatable, Sendable {
     var activity: String?            // last tool summary headline
     /// The full text behind `activity`, for the row's expanded block. Moves with
     /// `activity` as a pair — a headline from one tool over the detail of another
-    /// would expand into a lie.
+    /// would expand into a lie. Without an `activity` only for a call that was cut and shows
+    /// nothing: then it is the notice.
     var activityDetail: String?
+    /// What a row and a banner say the session is about: `activity`, or, while it waits for you on a
+    /// call that was cut and shows nothing (`AgentToolSummary.make`), the notice that says so.
+    var shownActivity: String? {
+        guard activity == nil, state == .needsYou, activityDetail == AgentToolSummary.truncationNotice else {
+            return activity
+        }
+        return activityDetail
+    }
     /// The session is waiting on a question or a plan, which is a `needsYou` with no
     /// Allow / Deny: the answer has to be typed in the terminal.
     var attention: AgentAttention?
